@@ -168,9 +168,9 @@ Kiểm tra ngày 26/11/2026 ở commit `7cdbd37` trên nhánh `claude/hr-bot-roa
 **DoD chung (roadmap mục 3)**
 - [x] **Đạt.** Test, typecheck, lint sạch trên repo vừa clone. `pnpm test` cho `Test Files 100 passed (100)`, `Tests 912 passed (912)`. `pnpm typecheck` và `pnpm lint` không báo lỗi.
 - [x] **Đạt.** Test xanh với `TZ=UTC` (script `test` đặt sẵn). Chạy lại với `TZ=America/Los_Angeles`: 911/912 pass. Test duy nhất fail là `src/shared/smoke.test.ts`, vốn cố ý kiểm `TZ=UTC`.
-- [x] **Đạt.** Không có test bị skip: `grep -rnE "\.(skip|todo|only)\(" src scripts tests` không ra dòng nào.
-- [x] **Đạt.** Không có secret: grep mẫu khóa, token, mật khẩu trong `src` và `scripts` (trừ test) không ra dòng nào; không commit file `.env`. Mọi `process.env.*` trong code đều có trong `.env.example`, trừ `PATH` và `TZ` chỉ dùng trong test.
-- [x] **Đạt.** Design đã sửa ở mọi chỗ code làm khác: commit `c3104a5` (mục 6, 7, 8, 9, 10, 11) cùng phần F ở trên. `GLOSSARY.md` mục "Làm bù" sửa theo A1a (`b47eb0d`).
+- [x] **Đạt.** Không có test bị skip: `grep -rnE "\.(skip|todo|only)\(" src scripts tests` không ra dòng nào; không có `skipIf`/`runIf`. Test `parser.test.ts › mẫu thật` chạy trên 0 file cho tới khi có E4, lý do ghi ngay tại chỗ. Diff `b8560b4..HEAD` không thêm `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, và không đổi cấu hình eslint, tsconfig, vitest.
+- [x] **Đạt.** Không có secret: `git grep` mẫu khóa, token, mật khẩu trên toàn repo (trừ test) không ra dòng nào; không commit file `.env`. Biến môi trường đọc ở `src/main.ts`, `src/bot/dev/run-dev.ts` (qua `loadConfig`), `scripts/provision/*.ts`, `src/integrations/clickup/smoke.ts` đều có trong `.env.example`.
+- [x] **Đạt.** Design đã sửa ở mọi chỗ code làm khác: commit `c3104a5` và commit ghi kết quả này (mục 6, 7, 8, 9, 10, 11) cùng phần F ở trên. `GLOSSARY.md` mục "Làm bù" sửa theo A1a (`b47eb0d`). Phần này thay cho các dòng "design: chưa làm / chuyển lead" trong plan của `clickup-logwork`, `sharepoint-store`, `reports-export`.
 - [x] **Đạt.** Plan của cả 5 module có phần "Kết quả DoD" kèm bằng chứng.
 
 **DoD P1 (roadmap mục 5)**

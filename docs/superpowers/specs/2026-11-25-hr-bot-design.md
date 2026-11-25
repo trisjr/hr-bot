@@ -239,6 +239,7 @@ Lịch gửi: Thứ 2 đến Thứ 6, chỉ gửi cho người có `AttendanceRe
 - `[Tan ca sớm]` ghi Out vào thời điểm bấm. Số phút về sớm cộng vào lũy kế.
 - Nhập nghỉ phép sau khi thẻ đã gửi: thẻ vẫn nằm trong chat, nhưng công vẫn tính đúng theo nghỉ phép. Đây là hệ quả đã được chấp nhận.
 - Nút **Quên bấm** chỉ ghi Out chiều 17:30, không tạo đơn.
+- Danh sách logwork chỉ hiện trên thẻ Check-out chiều trước 18:00. Thẻ 2 nút sau 18:00, và thẻ trả về khi bấm lại Check-out lúc đã có Out, không hiện danh sách này; `LogworkStatus` vẫn được đọc lại lúc ghi Out.
 - **Thông báo chỉ cho người bấm:** lỗi, từ chối, thẻ hết hạn, thẻ của người khác, không có quyền duyệt, chưa nhận ra người dùng, hay không tìm thấy đơn đều trả lời riêng người bấm và không cập nhật thẻ. Nhờ vậy người không có quyền bấm `[Duyệt]` trên thẻ báo cáo trong group Admin không làm thẻ đó đổi cho mọi người.
 - Sự kiện cài app mà không rõ loại hội thoại thì coi như không phải chat 1-1 và chỉ ghi log, để không lưu nhầm conversation của group làm chat 1-1 của người cài.
 
@@ -282,6 +283,7 @@ Cách áp bảng trên, theo thứ tự:
 - Mỗi lần duyệt hoặc từ chối: ghi vào `HR_Requests`, ghi vào `HR_Adjustment_Logs` một dòng cho mỗi mốc giờ bị đổi, rồi gọi lại `computeDay`. Đơn `NO_LOGWORK` được duyệt thì `LogworkStatus` chuyển `Đã giải trình`.
 - Đơn giải trình (`MISSING_PUNCH`, `NO_LOGWORK`) chỉ được tạo khi nhân viên bấm gửi trên thẻ giải trình. Thẻ lúc 18:00 chưa tạo đơn.
 - Ghi chú khi từ chối được nối vào `Note` dạng `Ghi chú từ chối: …`, giữ nguyên ghi chú của người nộp.
+- Đơn đã chuyển `Đã duyệt` nhưng ghi bản ghi chấm công bị lỗi: thẻ duyệt hiện trạng thái đã duyệt kèm nút bấm lại để thử ghi lại bản ghi.
 
 **Các lệnh** (khai báo trong command menu của bot):
 - **`/baomuon`** (mọi người): báo trước sẽ đi muộn, ghi ngày, ca, lý do. Nhận tới khi người đó check-in ca đó; đã check-in rồi thì từ chối. Lời báo trước lưu thành một item `Type = LATE_NOTICE`, `Status = Đã ghi nhận`, `Approver` để trống, và không cần ai duyệt. Khi người đó check-in muộn, bot tạo đơn `LATE_GRACE` với `PreNotified = Có` và lý do lấy từ lời báo trước. Lời báo trước không tính là đã dùng ân hạn của tuần, nên đến đúng giờ thì không mất gì.
@@ -313,7 +315,7 @@ Cách áp bảng trên, theo thứ tự:
   - Không có dòng nào thì thẻ hiện cảnh báo và nút `[Kiểm tra lại]`, bấm vào thì đọc lại logwork. **Không chặn check-out.** Check-out xong mà vẫn không có logwork thì ngày đó có `LogworkStatus = Không`, và đến 18:00 bot gửi thẻ giải trình `NO_LOGWORK`.
 - **Không đọc được khác với không có:** nếu task logwork tồn tại nhưng bot không đọc được định dạng, hoặc gọi ClickUp bị lỗi, thì bot ghi `LogworkStatus = Lỗi đọc`, báo lỗi cho Admin, và **không** đánh dấu nhân viên thiếu logwork. Lỗi phía bot không được biến thành sai công của nhân viên.
   - Không tìm thấy task nào thì là `Không`. Có task gần giống tên (có `Report` và đúng `W<số tuần>`, không phân biệt hoa thường, kể cả khi dùng `_` thay dấu cách) mà không khớp mẫu thì là `Lỗi đọc`.
-  - Hạn chót cho một lượt đọc logwork ngày là 20 giây, cho một lượt đếm task tuần là 60 giây, tính cả thời gian xếp hàng và request đang chạy. Quá hạn thì là `Lỗi đọc`.
+  - Hạn chót cho một lượt đọc logwork ngày là 20 giây, cho một lượt đếm task tuần là 60 giây, tính cả thời gian xếp hàng và request đang chạy. Đọc ngày quá hạn thì là `Lỗi đọc`; đếm tuần quá hạn thì reject, báo cáo tuần hiện "không đọc được ClickUp".
   - Người làm nhiều project: có dòng ở bất kỳ task nào thì là `Có`. Không có dòng nào, mà có task đọc không được hoặc API lỗi, thì là `Lỗi đọc`.
   - Dòng có `[HH:MM]` nhưng thiếu `(Status: ...)` vẫn tính là có logwork, nhưng không được đếm vào Done hay In Progress.
   - Báo Admin: lúc 18:00 bot gửi 1 thông báo gộp, liệt kê mọi người có `LogworkStatus = Lỗi đọc` trong ngày.
