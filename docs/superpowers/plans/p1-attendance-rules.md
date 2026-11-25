@@ -140,9 +140,9 @@ Mã R ứng với từng ý trong design mục 7, theo thứ tự xuất hiện.
 | R18 | KL là cùng cơ chế, không phạt thêm | `R18 shortfall không đổi DailyCode`; `UAT9` |
 | R19 | Ca thiếu mốc → `Chờ giải trình` | `R19 thiếu Out sáng`, `R19 thiếu cả hai mốc` |
 | R20 | Không nộp trước hạn → `Ro` | `R20 qua hạn không có đơn` |
-| R21 | Giải trình duyệt: mốc được điền nên ca hợp lệ | `R21 mốc điền 12:00 → hợp lệ` |
+| R21 | Giải trình duyệt: mốc được điền nên ca hợp lệ; đơn duyệt mà chưa điền mốc vẫn `Chờ giải trình` | `R21 mốc điền 12:00 → hợp lệ`, `R21 đơn duyệt mà chưa điền mốc vẫn Chờ giải trình` |
 | R22 | Giải trình bị từ chối → `Ro` | `R22 từ chối trước hạn vẫn Ro` |
-| R23 | Giờ đóng ca; Out sớm hơn In → `Chờ giải trình` | `shift.test.ts` › `R23 biên đóng ca`; `R23 Out sớm hơn In` |
+| R23 | Giờ đóng ca; Out sớm hơn In đi theo luồng thiếu mốc | `shift.test.ts` › `R23 biên đóng ca`; `R23 Out sớm hơn In`, `R23 Out sớm hơn In, giải trình bị từ chối`, `R23 ca đang mở` |
 | R24 | Hạn = 10:00 ngày làm việc kế tiếp | `calendar.test.ts` › `R24 ngày thường`, `R24 Thứ 6 → Thứ 2`, `R24 qua lễ và cuối tuần` |
 | R25 | Đơn tạo lúc nộp; có đơn chờ thì qua hạn vẫn `Chờ giải trình` | `R25 đơn chờ qua hạn` |
 | R26 | Xóa nghỉ phép sau hạn → `Ro` ngay | `R26 xóa nghỉ sau hạn` |
@@ -151,7 +151,7 @@ Mã R ứng với từng ý trong design mục 7, theo thứ tự xuất hiện.
 | R29 | Logwork không bao giờ đổi công; đơn chờ không ghi `Chờ` | `R29 NO_LOGWORK từ chối vẫn X`, `R29 NO_LOGWORK chờ không thành Chờ` |
 | R30 | Vi phạm thiếu logwork; `Lỗi đọc` không bao giờ vi phạm | `R30 vi phạm khi bị từ chối`, `R30 vi phạm khi qua hạn không nộp`, `R30 Lỗi đọc không vi phạm`, `R30 đang chờ chưa vi phạm` |
 | R31 | Lễ > nghỉ > mốc; hai dòng nghỉ trùng ca: KL > Ô > P | `R31 lễ thắng nghỉ`, `R31 nghỉ thắng mốc`, `R31 hai dòng nghỉ` |
-| R32 | Ngoài phạm vi thì rỗng, không `Ro` | `R32 trước GoLive`, `R32 trước StartDate, sau EndDate`, `R32 AttendanceRequired = Không` |
+| R32 | Ngoài phạm vi thì rỗng, không `Ro`; không xét `Active` | `R32 trước GoLive`, `R32 trước StartDate, sau EndDate`, `R32 AttendanceRequired = Không`, `R32 không xét cột Active` |
 | R33 | `describeDay`: ô từng ca và vi phạm | `describe-day.test.ts` › `R33 …` |
 | R34 | OT tính khi đơn đã duyệt lúc tính lại | `ot.test.ts` › `R34 đơn chờ → 0`, `R34 duyệt sau khi làm vẫn tính` |
 | R35 | OT ngày thường = giao [17:30, Out] với khung duyệt; bù trước | `ot.test.ts` › `R35 giao khung`, `R35 bù trước OT` |
@@ -177,7 +177,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `weekRangeOf(date: LocalDate): { from: LocalDate; to: LocalDate }`: Thứ 2 tới CN, dùng nội bộ trong domain.
   - `fixtures.ts` như mô tả ở File Structure.
 
-- [ ] **Step 1:** Viết test:
+- [x] **Step 1:** Viết test:
   - `R24 ngày thường`: `explanationDeadline('2026-12-08', [])` → `'2026-12-09T03:00:00.000Z'`.
   - `R24 Thứ 6 → Thứ 2`: `('2026-12-11', [])` → `'2026-12-14T03:00:00.000Z'`.
   - `R24 qua lễ và cuối tuần`: `('2026-12-31', ['2027-01-01'])` → `'2027-01-04T03:00:00.000Z'`.
@@ -191,9 +191,9 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
     - `('2026-12-12', ['2026-12-12'])` → `'Ngày lễ'`.
     - `('2026-12-08', [])` → `'Ngày thường'`.
   - `weekRangeOf('2026-12-13')` → `{ from: '2026-12-07', to: '2026-12-13' }`; `weekRangeOf('2026-12-14')` → `{ from: '2026-12-14', to: '2026-12-20' }`.
-- [ ] **Step 2:** Cài 4 hàm và `fixtures.ts`.
-- [ ] **Step 3:** Chạy `pnpm test src/domain/calendar.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(domain): add working day, deadline and ot day calendar rules`.
+- [x] **Step 2:** Cài 4 hàm và `fixtures.ts`.
+- [x] **Step 3:** Chạy `pnpm test src/domain/calendar.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(domain): add working day, deadline and ot day calendar rules`.
 
 ### Task 2: Mốc giờ của ca
 
@@ -211,7 +211,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `punchClosesAt(workDate: LocalDate, punch: Punch, shifts: ShiftConfig): Date`: In sáng đóng lúc `morning.end`, Out sáng lúc `afternoon.start`, In chiều lúc `afternoon.end`, Out chiều lúc 23:59.
   - `isShiftClosed(workDate, shift, punchIn: Date | null, punchOut: Date | null, now: Date, shifts): boolean`: đúng khi có mốc thiếu mà `now ≥ punchClosesAt` của mốc đó.
 
-- [ ] **Step 1:** Viết test:
+- [x] **Step 1:** Viết test:
   - `R1 giờ ca lấy từ ShiftConfig`: đổi `morning.start` thành `08:30` thì In 08:50 → 20.
   - `R2 khung đúng giờ sáng và chiều`:
     - `shiftLateMinutes(D, 'Sáng', at(D,'08:15'), SHIFTS)` → 0.
@@ -226,9 +226,9 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
     - Out chiều thiếu: `at(D,'23:58:59')` → `false`; `at(D,'23:59')` → `true`.
     - Có đủ 2 mốc → luôn `false`.
     - `now = new Date('2026-12-08T17:00:00Z')` (00:00 ngày D+1 giờ VN) → `true` cho mọi mốc thiếu.
-- [ ] **Step 2:** Cài 4 hàm.
-- [ ] **Step 3:** Chạy `pnpm test src/domain/shift.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(domain): add shift late, early and closing rules`.
+- [x] **Step 2:** Cài 4 hàm.
+- [x] **Step 3:** Chạy `pnpm test src/domain/shift.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(domain): add shift late, early and closing rules`.
 
 ### Task 3: Trừ công cuối tháng
 
@@ -238,15 +238,15 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
 **Interfaces:**
 - Produces: `monthlyDeduction(totalShortfallMinutes: number): number`. Tính bằng số nguyên `Math.floor((total + 60) / 120) * 0.25`, nên không có sai số làm tròn số thực.
 
-- [ ] **Step 1:** Viết test `R17 bảng bậc` (`it.each`):
+- [x] **Step 1:** Viết test `R17 bảng bậc` (`it.each`):
 
   | Phút | 0 | 59 | 60 | 179 | 180 | 299 | 300 | 419 | 420 | 539 | 540 |
   | :--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
   | Công trừ | 0 | 0 | 0.25 | 0.25 | 0.5 | 0.5 | 0.75 | 0.75 | 1 | 1 | 1.25 |
 
-- [ ] **Step 2:** Cài hàm.
-- [ ] **Step 3:** Chạy `pnpm test src/domain/deduction.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(domain): add monthly deduction tiers`.
+- [x] **Step 2:** Cài hàm.
+- [x] **Step 3:** Chạy `pnpm test src/domain/deduction.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(domain): add monthly deduction tiers`.
 
 ### Task 4: Định dạng `DailyCode`
 
@@ -262,14 +262,14 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
     - Chỉ một ca có mã → `0.5A`.
     - Cả hai `null` → `null`.
 
-- [ ] **Step 1:** Viết test `R28`:
+- [x] **Step 1:** Viết test `R28`:
   - `('X','X')` → `'X'`; `('P','P')` → `'P'`.
   - `('X','P')` và `('P','X')` → `'0.5X+0.5P'`.
   - `('Ro','X')` → `'0.5X+0.5Ro'`; `('KL','Ô')` → `'0.5Ô+0.5KL'`.
   - `('X', null)` → `'0.5X'`; `(null,'P')` → `'0.5P'`; `(null, null)` → `null`.
-- [ ] **Step 2:** Cài hàm.
-- [ ] **Step 3:** Chạy `pnpm test src/domain/daily-code.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(domain): add daily code formatting`.
+- [x] **Step 2:** Cài hàm.
+- [x] **Step 3:** Chạy `pnpm test src/domain/daily-code.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(domain): add daily code formatting`.
 
 ### Task 5: Điều kiện ân hạn
 
@@ -286,7 +286,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
     - Có `excludeRequestId` (lúc duyệt): chỉ tính đơn có `createdAt` nhỏ hơn đơn bị loại. `createdAt` bằng nhau thì so `requestId`.
     - Không tìm thấy đơn bị loại trong `weekRequests`: mọi đơn `Chờ duyệt` đều tính.
 
-- [ ] **Step 1:** Viết test. Mặc định: `workDate = '2026-12-10'`, `lateMinutes = 20`, `hasReason = true`.
+- [x] **Step 1:** Viết test. Mặc định: `workDate = '2026-12-10'`, `lateMinutes = 20`, `hasReason = true`.
   - `R8 muộn 29 đủ, muộn 30 không đủ`: 29 → `true`, 30 → `false`.
   - `R8 không lý do`: `hasReason = false` → `false`.
   - `R8 đúng giờ thì không áp dụng`: 0 → `false`.
@@ -300,9 +300,9 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
     - `excludeRequestId = A` → `true`.
     - `excludeRequestId = B` → `false`.
     - `excludeRequestId = null` → `false`.
-- [ ] **Step 2:** Cài hàm.
-- [ ] **Step 3:** Chạy `pnpm test src/domain/grace.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(domain): add late grace eligibility check`.
+- [x] **Step 2:** Cài hàm.
+- [x] **Step 3:** Chạy `pnpm test src/domain/grace.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(domain): add late grace eligibility check`.
 
 ### Task 6: `evaluateDay` và `computeDay` (chưa có ân hạn và OT)
 
@@ -348,7 +348,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `dailyCode = formatDailyCode(morning.half, afternoon.half)`.
   - `otMinutes = 0`, `isCompensated = false`.
 
-- [ ] **Step 1:** Viết test (fixture mặc định, `now` = 09:00 ngày D+1):
+- [x] **Step 1:** Viết test (fixture mặc định, `now` = 09:00 ngày D+1):
   - `R6 muộn và sớm cộng vào shortfall`: In 08:20, Out 12:00, In 13:30, Out 17:00 → `late 20`, `early 30`, `shortfall 50`, `X`.
   - `R6 idempotent`:
     - Cùng input nhưng record mang `shortfallMinutes 999`, `dailyCode 'Ro'`, `isCompensated true`, `shift1Status 'Vắng (Ro)'`, `flags ['AUTO_OUT_MORNING']` → `toEqual` kết quả của record sạch.
@@ -376,9 +376,9 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `R32 AttendanceRequired = Không` → như trên.
   - `R26 xóa nghỉ sau hạn`: `leave('Cả ngày','P')` → `'P'`. Bỏ dòng nghỉ, `now = at('2026-12-20','09:00')` → `'Ro'`.
   - `R18 shortfall không đổi DailyCode`: muộn 200 phút, cả 2 ca đủ mốc → `dailyCode 'X'`, `shortfall 200`.
-- [ ] **Step 2:** Cài `evaluateDay` và `computeDay`, theo thứ tự phân loại ở trên.
-- [ ] **Step 3:** Chạy `pnpm test src/domain/evaluate-day.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(domain): compute shift status, daily code and shortfall`.
+- [x] **Step 2:** Cài `evaluateDay` và `computeDay`, theo thứ tự phân loại ở trên.
+- [x] **Step 3:** Chạy `pnpm test src/domain/evaluate-day.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(domain): compute shift status, daily code and shortfall`.
 
 ### Task 7: Ân hạn và làm bù trong `evaluateDay`
 
@@ -396,7 +396,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `shortfall` = tổng của các ca `valid`: `(approved ? 0 : late) + early`, cộng thêm `max(0, gracedLate − compensation)`.
   - `isCompensated = gracedLate > 0 && compensation ≥ gracedLate`.
 
-- [ ] **Step 1:** Viết test:
+- [x] **Step 1:** Viết test:
   - `R9 bù sau 17:30`: In 08:20 có ân hạn, Out chiều 17:40 → shortfall 10.
   - `R9 nghỉ chiều`: In 08:20 có ân hạn, Out sáng 12:20, `leave('Chiều','P')` → shortfall 0, `isCompensated true`, `'0.5X+0.5P'`.
   - `R10 bù đủ`: In 08:20 có ân hạn, Out 17:50 → shortfall 0, `isCompensated true`, `'X'`.
@@ -411,9 +411,9 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `R15 duyệt sau 23:59`: cùng record, đổi đơn thành `Đã duyệt`, `now = at('2026-12-10','15:00')` → shortfall 0, `isCompensated true`.
   - `R16 tin đơn đã duyệt`: In 08:35 có đơn `Đã duyệt`, Out 17:30 → `lateMinutes 35`, shortfall 35 (không bù). Out 18:05 → shortfall 0.
   - `R7 ân hạn nhưng ca thành Ro`: In 08:20 có ân hạn, không Out sáng, qua hạn → shortfall 0.
-- [ ] **Step 2:** Cài phần ân hạn và làm bù.
-- [ ] **Step 3:** Chạy `pnpm test src/domain/evaluate-day.test.ts`. Kỳ vọng PASS, kể cả các test của Task 6.
-- [ ] **Step 4:** Commit `feat(domain): apply late grace and compensation`.
+- [x] **Step 2:** Cài phần ân hạn và làm bù.
+- [x] **Step 3:** Chạy `pnpm test src/domain/evaluate-day.test.ts`. Kỳ vọng PASS, kể cả các test của Task 6.
+- [x] **Step 4:** Commit `feat(domain): apply late grace and compensation`.
 
 ### Task 8: OT
 
@@ -428,7 +428,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - Ngày ngoài phạm vi (R32) → 0.
 - `evaluateDay` ghi `result.otMinutes`. Ngày cuối tuần và ngày lễ không tính muộn, sớm, shortfall hay `Ro`.
 
-- [ ] **Step 1:** Viết test:
+- [x] **Step 1:** Viết test:
   - `R34 đơn chờ → 0`: OT 18:00–20:00 `Chờ duyệt`, Out 19:00 → 0.
   - `R34 duyệt sau khi làm vẫn tính`: cùng đơn ở `Đã duyệt`, `decidedAt` = ngày D+2 → 60.
   - `R35 giao khung`:
@@ -441,9 +441,9 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `R36 cuối tuần`: `workDate '2026-12-12'`, OT 08:00–17:00, In 08:10, Out 17:30 → 530. Không trừ nghỉ trưa. `dailyCode null`, 2 status `null`, shortfall 0.
   - `R36 thiếu mốc`: chỉ có In → 0, status `null` (không `Chờ giải trình`).
   - `R36 ngày lễ giữ L`: `holidays ['2026-12-08']`, OT 09:00–11:00, In 09:00, Out 11:30 → `otMinutes 120`, `'L'`.
-- [ ] **Step 2:** Cài `otMinutes` và nối vào `evaluateDay`.
-- [ ] **Step 3:** Chạy `pnpm test src/domain`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(domain): compute approved ot minutes by overlap`.
+- [x] **Step 2:** Cài `otMinutes` và nối vào `evaluateDay`.
+- [x] **Step 3:** Chạy `pnpm test src/domain`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(domain): compute approved ot minutes by overlap`.
 
 ### Task 9: Logwork và `describeDay`
 
@@ -475,12 +475,12 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
     - `dayViolations`: `['NO_LOGWORK']` khi `isLogworkViolation`.
     - `otDayType = classifyOtDay(workDate, holidays)` khi `otMinutes > 0`, ngược lại `null`.
 
-- [ ] **Step 1:** Viết `logwork.test.ts`:
+- [x] **Step 1:** Viết `logwork.test.ts`:
   - `R38 Không áp dụng`: `logworkRequired false`; `clickUpUserId null`; nghỉ `Cả ngày`; `Sáng` + `Chiều` → đều `'Không áp dụng'`. Nghỉ `Sáng` với daily `Có` → `'Có'`.
   - `R38 Đã giải trình`: daily `Không` cộng đơn `NO_LOGWORK` `Đã duyệt` → `'Đã giải trình'`. Đơn `Từ chối` → `'Không'`.
   - `R38 theo ClickUp`: daily `Có` / `Không` / `Lỗi đọc` → giữ nguyên.
   - `R38 chưa đọc`: `daily null`, không có đơn → `'Lỗi đọc'`.
-- [ ] **Step 2:** Viết `describe-day.test.ts`:
+- [x] **Step 2:** Viết `describe-day.test.ts`:
   - `R29 NO_LOGWORK từ chối vẫn X`: record đủ mốc, `logworkStatus 'Không'`, đơn `NO_LOGWORK` `Từ chối` → `computeDay` ra `'X'`, shortfall 0, giống hệt khi `logworkStatus 'Có'`.
   - `R29 NO_LOGWORK chờ không thành Chờ`: đơn `Chờ duyệt` → 2 ô `'X'`, `dayViolations []`.
   - `R30 vi phạm khi bị từ chối` → `dayViolations ['NO_LOGWORK']`.
@@ -509,9 +509,9 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
     - `LATE_NOT_GRACED`, `EARLY_LEAVE`, `MISSING_DATA` không bao giờ có trong `dayViolations`.
   - `R33 otDayType`: OT ngày thường 60 phút → `'Ngày thường'`; không OT → `null`; Thứ 7 → `'Cuối tuần'`.
   - `R33 khớp computeDay`: trên mảng kịch bản dùng chung của Task 7, tổng `lateMinutes` các ca bằng `computeDay().lateMinutes`; tương tự với `earlyMinutes`.
-- [ ] **Step 3:** Cài `logworkStatusOf`, `isLogworkViolation`, `describeDay`.
-- [ ] **Step 4:** Chạy `pnpm test src/domain`. Kỳ vọng PASS.
-- [ ] **Step 5:** Commit `feat(domain): add logwork status and day description`.
+- [x] **Step 3:** Cài `logworkStatusOf`, `isLogworkViolation`, `describeDay`.
+- [x] **Step 4:** Chạy `pnpm test src/domain`. Kỳ vọng PASS.
+- [x] **Step 5:** Commit `feat(domain): add logwork status and day description`.
 
 ### Task 10: `attendanceRules`, UAT và tình huống DoD
 
@@ -521,8 +521,8 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
 **Interfaces:**
 - Produces: `export const attendanceRules = { computeDay, describeDay, monthlyDeduction, explanationDeadline, isGraceEligible, isWorkingDay, classifyOtDay, shiftLateMinutes, logworkStatusOf } satisfies AttendanceRules`.
 
-- [ ] **Step 1:** Viết `index.test.ts` › `có đủ 9 hàm của AttendanceRules`: mỗi khóa trong danh sách trên là `function`.
-- [ ] **Step 2:** Viết `uat.test.ts`:
+- [x] **Step 1:** Viết `index.test.ts` › `có đủ 9 hàm của AttendanceRules`: mỗi khóa trong danh sách trên là `function`.
+- [x] **Step 2:** Viết `uat.test.ts`:
   - `UAT3 ca sáng đủ In/Out được 0.5 công`: In 08:05, Out 12:01, `now = at(D,'14:00')` → `shift1Status 'Đúng giờ'`, `dailyCode '0.5X'`, `describeDay().morning.cell 'X'`.
   - `UAT8 muộn 20 có ân hạn, bù đủ → X, IsCompensated`: In 08:20, `LATE_GRACE` Sáng `Đã duyệt` với `preNotified true`, Out sáng 12:00, In chiều 13:30, Out 17:50 → `'X'`, `isCompensated true`, `shortfall 0`, `lateMinutes 20`. Tổng phút làm là 220 + 260 = 480.
   - `UAT9 có lý do bị từ chối → cộng đủ, cuối tháng 0.25`:
@@ -532,16 +532,16 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `UAT9 không có đơn → như bị từ chối`: ngày D không có đơn → shortfall 25.
   - `DoD tính lại 5 lần, tổng tháng không đổi`: 5 ngày có muộn, ân hạn và về sớm. Mỗi ngày tính, gộp vào record, rồi tính lại 5 lần. Tổng `shortfallMinutes` và `monthlyDeduction` giữ nguyên sau mỗi vòng.
   - `DoD thêm nghỉ phép cùng bản ghi → đổi theo nghỉ phép`: record có In sáng 08:30, Out sáng 12:00, chiều trống, `now` = D+3. Không có nghỉ → `'0.5X+0.5Ro'`, shortfall 30. Thêm `leave('Chiều','P')` → `'0.5X+0.5P'`, shortfall 30. Thêm `leave('Cả ngày','P')` → `'P'`, shortfall 0.
-- [ ] **Step 3:** Kiểm bảng quy tắc: `for r in $(seq 1 38); do grep -rq "'R$r " src/domain || echo "thiếu R$r"; done`. Kỳ vọng không in dòng nào.
-- [ ] **Step 4:** Chạy `pnpm test && pnpm typecheck && pnpm lint`. Kỳ vọng cả 3 sạch.
-- [ ] **Step 5:** Commit `feat(domain): export attendance rules and uat tests`.
+- [x] **Step 3:** Kiểm bảng quy tắc: `for r in $(seq 1 38); do grep -rq "'R$r " src/domain || echo "thiếu R$r"; done`. Kỳ vọng không in dòng nào.
+- [x] **Step 4:** Chạy `pnpm test && pnpm typecheck && pnpm lint`. Kỳ vọng cả 3 sạch.
+- [x] **Step 5:** Commit `feat(domain): export attendance rules and uat tests`.
 
 ### Task 11: Kết quả DoD
 
-- [ ] **Step 1:** Chạy `pnpm test`, `TZ=Asia/Tokyo pnpm vitest run src/domain`, `pnpm typecheck`, `pnpm lint`, rồi dán output.
-- [ ] **Step 2:** Chạy `grep -rnE "\.(skip|todo|only)\(" src/domain`. Kỳ vọng không ra dòng nào.
-- [ ] **Step 3:** Ghi bằng chứng cho mục DoD "biên mơ hồ đã chốt": các dòng G1–G8 đã được lead chốt, và đoạn tương ứng trong design (gồm ví dụ "chiều muộn 15" ở mục 7) đã sửa. Chưa có thì để mục đó ở trạng thái treo.
-- [ ] **Step 4:** Điền "Kết quả DoD", rồi commit `docs(plan): record p1 attendance-rules dod results`.
+- [x] **Step 1:** Chạy `pnpm test`, `TZ=Asia/Tokyo pnpm vitest run src/domain`, `pnpm typecheck`, `pnpm lint`, rồi dán output.
+- [x] **Step 2:** Chạy `grep -rnE "\.(skip|todo|only)\(" src/domain`. Kỳ vọng không ra dòng nào.
+- [x] **Step 3:** Ghi bằng chứng cho mục DoD "biên mơ hồ đã chốt": các dòng G1–G8 đã được lead chốt, và đoạn tương ứng trong design (gồm ví dụ "chiều muộn 15" ở mục 7) đã sửa. Chưa có thì để mục đó ở trạng thái treo.
+- [x] **Step 4:** Điền "Kết quả DoD", rồi commit `docs(plan): record p1 attendance-rules dod results`.
 
 ---
 
@@ -564,8 +564,8 @@ Nhánh `attendance-rules-p1`, cắt từ `b8560b4`. Chạy ngày 25/11/2026 tron
 
 **Lệnh và output:**
 
-- `pnpm test` (`TZ=UTC vitest run`): `Test Files 25 passed (25)`, `Tests 246 passed (246)`. Riêng `src/domain`: 11 file, 190 test.
-- `TZ=Asia/Tokyo pnpm vitest run src/domain`: `Test Files 11 passed (11)`, `Tests 190 passed (190)`.
+- `pnpm test` (`TZ=UTC vitest run`): `Test Files 25 passed (25)`, `Tests 249 passed (249)`. Riêng `src/domain`: 11 file, 193 test.
+- `TZ=Asia/Tokyo pnpm vitest run src/domain`: `Test Files 11 passed (11)`, `Tests 193 passed (193)`.
 - `pnpm typecheck` (`tsc --noEmit`): không có lỗi, exit 0.
 - `pnpm lint` (`eslint .`): không có lỗi, exit 0.
 - `grep -rnE "\.(skip|todo|only)\(" src/domain`: không ra dòng nào (exit 1).
@@ -604,7 +604,7 @@ Nhánh `attendance-rules-p1`, cắt từ `b8560b4`. Chạy ngày 25/11/2026 tron
 - `isLogworkViolation` không tự xét phạm vi; `describeDay` xét `isInScope` rồi mới gọi, để `logwork.ts` không phụ thuộc vòng vào `evaluate-day.ts`.
 - `shift.ts` xuất thêm `shiftStart`, `shiftEnd`, `wholeMinutes` để dùng chung cho làm bù và OT.
 - Bảng kịch bản dùng chung `SCENARIOS` nằm trong `fixtures.ts` để `R11 bất biến`, `R33 vi phạm nằm đúng một chỗ` và `R33 khớp computeDay` cùng dùng mà không import file test vào nhau.
-- Thêm test ngoài plan: `R24 qua lễ giữa tuần`, `R14 createdAt bằng nhau thì so requestId`, `R14 đơn bị loại không có trong danh sách…`, `R13 về sớm ca sáng không được bù…`, `R35 ca chiều không hợp lệ thì OT ngày thường = 0`, `R36 In sau khung OT thì 0`, OT âm bị chặn về 0 (trong `R35 giao khung`), `R36 ngoài phạm vi thì OT = 0`, `R30 LogworkRequired = Không thì không vi phạm`.
+- Thêm test ngoài plan: `R24 qua lễ giữa tuần`, `R14 createdAt bằng nhau thì so requestId`, `R14 đơn bị loại không có trong danh sách…`, `R13 về sớm ca sáng không được bù…`, `R35 ca chiều không hợp lệ thì OT ngày thường = 0`, `R36 In sau khung OT thì 0`, OT âm bị chặn về 0 (trong `R35 giao khung`), `R36 ngoài phạm vi thì OT = 0`, `R30 LogworkRequired = Không thì không vi phạm`, và 3 test cho các câu design mục 7 thêm ở vòng 2: `R21 đơn duyệt mà chưa điền mốc vẫn Chờ giải trình`, `R23 Out sớm hơn In, giải trình bị từ chối`, `R32 không xét cột Active`.
 
 **Giả định mới khi code:**
 
