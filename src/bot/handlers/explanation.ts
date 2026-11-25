@@ -1,0 +1,79 @@
+import type { ActionData, PunchSlot } from '../../cards/action-data.js';
+import { renderExplanation, type ExplanationView } from '../../cards/request-cards.js';
+import { recordIdOf, type ShiftName } from '../../shared/model/attendance.js';
+import type { Employee } from '../../shared/model/employee.js';
+import { loadDayContext } from '../day-write.js';
+import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
+import { missingSlots } from '../punches.js';
+import { submitRequest } from '../requests.js';
+
+const SLOT_LABEL: Record<PunchSlot, string> = {
+  inMorning: 'Check-in sáng',
+  outMorning: 'Check-out sáng',
+  inAfternoon: 'Check-in chiều',
+  outAfternoon: 'Check-out chiều',
+};
+
+/** Dòng "Vấn đề ghi nhận" trên thẻ giải trình. */
+export function explanationIssue(
+  requestType: 'MISSING_PUNCH' | 'NO_LOGWORK',
+  shift: ShiftName | null,
+  missing: PunchSlot[],
+): string {
+  if (requestType === 'NO_LOGWORK') return 'Thiếu logwork trên ClickUp';
+  if (missing.length === 0) return `Thiếu mốc chấm công ca ${shift === 'Sáng' ? 'sáng' : 'chiều'}`;
+  return `Thiếu ${missing.map((s) => SLOT_LABEL[s]).join(', ')}`;
+}
+
+export async function handleSubmitExplanation(
+  deps: BotDeps,
+  actor: Employee,
+  a: Extract<ActionData, { verb: 'explain' }>,
+): Promise<CardResult> {
+  const now = deps.clock.now();
+  if (a.requestType === 'MISSING_PUNCH' && a.shift === null) {
+    return notice('Thẻ không hợp lệ: giải trình thiếu mốc phải có ca.');
+  }
+  const [ctx, record] = await Promise.all([
+    loadDayContext(deps, actor.personnelId, a.workDate),
+    deps.attendance.get(recordIdOf(a.workDate, actor.personnelId)),
+  ]);
+  // Không tin hạn ghi trên thẻ.
+  const deadline = deps.rules.explanationDeadline(a.workDate, ctx.holidays);
+  const missing = a.shift === null ? [] : missingSlots(record, a.shift);
+  const view = (state: ExplanationView['state']) =>
+    cardResult(
+      renderExplanation({
+        personnelId: actor.personnelId,
+        workDate: a.workDate,
+        requestType: a.requestType,
+        shift: a.shift,
+        deadline,
+        issue: explanationIssue(a.requestType, a.shift, missing),
+        state,
+      }),
+    );
+
+  if (now >= deadline) return view({ kind: 'expired' });
+  const reason = a.reasonChoice.trim();
+  if (reason === '') return view({ kind: 'open', hint: 'Chọn lý do trước khi gửi.' });
+  if (a.requestType === 'MISSING_PUNCH' && missing.length === 0) return view({ kind: 'resolved' });
+
+  // B7: đơn tạo lúc nhân viên bấm gửi.
+  const { request } = await submitRequest(deps, {
+    requester: actor,
+    draft: {
+      type: a.requestType,
+      workDate: a.workDate,
+      shift: a.shift,
+      reason,
+      note: a.note.trim() || null,
+      preNotified: false,
+      submitDeadline: deadline,
+      otStart: null,
+      otEnd: null,
+    },
+    now,
+  });
+  return view({ kind: 'submitted', status: request.status });
+}

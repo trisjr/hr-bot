@@ -956,3 +956,50 @@ Lead đưa vào chữ ký khác thì em sửa nơi gọi, không cần đổi pl
 
 ## Kết quả DoD
 
+Nhánh `worktree-agent-a35568b49d6ec49db`, gốc `b8560b4`. Teams SDK: `@microsoft/teams.apps` và `@microsoft/teams.cards` 2.2.1 (đã có trong `package.json`, tên API trong `app.ts` đối chiếu với `.d.ts` của đúng bản này và qua `pnpm typecheck`).
+
+### DoD `teams-bot` (roadmap mục 5)
+
+| Mục | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Mọi thẻ và mọi nhánh ở design mục 8 có test cho handler | Đạt | Bảng "thẻ × nhánh" ở trên, mỗi dòng có test cùng tên: `src/bot/handlers/punch.test.ts` (23 test), `late.test.ts`, `logwork.test.ts`, `ot-punch.test.ts`, `src/bot/router.test.ts` (Review Focus #3, B16). Thẻ dựng ở `src/cards/punch-cards.test.ts` |
+| UAT #2: lượt đầu tạo bản ghi, lượt sau cập nhật đúng bản ghi đó | Đạt | `punch.test.ts` › `UAT #2: lượt bấm đầu tạo bản ghi, lượt sau cập nhật đúng bản ghi đó` |
+| Bảng người duyệt mục 9 có test cho cả 4 dòng | Đạt | `src/bot/approver.test.ts` › `dòng 1` … `dòng 4`, cộng các biên (nhiều Admin, Unit 2 Head, Head không active, không có Admin) |
+| 4 lệnh có test; `/chamcongho`, `/xuatcong` từ chối người không phải Admin; `/chamcongho` từ chối khi thiếu lý do | Đạt | `src/bot/commands/late-notice.test.ts`, `ot-request.test.ts`, `proxy.test.ts` (`Member bị từ chối`, `Head bị từ chối`, `thiếu lý do bị từ chối`), `export.test.ts` (`Head bị từ chối, exporter không được gọi`, `Member bị từ chối`) |
+| `/chamcongho` có test cho 2 chế độ | Đạt | `proxy.test.ts` › `toàn bộ công ty chỉ điền mốc trống`, `1 nhân viên ghi đè mốc đã có` |
+| Log: đúng 1 dòng cho mỗi mốc bị đổi, kèm giá trị cũ và mới (`/chamcongho`, giải trình duyệt, `AUTO_OUT_MORNING`) | Đạt | `proxy.test.ts` › `/chamcongho 1 nhân viên: 1 dòng có giá trị cũ`; `approval.test.ts` › `duyệt MISSING_PUNCH thiếu 1 mốc: 1 dòng`, `thiếu 2 mốc: 2 dòng`; `punch.test.ts` › `AUTO_OUT_MORNING: … 1 dòng log BOT`; `day-write.test.ts` › `fn bị gọi 2 lần thì log lấy theo lần cuối` |
+| Chạy thật trên "HR Bot (Dev)" qua tunnel | **Treo** *(cần E1a)* | Dev runner `src/bot/dev/run-dev.ts` đã viết và chạy thử ở máy với cấu hình giả: bot nghe cổng, `/dev/send` trả `Chưa có conversation reference của TNM001` đúng như khi chưa ai cài app. Bước 3–7 của Task 18 chưa làm. Icon `appPackage/color.png`, `outline.png` chưa có (lấy từ Developer Portal khi có E1a) |
+
+### DoD chung (roadmap mục 3)
+
+| Mục | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Test, typecheck, lint sạch | Đạt | `pnpm test`: 41 file, 318 test pass. `pnpm typecheck`: không lỗi. `pnpm lint`: không lỗi |
+| Test xanh với `TZ=UTC` | Đạt | Script `test` chạy `TZ=UTC vitest run` |
+| Không có test bị skip | Đạt | `grep -rnE "\.(skip\|todo\|only)\(" src/bot src/cards` không ra dòng nào |
+| Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Không thêm biến mới. Dev runner dùng biến có sẵn (`DEV_CLOCK_START`, `ENTRA_*`, `PORT`) và file `.spike/dev-employees.json` (đã gitignore) |
+| Code khác design thì design đã sửa | Đạt có điều kiện | Không thấy chỗ code trái design mục 5, 8, 9. Các chỗ design không nói và em tự chọn nằm ở "Lệch so với plan và giả định thêm" dưới đây; lead quyết có ghi vào design không |
+| Plan có "Kết quả DoD" | Đạt | Mục này |
+
+Phạm vi: `git diff --name-only b8560b4..HEAD` chỉ có `src/bot/`, `src/cards/`, `appPackage/` và file plan này. `grep -rn "attendance.mutate" src/bot` (trừ test và `testing/`) chỉ ra `day-write.ts`.
+
+Ranh giới import: `grep -rn "teams.apps" src/cards` rỗng; `grep -rln "teams.apps" src/bot` chỉ ra `app.ts` và `dev/run-dev.ts`; `src/cards/` chỉ `import type` từ `@microsoft/teams.cards` và không import `src/bot/`.
+
+### Lệch so với plan và giả định thêm
+
+1. `execute(title, data: ActionSeed, style)` thay vì `data: ActionData`: nút chỉ mang trường cố định, trường từ ô nhập (`reason`, `note`, `reasonChoice`, trường của form) để Teams ghép theo `id` của ô, tránh trùng khóa.
+2. `ExplanationView.state.open` có thêm `hint?` (nhắc chọn lý do). `ApprovalView.state.decided` có thêm `retry?` để hiện "Chưa cập nhật được bản ghi, bấm lại để thử" kèm nút thử lại (bước 6 của Task 12).
+3. `LoggingCardSender` không nhận `clock`: `updatedAt` do repo ghi (B13), nên tham số này thừa.
+4. Thêm `assessLate` (chỉ đọc) trong `handlers/late.ts`; `decideLatePrompt` và `renderIntent` cùng dùng, để dựng thẻ không cần `CardSender`.
+5. Từ chối đơn có ghi chú: nối vào `HrRequest.note` dạng `Ghi chú từ chối: …`, giữ ghi chú của người nộp. Contract chỉ có 1 cột `Note`.
+6. `CardResult` `card` là trạng thái mới của thẻ (update message gốc cho mọi người, B16); `message` chỉ báo người bấm, thẻ gốc giữ nguyên. Mọi lời từ chối và lỗi đều là `message`: thẻ không hợp lệ, chưa nhận ra người dùng, thẻ của người khác, không có quyền duyệt (thay cho thẻ `forbidden` trong plan), không tìm thấy đơn, lỗi nhập ở form lệnh. Lý do: người lạ bấm trên thẻ báo cáo trong group Admin không được làm thẻ đổi cho mọi người. Test: `router.test.ts` › `người lạ bấm Duyệt trên thẻ báo cáo trong group: không đổi thẻ của mọi người`. `renderApproval` vẫn dựng được trạng thái `forbidden` nhưng bot không dùng.
+6b. `app.ts`: `conversationType` thiếu hoặc lạ thì coi như không phải chat 1-1 (chỉ ghi log), để conversation của group không bị lưu làm conversation 1-1 của người cài.
+6c. `runExport` đọc clock 2 lần: lần đầu để lấy tháng mặc định, lần hai trong hàng đợi để truyền `now` cho `exporter.export`. Như vậy lượt `/xuatcong` thứ hai cùng tháng có tên file khác lượt đầu (B14: trùng tên thì `ExportStore` ném lỗi). Khác ràng buộc "đọc clock 1 lần" của plan.
+7. Bấm lại Check-out khi đã có Out, và thẻ 2 lựa chọn sau 18:00, không hiện danh sách logwork (không đọc lại ClickUp).
+8. Manifest dùng schema v1.22; cần đối chiếu với bản Developer Portal nhận khi import. `developer.*Url` để `https://example.com`, thay khi import.
+9. Quy ước `shift` (lead nhắn trong lúc code): `LATE_GRACE` (từ lời báo trước và từ ô lý do) và `MISSING_PUNCH` luôn có `shift`; `explain` `MISSING_PUNCH` không có ca bị từ chối. `LATE_NOTICE` cũng luôn có ca. Test: `late.test.ts` › `có LATE_NOTICE: tạo LATE_GRACE PreNotified, gửi thẻ duyệt cho Admin` và `gửi lý do: tạo LATE_GRACE, gửi thẻ duyệt cho Admin` (đều kiểm `shift: 'Sáng'`); `explanation.test.ts` › `gửi giải trình trước hạn: …` (kiểm `shift: 'Chiều'`) và `MISSING_PUNCH không có ca: từ chối, không tạo đơn`; `late-notice.test.ts` › `/baomuon: lưu LATE_NOTICE Đã ghi nhận, Approver trống, không gửi thẻ duyệt` và `/baomuon trong ngày, trước khi check-in ca đó: nhận`. Cách hiểu "luồng quên bấm": nút "Quên bấm" sau 18:00 chỉ ghi Out chiều 17:30, không tạo đơn; `MISSING_PUNCH` chỉ được tạo từ thẻ giải trình (B7).
+10. Conversation lưu `personnelId` lúc cài app. `TeamsCardSender` tra người nhận theo `personnelId` đã lưu, còn `resolveActor` khớp lại theo UPN mỗi lần bấm. Người cài app trước khi HR nhập hoặc sửa email thì bấm được nhưng không nhận thẻ chủ động cho tới khi cài lại. Đề xuất cho P2: jobs làm mới `personnelId` của conversation theo UPN ở vòng quét 5 phút, hoặc `TeamsCardSender` khớp theo email.
+11. Thẻ `OT_PUNCH Out`: handler duyệt chỉ gửi thẻ In (khi duyệt trong khung). Ai gửi thẻ Out lúc `OTEnd` chưa được giao; đề xuất jobs gửi.
+
+Không có yêu cầu đổi contract: chữ ký thật trong `src/shared/` khớp plan.
+

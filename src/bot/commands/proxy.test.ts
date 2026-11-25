@@ -1,0 +1,174 @@
+import { describe, expect, test } from 'vitest';
+import type { ActionData } from '../../cards/action-data.js';
+import { allText, findAction, inputIds } from '../../cards/testing.js';
+import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
+import type { Reply } from '../deps.js';
+import { cardOf, D, makeTestDeps, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { showProxyForm, submitProxy } from './proxy.js';
+
+type Proxy = Extract<ActionData, { verb: 'proxy' }>;
+const NOW = vn('2026-12-07', '15:00');
+const at = (t: string) => vn('2026-12-07', t);
+
+const proxy = (patch: Partial<Proxy> = {}): Proxy => ({
+  verb: 'proxy',
+  mode: 'one',
+  personnelId: 'TNM001',
+  slot: 'inMorning',
+  workDate: D,
+  time: parseLocalTime('08:00'),
+  reason: 'lỗi mạng sáng nay',
+  ...patch,
+});
+
+const submit = (t: TestDeps, a: Proxy, who = 'TNM020') => submitProxy(t.deps, t.employee(who), a);
+const logs = (t: TestDeps) => t.repos.logs.listInRange(D, D);
+
+/** Chỉ giữ 3 người phải chấm công: TNM001, TNM002, TNM003, để đếm dễ. */
+function onlyThreeMembers(t: TestDeps) {
+  for (const id of ['TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']) {
+    t.repos.employees.update(t.employee(id).id, { attendanceRequired: false });
+  }
+}
+
+describe('/chamcongho', () => {
+  for (const who of ['TNM001', 'TNM010']) {
+    test(`/chamcongho: ${who === 'TNM001' ? 'Member' : 'Head'} bị từ chối`, async () => {
+      const t = makeTestDeps(NOW);
+      expect((await submit(t, proxy(), who)).kind).toBe('message');
+      expect((await submit(t, proxy({ mode: 'all', personnelId: null }), who)).kind).toBe('message');
+      expect(await recordsOn(t)).toEqual([]);
+      expect(await logs(t)).toEqual([]);
+    });
+  }
+
+  test('/chamcongho: thiếu lý do bị từ chối', async () => {
+    const t = makeTestDeps(NOW);
+    expect(await submit(t, proxy({ reason: '' }))).toMatchObject({ kind: 'message', text: 'Lý do là bắt buộc.' });
+    expect(await recordsOn(t)).toEqual([]);
+  });
+
+  test('lý do chỉ có khoảng trắng bị từ chối', async () => {
+    const t = makeTestDeps(NOW);
+    expect((await submit(t, proxy({ reason: '   ' }))).kind).toBe('message');
+    expect(await recordsOn(t)).toEqual([]);
+  });
+
+  test('ngày tương lai bị từ chối', async () => {
+    const t = makeTestDeps(NOW);
+    expect((await submit(t, proxy({ workDate: parseLocalDate('2026-12-08') }))).kind).toBe('message');
+    expect(await t.repos.attendance.listInRange(D, parseLocalDate('2026-12-31'))).toEqual([]);
+  });
+
+  test('1 nhân viên ghi đè mốc đã có', async () => {
+    const t = makeTestDeps(NOW);
+    await seedRecord(t, 'TNM001', { inMorning: at('08:40'), sourceAudit: ['Tự bấm Teams'] });
+    const c = cardOf(await submit(t, proxy()));
+    const r = await recordOf(t, 'TNM001');
+    expect(r?.inMorning).toEqual(at('08:00'));
+    expect(r?.sourceAudit).toEqual(['Tự bấm Teams', 'ADMIN_PROXY']);
+    expect(allText(c)).toContain('Đã ghi In sáng 08:00');
+  });
+
+  test('/chamcongho 1 nhân viên: 1 dòng có giá trị cũ', async () => {
+    const t = makeTestDeps(NOW);
+    await seedRecord(t, 'TNM001', { inMorning: at('08:40') });
+    await submit(t, proxy());
+    const rows = await logs(t);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actor: 'TNM020',
+      subject: 'TNM001',
+      source: 'ADMIN_PROXY',
+      field: 'InMorning',
+      oldValue: at('08:40').toISOString(),
+      newValue: at('08:00').toISOString(),
+      reason: 'lỗi mạng sáng nay',
+      at: NOW,
+    });
+  });
+
+  test('1 nhân viên dùng được ngày cuối tuần (OT duyệt sau OTEnd)', async () => {
+    const t = makeTestDeps(vn('2026-12-13', '10:00'));
+    const sat = parseLocalDate('2026-12-12');
+    await submit(t, proxy({ workDate: sat, slot: 'outAfternoon', time: parseLocalTime('12:00') }));
+    expect((await recordOf(t, 'TNM001', sat))?.outAfternoon).toEqual(vn('2026-12-12', '12:00'));
+  });
+
+  test('toàn bộ công ty chỉ điền mốc trống', async () => {
+    const t = makeTestDeps(NOW);
+    onlyThreeMembers(t);
+    await seedRecord(t, 'TNM001', { inMorning: at('08:10') });
+    t.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Sáng' }]);
+    const c = cardOf(await submit(t, proxy({ mode: 'all', personnelId: null })));
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:10'));
+    expect((await recordOf(t, 'TNM002'))?.inMorning).toEqual(at('08:00'));
+    expect(await recordOf(t, 'TNM003')).toBeNull();
+    const rows = await logs(t);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ subject: 'TNM002', oldValue: null });
+    const text = allText(c);
+    expect(text).toContain('Đã ghi: 1 người');
+    expect(text).toContain('đã có mốc: 1 người');
+    expect(text).toContain('nghỉ: 1 người');
+  });
+
+  test('toàn bộ công ty: nghỉ buổi chiều không chặn mốc buổi sáng', async () => {
+    const t = makeTestDeps(NOW);
+    onlyThreeMembers(t);
+    t.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Chiều' }]);
+    await submit(t, proxy({ mode: 'all', personnelId: null }));
+    expect((await recordOf(t, 'TNM003'))?.inMorning).toEqual(at('08:00'));
+  });
+
+  test('toàn bộ công ty bỏ người không active và CEO', async () => {
+    const t = makeTestDeps(NOW);
+    t.repos.employees.update(t.employee('TNM002').id, { active: false });
+    t.repos.employees.update(t.employee('TNM003').id, { startDate: parseLocalDate('2026-12-08') });
+    await submit(t, proxy({ mode: 'all', personnelId: null }));
+    const ids = (await recordsOn(t)).map((r) => r.personnelId).sort();
+    expect(ids).toEqual(['TNM001', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']);
+  });
+
+  test('toàn bộ công ty ngày Thứ 7: từ chối', async () => {
+    const t = makeTestDeps(vn('2026-12-13', '10:00'));
+    const sat = parseLocalDate('2026-12-12');
+    expect((await submit(t, proxy({ mode: 'all', personnelId: null, workDate: sat }))).kind).toBe('message');
+    expect(await recordsOn(t, sat)).toEqual([]);
+  });
+
+  test('toàn bộ công ty ngày lễ: từ chối', async () => {
+    const t = makeTestDeps(NOW);
+    t.repos.holidays.seed([{ date: D, name: 'lễ' }]);
+    expect((await submit(t, proxy({ mode: 'all', personnelId: null }))).kind).toBe('message');
+    expect(await recordsOn(t)).toEqual([]);
+  });
+
+  test('chấm hộ In chiều không kích hoạt AUTO_OUT_MORNING', async () => {
+    const t = makeTestDeps(NOW);
+    await seedRecord(t, 'TNM001', { inMorning: at('08:00') });
+    await submit(t, proxy({ slot: 'inAfternoon', time: parseLocalTime('13:30') }));
+    const r = await recordOf(t, 'TNM001');
+    expect(r?.outMorning).toBeNull();
+    expect(r?.flags).toEqual([]);
+    expect(await logs(t)).toHaveLength(1);
+  });
+
+  test('form /chamcongho chỉ hiện cho Admin', async () => {
+    const t = makeTestDeps(NOW);
+    const replies: Parameters<Reply>[0][] = [];
+    const reply: Reply = (c) => {
+      replies.push(c);
+      return Promise.resolve();
+    };
+    await showProxyForm(t.deps, t.employee('TNM010'), reply);
+    await showProxyForm(t.deps, t.employee('TNM020'), reply);
+    expect(replies[0]).toEqual({ text: 'Chỉ Admin dùng được /chamcongho.' });
+    const form = replies[1]!;
+    if (!('card' in form)) throw new Error('cần thẻ');
+    expect(inputIds(form.card)).toEqual(['mode', 'personnelId', 'slot', 'workDate', 'time', 'reason']);
+    expect(findAction(form.card, 'proxy')).toBeDefined();
+    expect(allText(form.card)).toContain('TNM001 - Nguyễn Văn A (Ocean)');
+    expect(allText(form.card)).not.toContain('Ngô CEO');
+  });
+});

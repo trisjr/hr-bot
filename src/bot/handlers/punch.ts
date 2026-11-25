@@ -1,0 +1,128 @@
+import type { ActionData, PunchSlot } from '../../cards/action-data.js';
+import { renderCheckIn, renderCheckOut } from '../../cards/punch-cards.js';
+import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
+import type { Employee } from '../../shared/model/employee.js';
+import type { DailyLogwork } from '../../shared/ports/logwork.js';
+import { instantAt, type LocalDate } from '../../shared/time.js';
+import { writeDay } from '../day-write.js';
+import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
+import { applyPunch, slotOf, standardTime } from '../punches.js';
+import { CHECKOUT_CHOICE_TIME, isOpen, punchWindow } from '../windows.js';
+import { checkInDoneCard, decideLatePrompt } from './late.js';
+import { formatLogworkLines, readLogwork } from './logwork.js';
+
+type PunchAction = Extract<ActionData, { verb: 'punch' }>;
+
+const invalid = () => notice('Thẻ không hợp lệ: lựa chọn này không áp dụng cho thẻ này.');
+
+/**
+ * Ghi một mốc do nhân viên tự bấm. Mốc Out chiều đọc logwork trước rồi đặt `LogworkStatus`
+ * trong cùng lần ghi (B5).
+ */
+async function writeSelfPunch(
+  deps: BotDeps,
+  i: { employee: Employee; workDate: LocalDate; slot: PunchSlot; at: Date; now: Date; daily: DailyLogwork | null },
+): Promise<AttendanceRecord> {
+  const withLogwork = i.slot === 'outAfternoon';
+  const { record } = await writeDay(deps, {
+    employee: i.employee,
+    workDate: i.workDate,
+    now: i.now,
+    actor: i.employee.personnelId,
+    reason: null,
+    apply: (current, ctx) => {
+      const r = applyPunch({
+        current,
+        employee: i.employee,
+        workDate: i.workDate,
+        slot: i.slot,
+        at: i.at,
+        trigger: 'self',
+        overwrite: false,
+        shifts: deps.config.shifts,
+      });
+      if (!withLogwork || r.changes.length === 0) return r;
+      const logworkStatus = deps.rules.logworkStatusOf({
+        employee: i.employee,
+        daily: i.daily,
+        leaves: ctx.leaves,
+        requests: ctx.requests,
+      });
+      const clickUpTasks =
+        logworkStatus === 'Có' && i.daily !== null ? formatLogworkLines(i.daily.lines) : r.record.clickUpTasks;
+      return { ...r, record: { ...r.record, logworkStatus, clickUpTasks } };
+    },
+  });
+  return record;
+}
+
+async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<CardResult> {
+  const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
+  if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
+    return cardResult(renderCheckIn({ ...base, state: { kind: 'expired' } }));
+  }
+  const inSlot = slotOf('CHECK_IN', a.shift);
+  const outSlot = slotOf('CHECK_OUT', a.shift);
+
+  if (a.choice === 'confirm') {
+    const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null });
+    const late = await decideLatePrompt(deps, {
+      employee: actor,
+      workDate: a.workDate,
+      shift: a.shift,
+      inAt: record[inSlot]!,
+      now,
+      createFromNotice: true,
+    });
+    return cardResult(checkInDoneCard(deps, { ...base, record, late, now }));
+  }
+
+  if (a.choice !== 'early') return invalid();
+  let record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
+  if (record === null || record[inSlot] === null) {
+    return notice('Chưa có giờ vào ca này, hãy check-in trước.');
+  }
+  if (record[outSlot] === null) {
+    const daily = outSlot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;
+    record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: outSlot, at: now, now, daily });
+  }
+  const late = await decideLatePrompt(deps, {
+    employee: actor,
+    workDate: a.workDate,
+    shift: a.shift,
+    inAt: record[inSlot]!,
+    now,
+    createFromNotice: false,
+  });
+  return cardResult(checkInDoneCard(deps, { ...base, record, late, now }));
+}
+
+async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<CardResult> {
+  const view = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
+  if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts), now)) {
+    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'expired' } }));
+  }
+  if (a.choice === 'early') return invalid();
+  const slot = slotOf('CHECK_OUT', a.shift);
+
+  // Bấm lại khi đã có Out: không ghi, không đọc lại logwork.
+  const existing = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
+  const existingOut = existing?.[slot] ?? null;
+  if (existingOut !== null) {
+    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'done', outAt: existingOut } }));
+  }
+
+  if (a.shift === 'Chiều' && a.choice === 'confirm' && now >= instantAt(a.workDate, CHECKOUT_CHOICE_TIME)) {
+    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'choices' } }));
+  }
+
+  const at = a.choice === 'forgot' ? instantAt(a.workDate, standardTime(slot, deps.config.shifts)) : now;
+  const daily = slot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;
+  const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at, now, daily });
+  return cardResult(renderCheckOut({ ...view, logwork: daily, state: { kind: 'done', outAt: record[slot]! } }));
+}
+
+export async function handlePunch(deps: BotDeps, actor: Employee, a: PunchAction): Promise<CardResult> {
+  const now = deps.clock.now();
+  return a.card === 'CHECK_IN' ? handleCheckIn(deps, actor, a, now) : handleCheckOut(deps, actor, a, now);
+}
