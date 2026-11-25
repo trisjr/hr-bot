@@ -347,4 +347,46 @@ Luồng `getWeeklyTaskCounts(ids, week)`: một truy vấn theo lô cho mọi id
 
 ## Kết quả DoD
 
-(Điền ở cuối P1.)
+Nhánh `clickup-logwork-p1` (cắt từ `b8560b4`). Số mẫu dữ liệu: **0 mẫu thật, 12 mẫu `synthetic-`** (`ls src/integrations/clickup/__fixtures__`). Mẫu `synthetic-` không thay được mẫu thật trong DoD.
+
+Lệnh đã chạy ở cuối (worktree của `clickup-logwork`, sau commit cuối):
+
+- `pnpm test` (`TZ=UTC vitest run`): 22 file, 166 test, tất cả PASS (110 test trong `src/integrations/clickup`).
+- `pnpm typecheck`: sạch. `pnpm lint`: sạch.
+- `grep -rnE "\.(skip|todo|only)\(" src/integrations/clickup`: không ra dòng nào.
+- Soát secret (không phân biệt hoa thường): chỉ có 2 token giả trong test (`pk_test` ở `logwork-source.test.ts`, `pk_secret_token_123` ở `client.test.ts`). Không có token thật.
+
+### DoD của `clickup-logwork` (roadmap mục 5)
+
+| # | Mục DoD | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- | :--- |
+| 1 | Test cho cả 4 trường hợp `LogworkStatus` | **Đạt** | `day-reading.test.ts › mergeReadings › có dòng → Có`, `› có task nhưng không có dòng → Không; không có task → Không`, `› task không đọc được → Lỗi đọc`, `› API lỗi → Lỗi đọc`, `› ưu tiên Có trên Lỗi đọc`; end-to-end qua `fetch` giả: `logwork-source.test.ts › getDailyLogwork › 4 trường hợp: Có, Không, Lỗi đọc (định dạng), Lỗi đọc (API)`, cùng `› task gần giống tên → Lỗi đọc`, `› mô tả rỗng → Không; thiếu trường markdown_description → Lỗi đọc` |
+| 2 | Test cho tuần giáp năm W52, W53, W01 | **Đạt** | `week.test.ts › mondayOfIsoWeek` (2026-W52, W53, 2027-W01, 2026-W01), `› updatedAfterOf`; `task-name.test.ts › khớp ... (W52 W53 W01)`; `day-reading.test.ts › task W01 năm cũ không sinh dòng giả`, `› W52, W53`; `weekly-counts.test.ts › tuần giáp năm: W53 và W01`; `logwork-source.test.ts › getDailyLogwork › tuần giáp năm` (5 test) và `getWeeklyTaskCounts › tuần giáp năm` |
+| 3 | Test: số request đồng thời không vượt giới hạn, gặp 429 thì thử lại | **Đạt** | `scheduler.test.ts › không quá 4 request đồng thời` (30 job, đo được đúng 4), `› không cửa sổ 60 giây nào quá 90 lượt` (250 job, tổng giờ ảo ≥ 120 giây), `› pauseUntil dừng mọi request`, `› hạn chót tính cả thời gian xếp hàng`; `client.test.ts › 429 chờ tới mốc reset rồi thử lại`, `› 429 không có header: chờ 2s, 4s, 8s rồi bỏ cuộc sau 4 request`, `› hạn chót: 429 hẹn reset ...`, `› hạn chót bó cả request đang chạy dở`; `logwork-source.test.ts › 25 lời gọi lúc 17:30 gặp 429 đều xong trong hạn chót` (không quá 4 lượt `fetch` thật) |
+| 4 | Test đếm `Done` và `In Progress` của tuần sau khi gộp dòng trùng | **Đạt** | `weekly-counts.test.ts › countLatest › gộp trùng, lấy mới nhất` (`done 3, inProgress 1`), `› khóa gồm task` (`done 4, inProgress 2`), `› mới nhất theo (ngày, giờ)...`, `› so sánh trạng thái không phân biệt hoa thường`, `› dòng thiếu status không ghi đè...`; qua `getWeeklyTaskCounts`: `logwork-source.test.ts › getWeeklyTaskCounts › gộp dòng trùng, khóa gồm task` |
+| 5 | Test parser trên ít nhất 3 task thật, từ ít nhất 2 project *(cần E4)* | **Treo** | Chưa có mẫu thật (0 file `real-*.json`). Test tham số hóa `parser.test.ts › mẫu thật <file>` đã sẵn sàng: tự chạy khi có `real-*.json` trong `__fixtures__/`. Parser hiện chạy trên 12 mẫu `synthetic-` (kể cả mẫu viết kiểu escape). Task 9 để treo |
+| 6 | Smoke test với token thật, đọc logwork hôm nay của 1 người *(cần E3)* | **Treo** | Script `smoke.ts` đã viết và chạy thử: thiếu biến môi trường thì in tên biến thiếu và thoát mã 1 (đã xác nhận). Chưa chạy với token thật, chưa gọi ClickUp thật. Task 8 bước 3 để treo |
+
+### DoD chung (roadmap mục 3)
+
+| Mục | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Test, typecheck, lint sạch | **Đạt** (trên worktree này; chưa thử trên repo vừa clone) | Output ở trên |
+| Test xanh với `TZ=UTC` | **Đạt** | `pnpm test` chạy `TZ=UTC vitest run` |
+| Không có test skip | **Đạt** | grep `.skip/.todo/.only` không ra dòng nào |
+| Không có secret; biến môi trường mới có trong `.env.example` | **Đạt** | Chỉ có token giả trong test. Không thêm biến môi trường mới (`CLICKUP_API_TOKEN`, `CLICKUP_TEAM_ID` đã có sẵn trong `.env.example`) |
+| Chỗ code làm khác design thì design đã sửa cho khớp | **Chưa làm, chuyển lead** | Em không được sửa design. Các chỗ cần lead cân nhắc ghi vào design mục 10: (a) hạn chót 20 giây cho 1 lượt đọc ngày và 60 giây cho đếm tuần, tính cả hàng đợi và request đang chạy dở; (b) bộ lọc phía bot dùng `date_updated_gt` lùi 1 ngày trước Thứ 2 của tuần (giả định, xem dưới); (c) task gần giống tên chỉ tính khi tên chứa `report` và `w<đúng số tuần>` (không phân biệt hoa thường, nhận cả `_`) |
+| Plan có "Kết quả DoD" | **Đạt** | Phần này |
+
+### Chỗ lệch so với plan và giả định mới
+
+- `ParsedDay` có thêm `claimedWeekdays: number[]` (plan không có): cần để biết tiêu đề lệch thứ đang nhận là thứ nào, phục vụ quy tắc "ngày hoặc thứ trùng ngày hỏi thì `Lỗi đọc`".
+- Thêm `fixtures.ts` (helper test đọc fixture) ngoài cây file của plan.
+- `synthetic-ms-w53.json` đổi dòng Thứ 2 thành `Year-end release (Status: In Progress)`, cùng khóa với dòng Thứ 6 `Done`, để test plan `getWeeklyTaskCounts › tuần giáp năm` ra `{ done: 1, inProgress: 0 }` (plan viết kỳ vọng này nhưng nội dung fixture ban đầu cho ra `done: 2`).
+- Parser nhận cả tiêu đề có tiền tố bullet (`- **Thứ 2 (...)**`, `* Thứ 3 (...)`), theo Step 3 của Task 2.
+- 429: scheduler được dừng ngay trong job, trước khi nhả chỗ đồng thời, và dừng cả khi lời gọi hiện tại đã hết hạn chót (phát hiện nhờ soát: nếu dừng sau khi nhả chỗ thì các request xếp hàng vẫn bắn ra). Request đang chạy dở cũng bị bó bởi hạn chót (hủy qua `AbortController`, trả `timeout`).
+- `smoke.ts` gọi `process.exit` ở cuối, vì bộ đếm hạn chót còn treo không được giữ tiến trình sống.
+- Lỗi tên task có `_` thay dấu cách (`MS_TrisJr_W48_Report`) được coi là `near`, tức `Lỗi đọc`.
+- Task 2 đã ghi bằng Bash heredoc ở lần đầu (trước khi có `EnterWorktree`); từ sau đó chỉ dùng Edit/Write.
+- Chưa kiểm chứng (chờ E3, E4): `date_updated` đổi khi sửa mô tả; nhiều `assignees[]` là OR; `markdown_description` có trong danh sách và có escape; công cụ sinh task đánh số tuần ISO và tiêu đề Chủ nhật; trạng thái viết `Done` / `In Progress`; tài khoản `hr-bot` thấy được list private; gói ClickUp 100 request/phút.
+- Không có yêu cầu đổi contract `src/shared/`.
