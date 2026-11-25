@@ -484,21 +484,33 @@ Spike chạy thủ công và không có unit test. Bằng chứng ghi vào "Kế
 
 ## Kết quả DoD
 
-*(Điền khi xong P0. Mỗi mục: Đạt / Treo / Chưa đạt, kèm bằng chứng.)*
+Kiểm tra ngày 25/11/2026 ở commit `dc4931f`, trên bản clone mới (`git clone` rồi `pnpm install --frozen-lockfile`).
 
 **DoD chung (roadmap mục 3)**
-- [ ] Test, typecheck, lint sạch trên repo vừa clone:
-- [ ] Test xanh với `TZ=UTC`:
-- [ ] Không có test bị skip mà không ghi lý do:
-- [ ] Không có secret; `.env.example` đủ biến:
-- [ ] Design đã sửa ở mọi chỗ code làm khác:
+- [x] **Đạt.** Test, typecheck, lint sạch trên repo vừa clone. `pnpm test` cho `Test Files 14 passed (14)`, `Tests 56 passed (56)`; `pnpm typecheck` và `pnpm lint` không báo lỗi.
+- [x] **Đạt.** Test xanh với `TZ=UTC`: script `test` đặt sẵn `TZ=UTC`, có `src/shared/smoke.test.ts` kiểm tra. `time.test.ts` cũng đã chạy xanh với `TZ=America/Los_Angeles`.
+- [x] **Đạt.** Không có test bị skip: `grep -rnE "\.(skip|todo|only)\(" src scripts tests` không ra dòng nào.
+- [x] **Đạt.** Không có secret: `git grep` theo mẫu ở Task 10 không ra dòng nào. Mọi biến trong `src/shared/config.ts` và spike đều có trong `.env.example`.
+- [x] **Đạt.** Design đã sửa ở mọi chỗ code làm khác:
+  - Mục 5: hàng đợi và `mutate`, nhật ký thẻ, polling.
+  - Mục 6: `SourceAudit` multi-choice, `ShortfallMinutes` theo ngày, OT cuối tuần, các cột `DecidedBy`/`OTStart`/`OTEnd`/`RecordID`, `HR_Bot_State` theo `Kind`, định danh người, role và Unit.
+  - Mục 7: "lần đầu trong tuần", đơn `LATE_GRACE` đang chờ.
+  - Mục 9: Unit không đủ Head, `/baomuon`, mã đơn trùng.
+  - Mục 10: ranh giới module ClickUp.
+  - Mục 11: tỷ lệ theo Unit, "Lỗi dữ liệu", nơi nhận báo cáo.
+  - Mục 13: điểm lệch 10–13.
 
 **DoD P0 (roadmap mục 4)**
-- [ ] Khung dự án:
-- [ ] Kiểu dữ liệu cho mọi list, kèm bảng đối chiếu (ở trên):
-- [ ] Interface cho mọi ranh giới:
-- [ ] Bảng interface → người cài → module dùng (ở trên):
-- [ ] Fake dùng chung, mỗi fake có test riêng:
-- [ ] Schema cấu hình, dừng khi sai:
-- [ ] Cách phát hiện HR sửa `HR_Leaves`/`HR_Holidays` đã ghi vào design mục 5:
-- [ ] Go/no-go *(cần E1a)*:
+- [x] **Đạt.** Khung dự án Node.js/TypeScript (Task 1). Cây thư mục theo `team-conventions.md` (có `.gitkeep`).
+- [x] **Đạt.** Kiểu dữ liệu cho mọi list ở `src/shared/model/`, đúng "Bảng đối chiếu cột → trường" ở trên.
+- [x] **Đạt.** Interface cho mọi ranh giới ở `src/shared/ports/`: repo của 7 list và `ExportStore`, `LogworkSource`, `AttendanceRules` (đủ 5 nhóm hàm domain), `ReportBuilder`, `ReportDatasetLoader`, `MonthlyExporter` (sinh và lưu Excel), `CardSender`, `Clock`.
+- [x] **Đạt.** Bảng interface → người cài → module dùng (ở trên); interface nào cũng có người cài.
+- [x] **Đạt.** Fake dùng chung ở `src/shared/fakes/`, mỗi fake có file test riêng:
+  - Repo trong bộ nhớ cho 7 list, có test đọc lại đúng và 25 lượt ghi song song.
+  - `FakeLogworkSource`.
+  - `FakeClock` (đặt giờ, tua giờ).
+  - `RecordingCardSender` (người nhận, thẻ, thời điểm).
+  - `InMemoryExportStore`, `RecordingMonthlyExporter`.
+- [x] **Đạt.** Schema cấu hình ở `src/shared/config.ts`, gồm `GoLiveDate`, giờ ca, nơi nhận báo cáo, Graph/Entra, ClickUp, `DEV_CLOCK_START` (bị từ chối khi `APP_ENV=production`). Chạy `tsx src/main.ts` khi thiếu env thì exit code 1 và liệt kê từng tên biến bắt buộc, có test `src/main.test.ts`.
+- [x] **Đạt.** Cách phát hiện HR sửa `HR_Leaves`/`HR_Holidays` đã ghi vào design mục 5: polling khoảng 5 phút, so cả danh sách để bắt được item bị xóa, và quét lại trước các mốc 18:00, 18:15, chốt tháng, `/xuatcong`.
+- [ ] **Treo *(cần E1a)*.** Go/no-go: spike `scripts/spike/go-no-go.ts` (Teams SDK 2.2.1) đã typecheck và khởi động được ở local (nghe cổng 3978, route gửi thẻ ở 3979 trả `{}` khi chưa có conversation nào). Chưa chạy được trên Teams vì chưa có E1a, chưa có App registration, và máy chưa cài `devtunnel`. Các bước chạy thật nằm trong `scripts/spike/README.md`.
