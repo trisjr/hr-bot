@@ -1,0 +1,173 @@
+import type { LogworkStatus, ShiftName, ShiftStatus, SourceAudit } from '../shared/model/attendance.js';
+import type { Employee, Role } from '../shared/model/employee.js';
+import type { HrRequest } from '../shared/model/request.js';
+import type {
+  AttendanceRules,
+  DayInput,
+  OtDayType,
+  ShiftCell,
+  ShiftConfig,
+  Violation,
+} from '../shared/ports/attendance-rules.js';
+import type { ReportContext, ReportDataset } from '../shared/ports/reports.js';
+import { addDays, type LocalDate } from '../shared/time.js';
+
+export interface ShiftFact {
+  shift: ShiftName;
+  /** Từ `computeDay`; `null` khi ca đang mở hoặc ngoài phạm vi. */
+  status: ShiftStatus | null;
+  /** Từ `describeDay`. */
+  cell: ShiftCell;
+  hasIn: boolean;
+  hasOut: boolean;
+  /** Từ `shiftLateMinutes` của mốc In; 0 khi chưa có In. */
+  lateMinutes: number;
+  earlyMinutes: number;
+  graced: boolean;
+  violations: Violation[];
+}
+
+/** Một nhân viên trong một ngày: đơn vị đếm của mọi báo cáo. */
+export interface DayFact {
+  personnelId: string;
+  fullName: string;
+  role: Role;
+  /** Unit tại ngày đó: `record.unit`, nếu không có bản ghi thì `Employee.unit`. */
+  unit: string | null;
+  date: LocalDate;
+  /** Ngày nằm trong `StartDate`–`EndDate`. */
+  eligible: boolean;
+  shifts: [ShiftFact, ShiftFact];
+  dayViolations: Violation[];
+  shortfallMinutes: number;
+  otMinutes: number;
+  otDayType: OtDayType | null;
+  isCompensated: boolean;
+  logworkStatus: LogworkStatus | null;
+  sourceAudit: SourceAudit[];
+  /** Đơn của người đó, ngày đó. */
+  requests: HrRequest[];
+}
+
+export interface FactsInput {
+  dataset: ReportDataset;
+  dates: LocalDate[];
+  ctx: ReportContext;
+  rules: AttendanceRules;
+  shifts: ShiftConfig;
+}
+
+export interface PersonRef {
+  personnelId: string;
+  fullName: string;
+  unit: string | null;
+}
+
+/** Người phải chấm công, đang trong hạn tại `date`. */
+export function isEligible(e: Employee, date: LocalDate): boolean {
+  return (
+    isCounted(e) && date >= e.startDate && (e.endDate === null || date <= e.endDate)
+  );
+}
+
+/**
+ * Người vào mọi số đếm: `AttendanceRequired = Có`, và không phải `Active = Không` mà không có
+ * `EndDate` (không biết nghỉ từ ngày nào; hiện ở "Lỗi dữ liệu").
+ */
+export function isCounted(e: Employee): boolean {
+  return e.attendanceRequired && !(!e.active && e.endDate === null);
+}
+
+const keyOf = (personnelId: string, date: LocalDate) => `${personnelId}|${date}`;
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const list = map.get(k);
+    if (list) list.push(item);
+    else map.set(k, [item]);
+  }
+  return map;
+}
+
+export function buildFacts(input: FactsInput): DayFact[] {
+  const { dataset, dates, ctx, rules, shifts } = input;
+  const holidayDates = dataset.holidays.map((h) => h.date);
+  const records = new Map(dataset.records.map((r) => [keyOf(r.personnelId, r.workDate), r]));
+  const leaves = groupBy(dataset.leaves, (l) => keyOf(l.personnelId, l.date));
+  const requests = groupBy(dataset.requests, (r) => keyOf(r.personnelId, r.workDate));
+  const people = dataset.employees.filter(isCounted);
+
+  const facts: DayFact[] = [];
+  for (const date of dates) {
+    const horizon = addDays(date, 31);
+    const holidays = holidayDates.filter((h) => h >= date && h <= horizon);
+    for (const employee of people) {
+      const key = keyOf(employee.personnelId, date);
+      const record = records.get(key) ?? null;
+      const dayRequests = requests.get(key) ?? [];
+      const dayInput: DayInput = {
+        now: ctx.now,
+        workDate: date,
+        goLiveDate: ctx.goLiveDate,
+        employee,
+        record,
+        leaves: leaves.get(key) ?? [],
+        holidays,
+        requests: dayRequests,
+        shifts,
+      };
+      const result = rules.computeDay(dayInput);
+      const detail = rules.describeDay(dayInput);
+      // Ngày không làm việc (cuối tuần, ngày lễ): mốc trong bản ghi là mốc OT (In ghi vào
+      // `inMorning`, Out vào `outAfternoon`), không phải check-in/check-out của ca.
+      const workingDay = rules.isWorkingDay(date, holidays);
+      const lateOf = (shift: ShiftName, at: Date | null) =>
+        !workingDay || at === null ? 0 : rules.shiftLateMinutes(date, shift, at, shifts);
+      const present = (at: Date | null | undefined) => workingDay && at != null;
+
+      facts.push({
+        personnelId: employee.personnelId,
+        fullName: employee.fullName,
+        role: employee.role,
+        unit: record?.unit ?? employee.unit,
+        date,
+        eligible: isEligible(employee, date),
+        shifts: [
+          {
+            shift: 'Sáng',
+            status: result.shift1Status,
+            cell: detail.morning.cell,
+            hasIn: present(record?.inMorning),
+            hasOut: present(record?.outMorning),
+            lateMinutes: lateOf('Sáng', record?.inMorning ?? null),
+            earlyMinutes: detail.morning.earlyMinutes,
+            graced: detail.morning.graced,
+            violations: detail.morning.violations,
+          },
+          {
+            shift: 'Chiều',
+            status: result.shift2Status,
+            cell: detail.afternoon.cell,
+            hasIn: present(record?.inAfternoon),
+            hasOut: present(record?.outAfternoon),
+            lateMinutes: lateOf('Chiều', record?.inAfternoon ?? null),
+            earlyMinutes: detail.afternoon.earlyMinutes,
+            graced: detail.afternoon.graced,
+            violations: detail.afternoon.violations,
+          },
+        ],
+        dayViolations: detail.dayViolations,
+        shortfallMinutes: result.shortfallMinutes,
+        otMinutes: result.otMinutes,
+        otDayType: detail.otDayType,
+        isCompensated: result.isCompensated,
+        logworkStatus: record?.logworkStatus ?? null,
+        sourceAudit: record?.sourceAudit ?? [],
+        requests: dayRequests,
+      });
+    }
+  }
+  return facts;
+}
