@@ -111,6 +111,21 @@ export const LABELS = {
     pendingHeadDetail: (total: number, byUnit: string) => (byUnit === '' ? String(total) : `${total} (${byUnit})`),
     unitCount: (unit: string, count: number) => `${unit}: ${count}`,
   },
+  hotspots: {
+    UNIT_ON_TIME_DECLINING: {
+      text: (unit: string) => `Unit ${unit}: On-time Rate giảm 2 tuần liên tiếp`,
+      suggestion: (unit: string) => `Yêu cầu Head Unit ${unit} chấn chỉnh kỷ luật giờ giấc từ tuần kế tiếp`,
+    },
+    HEAD_PENDING_OVER_24H: {
+      text: (unit: string, count: number) => `Head Unit ${unit} để ${count} đơn chờ duyệt quá 24 giờ`,
+      suggestion: (unit: string) => `Nhắc Head Unit ${unit} xử lý các đơn tồn đọng`,
+    },
+    REPEAT_VIOLATOR_2_WEEKS: {
+      text: (unit: string, count: number) =>
+        `Unit ${unit}: ${count} người vi phạm lặp lại 2 tuần liên tiếp`,
+      suggestion: (unit: string) => `Yêu cầu Head Unit ${unit} làm việc trực tiếp với các thành viên này`,
+    },
+  },
   common: {
     punch: (kind: 'In' | 'Out', part: string) => `${kind === 'In' ? 'Check-in' : 'Check-out'} ${part}`,
     noData: '—',
