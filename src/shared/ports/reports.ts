@@ -53,14 +53,15 @@ export interface ReportBuilder {
   ): ReportDocument;
   /**
    * `dataset` phải phủ tuần đang báo cáo và 2 tuần liền trước. Phần trước `goLiveDate`
-   * coi là chưa có dữ liệu.
+   * coi là chưa có dữ liệu. `taskCounts = null` khi đọc ClickUp lỗi: báo cáo hiện
+   * "không đọc được ClickUp", không hiện 0.
    */
   weekly(
     audience: ReportAudience,
     dataset: ReportDataset,
     week: IsoWeek,
     ctx: ReportContext,
-    taskCounts: WeeklyTaskCounts,
+    taskCounts: WeeklyTaskCounts | null,
   ): ReportDocument;
 }
 

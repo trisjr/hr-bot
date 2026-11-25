@@ -56,7 +56,8 @@ Token, client secret, site ID đọc từ biến môi trường. Thêm tên bi�
 
 - Chạy toàn bộ test của module và đọc kết quả trước khi báo xong.
 - Ghi phần "Kết quả DoD" vào cuối plan chi tiết: từng mục DoD đã đạt, đang treo hay chưa đạt, kèm bằng chứng.
-- Để thay đổi ở working tree. Lead review rồi commit.
+- Mỗi teammate code trong worktree riêng, trên nhánh riêng. Commit theo từng bước commit trong plan, message một dòng `<type>(<scope>): <summary>`, không có body, không có trailer. Không push, không merge. Lead review rồi ghép các nhánh.
+- Không sửa `package.json` hay lockfile. Cần dependency mới thì báo lead.
 - Báo cáo gồm:
   - Đã làm gì, theo mục nào của design.
   - Lệnh test đã chạy và kết quả thật.
