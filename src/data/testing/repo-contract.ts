@@ -3,7 +3,8 @@
 import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
-import type { AdjustmentLogRepo, AttendanceRepo } from '../../shared/ports/repos.js';
+import type { NewHrRequest } from '../../shared/model/request.js';
+import type { AdjustmentLogRepo, AttendanceRepo, RequestRepo } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 
 const d = parseLocalDate;
@@ -12,6 +13,27 @@ export interface ContractHarness {
   clock: FakeClock;
   attendance: AttendanceRepo;
   logs: AdjustmentLogRepo;
+  requests: RequestRepo;
+}
+
+export function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
+  return {
+    type: 'OT',
+    personnelId: 'TNM001',
+    workDate: d('2026-12-07'),
+    shift: null,
+    reason: 'Release',
+    note: null,
+    preNotified: false,
+    status: 'Chờ duyệt',
+    approver: 'TNM010',
+    decidedBy: null,
+    decidedAt: null,
+    submitDeadline: null,
+    otStart: new Date('2026-12-07T11:00:00Z'),
+    otEnd: new Date('2026-12-07T13:00:00Z'),
+    ...patch,
+  };
 }
 
 export function record(date: LocalDate, personnelId: string, patch: Partial<AttendanceRecord> = {}): AttendanceRecord {
@@ -115,6 +137,60 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       const { attendance } = await make();
       await expect(attendance.mutate(id, () => record(date, 'TNM002'))).rejects.toThrow();
       expect(await attendance.get(id)).toBeNull();
+    });
+  });
+
+  describe(`${label}: requests`, () => {
+    test('create trùng mã đơn trả đúng đơn đã có', async () => {
+      const { requests, clock } = await make();
+      const first = await requests.create(request({ type: 'NO_LOGWORK', otStart: null, otEnd: null }));
+      clock.advance(60_000);
+      const second = await requests.create(request({ type: 'NO_LOGWORK', reason: 'khác', otStart: null, otEnd: null }));
+      expect(second).toEqual(first);
+      expect(first.createdAt).toEqual(new Date('2026-12-07T01:00:00Z'));
+      expect(await requests.get(first.requestId)).toEqual(first);
+      expect(await requests.listInRange(d('2026-12-07'), d('2026-12-07'))).toHaveLength(1);
+    });
+
+    test('đơn OT bị từ chối được mở lại với dữ liệu mới', async () => {
+      const { requests, clock } = await make();
+      const created = await requests.create(request());
+      await requests.mutate(created.requestId, (r) => ({
+        ...r,
+        status: 'Từ chối',
+        decidedBy: 'TNM010',
+        decidedAt: clock.now(),
+      }));
+      clock.advance(60_000);
+      const newEnd = new Date('2026-12-07T14:00:00Z');
+      const reopened = await requests.create(request({ otEnd: newEnd }));
+      expect(reopened.status).toBe('Chờ duyệt');
+      expect(reopened.otEnd).toEqual(newEnd);
+      expect(reopened.decidedBy).toBeNull();
+      expect(reopened.decidedAt).toBeNull();
+      expect(reopened.createdAt).toEqual(created.createdAt);
+    });
+
+    test('đơn NO_LOGWORK bị từ chối thì create lại vẫn trả đơn cũ', async () => {
+      const { requests } = await make();
+      const created = await requests.create(request({ type: 'NO_LOGWORK' }));
+      await requests.mutate(created.requestId, (r) => ({ ...r, status: 'Từ chối' }));
+      const again = await requests.create(request({ type: 'NO_LOGWORK' }));
+      expect(again.status).toBe('Từ chối');
+    });
+
+    test('mutate đơn không tồn tại thì reject', async () => {
+      const { requests } = await make();
+      await expect(requests.mutate('REQ-x', (r) => r)).rejects.toThrow();
+    });
+
+    test('listInRange lấy cả hai đầu', async () => {
+      const { requests } = await make();
+      for (const day of ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01']) {
+        await requests.create(request({ workDate: d(day) }));
+      }
+      const got = await requests.listInRange(d('2026-12-01'), d('2026-12-31'));
+      expect(got.map((r) => r.workDate).sort()).toEqual(['2026-12-01', '2026-12-31']);
     });
   });
 
