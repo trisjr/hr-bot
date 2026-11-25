@@ -9,3 +9,10 @@ test('save trả url và lưu đúng nội dung', async () => {
   expect(url).toBe('memory://HR_Exports/BangCong_2026-12.xlsx');
   expect([...store.files.get('BangCong_2026-12.xlsx')!]).toEqual([1, 2, 3]);
 });
+
+test('save trùng tên file thì reject và giữ nội dung cũ', async () => {
+  const store = new InMemoryExportStore();
+  await store.save('BangCong_2026-12.xlsx', new Uint8Array([1]));
+  await expect(store.save('BangCong_2026-12.xlsx', new Uint8Array([2]))).rejects.toThrow();
+  expect([...store.files.get('BangCong_2026-12.xlsx')!]).toEqual([1]);
+});
