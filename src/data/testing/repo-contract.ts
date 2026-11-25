@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
-import type { AttendanceRepo } from '../../shared/ports/repos.js';
+import type { AdjustmentLogRepo, AttendanceRepo } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 
 const d = parseLocalDate;
@@ -11,6 +11,7 @@ const d = parseLocalDate;
 export interface ContractHarness {
   clock: FakeClock;
   attendance: AttendanceRepo;
+  logs: AdjustmentLogRepo;
 }
 
 export function record(date: LocalDate, personnelId: string, patch: Partial<AttendanceRecord> = {}): AttendanceRecord {
@@ -114,6 +115,34 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       const { attendance } = await make();
       await expect(attendance.mutate(id, () => record(date, 'TNM002'))).rejects.toThrow();
       expect(await attendance.get(id)).toBeNull();
+    });
+  });
+
+  describe(`${label}: adjustment logs`, () => {
+    test('lọc theo ngày giờ VN của thời điểm ghi', async () => {
+      const { logs } = await make();
+      const base = {
+        actor: 'BOT',
+        subject: 'TNM001',
+        source: 'Tự điền' as const,
+        recordId: 'ATT-20261207-TNM001',
+        field: 'OutMorning',
+        oldValue: null,
+        newValue: '2026-12-07T05:00:00.000Z',
+        reason: null,
+      };
+      await logs.append([
+        { ...base, at: new Date('2026-12-06T16:59:00Z') },
+        { ...base, at: new Date('2026-12-06T17:00:00Z') },
+        { ...base, at: new Date('2026-12-07T16:59:00Z') },
+        { ...base, at: new Date('2026-12-07T17:00:00Z') },
+      ]);
+      const got = await logs.listInRange(d('2026-12-07'), d('2026-12-07'));
+      expect(got.map((l) => l.at.toISOString()).sort()).toEqual([
+        '2026-12-06T17:00:00.000Z',
+        '2026-12-07T16:59:00.000Z',
+      ]);
+      expect(new Set(got.map((l) => l.id)).size).toBe(2);
     });
   });
 }
