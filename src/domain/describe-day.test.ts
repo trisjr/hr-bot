@@ -1,0 +1,194 @@
+import { describe, expect, it } from 'vitest';
+import type { LogworkStatus } from '../shared/model/attendance.js';
+import type { RequestStatus } from '../shared/model/request.js';
+import type { DayInput } from '../shared/ports/attendance-rules.js';
+import { computeDay, describeDay } from './evaluate-day.js';
+import { D, SCENARIOS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
+
+const AFTER_DEADLINE = at('2026-12-09', '10:00');
+
+/** Ngày đủ mốc đúng giờ với `logworkStatus` và đơn `NO_LOGWORK` tùy chọn. */
+function logworkDay(status: LogworkStatus, req: RequestStatus | null, now?: Date): DayInput {
+  return dayInput({
+    record: fullDay({ logworkStatus: status }),
+    requests: req === null ? [] : [request('NO_LOGWORK', req)],
+    ...(now ? { now } : {}),
+  });
+}
+
+const LOGWORK_SCENARIOS: Array<[string, DayInput]> = [
+  ['Không, đơn từ chối', logworkDay('Không', 'Từ chối')],
+  ['Không, đơn chờ, qua hạn', logworkDay('Không', 'Chờ duyệt', AFTER_DEADLINE)],
+  ['Không, không đơn, qua hạn', logworkDay('Không', null, AFTER_DEADLINE)],
+  ['Không, không đơn, trước hạn', logworkDay('Không', null)],
+  ['Lỗi đọc, qua hạn', logworkDay('Lỗi đọc', null, AFTER_DEADLINE)],
+  ['Lỗi đọc, đơn từ chối', logworkDay('Lỗi đọc', 'Từ chối')],
+  ['Đã giải trình', logworkDay('Đã giải trình', 'Đã duyệt', AFTER_DEADLINE)],
+];
+
+describe('describeDay: logwork', () => {
+  it('R29 NO_LOGWORK từ chối vẫn X', () => {
+    const rejected = computeDay(logworkDay('Không', 'Từ chối'));
+    expect(rejected).toMatchObject({ dailyCode: 'X', shortfallMinutes: 0 });
+    expect(rejected).toEqual(computeDay(logworkDay('Có', null)));
+  });
+
+  it('R29 NO_LOGWORK chờ không thành Chờ', () => {
+    const detail = describeDay(logworkDay('Không', 'Chờ duyệt'));
+    expect([detail.morning.cell, detail.afternoon.cell]).toEqual(['X', 'X']);
+    expect(detail.dayViolations).toEqual([]);
+  });
+
+  it('R30 vi phạm khi bị từ chối', () => {
+    expect(describeDay(logworkDay('Không', 'Từ chối')).dayViolations).toEqual(['NO_LOGWORK']);
+  });
+
+  it('R30 vi phạm khi qua hạn không nộp', () => {
+    expect(describeDay(logworkDay('Không', null, AFTER_DEADLINE)).dayViolations).toEqual(['NO_LOGWORK']);
+    expect(describeDay(logworkDay('Không', null, at('2026-12-09', '09:59'))).dayViolations).toEqual([]);
+  });
+
+  it('R30 Lỗi đọc không vi phạm', () => {
+    for (const input of [logworkDay('Lỗi đọc', null, AFTER_DEADLINE), logworkDay('Lỗi đọc', 'Từ chối')]) {
+      expect(describeDay(input).dayViolations).toEqual([]);
+      expect(computeDay(input)).toEqual(computeDay(logworkDay('Có', null)));
+    }
+  });
+
+  it('R30 đang chờ chưa vi phạm', () => {
+    expect(describeDay(logworkDay('Không', 'Chờ duyệt', AFTER_DEADLINE)).dayViolations).toEqual([]);
+  });
+
+  it('R30 LogworkRequired = Không thì không vi phạm', () => {
+    const input = { ...logworkDay('Không', 'Từ chối'), employee: employee({ logworkRequired: false }) };
+    expect(describeDay(input).dayViolations).toEqual([]);
+  });
+});
+
+describe('describeDay: ô và vi phạm từng ca', () => {
+  const cells = (input: DayInput) => {
+    const r = describeDay(input);
+    return [r.morning.cell, r.afternoon.cell];
+  };
+  const morning = (input: DayInput) => describeDay(input).morning;
+
+  it('R33 ô ngoài phạm vi là —', () => {
+    const now = at('2027-01-31', '09:00');
+    const lateNoLogwork = fullDay({ in1: '08:40', logworkStatus: 'Không' });
+    const inputs = [
+      dayInput({ workDate: d('2026-12-04'), now }),
+      dayInput({ employee: employee({ startDate: d('2026-12-09') }), record: lateNoLogwork, now }),
+      dayInput({ employee: employee({ endDate: d('2026-12-07') }), record: lateNoLogwork, now }),
+      dayInput({ employee: employee({ attendanceRequired: false }), record: lateNoLogwork, now }),
+    ];
+    for (const input of inputs) {
+      const r = describeDay(input);
+      expect(r.morning).toMatchObject({ cell: '—', violations: [] });
+      expect(r.afternoon).toMatchObject({ cell: '—', violations: [] });
+      expect(r.dayViolations).toEqual([]);
+      expect(r.otDayType).toBeNull();
+    }
+  });
+
+  it('R33 ô từng ca', () => {
+    expect(cells(dayInput({ workDate: d('2026-12-12') }))).toEqual([null, null]);
+    expect(cells(dayInput({ workDate: d('2026-12-12'), holidays: [d('2026-12-12')] }))).toEqual(['L', 'L']);
+    expect(
+      cells(dayInput({ record: record({ in1: '08:00', out1: '12:00' }), leaves: [leave('Chiều', 'P')] })),
+    ).toEqual(['X', 'P']);
+    expect(
+      cells(
+        dayInput({
+          record: fullDay({ in1: '08:20' }),
+          requests: [request('LATE_GRACE', 'Chờ duyệt', { shift: 'Sáng' })],
+        }),
+      ),
+    ).toEqual(['Chờ', 'X']);
+    expect(cells(dayInput())).toEqual(['Chờ', 'Chờ']);
+    expect(cells(dayInput({ now: AFTER_DEADLINE }))).toEqual(['Ro', 'Ro']);
+    expect(cells(dayInput({ record: record({ in1: '08:05' }), now: at(D, '10:00') }))).toEqual([null, null]);
+    expect(cells(dayInput({ holidays: [D] }))).toEqual(['L', 'L']);
+    expect(cells(dayInput({ leaves: [leave('Sáng', 'KL'), leave('Chiều', 'Ô')] }))).toEqual(['KL', 'Ô']);
+  });
+
+  it('R33 vi phạm từng ca', () => {
+    const graced = (status: RequestStatus) => [request('LATE_GRACE', status, { shift: 'Sáng' })];
+
+    expect(morning(dayInput({ record: fullDay({ in1: '08:20' }) })).violations).toEqual(['LATE_NOT_GRACED']);
+    expect(morning(dayInput({ record: fullDay({ in1: '08:20' }), requests: graced('Từ chối') })).violations).toEqual([
+      'LATE_NOT_GRACED',
+    ]);
+
+    const approvedShort = morning(
+      dayInput({ record: fullDay({ in1: '08:20', out2: '17:40' }), requests: graced('Đã duyệt') }),
+    );
+    expect(approvedShort).toMatchObject({ violations: [], graced: true, lateMinutes: 20 });
+
+    expect(morning(dayInput({ record: fullDay({ in1: '08:20' }), requests: graced('Chờ duyệt') }))).toMatchObject({
+      violations: [],
+      graced: false,
+    });
+
+    expect(describeDay(dayInput({ record: fullDay({ out2: '17:00' }) })).afternoon).toMatchObject({
+      violations: ['EARLY_LEAVE'],
+      earlyMinutes: 30,
+    });
+
+    expect(morning(dayInput({ record: record({ in1: '08:00', in2: '13:30', out2: '17:30' }) })).violations).toEqual([
+      'MISSING_DATA',
+    ]);
+
+    const lateThenRo = morning(
+      dayInput({ record: record({ in1: '08:20', in2: '13:30', out2: '17:30' }), now: AFTER_DEADLINE }),
+    );
+    expect(lateThenRo).toMatchObject({ cell: 'Ro', violations: ['MISSING_DATA'], lateMinutes: 20 });
+
+    const noPunches = describeDay(dayInput({ now: AFTER_DEADLINE }));
+    expect(noPunches.morning).toMatchObject({ cell: 'Ro', violations: ['MISSING_DATA'] });
+    expect(noPunches.afternoon).toMatchObject({ cell: 'Ro', violations: ['MISSING_DATA'] });
+  });
+
+  it('R33 LATE_GRACE chờ: ô Chờ nhưng status Muộn', () => {
+    const input = dayInput({
+      record: fullDay({ in1: '08:20' }),
+      requests: [request('LATE_GRACE', 'Chờ duyệt', { shift: 'Sáng' })],
+    });
+    expect(describeDay(input).morning.cell).toBe('Chờ');
+    expect(computeDay(input)).toMatchObject({ shift1Status: 'Muộn', dailyCode: 'X' });
+  });
+
+  it.each([...SCENARIOS, ...LOGWORK_SCENARIOS])('R33 vi phạm nằm đúng một chỗ: %s', (_name, input) => {
+    const r = describeDay(input);
+    for (const s of [r.morning, r.afternoon]) expect(s.violations).not.toContain('NO_LOGWORK');
+    for (const v of ['LATE_NOT_GRACED', 'EARLY_LEAVE', 'MISSING_DATA'] as const) {
+      expect(r.dayViolations).not.toContain(v);
+    }
+  });
+
+  it('R33 otDayType', () => {
+    const otReq = (date: string, from: string, to: string) =>
+      request('OT', 'Đã duyệt', { workDate: d(date), otStart: at(date, from), otEnd: at(date, to) });
+    expect(
+      describeDay(dayInput({ record: fullDay({ out2: '19:00' }), requests: [otReq('2026-12-08', '18:00', '20:00')] }))
+        .otDayType,
+    ).toBe('Ngày thường');
+    expect(describeDay(dayInput({ record: fullDay({ out2: '19:00' }) })).otDayType).toBeNull();
+    const sat = d('2026-12-12');
+    expect(
+      describeDay(
+        dayInput({
+          workDate: sat,
+          record: record({ in1: '08:00', out2: '10:00', date: sat }),
+          requests: [otReq('2026-12-12', '08:00', '12:00')],
+        }),
+      ).otDayType,
+    ).toBe('Cuối tuần');
+  });
+
+  it.each(SCENARIOS)('R33 khớp computeDay: %s', (_name, input) => {
+    const detail = describeDay(input);
+    const result = computeDay(input);
+    expect(detail.morning.lateMinutes + detail.afternoon.lateMinutes).toBe(result.lateMinutes);
+    expect(detail.morning.earlyMinutes + detail.afternoon.earlyMinutes).toBe(result.earlyMinutes);
+  });
+});

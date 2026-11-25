@@ -1,9 +1,17 @@
 import type { ShiftName, ShiftStatus } from '../shared/model/attendance.js';
 import type { LeaveType } from '../shared/model/leave.js';
-import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
+import type {
+  DayDetail,
+  DayInput,
+  DayResult,
+  ShiftCell,
+  ShiftDetail,
+  Violation,
+} from '../shared/ports/attendance-rules.js';
 import { dayOfWeek } from '../shared/time.js';
-import { explanationDeadline } from './calendar.js';
+import { classifyOtDay, explanationDeadline } from './calendar.js';
 import { formatDailyCode, type HalfCode } from './daily-code.js';
+import { isLogworkViolation } from './logwork.js';
 import { otMinutes } from './ot.js';
 import { isShiftClosed, shiftEarlyMinutes, shiftEnd, shiftLateMinutes, wholeMinutes } from './shift.js';
 
@@ -174,4 +182,50 @@ export function evaluateDay(input: DayInput): DayEval {
 
 export function computeDay(input: DayInput): DayResult {
   return evaluateDay(input).result;
+}
+
+function cellOf(s: ShiftEval): ShiftCell {
+  switch (s.kind) {
+    case 'out-of-scope':
+      return '—';
+    case 'none':
+      return null;
+    case 'holiday':
+    case 'leave':
+      return s.half;
+    case 'work':
+      if (s.valid) return s.grace === 'pending' ? 'Chờ' : 'X';
+      if (s.status === 'Chờ giải trình') return 'Chờ';
+      if (s.status === 'Vắng (Ro)') return 'Ro';
+      return null;
+  }
+}
+
+function shiftViolations(s: ShiftEval): Violation[] {
+  const violations: Violation[] = [];
+  if (s.valid && s.lateMinutes > 0 && s.grace === 'none') violations.push('LATE_NOT_GRACED');
+  if (s.valid && s.earlyMinutes > 0) violations.push('EARLY_LEAVE');
+  if (s.status === 'Chờ giải trình' || s.status === 'Vắng (Ro)') violations.push('MISSING_DATA');
+  return violations;
+}
+
+function shiftDetail(s: ShiftEval): ShiftDetail {
+  return {
+    cell: cellOf(s),
+    lateMinutes: s.lateMinutes,
+    earlyMinutes: s.earlyMinutes,
+    graced: s.grace === 'approved',
+    violations: shiftViolations(s),
+  };
+}
+
+/** Ô từng ca và vi phạm, dựng từ cùng một lần đánh giá với `computeDay`. */
+export function describeDay(input: DayInput): DayDetail {
+  const { morning, afternoon, result } = evaluateDay(input);
+  return {
+    morning: shiftDetail(morning),
+    afternoon: shiftDetail(afternoon),
+    dayViolations: isInScope(input) && isLogworkViolation(input) ? ['NO_LOGWORK'] : [],
+    otDayType: result.otMinutes > 0 ? classifyOtDay(input.workDate, input.holidays) : null,
+  };
 }
