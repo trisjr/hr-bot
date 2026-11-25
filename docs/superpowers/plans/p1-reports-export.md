@@ -651,24 +651,22 @@ Nhánh `reports-export-p1`, cắt từ `b8560b4`. Tiến độ theo danh sách c
 
 | Mục | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- |
-| `pnpm test`, `pnpm typecheck`, `pnpm lint` chạy sạch | Đạt trong worktree | `pnpm test`: 37 file, 218 test xanh (gồm test của `src/shared`). `pnpm typecheck` và `pnpm lint` không báo lỗi. Chưa chạy trên bản clone mới sau khi ghép nhánh: để lead kiểm sau khi ghép |
-| Test xanh với `TZ=UTC` | Đạt | `pnpm test` chạy với `TZ=UTC`; chạy thêm `TZ=America/Los_Angeles`: `src/reports` và `src/export` 23 file, 162 test xanh |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` chạy sạch | Đạt trong worktree | `pnpm test`: 100 file, 912 test xanh (sau khi fast-forward lên `c3104a5`, gồm test của mọi module đã ghép). `pnpm typecheck` và `pnpm lint` không báo lỗi. Chưa chạy trên bản clone mới: để lead kiểm |
+| Test xanh với `TZ=UTC` | Đạt | `pnpm test` chạy với `TZ=UTC`; chạy thêm `TZ=America/Los_Angeles`: `src/reports` và `src/export` 24 file, 167 test xanh |
 | Không có test skip | Đạt | `grep -rnE "\.(skip\|todo\|only)\(" src/reports src/export` không ra dòng nào |
 | Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Module không đọc biến môi trường và không thêm biến mới |
 | Chỗ code làm khác design thì design đã sửa cho khớp | Treo (cần lead) | Em không sửa design. Các giả định 1–9 của plan đã được lead duyệt và ghi vào design ở mục J. Các điểm lệch nhỏ mới phát sinh khi code, cần lead đọc rồi quyết có ghi vào design hay không, nằm ở mục "Điểm lệch so với plan" bên dưới |
 | Plan có phần "Kết quả DoD" | Đạt | Phần này |
 
-### Task 18: kiểm bằng domain thật (Treo)
+### Task 18: kiểm bằng domain thật (Đạt)
 
-`src/domain/` chưa có code trong worktree này (nhánh `attendance-rules` chưa ghép), nên không tạo `src/reports/domain-integration.test.ts`: import module chưa có làm vỡ typecheck, còn `.skip`/`.todo` vi phạm DoD chung. Lead tạo file này sau khi ghép nhánh, với 5 test sau (tên theo plan), dùng rules thật thay cho `scriptedRules`:
+Sau khi lead ghép 5 nhánh (`c3104a5`), `src/reports/domain-integration.test.ts` dùng `attendanceRules` thật từ `src/domain/index.ts` thay cho `scriptedRules`. 5 test, tên đúng plan, đều xanh ngay lần chạy đầu, không phải sửa code ở `src/reports`, `src/export` hay `src/domain`:
 
-1. `domain thật: ngày trước GoLiveDate và ngoài StartDate–EndDate có cell —` (kiểm giả định 3).
-2. `domain thật: mỗi vi phạm xuất hiện đúng một lần giữa shift.violations và dayViolations` (kiểm giả định 3).
-3. `domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn` (kiểm giả định 2).
-4. `domain thật: tổng mã theo ca bằng dailyCode của computeDay` (so `x`, `p` của `buildMonthRows` với phần tách của `dailyCode`, mọi ngày làm việc của tuần).
-5. `domain thật: Σ shortfallMinutes trong tháng đưa vào monthlyDeduction cho đúng bậc 59, 60, 179, 180`.
-
-Lead cũng xác nhận giúp một điều với domain thật: `describeDay` có đặt `MISSING_DATA` vào `shift.violations` của ca `Chờ giải trình` hay không. Preset `SHIFT.missing` trong test giả định là có; mục "ca thiếu dữ liệu" của báo cáo tuần Admin và mục "Bất thường" của báo cáo tuần Head dựa vào điều này.
+1. `domain thật: ngày trước GoLiveDate và ngoài StartDate–EndDate có cell —` (giả định 3): ngày trước go-live, trước `StartDate`, sau `EndDate` đều `—`; `EndDate` và `GoLiveDate` lấy cả hai đầu; Attendance Rate của ngày trước go-live là 0/0.
+2. `domain thật: mỗi vi phạm xuất hiện đúng một lần giữa shift.violations và dayViolations` (giả định 3): 5 vi phạm (`LATE_NOT_GRACED`, `EARLY_LEAVE`, `MISSING_DATA` ở ca `Chờ giải trình`, `MISSING_DATA` ở ca `Vắng (Ro)`, `NO_LOGWORK`), mỗi cái đúng một dòng, không trùng; `Lỗi đọc` không thành vi phạm. Assert `describeDay` thật đặt `MISSING_DATA` vào `shift.violations` của cả ca `Chờ giải trình` lẫn `Ro` (`src/domain/evaluate-day.ts`), điều mà `SHIFT.missing` và các mục "thiếu dữ liệu" của báo cáo tuần dựa vào.
+3. `domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn` (giả định 2): ca vẫn vào tử số Attendance Rate (2/2); Excel ghi `Chờ` và liệt kê trong `pendingShifts`.
+4. `domain thật: tổng mã theo ca bằng dailyCode của computeDay`: với nghỉ nửa ngày P, Ô cả ngày, KL một ca, ca `Ro`, ca `Chờ giải trình`, ngày lễ, `x`, `p`, `sick`, `kl`, `l`, `ro` của `buildMonthRows` bằng số ca tách từ `dailyCode` của `computeDay` cho mọi ngày làm việc tới hôm nay. Lưu ý cố ý: ca `Muộn` đang chờ ân hạn có `dailyCode` là `X` nhưng Excel ghi `Chờ` (không tính `X`, design 12), nên kịch bản này không có ca đó; đây là khác biệt theo thiết kế, đã kiểm ở test 3.
+5. `domain thật: Σ shortfallMinutes trong tháng đưa vào monthlyDeduction cho đúng bậc 59, 60, 179, 180`: tổng 59, 60, 179, 180 phút (về sớm cộng dồn nhiều ngày) cho `deduction` 0, 0.25, 0.25, 0.5, và bằng `attendanceRules.monthlyDeduction`.
 
 Các bước còn lại của Task 18 đã chạy: `pnpm test`, chạy lại với `TZ=America/Los_Angeles`, `pnpm typecheck`, `pnpm lint`, `grep -rnE "new Date\(\)|Date\.now\(" src/reports src/export` (không ra dòng nào; cũng được lint `no-restricted-syntax` chặn), `grep` skip/todo/only (không ra dòng nào).
 
@@ -690,7 +688,7 @@ Các bước còn lại của Task 18 đã chạy: `pnpm test`, chạy lại v�
 6. Ví dụ "muộn 15 phút" của plan sửa thành 20 phút trong test: theo `shiftLateMinutes` thì 08:15 vẫn đúng giờ.
 7. Excel: ô cuối tuần luôn trống (kể cả khi `describeDay` trả mã) và ngày sau hôm nay luôn trống (kể cả khi `describeDay` trả mã), để khớp "cuối tuần để trống, ngày chưa tới để trống" mà không phụ thuộc cách domain trả `cell` cho ngày tương lai.
 8. Số liệu thêm vào cấu trúc: `ShiftScript.earlyMinutes` (test helper), `PENDING_BLOCK` trong `columns.ts` (tên và tiêu đề khối "Ca chờ xử lý").
-9. Task 3 và Task 4 là hai commit riêng như plan. Commit của Task 18 là `docs(plan): record reports-export dod results` thay cho `test(reports): verify ... real domain`, vì chưa kiểm bằng domain thật.
+9. Task 3 và Task 4 là hai commit riêng như plan. Task 18 được làm sau khi lead ghép nhánh: commit `test(reports): verify reports and export against the real domain` đúng như plan.
 
 ### Giả định mới khi code (ngoài 9 giả định của plan)
 
@@ -701,7 +699,7 @@ Các bước còn lại của Task 18 đã chạy: `pnpm test`, chạy lại v�
 
 ### Việc cần lead
 
-- `InMemoryExportStore.save` (`src/shared/fakes/in-memory-export-store.ts`) ghi đè khi trùng tên, trong khi contract của `ExportStore.save` nói trùng tên thì reject. Em không sửa `src/shared/`. Test của exporter dùng store giả riêng ném lỗi nên không bị ảnh hưởng.
+- (Đã xong ở `7abf9e3`) `InMemoryExportStore.save` từng ghi đè khi trùng tên; lead đã sửa thành reject bằng `ExportNameConflictError`. `MonthlyExporter` ném lại mọi lỗi của store, kể cả lỗi này.
 - Hai lần xuất cùng giây cho cùng tháng sẽ trùng tên file (`exportFileName` chỉ chính xác tới giây). Với store thật, lần thứ hai bị reject theo contract. Job chốt công và `/xuatcong` nên báo lỗi cho người gọi thay vì thử lại ngay.
 - Chữ ký contract không cần đổi: thiếu số liệu nào cũng đã lấy được từ `AttendanceRules` hiện có.
 - E5: khi có file bảng công của HR, sửa `src/export/columns.ts`. Nếu E5 quy định cột `KL` và công bị trừ khác với tạm thời (design 12), sửa thêm phần tổng hợp trong `src/export/month-rows.ts`.
