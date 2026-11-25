@@ -1,5 +1,6 @@
-import type { AttendanceRecord } from '../../shared/model/attendance.js';
+import type { AttendanceRecord, ShiftName } from '../../shared/model/attendance.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
+import type { DayFact, ShiftFact } from '../facts.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import { requestIdOf } from '../../shared/model/request.js';
@@ -136,6 +137,46 @@ export function makeDataset(over: Partial<ReportDataset> = {}): ReportDataset {
     logs: [],
     conversations: [],
     ...over,
+  };
+}
+
+export function makeShiftFact(shift: ShiftName, over: Partial<ShiftFact> = {}): ShiftFact {
+  return {
+    shift,
+    status: 'Đúng giờ',
+    cell: 'X',
+    hasIn: true,
+    hasOut: true,
+    lateMinutes: 0,
+    earlyMinutes: 0,
+    graced: false,
+    violations: [],
+    ...over,
+  };
+}
+
+/** `DayFact` dựng tay cho test của lớp `metrics/`. */
+export function makeFact(
+  over: Partial<Omit<DayFact, 'shifts'>> & { shifts?: [Partial<ShiftFact>, Partial<ShiftFact>] } = {},
+): DayFact {
+  const { shifts, ...rest } = over;
+  return {
+    personnelId: 'TNM001',
+    fullName: PEOPLE.an.fullName,
+    role: 'Member',
+    unit: 'Mountain',
+    date: parseLocalDate('2026-12-08'),
+    eligible: true,
+    shifts: [makeShiftFact('Sáng', shifts?.[0]), makeShiftFact('Chiều', shifts?.[1])],
+    dayViolations: [],
+    shortfallMinutes: 0,
+    otMinutes: 0,
+    otDayType: null,
+    isCompensated: false,
+    logworkStatus: null,
+    sourceAudit: [],
+    requests: [],
+    ...rest,
   };
 }
 

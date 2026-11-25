@@ -1,0 +1,146 @@
+import { expect, test } from 'vitest';
+import type { DayInput } from '../shared/ports/attendance-rules.js';
+import { parseLocalDate as d } from '../shared/time.js';
+import { buildFacts, isEligible, type FactsInput } from './facts.js';
+import {
+  ctxAt,
+  makeDataset,
+  makeEmployee,
+  makeRecord,
+  makeRequest,
+  PEOPLE,
+  punch,
+  SHIFTS,
+  world,
+} from './testing/fixtures.js';
+import { scriptedRules } from './testing/scripted-rules.js';
+
+function input(over: Partial<FactsInput> = {}): FactsInput {
+  return {
+    dataset: world(),
+    dates: [d('2026-12-08')],
+    ctx: ctxAt('2026-12-08T11:00:00Z'),
+    rules: scriptedRules(),
+    shifts: SHIFTS,
+    ...over,
+  };
+}
+
+test('buildFacts: người AttendanceRequired = Không không có fact', () => {
+  const facts = buildFacts(input());
+  expect(facts.map((f) => f.personnelId)).not.toContain(PEOPLE.hoa.personnelId);
+  expect(facts).toHaveLength(6);
+});
+
+test('buildFacts: người không có bản ghi vẫn có fact, chưa có mốc nào', () => {
+  const fact = buildFacts(input()).find((f) => f.personnelId === PEOPLE.an.personnelId)!;
+  expect(fact.shifts.every((s) => !s.hasIn && !s.hasOut && s.lateMinutes === 0)).toBe(true);
+  expect(fact.shifts.map((s) => s.cell)).toEqual(['X', 'X']);
+});
+
+test('buildFacts: Unit theo record.unit, ngày không có bản ghi theo Employee.unit', () => {
+  const dataset = world();
+  dataset.records = [makeRecord(PEOPLE.an.personnelId, '2026-12-08', { unit: 'Ocean' })];
+  const facts = buildFacts(input({ dataset, dates: [d('2026-12-08'), d('2026-12-09')] }));
+  const unitOn = (date: string) =>
+    facts.find((f) => f.personnelId === PEOPLE.an.personnelId && f.date === d(date))!.unit;
+  expect(unitOn('2026-12-08')).toBe('Ocean');
+  expect(unitOn('2026-12-09')).toBe('Mountain');
+});
+
+test('buildFacts: Active = Không mà EndDate = null bị loại', () => {
+  const dataset = world();
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM800', active: false, endDate: null }));
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM801', active: false, endDate: d('2026-12-01') }));
+  const ids = buildFacts(input({ dataset })).map((f) => f.personnelId);
+  expect(ids).not.toContain('TNM800');
+  expect(ids).toContain('TNM801');
+});
+
+test('buildFacts: ngoài StartDate–EndDate vẫn có fact nhưng eligible = false', () => {
+  const dataset = world();
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM801', active: false, endDate: d('2026-12-01') }));
+  const fact = buildFacts(input({ dataset })).find((f) => f.personnelId === 'TNM801')!;
+  expect(fact.eligible).toBe(false);
+  expect(fact.shifts.map((s) => s.cell)).toEqual(['—', '—']);
+});
+
+test('buildFacts: rules nhận đúng đơn, nghỉ phép của người đó ngày đó và ngày lễ trong [ngày, ngày + 31]', () => {
+  const dataset = world();
+  const an = PEOPLE.an.personnelId;
+  dataset.holidays = [
+    { id: 'h1', date: d('2026-12-04'), name: 'trước' },
+    { id: 'h2', date: d('2027-01-07'), name: 'đúng +31' },
+    { id: 'h3', date: d('2027-01-08'), name: 'quá +31' },
+  ];
+  dataset.leaves = [
+    { id: 'l1', personnelId: an, date: d('2026-12-07'), type: 'P', half: 'Cả ngày' },
+    { id: 'l2', personnelId: an, date: d('2026-12-08'), type: 'Ô', half: 'Sáng' },
+    { id: 'l3', personnelId: PEOPLE.binh.personnelId, date: d('2026-12-08'), type: 'P', half: 'Chiều' },
+  ];
+  dataset.requests = [
+    makeRequest({ personnelId: an, workDate: d('2026-12-08') }),
+    makeRequest({ personnelId: an, workDate: d('2026-12-09') }),
+    makeRequest({ personnelId: PEOPLE.binh.personnelId, workDate: d('2026-12-08') }),
+  ];
+  const seen: DayInput[] = [];
+  const rules = scriptedRules((i) => {
+    if (i.employee.personnelId === an) seen.push(i);
+    return undefined;
+  });
+  buildFacts(input({ dataset, rules, dates: [d('2026-12-07')] }));
+  const first = seen[0]!;
+  expect(first.holidays).toEqual([d('2027-01-07')]);
+  expect(first.leaves.map((l) => l.id)).toEqual(['l1']);
+  expect(first.requests).toEqual([]);
+
+  seen.length = 0;
+  buildFacts(input({ dataset, rules, dates: [d('2026-12-08')] }));
+  expect(seen[0]!.leaves.map((l) => l.id)).toEqual(['l2']);
+  expect(seen[0]!.requests.map((r) => r.personnelId)).toEqual([an]);
+  expect(seen[0]!.requests[0]!.workDate).toBe(d('2026-12-08'));
+  // Ngày 08/12 + 31 = 08/01: ngày lễ 08/01 giờ vào cửa sổ.
+  expect(seen[0]!.holidays).toEqual([d('2027-01-07'), d('2027-01-08')]);
+});
+
+test('buildFacts: lateMinutes là shiftLateMinutes của mốc In, 0 khi chưa có In', () => {
+  const dataset = world();
+  dataset.records = [
+    makeRecord(PEOPLE.an.personnelId, '2026-12-08', {
+      inMorning: punch('2026-12-08', '08:20'),
+      inAfternoon: punch('2026-12-08', '13:40'),
+      outMorning: punch('2026-12-08', '12:01'),
+    }),
+  ];
+  const fact = buildFacts(input({ dataset })).find((f) => f.personnelId === PEOPLE.an.personnelId)!;
+  expect(fact.shifts.map((s) => s.lateMinutes)).toEqual([20, 0]);
+  expect(fact.shifts.map((s) => s.hasIn)).toEqual([true, true]);
+  expect(fact.shifts.map((s) => s.hasOut)).toEqual([true, false]);
+});
+
+test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', () => {
+  const rules = scriptedRules(() => ({
+    shifts: [
+      { status: 'Muộn', cell: 'Chờ', graced: true },
+      { status: 'Chờ giải trình', cell: 'Chờ', violations: ['MISSING_DATA'] },
+    ],
+    shortfall: 15,
+    dayViolations: ['NO_LOGWORK'],
+  }));
+  const fact = buildFacts(input({ rules, dataset: makeDataset({ employees: [makeEmployee()] }) }))[0]!;
+  expect(fact.shifts[0].status).toBe('Muộn');
+  expect(fact.shifts[0].cell).toBe('Chờ');
+  expect(fact.shifts[0].graced).toBe(true);
+  expect(fact.shifts[1].violations).toEqual(['MISSING_DATA']);
+  expect(fact.dayViolations).toEqual(['NO_LOGWORK']);
+  expect(fact.shortfallMinutes).toBe(15);
+});
+
+test('isEligible: StartDate và EndDate lấy cả hai đầu', () => {
+  const e = makeEmployee({ startDate: d('2026-12-07'), endDate: d('2026-12-15') });
+  expect(isEligible(e, d('2026-12-06'))).toBe(false);
+  expect(isEligible(e, d('2026-12-07'))).toBe(true);
+  expect(isEligible(e, d('2026-12-15'))).toBe(true);
+  expect(isEligible(e, d('2026-12-16'))).toBe(false);
+  expect(isEligible(makeEmployee({ attendanceRequired: false }), d('2026-12-08'))).toBe(false);
+});
