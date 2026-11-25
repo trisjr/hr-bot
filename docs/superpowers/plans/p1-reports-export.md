@@ -627,4 +627,72 @@ Giá trị: Attendance 6/10, đang mở 1; On-time 6/8; Absence 4/11.
 
 ## Kết quả DoD
 
-(Điền ở Task 18.)
+Nhánh `reports-export-p1`, cắt từ `b8560b4`. Tiến độ theo danh sách commit (một commit mỗi task, như các bước commit của plan); các ô checkbox của từng bước ở trên không đánh dấu riêng. Test của mọi module chạy với `TZ=UTC` (`pnpm test`) và chạy lại với `TZ=America/Los_Angeles pnpm vitest run src/reports src/export`: đều xanh.
+
+### DoD `reports-export` (roadmap mục 5)
+
+| Mục DoD | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Hàm sinh dữ liệu cho đủ 6 báo cáo | Đạt | `createReportBuilder` (`src/reports/report-builder.ts`). Test `createReportBuilder: daily và weekly trả đúng báo cáo theo audience` (6 tiêu đề khác nhau, mỗi báo cáo có section) và `Head có Unit lạ trả báo cáo rỗng có emptyText, không ném lỗi` |
+| Admin ngày: 10 nhóm cộng "Chưa cài bot", "Lỗi dữ liệu" (UAT #12) | Đạt | `adminDaily: dataset 7 người có đủ 10 nhóm và 2 mục thêm` (13 heading trong `LABELS.adminDaily.headings` đều có mặt) cùng test từng nhóm trong `src/reports/daily/admin.test.ts` |
+| CEO ngày: 7 chỉ số (UAT #14) | Đạt | `ceoDaily: 7 chỉ số đúng giá trị của ma trận` (personnel 6, Attendance 60.0%, On-time 75.0%, Absence 4 ca 3 người, Exceptions 2, Chờ Head `Mountain: 1, Ocean: 1`, Chờ Admin 1) và `ceoDaily: không chứa tên nhân viên` |
+| Head ngày: đơn chờ của Unit, không có `LATE_GRACE` (UAT #13) | Đạt | `headDaily: đơn chờ chỉ có approver là Head của Unit, không có LATE_GRACE`; `pendingFor Head: chỉ đơn có approver là Head của Unit, không có LATE_GRACE`. Mỗi đơn có `approvalRequestId` |
+| 18:00 tách "chưa check-out" khỏi "thiếu dữ liệu" | Đạt | `adminDaily 18:00: chưa check-out không nằm trong thiếu dữ liệu`; `adminDaily 00:00 hôm sau: cùng người chuyển sang thiếu dữ liệu` |
+| Người nghỉ phép vào mục Nghỉ phép (UAT #10) | Đạt | `adminDaily: người nghỉ cả ngày không có bản ghi vẫn vào mục Nghỉ phép` (Trịnh Công Thắng nghỉ KL, không có `record`) |
+| Test từng tỷ lệ: nghỉ nửa ngày, `AttendanceRequired = Không`, ca `Chờ` | Đạt | `src/reports/metrics/rates.test.ts`: ma trận 6/10, 6/8, 4/11; `ca Muộn có LATE_GRACE chờ vẫn vào tử số`; `AttendanceRequired = Không không vào mẫu số`; `nghỉ nửa ngày chỉ bỏ ca nghỉ`; `mẫu số 0 cho value null và formatPercent ra "—"` |
+| Phạm vi dữ liệu: báo cáo Head chỉ chứa Unit của Head | Đạt | `scopeFacts Head: chỉ fact có unit của Head`; `scopeFacts: người đổi Unit thứ Tư có đúng 2 ngày ở Unit cũ và 3 ngày ở Unit mới`; `headDaily: JSON không chứa tên hay mã của Unit khác`; `headWeekly: JSON không chứa tên hay mã của Unit khác`; `headWeekly: người đổi Unit chỉ có các ngày thuộc Unit này trong Repeat Violator` |
+| Mỗi quy tắc điểm nóng có test; tuần đầu "chưa có dữ liệu so sánh" | Đạt | `hotspots: Unit On-time giảm 2 tuần liên tiếp`, `hotspots: Head để đơn chờ quá 24 giờ`, `hotspots: Repeat Violator 2 tuần liên tiếp`; `ceoWeekly: tuần đầu hiện chưa có dữ liệu so sánh`; `ceoWeekly: tuần thứ hai có xu hướng, chưa có hotspot On-time giảm`; `ceoWeekly: tuần W01 2027 so với W53 2026 giáp năm` |
+| `ReportDatasetLoader`: đủ dữ liệu, lấy cả hai đầu, không có dữ liệu ngoài khoảng | Đạt | `loader: lấy cả hai đầu và bỏ ngày ngoài khoảng ở mọi list có ngày` (leaves, holidays, attendance, requests, logs; log thử đúng ranh giới 16:59Z và 17:00Z) trên `createInMemoryRepos`; `loader: một repo lỗi thì load reject` |
+| `MonthlyExporter`: lưu vào `ExportStore`, link đúng, chạy lại ra file mới từ dữ liệu hiện tại | Đạt | `exporter: file lưu vào store, url khớp`; `exporter: chạy lại sau khi HR sửa nghỉ phép ra file thứ hai khác nội dung` (ô đổi `X` sang `P`, bản cũ giữ nguyên); `exporter: store ném lỗi trùng tên thì exporter ném lại` |
+| File Excel đọc lại được, đủ 3 sheet, một mã mỗi ô, `—` trước go-live | Đạt | `src/export/workbook.test.ts`: `đọc lại đủ 3 sheet đúng tên`, `mỗi ô Chi_Tiet_Thang có đúng một mã`, `ngày trước GoLiveDate ghi —`, `ô Chờ có nền vàng, ô cuối tuần có nền xám`, `ô mẫu Tong_Hop_Cong`, `Nhat_Ky_Dieu_Chinh có đủ dòng log và dòng đơn của tháng` |
+| Tên và thứ tự cột khớp file bảng công HR *(cần E5)* | Treo (cần E5) | Chưa có file của HR. Tên và thứ tự cột khai báo một nơi trong `src/export/columns.ts`; `columns: thứ tự cột là nguồn duy nhất của cả ba sheet` và `workbook.ts không khai báo lại tiêu đề cột nào` kiểm không nơi nào khác khai báo. Khi có E5 chỉ sửa `columns.ts` (và `month-rows.ts` nếu E5 đổi cách tính cột `KL` hoặc công bị trừ) |
+
+### DoD chung (roadmap mục 3)
+
+| Mục | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` chạy sạch | Đạt trong worktree | `pnpm test`: 37 file, 216 test xanh (gồm test của `src/shared`). `pnpm typecheck` và `pnpm lint` không báo lỗi. Chưa chạy trên bản clone mới sau khi ghép nhánh: để lead kiểm sau khi ghép |
+| Test xanh với `TZ=UTC` | Đạt | `pnpm test` chạy với `TZ=UTC`; chạy thêm `TZ=America/Los_Angeles`: `src/reports` và `src/export` 23 file, 160 test xanh |
+| Không có test skip | Đạt | `grep -rnE "\.(skip\|todo\|only)\(" src/reports src/export` không ra dòng nào |
+| Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Module không đọc biến môi trường và không thêm biến mới |
+| Chỗ code làm khác design thì design đã sửa cho khớp | Treo (cần lead) | Em không sửa design. Các giả định 1–9 của plan đã được lead duyệt và ghi vào design ở mục J. Các điểm lệch nhỏ mới phát sinh khi code, cần lead đọc rồi quyết có ghi vào design hay không, nằm ở mục "Điểm lệch so với plan" bên dưới |
+| Plan có phần "Kết quả DoD" | Đạt | Phần này |
+
+### Task 18: kiểm bằng domain thật (Treo)
+
+`src/domain/` chưa có code trong worktree này (nhánh `attendance-rules` chưa ghép), nên không tạo `src/reports/domain-integration.test.ts`: import module chưa có làm vỡ typecheck, còn `.skip`/`.todo` vi phạm DoD chung. Lead tạo file này sau khi ghép nhánh, với 5 test sau (tên theo plan), dùng rules thật thay cho `scriptedRules`:
+
+1. `domain thật: ngày trước GoLiveDate và ngoài StartDate–EndDate có cell —` (kiểm giả định 3).
+2. `domain thật: mỗi vi phạm xuất hiện đúng một lần giữa shift.violations và dayViolations` (kiểm giả định 3).
+3. `domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn` (kiểm giả định 2).
+4. `domain thật: tổng mã theo ca bằng dailyCode của computeDay` (so `x`, `p` của `buildMonthRows` với phần tách của `dailyCode`, mọi ngày làm việc của tuần).
+5. `domain thật: Σ shortfallMinutes trong tháng đưa vào monthlyDeduction cho đúng bậc 59, 60, 179, 180`.
+
+Các bước còn lại của Task 18 đã chạy: `pnpm test`, chạy lại với `TZ=America/Los_Angeles`, `pnpm typecheck`, `pnpm lint`, `grep -rnE "new Date\(\)|Date\.now\(" src/reports src/export` (không ra dòng nào; cũng được lint `no-restricted-syntax` chặn), `grep` skip/todo/only (không ra dòng nào).
+
+### Kết quả kiểm API `exceljs` (Task 16 Step 1)
+
+- Phiên bản cài: `exceljs@4.4.0` (`pnpm ls exceljs`).
+- `import ExcelJS from 'exceljs'` chạy được ở ESM và qua typecheck NodeNext.
+- `workbook.xlsx.writeBuffer()` trả `Buffer` của Node nhưng kiểu khai báo là `ArrayBuffer`: `writeWorkbook` đổi bằng `new Uint8Array(await writeBuffer())`, nên `ExportStore.save(fileName, Uint8Array)` nhận đúng.
+- `workbook.xlsx.load` nhận `Buffer`, không nhận `Uint8Array` trực tiếp theo kiểu: test đọc lại dùng `Buffer.from(bytes) as unknown as ExcelJS.Buffer` (kiểu `ExcelJS.Buffer` của exceljs khai báo xung đột với `Buffer` của Node).
+- Ô không có nền khi đọc lại vẫn trả `{ type: 'pattern', pattern: 'none' }`, không phải `undefined`.
+
+### Điểm lệch so với plan (cho lead)
+
+1. `scriptedRules` mặc định trả `—` trước `GoLiveDate`, ngoài `StartDate`–`EndDate`, và với người `AttendanceRequired = Không`, thay vì X/X mọi ngày làm việc. Đúng với `describeDay` thật (contract) và để các test go-live không phải viết kịch bản cho từng ngày cũ.
+2. `ReportInput` và `WeeklyInput` nằm ở `src/reports/input.ts`, không ở `daily/admin.ts`.
+3. `Hotspot.people` đổi tên thành `count`, vì quy tắc 2 đếm đơn, không đếm người.
+4. `PendingItem` thêm `approverUnit` (Unit của người được giao duyệt). `pendingFor` Head cần trường này để chỉ lấy đơn có approver là Head của đúng Unit.
+5. `weekHasData` coi ca có mã thật mới là có dữ liệu (`cell` không phải `—` và không phải `null`), chặt hơn plan (`cell !== '—'`).
+6. Ví dụ "muộn 15 phút" của plan sửa thành 20 phút trong test: theo `shiftLateMinutes` thì 08:15 vẫn đúng giờ.
+7. Excel: ô cuối tuần luôn trống (kể cả khi `describeDay` trả mã) và ngày sau hôm nay luôn trống (kể cả khi `describeDay` trả mã), để khớp "cuối tuần để trống, ngày chưa tới để trống" mà không phụ thuộc cách domain trả `cell` cho ngày tương lai.
+8. Số liệu thêm vào cấu trúc: `ShiftScript.earlyMinutes` (test helper), `PENDING_BLOCK` trong `columns.ts` (tên và tiêu đề khối "Ca chờ xử lý").
+9. Task 3 và Task 4 là hai commit riêng như plan. Commit của Task 18 là `docs(plan): record reports-export dod results` thay cho `test(reports): verify ... real domain`, vì chưa kiểm bằng domain thật.
+
+### Việc cần lead
+
+- `InMemoryExportStore.save` (`src/shared/fakes/in-memory-export-store.ts`) ghi đè khi trùng tên, trong khi contract của `ExportStore.save` nói trùng tên thì reject. Em không sửa `src/shared/`. Test của exporter dùng store giả riêng ném lỗi nên không bị ảnh hưởng.
+- Hai lần xuất cùng giây cho cùng tháng sẽ trùng tên file (`exportFileName` chỉ chính xác tới giây). Với store thật, lần thứ hai bị reject theo contract. Job chốt công và `/xuatcong` nên báo lỗi cho người gọi thay vì thử lại ngay.
+- Chữ ký contract không cần đổi: thiếu số liệu nào cũng đã lấy được từ `AttendanceRules` hiện có.
+- E5: khi có file bảng công của HR, sửa `src/export/columns.ts`. Nếu E5 quy định cột `KL` và công bị trừ khác với tạm thời (design 12), sửa thêm phần tổng hợp trong `src/export/month-rows.ts`.
