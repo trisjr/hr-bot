@@ -6,7 +6,7 @@
 
 **Architecture:** `src/shared/` chứa kiểu dữ liệu của mọi list, interface ở mọi ranh giới module (ports), schema cấu hình, `Clock` và `KeyedQueue`. `src/shared/fakes/` chứa bản cài trong bộ nhớ của mọi port có I/O. Go/no-go là một spike tách riêng trong `scripts/spike/`, không nằm trong `src/bot/`.
 
-**Tech Stack:** Node 24 LTS, pnpm, TypeScript (strict), vitest, eslint + typescript-eslint, zod, date-fns v4 + `@date-fns/tz`, tsx. Spike dùng Microsoft Teams SDK (`@microsoft/teams.apps`, kiểm tra bản mới nhất lúc dựng).
+**Tech Stack:** Node 24 LTS, pnpm, TypeScript 6.0 (strict; chưa lên 7 vì typescript-eslint 8.74 chỉ hỗ trợ TypeScript dưới 6.1), vitest, eslint + typescript-eslint, zod, date-fns v4 + `@date-fns/tz`, tsx. Spike dùng Microsoft Teams SDK (`@microsoft/teams.apps`, kiểm tra bản mới nhất lúc dựng).
 
 **Spec:** [design](../specs/2026-11-25-hr-bot-design.md), [roadmap](2026-11-25-hr-bot-roadmap.md) (DoD P0 ở mục 4, DoD chung ở mục 3), [team-conventions](../../agents/team-conventions.md), [GLOSSARY.md](../../../GLOSSARY.md).
 
