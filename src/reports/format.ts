@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { BUSINESS_TZ, localDateOf, type LocalDate } from '../shared/time.js';
+import { BUSINESS_TZ, localDateOf, type IsoWeek, type LocalDate } from '../shared/time.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -24,6 +24,11 @@ export function formatTime(at: Date): string {
 /** `DD/MM/YYYY HH:mm` giờ VN. */
 export function formatDateTime(at: Date): string {
   return `${formatDate(localDateOf(at))} ${formatTime(at)}`;
+}
+
+/** `{ year: 2026, week: 5 }` thành `W05/2026`. */
+export function formatWeek(week: IsoWeek): string {
+  return `W${pad(week.week)}/${week.year}`;
 }
 
 /** Số công hoặc số giờ: bỏ phần thập phân thừa (`1.5`, `2`). */
