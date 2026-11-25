@@ -465,9 +465,9 @@ Spike chạy thủ công và không có unit test. Bằng chứng ghi vào "Kế
 
 ### Task 10: Kết quả DoD
 
-- [ ] **Step 1:** Clone repo vào thư mục tạm, chạy `pnpm install && pnpm test && pnpm typecheck && pnpm lint`, và dán output vào mục dưới.
-- [ ] **Step 2:** Chạy `git grep -nE "(secret|token|password)\s*[:=]\s*['\"][^'\"]+"` và xác nhận không có secret nào trong repo.
-- [ ] **Step 3:** Điền "Kết quả DoD", rồi commit `docs(plan): record p0 dod results`.
+- [x] **Step 1:** Clone repo vào thư mục tạm, chạy `pnpm install && pnpm test && pnpm typecheck && pnpm lint`, và dán output vào mục dưới.
+- [x] **Step 2:** Chạy `git grep -nE "(secret|token|password)\s*[:=]\s*['\"][^'\"]+"` và xác nhận không có secret nào trong repo.
+- [x] **Step 3:** Điền "Kết quả DoD", rồi commit `docs(plan): record p0 dod results`.
 
 ---
 

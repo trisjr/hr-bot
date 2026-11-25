@@ -923,11 +923,11 @@ Mỗi file nguồn có `*.test.ts` đặt cạnh, trừ `app.ts`, `dev/run-dev.t
 
 ### Task 19: Kết quả DoD
 
-- [ ] **Step 1:** Chạy `pnpm test && pnpm typecheck && pnpm lint` trên toàn repo và dán output.
-- [ ] **Step 2:** Chạy `grep -rnE "\.(skip|todo|only)\(" src/bot src/cards`. Kỳ vọng không ra dòng nào.
-- [ ] **Step 3:** Chạy `grep -rn "teams.apps" src/cards`. Kỳ vọng không ra dòng nào. Chạy `grep -rln "teams.apps" src/bot`. Kỳ vọng chỉ có `app.ts` và `dev/run-dev.ts`.
-- [ ] **Step 4:** Đối chiếu code với design mục 5, 8, 9. Chỗ nào code làm khác design thì báo lead sửa design kèm lý do (DoD chung).
-- [ ] **Step 5:** Điền "Kết quả DoD", rồi commit `docs(plan): record p1 teams-bot dod results`.
+- [x] **Step 1:** Chạy `pnpm test && pnpm typecheck && pnpm lint` trên toàn repo và dán output.
+- [x] **Step 2:** Chạy `grep -rnE "\.(skip|todo|only)\(" src/bot src/cards`. Kỳ vọng không ra dòng nào.
+- [x] **Step 3:** Chạy `grep -rn "teams.apps" src/cards`. Kỳ vọng không ra dòng nào. Chạy `grep -rln "teams.apps" src/bot`. Kỳ vọng chỉ có `app.ts` và `dev/run-dev.ts`.
+- [x] **Step 4:** Đối chiếu code với design mục 5, 8, 9. Chỗ nào code làm khác design thì báo lead sửa design kèm lý do (DoD chung).
+- [x] **Step 5:** Điền "Kết quả DoD", rồi commit `docs(plan): record p1 teams-bot dod results`.
 
 ---
 
