@@ -3,8 +3,17 @@
 import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
+import type { Employee } from '../../shared/model/employee.js';
+import type { Holiday, Leave } from '../../shared/model/leave.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
-import type { AdjustmentLogRepo, AttendanceRepo, RequestRepo } from '../../shared/ports/repos.js';
+import type {
+  AdjustmentLogRepo,
+  AttendanceRepo,
+  EmployeeRepo,
+  HolidayRepo,
+  LeaveRepo,
+  RequestRepo,
+} from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 
 const d = parseLocalDate;
@@ -14,7 +23,29 @@ export interface ContractHarness {
   attendance: AttendanceRepo;
   logs: AdjustmentLogRepo;
   requests: RequestRepo;
+  employees: EmployeeRepo;
+  leaves: LeaveRepo;
+  holidays: HolidayRepo;
+  /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía thật gọi `FakeGraph.seedItems`. */
+  seedEmployees(items: Omit<Employee, 'id'>[]): void;
+  seedLeaves(items: Omit<Leave, 'id'>[]): void;
+  seedHolidays(items: Omit<Holiday, 'id'>[]): void;
 }
+
+export const employee: Omit<Employee, 'id'> = {
+  personnelId: 'TNM001',
+  fullName: 'Nguyễn Văn A',
+  email: 'a@tenomad.com',
+  unit: 'Ocean',
+  role: 'Member',
+  clickUpUserId: '123',
+  attendanceRequired: true,
+  logworkRequired: true,
+  active: true,
+  startDate: d('2025-01-01'),
+  endDate: null,
+  unitHistory: null,
+};
 
 export function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
   return {
@@ -64,6 +95,40 @@ export function record(date: LocalDate, personnelId: string, patch: Partial<Atte
 }
 
 export function describeRepoContract(label: string, make: () => Promise<ContractHarness>): void {
+  describe(`${label}: employees, leaves, holidays`, () => {
+    test('đọc lại đúng dữ liệu HR đã nhập, kể cả người không Active', async () => {
+      const h = await make();
+      const inactive = { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, endDate: d('2026-11-30') };
+      const noUnit = { ...employee, personnelId: 'TNM003', email: 'c@tenomad.com', role: 'CEO' as const, unit: null };
+      h.seedEmployees([employee, inactive, noUnit]);
+      const got = await h.employees.list();
+      expect(got).toEqual([employee, inactive, noUnit].map((e) => ({ ...e, id: expect.any(String) as string })));
+    });
+
+    test('listInRange của nghỉ phép và ngày lễ lấy cả hai đầu', async () => {
+      const h = await make();
+      h.seedLeaves(
+        ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01'].map((date) => ({
+          personnelId: 'TNM001',
+          date: d(date),
+          type: 'Ô' as const,
+          half: 'Chiều' as const,
+        })),
+      );
+      const leaves = await h.leaves.listInRange(d('2026-12-01'), d('2026-12-31'));
+      expect(leaves.map((l) => l.date).sort()).toEqual(['2026-12-01', '2026-12-31']);
+      expect(leaves[0]).toMatchObject({ personnelId: 'TNM001', type: 'Ô', half: 'Chiều' });
+
+      h.seedHolidays([
+        { date: d('2026-12-31'), name: 'Cuối năm' },
+        { date: d('2027-01-01'), name: 'Tết Dương lịch' },
+        { date: d('2027-01-02'), name: 'Nghỉ bù' },
+      ]);
+      const holidays = await h.holidays.listInRange(d('2027-01-01'), d('2027-01-01'));
+      expect(holidays).toEqual([{ id: expect.any(String) as string, date: '2027-01-01', name: 'Tết Dương lịch' }]);
+    });
+  });
+
   describe(`${label}: attendance`, () => {
     const date = d('2026-12-07');
     const id = recordIdOf(date, 'TNM001');
