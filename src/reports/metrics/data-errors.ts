@@ -1,0 +1,117 @@
+import type { AttendanceRecord } from '../../shared/model/attendance.js';
+import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
+import type { ReportDataset } from '../../shared/ports/reports.js';
+import type { LocalDate } from '../../shared/time.js';
+import { LABELS } from '../labels.js';
+
+export type DataErrorKind =
+  | 'PUNCH_ORDER'
+  | 'UPN_UNMATCHED'
+  | 'UNIT_HEAD_COUNT'
+  | 'UNIT_MISSING'
+  | 'INACTIVE_NO_END_DATE'
+  | 'LEAVE_OVERLAP';
+
+export interface DataError {
+  kind: DataErrorKind;
+  text: string;
+}
+
+const L = LABELS.dataErrors;
+
+function punchPairs(
+  r: AttendanceRecord,
+  workingDay: boolean,
+): { part: string; inAt: Date | null; outAt: Date | null }[] {
+  if (workingDay) {
+    return [
+      { part: L.parts.morning, inAt: r.inMorning, outAt: r.outMorning },
+      { part: L.parts.afternoon, inAt: r.inAfternoon, outAt: r.outAfternoon },
+    ];
+  }
+  // Ngày không phải ngày làm việc (OT): một khoảng từ In sáng tới Out chiều.
+  return [{ part: L.parts.weekend, inAt: r.inMorning, outAt: r.outAfternoon }];
+}
+
+/** Lỗi dữ liệu của báo cáo Admin ngày `date` (design 11). */
+export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: AttendanceRules): DataError[] {
+  const errors: DataError[] = [];
+  const holidays = dataset.holidays.map((h) => h.date);
+  const workingDay = rules.isWorkingDay(date, holidays);
+
+  for (const r of dataset.records) {
+    if (r.workDate !== date) continue;
+    for (const { part, inAt, outAt } of punchPairs(r, workingDay)) {
+      if (outAt === null) continue;
+      if (inAt === null) {
+        errors.push({ kind: 'PUNCH_ORDER', text: L.outWithoutIn(r.fullName, part) });
+      } else if (outAt.getTime() < inAt.getTime()) {
+        errors.push({ kind: 'PUNCH_ORDER', text: L.outBeforeIn(r.fullName, part) });
+      }
+    }
+  }
+
+  for (const c of dataset.conversations) {
+    if (c.personnelId === null) errors.push({ kind: 'UPN_UNMATCHED', text: L.upnUnmatched(c.upn) });
+  }
+
+  const active = dataset.employees.filter((e) => e.active);
+  const units = [...new Set(active.map((e) => e.unit).filter((u): u is string => u !== null))].sort();
+  for (const unit of units) {
+    const heads = active.filter((e) => e.unit === unit && e.role === 'Head').length;
+    if (heads !== 1) errors.push({ kind: 'UNIT_HEAD_COUNT', text: L.unitHeadCount(unit, heads) });
+  }
+
+  for (const e of active) {
+    if ((e.role === 'Member' || e.role === 'Head') && e.unit === null) {
+      errors.push({ kind: 'UNIT_MISSING', text: L.unitMissing(e.fullName) });
+    }
+  }
+
+  for (const e of dataset.employees) {
+    if (!e.active && e.endDate === null) {
+      errors.push({ kind: 'INACTIVE_NO_END_DATE', text: L.inactiveNoEndDate(e.fullName) });
+    }
+  }
+
+  const names = new Map(dataset.employees.map((e) => [e.personnelId, e.fullName]));
+  const coverage = new Map<string, number>();
+  for (const leave of dataset.leaves) {
+    if (leave.date !== date) continue;
+    const shifts = leave.half === 'Cả ngày' ? ['Sáng', 'Chiều'] : [leave.half];
+    for (const s of shifts) {
+      const key = `${leave.personnelId}|${s}`;
+      coverage.set(key, (coverage.get(key) ?? 0) + 1);
+    }
+  }
+  for (const [key, count] of coverage) {
+    if (count < 2) continue;
+    const [personnelId, shift] = key.split('|') as [string, string];
+    errors.push({
+      kind: 'LEAVE_OVERLAP',
+      text: L.leaveOverlap(names.get(personnelId) ?? personnelId, shift),
+    });
+  }
+
+  return errors;
+}
+
+export interface NotInstalledPerson {
+  personnelId: string;
+  fullName: string;
+  attendanceRequired: boolean;
+}
+
+/** Mọi người `Active` chưa có conversation khớp `personnelId` (CEO vẫn cần conversation). */
+export function notInstalled(dataset: ReportDataset): NotInstalledPerson[] {
+  const installed = new Set(
+    dataset.conversations.map((c) => c.personnelId).filter((p): p is string => p !== null),
+  );
+  return dataset.employees
+    .filter((e) => e.active && !installed.has(e.personnelId))
+    .map((e) => ({
+      personnelId: e.personnelId,
+      fullName: e.fullName,
+      attendanceRequired: e.attendanceRequired,
+    }));
+}
