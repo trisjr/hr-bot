@@ -26,6 +26,8 @@ export interface RecordedRequest {
   path: string;
   /** Tên header viết thường. */
   headers: Record<string, string>;
+  /** Body JSON đã parse; `undefined` khi không có hoặc là byte. */
+  body: unknown;
   status: number;
 }
 
@@ -308,7 +310,8 @@ export class FakeGraph {
       // Xử lý đồng bộ, không có await ở giữa: "kiểm ETag rồi ghi" chạy liền như SharePoint.
       res = this.handle(method, url, headers, init?.body);
     }
-    this.requests.push({ method, path: display, headers, status: res.status });
+    const body: unknown = typeof init?.body === 'string' && init.body !== '' ? JSON.parse(init.body) : undefined;
+    this.requests.push({ method, path: display, headers, body, status: res.status });
     return res;
   };
 
