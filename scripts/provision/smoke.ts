@@ -172,12 +172,18 @@ export async function runSmoke(o: SmokeOptions): Promise<SmokeReport> {
       return `${found.length} bản ghi`;
     });
 
-    await step('7. SourceAudit ghi và đọc 2 giá trị', async () => {
+    await step('7. SourceAudit ghi và đọc 2 giá trị; xóa giá trị bằng null và []', async () => {
       const sourceAudit = ['Tự bấm Teams', 'ADMIN_PROXY'] as AttendanceRecord['sourceAudit'];
       await repos.attendance.mutate(RECORD_ID, (cur) => ({ ...cur!, sourceAudit }));
       const read = await repos.attendance.get(RECORD_ID);
       check(same(read!.sourceAudit, sourceAudit), `đọc ra ${JSON.stringify(read!.sourceAudit)}`);
-      return 'đủ 2 giá trị';
+
+      // Xóa giá trị: null cho DateTime, [] cho multi-choice.
+      await repos.attendance.mutate(RECORD_ID, (cur) => ({ ...cur!, outMorning: null, sourceAudit: [] }));
+      const cleared = await repos.attendance.get(RECORD_ID);
+      check(cleared!.outMorning === null, `OutMorning chưa bị xóa: ${String(cleared!.outMorning)}`);
+      check(cleared!.sourceAudit.length === 0, `SourceAudit chưa bị xóa: ${JSON.stringify(cleared!.sourceAudit)}`);
+      return 'đủ 2 giá trị; xóa bằng null và [] được';
     });
 
     await step('8. nhật ký thẻ: putCard, getCard, listCards, listConversations', async () => {

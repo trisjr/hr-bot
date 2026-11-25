@@ -36,7 +36,12 @@ test('chạy lần hai không ghi gì; schema đủ list, index và unique', asy
   const second = await run();
   expect(second.code).toBe(0);
   expect(writes(second.requests)).toEqual([]);
-  expect((await run(true)).code).toBe(0);
+
+  const check = await run(true);
+  expect(check.code).toBe(0);
+  expect(check.lines).toContain('HR_Attendance_Records: 22/22 cột; index: Title, WorkDate, PersonnelID; unique: Title');
+  expect(check.lines).toContain('HR_Requests: 16/16 cột; index: Title, PersonnelID, WorkDate; unique: Title');
+  expect(check.lines).toContain('HR_Exports: 0/0 cột; index: -; unique: -');
 
   for (const name of LIST_NAMES) expect(fake.hasList(name), name).toBe(true);
   for (const name of ['HR_Attendance_Records', 'HR_Requests', 'HR_Bot_State']) {
@@ -114,8 +119,12 @@ test('Graph không tạo được multi-choice: dừng với hướng dẫn làm
   expect(res.text).toContain('Allow multiple selections');
   expect(fake.itemsOf('HR_Attendance_Records')).toEqual([]);
 
-  // Chưa sửa tay thì lần sau vẫn báo.
+  // Chưa sửa tay thì lần sau vẫn báo, và --check không được nói "khớp".
   expect((await run()).code).toBe(2);
+  const check = await run(true);
+  expect(check.code).toBe(1);
+  expect(check.text).toContain('CHƯA KIỂM: HR_Attendance_Records.SourceAudit');
+  expect(writes(check.requests)).toEqual([]);
 });
 
 test('cột multi-choice làm tay, không có facet kiểu, thì đạt', async () => {

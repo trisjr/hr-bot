@@ -53,4 +53,9 @@ Smoke test (`smoke.ts`) in ra các giá trị dưới đây. Ghi lại vào ph�
 - giá trị thô của cột Date-only;
 - ngày đọc được từ item `HR_Holidays` do người nhập tay;
 - định nghĩa cột multi-choice mà Graph trả về (có facet `choice` hay không);
-- cột DateTime có giữ mili giây hay không (repo luôn ghi tới giây).
+- cột DateTime có giữ mili giây hay không (repo luôn ghi tới giây);
+- `PATCH …/items/{id}/fields` có trả `@odata.etag` không (repo cần giá trị này; thiếu thì báo lỗi dù đã ghi xong);
+- ghi `null` (DateTime) và `[]` (multi-choice) có xóa được giá trị không (smoke bước 7);
+- tên nội bộ của các cột `Name`, `Type`, `Date` có giữ đúng như script yêu cầu không (bước 1 và 10 sẽ lỗi nếu bị đổi).
+
+Lưu ý với `--check`: cột multi-choice đọc về còn facet `choice` được báo `CHƯA KIỂM` (mã 1), vì chỉ probe (có ghi) mới biết cột chọn được nhiều giá trị hay không. Nếu smoke bước 11 cho thấy cột làm tay vẫn có facet `choice`, giả định "cột multi-choice không có facet" sai và quy tắc này phải sửa.

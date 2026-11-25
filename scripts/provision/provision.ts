@@ -11,6 +11,7 @@ import {
   describeAction,
   planSchema,
   readActualSchema,
+  type ActualColumn,
   type ActualSchema,
   type ProvisionAction,
 } from './plan-schema.js';
@@ -45,10 +46,14 @@ export async function runProvision(o: ProvisionOptions): Promise<0 | 1 | 2> {
   const initial = planSchema(SCHEMA, actual);
 
   if (o.check) {
+    for (const line of summarize(actual)) out(line);
     for (const a of initial) out(`LỆCH: ${describeAction(a)}`);
-    out('Ghi chú: cột multi-choice có facet choice chỉ kiểm được bằng probe (ghi), nên --check không kiểm.');
-    out(initial.length === 0 ? 'Schema khớp.' : `${initial.length} điểm lệch.`);
-    return initial.length === 0 ? 0 : 1;
+    // Cột multi-choice còn facet `choice` có thể chỉ là single-choice; chỉ probe (có ghi) mới biết.
+    const unverified = unverifiedMultiChoice(actual);
+    for (const c of unverified) out(`CHƯA KIỂM: ${c} còn facet choice, chạy không có --check để probe.`);
+    const problems = initial.length + unverified.length;
+    out(problems === 0 ? 'Schema khớp.' : `${problems} điểm lệch hoặc chưa kiểm.`);
+    return problems === 0 ? 0 : 1;
   }
 
   // 1. Tạo list còn thiếu rồi đọc lại để có ID list và ID cột.
@@ -145,6 +150,34 @@ async function probeMultiChoice(o: ProvisionOptions, actual: ActualSchema, creat
     }
   }
   return manual;
+}
+
+/** Mỗi list một dòng: số cột có mặt, cột đã index, cột unique. */
+function summarize(actual: ActualSchema): string[] {
+  return Object.values(SCHEMA).map((spec) => {
+    const list = actual[spec.name];
+    if (!list) return `${spec.name}: CHƯA CÓ`;
+    const present = spec.columns.filter((c) => list.columns.some((a) => a.name === c.name)).length;
+    const ours = list.columns.filter((a) => a.name === 'Title' || spec.columns.some((c) => c.name === a.name));
+    const names = (pick: (a: ActualColumn) => boolean) =>
+      ours
+        .filter(pick)
+        .map((a) => a.name)
+        .join(', ') || '-';
+    return `${spec.name}: ${present}/${spec.columns.length} cột; index: ${names((a) => a.indexed)}; unique: ${names((a) => a.enforceUniqueValues)}`;
+  });
+}
+
+function unverifiedMultiChoice(actual: ActualSchema): string[] {
+  const out: string[] = [];
+  for (const spec of Object.values(SCHEMA)) {
+    for (const col of spec.columns) {
+      if (col.type !== 'multiChoice') continue;
+      const a = actual[spec.name]?.columns.find((x) => x.name === col.name);
+      if (a?.kind === 'choice') out.push(`${spec.name}.${col.name}`);
+    }
+  }
+  return out;
 }
 
 /** Lần chạy trước chết giữa chừng có thể để lại item probe (`Title` unique): dùng lại item đó. */
