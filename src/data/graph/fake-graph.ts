@@ -345,6 +345,13 @@ export class FakeGraph {
         }
         return error(404, 'itemNotFound', 'File không tồn tại');
       }
+      // drives/{driveId}/root:/{name}: xóa theo đường dẫn.
+      const byPath = /\/root:\/([^:]+)$/.exec(url.pathname);
+      if (method === 'DELETE' && byPath) {
+        const name = decodeURIComponent(byPath[1]!);
+        if (!files.delete(name)) return error(404, 'itemNotFound', 'File không tồn tại');
+        return empty(204);
+      }
       return error(400, 'invalidRequest', `Route không hỗ trợ: ${method} ${url.pathname}`);
     }
 
