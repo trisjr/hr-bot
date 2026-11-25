@@ -186,6 +186,19 @@ describe('createClickUpClient', () => {
     expect(vt.clock.now().getTime() - START.getTime()).toBeLessThanOrEqual(20_000);
   });
 
+  it('hạn chót bó cả request đang chạy dở: fetch treo mãi thì trả timeout và hủy request', async () => {
+    let signal: AbortSignal | null | undefined;
+    const { vt, calls, list } = setup((_call, _url, init) => {
+      signal = init?.signal;
+      return new Promise<Response>(() => undefined);
+    });
+    const r = await list(['1001'], 20_000);
+    expect(r.failure?.kind).toBe('timeout');
+    expect(calls).toHaveLength(1);
+    expect(signal?.aborted).toBe(true);
+    expect(vt.clock.now().getTime() - START.getTime()).toBe(20_000);
+  });
+
   it('không lộ token trong thông báo lỗi', async () => {
     const cases: Responder[] = [
       () => json({ err: TOKEN }, 401),

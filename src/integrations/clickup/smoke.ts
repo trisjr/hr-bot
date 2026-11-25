@@ -40,4 +40,5 @@ async function main(): Promise<number> {
   return result.status === 'Lỗi đọc' ? 2 : 0;
 }
 
-process.exitCode = await main();
+// Thoát hẳn: các bộ đếm hạn chót còn treo không được giữ tiến trình sống thêm.
+process.exit(await main());

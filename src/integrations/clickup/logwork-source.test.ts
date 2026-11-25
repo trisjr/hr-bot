@@ -176,6 +176,8 @@ describe('getDailyLogwork', () => {
     const results = await t.vt.run(Promise.all(calls));
     expect(results.every((r) => r.status === 'Lỗi đọc')).toBe(true);
     expect(t.vt.clock.now().getTime() - START.getTime()).toBeLessThanOrEqual(20_000);
+    // 429 dừng cả scheduler: chỉ các request đã đang bay (tối đa 4 đồng thời) tới được fetch
+    expect(t.urls.length).toBeLessThanOrEqual(4);
   });
 });
 

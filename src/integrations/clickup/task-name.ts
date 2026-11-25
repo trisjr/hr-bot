@@ -15,7 +15,8 @@ export function classifyTaskName(name: string, weekNumber: number): TaskNameMatc
     return { kind: 'match', project: strict[1]!, person: strict[2]! };
   }
   const lower = trimmed.toLowerCase();
-  const weekRe = new RegExp(`\\bw0*${weekNumber}\\b`);
+  // Không dùng \b: `_` là ký tự chữ nên `MS_TrisJr_W48_Report` sẽ bị bỏ sót.
+  const weekRe = new RegExp(`(?<![a-z0-9])w0*${weekNumber}(?![0-9])`);
   if (lower.includes('report') && weekRe.test(lower)) return { kind: 'near' };
   return { kind: 'none' };
 }

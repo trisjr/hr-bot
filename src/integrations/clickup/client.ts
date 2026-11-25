@@ -47,8 +47,9 @@ const TRANSIENT_RETRIES = 2;
 
 interface RawResponse {
   status: number;
-  rateLimitReset: string | null;
   text: string;
+  /** Chỉ có khi `status === 429`: mốc (ms) được phép gọi lại; scheduler đã được dừng tới mốc này. */
+  resumeAt: number | null;
 }
 
 export function createClickUpClient(opts: ClickUpClientOptions): ClickUpClient {
@@ -68,14 +69,44 @@ export function createClickUpClient(opts: ClickUpClientOptions): ClickUpClient {
     return `${baseUrl}/team/${encodeURIComponent(opts.teamId)}/task?${params.toString()}`;
   }
 
-  async function fetchOnce(url: string, deadlineAt: number): Promise<RawResponse> {
+  function rateLimitWaitMs(resetHeader: string | null, attempt: number): number {
+    const resetSec = Number(resetHeader);
+    if (resetHeader !== null && resetHeader.trim() !== '' && Number.isFinite(resetSec)) {
+      return Math.min(Math.max(resetSec * 1000 - now(), 0), MAX_RATE_LIMIT_WAIT_MS);
+    }
+    return 2000 * 2 ** attempt;
+  }
+
+  async function fetchOnce(url: string, deadlineAt: number, rateLimitedSoFar: number): Promise<RawResponse> {
     return opts.scheduler.run(
-      async () => {
-        const res = await opts.fetch(url, {
-          method: 'GET',
-          headers: { Authorization: opts.apiToken, Accept: 'application/json' },
+      () => {
+        // Hạn chót cũng bó cả request đang chạy dở: hết hạn thì hủy request và trả `timeout`.
+        const abort = new AbortController();
+        let finished = false;
+        const work = (async (): Promise<RawResponse> => {
+          try {
+            const res = await opts.fetch(url, {
+              method: 'GET',
+              headers: { Authorization: opts.apiToken, Accept: 'application/json' },
+              signal: abort.signal,
+            });
+            const text = await res.text();
+            let resumeAt: number | null = null;
+            if (res.status === 429) {
+              // Dừng scheduler ngay trong job, trước khi nhả chỗ đồng thời: không request nào khác được bắn tiếp.
+              resumeAt = now() + rateLimitWaitMs(res.headers.get('X-RateLimit-Reset'), rateLimitedSoFar);
+              opts.scheduler.pauseUntil(resumeAt);
+            }
+            return { status: res.status, text, resumeAt };
+          } finally {
+            finished = true;
+          }
+        })();
+        const expired = opts.sleep(Math.max(0, deadlineAt - now())).then((): never => {
+          if (!finished) abort.abort();
+          throw new LogworkReadError('timeout', 'Quá hạn chót khi chờ ClickUp phản hồi');
         });
-        return { status: res.status, rateLimitReset: res.headers.get('X-RateLimit-Reset'), text: await res.text() };
+        return Promise.race([work, expired]);
       },
       { deadlineAt },
     );
@@ -93,7 +124,7 @@ export function createClickUpClient(opts: ClickUpClientOptions): ClickUpClient {
     for (;;) {
       let res: RawResponse;
       try {
-        res = await fetchOnce(url, deadlineAt);
+        res = await fetchOnce(url, deadlineAt, rateLimited);
       } catch (e) {
         if (e instanceof LogworkReadError) throw e;
         if (transient < TRANSIENT_RETRIES) {
@@ -106,15 +137,11 @@ export function createClickUpClient(opts: ClickUpClientOptions): ClickUpClient {
 
       if (res.status === 429) {
         if (rateLimited >= maxRetries) throw new LogworkReadError('http', 'ClickUp trả HTTP 429 (quá giới hạn request)', 429);
-        const resetSec = Number(res.rateLimitReset);
-        const waitMs =
-          res.rateLimitReset !== null && res.rateLimitReset.trim() !== '' && Number.isFinite(resetSec)
-            ? Math.min(Math.max(resetSec * 1000 - now(), 0), MAX_RATE_LIMIT_WAIT_MS)
-            : 2000 * 2 ** rateLimited;
         rateLimited += 1;
-        const resumeAt = now() + waitMs;
-        if (resumeAt > deadlineAt) throw new LogworkReadError('timeout', 'Quá hạn chót khi chờ ClickUp hết giới hạn request');
-        opts.scheduler.pauseUntil(resumeAt);
+        // Scheduler đã dừng tới `resumeAt` (kể cả khi lời gọi này hết hạn), lần thử lại tự chờ ở hàng đợi.
+        if (res.resumeAt !== null && res.resumeAt > deadlineAt) {
+          throw new LogworkReadError('timeout', 'Quá hạn chót khi chờ ClickUp hết giới hạn request');
+        }
         continue;
       }
 

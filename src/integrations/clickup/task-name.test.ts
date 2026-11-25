@@ -26,7 +26,12 @@ describe('classifyTaskName', () => {
     expect(classifyTaskName('Họp sprint', 48)).toEqual({ kind: 'none' });
   });
 
-  it.each(['MS - TrisJr - W48 - Report (copy)', 'MS TrisJr W48 Report', 'ms - trisjr - w48 - report'])(
+  it.each([
+    'MS - TrisJr - W48 - Report (copy)',
+    'MS TrisJr W48 Report',
+    'ms - trisjr - w48 - report',
+    'MS_TrisJr_W48_Report',
+  ])(
     'gần giống mà không khớp mẫu chặt, đúng số tuần: %s → near',
     (name) => {
       expect(classifyTaskName(name, 48)).toEqual({ kind: 'near' });

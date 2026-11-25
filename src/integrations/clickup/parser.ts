@@ -89,6 +89,7 @@ export function parseDescription(markdown: string): ParsedDescription {
     const text = unescapeMarkdown(raw.trim());
 
     const headingText = text
+      .replace(/^[-*+]\s+/, '')
       .replace(/^#{1,6}\s*/, '')
       .replace(/^\*\*(.*)\*\*$/, '$1')
       .trim();

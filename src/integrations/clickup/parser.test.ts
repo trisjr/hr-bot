@@ -79,6 +79,17 @@ describe('parseDescription', () => {
     expect(parsed.days[0]!.weekdayMismatch).toBe(false);
   });
 
+  it('tiêu đề ngày có thể mang tiền tố bullet', () => {
+    const parsed = parseDescription(
+      '- **Thứ 2 (2026-11-23)**\n  - [09:00] Dev — A (Status: Done)\n* Thứ 3 (2026-11-24)\n  * [10:00] Dev — B (Status: Done)\n',
+    );
+    expect(parsed.invalidHeadings).toEqual([]);
+    expect(parsed.days.map((d) => [d.date, d.lines.map((l) => l.content)])).toEqual([
+      ['2026-11-23', ['A']],
+      ['2026-11-24', ['B']],
+    ]);
+  });
+
   it('hai tiêu đề cùng ngày gộp thành một ngày', () => {
     const parsed = parseDescription(
       '### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n### Thứ 3 (2026-11-24)\n### Thứ 2 (2026-11-23)\n- [10:00] Dev — B (Status: Done)\n',
