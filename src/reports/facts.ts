@@ -120,8 +120,12 @@ export function buildFacts(input: FactsInput): DayFact[] {
       };
       const result = rules.computeDay(dayInput);
       const detail = rules.describeDay(dayInput);
+      // Ngày không làm việc (cuối tuần, ngày lễ): mốc trong bản ghi là mốc OT (In ghi vào
+      // `inMorning`, Out vào `outAfternoon`), không phải check-in/check-out của ca.
+      const workingDay = rules.isWorkingDay(date, holidays);
       const lateOf = (shift: ShiftName, at: Date | null) =>
-        at === null ? 0 : rules.shiftLateMinutes(date, shift, at, shifts);
+        !workingDay || at === null ? 0 : rules.shiftLateMinutes(date, shift, at, shifts);
+      const present = (at: Date | null | undefined) => workingDay && at != null;
 
       facts.push({
         personnelId: employee.personnelId,
@@ -135,8 +139,8 @@ export function buildFacts(input: FactsInput): DayFact[] {
             shift: 'Sáng',
             status: result.shift1Status,
             cell: detail.morning.cell,
-            hasIn: record?.inMorning != null,
-            hasOut: record?.outMorning != null,
+            hasIn: present(record?.inMorning),
+            hasOut: present(record?.outMorning),
             lateMinutes: lateOf('Sáng', record?.inMorning ?? null),
             earlyMinutes: detail.morning.earlyMinutes,
             graced: detail.morning.graced,
@@ -146,8 +150,8 @@ export function buildFacts(input: FactsInput): DayFact[] {
             shift: 'Chiều',
             status: result.shift2Status,
             cell: detail.afternoon.cell,
-            hasIn: record?.inAfternoon != null,
-            hasOut: record?.outAfternoon != null,
+            hasIn: present(record?.inAfternoon),
+            hasOut: present(record?.outAfternoon),
             lateMinutes: lateOf('Chiều', record?.inAfternoon ?? null),
             earlyMinutes: detail.afternoon.earlyMinutes,
             graced: detail.afternoon.graced,

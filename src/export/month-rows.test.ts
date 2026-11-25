@@ -168,6 +168,16 @@ test('monthRows: số lần đi muộn, số ca làm bù', () => {
   expect(s.compensatedCount).toBe(1);
 });
 
+test('monthRows: mốc OT cuối tuần không tính là đi muộn', () => {
+  const ds = dataset();
+  // Thứ 7 12/12: In OT 09:00 ghi vào `inMorning` (muộn hơn 08:15 nếu bị hiểu là ca sáng).
+  ds.records = [
+    makeRecord(id('an'), '2026-12-12', { inMorning: punch('2026-12-12', '09:00'), outAfternoon: punch('2026-12-12', '15:00') }),
+  ];
+  const rows = buildMonthRows(input({ dataset: ds }));
+  expect(summaryOf(rows, id('an')).lateCount).toBe(0);
+});
+
 test('monthRows: log lọc theo ngày của recordId', () => {
   const ds = dataset();
   const log = (id: string, recordId: string, at: string): AdjustmentLog => ({

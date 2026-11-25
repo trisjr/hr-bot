@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../shared/time.js';
 import { buildFacts, isEligible, type FactsInput } from './facts.js';
+import { onTimeRate } from './metrics/rates.js';
 import {
   ctxAt,
   makeDataset,
@@ -116,6 +117,31 @@ test('buildFacts: lateMinutes là shiftLateMinutes của mốc In, 0 khi chưa c
   expect(fact.shifts.map((s) => s.lateMinutes)).toEqual([20, 0]);
   expect(fact.shifts.map((s) => s.hasIn)).toEqual([true, true]);
   expect(fact.shifts.map((s) => s.hasOut)).toEqual([true, false]);
+});
+
+test('buildFacts: mốc OT ở ngày không làm việc không tính là check-in ca', () => {
+  const an = PEOPLE.an.personnelId;
+  const dataset = world();
+  // OT ghi In vào `inMorning` và Out vào `outAfternoon` (quyết định G1): thứ 3 là ngày lễ, 12/12 là thứ 7.
+  dataset.holidays = [{ id: 'h', date: d('2026-12-08'), name: 'Lễ' }];
+  dataset.records = [
+    makeRecord(an, '2026-12-08', { inMorning: punch('2026-12-08', '09:30'), outAfternoon: punch('2026-12-08', '15:00') }),
+    makeRecord(an, '2026-12-12', { inMorning: punch('2026-12-12', '09:30'), outAfternoon: punch('2026-12-12', '15:00') }),
+    makeRecord(an, '2026-12-09', { inMorning: punch('2026-12-09', '08:30') }),
+  ];
+  const facts = buildFacts(
+    input({ dataset, dates: [d('2026-12-08'), d('2026-12-09'), d('2026-12-12')] }),
+  ).filter((f) => f.personnelId === an);
+  const [holiday, workday, saturday] = facts;
+  for (const f of [holiday!, saturday!]) {
+    expect(f.shifts.map((s) => [s.hasIn, s.hasOut, s.lateMinutes])).toEqual([
+      [false, false, 0],
+      [false, false, 0],
+    ]);
+  }
+  expect(onTimeRate([holiday!, saturday!]).denominator).toBe(0);
+  // Ngày làm việc bình thường vẫn tính.
+  expect(workday!.shifts[0].lateMinutes).toBe(30);
 });
 
 test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', () => {
