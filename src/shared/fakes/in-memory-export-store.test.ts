@@ -1,0 +1,11 @@
+import { expect, test } from 'vitest';
+import { InMemoryExportStore } from './in-memory-export-store.js';
+
+test('save trả url và lưu đúng nội dung', async () => {
+  const store = new InMemoryExportStore();
+  const content = new Uint8Array([1, 2, 3]);
+  const { url } = await store.save('BangCong_2026-12.xlsx', content);
+  content[0] = 9;
+  expect(url).toBe('memory://HR_Exports/BangCong_2026-12.xlsx');
+  expect([...store.files.get('BangCong_2026-12.xlsx')!]).toEqual([1, 2, 3]);
+});
