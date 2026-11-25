@@ -118,6 +118,15 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
     expect(r).toMatchObject({ shift1Status: 'Đúng giờ', dailyCode: 'X' });
   });
 
+  it('R21 đơn duyệt mà chưa điền mốc vẫn Chờ giải trình', () => {
+    const r = run({
+      record: record({ in1: '08:00', in2: '13:30', out2: '17:30' }),
+      requests: [request('MISSING_PUNCH', 'Đã duyệt', { shift: 'Sáng' })],
+      now: at('2026-12-20', '09:00'),
+    });
+    expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', dailyCode: '0.5X' });
+  });
+
   it('R27 bỏ qua sourceAudit', () => {
     const base = run({ record: fullDay({}, { sourceAudit: ['Giải trình duyệt'] }) });
     expect(run({ record: fullDay({}, { sourceAudit: ['ADMIN_PROXY'] }) })).toEqual(base);
@@ -135,6 +144,14 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
       shift2Status: 'Vắng (Ro)',
       shortfallMinutes: 0,
     });
+  });
+
+  it('R23 Out sớm hơn In, giải trình bị từ chối', () => {
+    const r = run({
+      record: fullDay({ in2: '14:00', out2: '13:40' }),
+      requests: [request('MISSING_PUNCH', 'Từ chối', { shift: 'Chiều' })],
+    });
+    expect(r).toMatchObject({ shift2Status: 'Vắng (Ro)', dailyCode: '0.5X+0.5Ro', shortfallMinutes: 0 });
   });
 
   it('R23 ca đang mở', () => {
@@ -198,6 +215,13 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
     expect(
       run({ employee: employee({ attendanceRequired: false }), record: fullDay({ in1: '08:40' }) }),
     ).toEqual(EMPTY);
+  });
+
+  it('R32 không xét cột Active', () => {
+    const rec = fullDay({ in1: '08:20' });
+    expect(run({ employee: employee({ active: false }), record: rec })).toEqual(
+      run({ employee: employee({ active: true }), record: rec }),
+    );
   });
 
   it('R26 xóa nghỉ sau hạn', () => {
