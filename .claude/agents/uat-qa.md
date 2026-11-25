@@ -24,10 +24,11 @@ Thư mục `tests/uat/` và `scripts/stress/`. Code của module khác em chỉ 
    - Chạy qua handler thật của bot, store giả lập trong bộ nhớ, và clock giả.
    - Dữ liệu và kết quả mong đợi lấy từ design. Kịch bản nào spec gốc ghi khác design thì theo design và ghi chú lại.
 2. **Stress test UAT #7:**
-   - Script trong `scripts/stress/` giả lập 25 người bấm cùng lúc lên site `HR-Bot-Dev` thật.
+   - Script trong `scripts/stress/` gọi thẳng handler bấm thẻ trong process (không đi qua Teams), với store thật của SharePoint. Site lấy từ cấu hình.
+   - Mô phỏng 25 người bấm cùng lúc, và 25 lượt bấm cùng lúc vào cùng 1 bản ghi.
    - Kiểm tra mỗi lượt bấm đều có mặt trong SharePoint và không lượt nào bị ghi đè.
 3. **Soát theo design:** đối chiếu code với 4 tình huống thất bại ở mục 2 và 9 điểm lệch ở mục 13. Mỗi phát hiện ghi rõ file, dòng, tình huống tái hiện, và mục design liên quan.
 
 ## Xong khi
 
-Báo cáo có bảng 16 dòng: số kịch bản → file test → kết quả (xanh / đỏ / chưa chạy được, kèm lý do). Kèm kết quả stress test và danh sách phát hiện khi soát.
+Đạt mọi mục DoD có nhắc đến `uat-qa` trong plan toàn cục, mục P2 và P3. Báo cáo có bảng 16 dòng: số kịch bản → file test → kết quả (xanh / đỏ / chưa chạy được, kèm lý do). Kèm kết quả stress test và danh sách phát hiện khi soát.

@@ -46,4 +46,4 @@ Theo file bảng công HR đang dùng (design mục 14). Chưa có file đó th�
 
 ## Xong khi
 
-Mọi báo cáo ở spec gốc mục 2.2–2.3 có hàm sinh dữ liệu, file Excel sinh được đủ 3 sheet, test xanh.
+Đạt mọi mục DoD của `reports-export` trong plan toàn cục, mục P1.

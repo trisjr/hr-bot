@@ -37,5 +37,4 @@ Làm việc trên site `HR-Bot-Dev`. Nếu chưa có credential thì viết và 
 
 ## Xong khi
 
-- Có đủ repo cho mọi list ở mục 6, test xanh, test 25 lượt ghi song song xanh.
-- Script provisioning đã chạy 2 lần liên tiếp không lỗi trên `HR-Bot-Dev`, hoặc báo cáo nói rõ vì sao chưa chạy được.
+Đạt mọi mục DoD của `sharepoint-store` trong plan toàn cục, mục P1.

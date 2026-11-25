@@ -45,4 +45,4 @@ Biên nào spec không nói rõ (ví dụ 08:15:30 tính đúng giờ hay muộn
 
 ## Xong khi
 
-Mọi hàm đã khai báo trong `src/shared/` đều có cài đặt, test xanh. Báo cáo có bảng đối chiếu: mỗi quy tắc ở mục 7 → tên test kiểm tra quy tắc đó.
+Đạt mọi mục DoD của `attendance-rules` trong plan toàn cục, mục P1.

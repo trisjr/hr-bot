@@ -36,9 +36,9 @@ Lỗi phía bot không được biến thành chuyện nhân viên thiếu logwo
 ## Test
 
 - Dữ liệu mẫu chính là 3–5 task logwork thật, lấy từ ít nhất 2 project, đặt trong `src/integrations/clickup/__fixtures__/`.
-- Nếu chưa có dữ liệu thật: tự soạn mẫu theo đúng định dạng ở mục 10, đặt tên file bắt đầu bằng `synthetic-`, và báo lead rằng vẫn còn thiếu dữ liệu thật.
+- Trong lúc chờ dữ liệu thật: tự soạn mẫu theo đúng định dạng ở mục 10 để code tiếp được, đặt tên file bắt đầu bằng `synthetic-`. Mẫu `synthetic-` không thay được mẫu thật trong DoD.
 - Có test cho từng trường hợp trong bảng trên, và test cho giới hạn số request chạy song song.
 
 ## Xong khi
 
-Test xanh trên toàn bộ dữ liệu mẫu đang có. Báo cáo ghi rõ đang dùng bao nhiêu mẫu thật và bao nhiêu mẫu `synthetic-`.
+Đạt mọi mục DoD của `clickup-logwork` trong plan toàn cục, mục P1. Báo cáo ghi rõ đang dùng bao nhiêu mẫu thật và bao nhiêu mẫu `synthetic-`.

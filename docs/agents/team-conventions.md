@@ -6,6 +6,7 @@ Mọi agent trong `.claude/agents/` đọc file này trước khi bắt đầu v
 
 - Design: `docs/superpowers/specs/2026-11-25-hr-bot-design.md` (gọi tắt "design").
 - Spec gốc: `docs/requirements/HR-Bot-Dev-Spec-M365.md`.
+- Plan toàn cục: `docs/superpowers/plans/2026-11-25-hr-bot-roadmap.md`. Đây là nguồn DoD duy nhất. Việc của em xong khi đạt mọi mục DoD của em trong plan này.
 - Hai tài liệu lệch nhau thì **design thắng**. Các điểm lệch đã biết nằm ở mục 13 của design.
 - Chỗ cả hai tài liệu đều không nói rõ: ghi lại chỗ mơ hồ, đề xuất một cách hiểu, rồi hỏi lead. Mọi giả định đều phải ghi trong báo cáo.
 
@@ -23,8 +24,16 @@ Mỗi teammate chỉ sửa thư mục mình sở hữu. Cần thay đổi ở th
 | `src/integrations/clickup/` | `clickup-logwork` |
 | `src/reports/`, `src/export/` | `reports-export` |
 | `tests/uat/`, `scripts/stress/` | `uat-qa` |
+| `docs/superpowers/plans/p1-<tên agent>.md` | teammate có tên đó |
 
 Unit test của module nào đặt cạnh module đó, thuộc người sở hữu module.
+
+## Bắt đầu việc
+
+1. Đọc mục DoD của mình trong plan toàn cục.
+2. Viết plan chi tiết vào `docs/superpowers/plans/p1-<tên agent>.md`. Plan nói làm thế nào để đạt từng mục DoD.
+3. Gửi plan cho lead và chờ duyệt rồi mới code.
+4. Mục DoD có ghi *(cần Ex)* mà chưa có Ex thì để treo, và ghi rõ trong báo cáo.
 
 ## Contract
 
@@ -44,6 +53,7 @@ Token, client secret, site ID đọc từ biến môi trường. Thêm tên bi�
 ## Kết thúc việc
 
 - Chạy toàn bộ test của module và đọc kết quả trước khi báo xong.
+- Ghi phần "Kết quả DoD" vào cuối plan chi tiết: từng mục DoD đã đạt, đang treo hay chưa đạt, kèm bằng chứng.
 - Để thay đổi ở working tree. Lead review rồi commit.
 - Báo cáo gồm:
   - Đã làm gì, theo mục nào của design.

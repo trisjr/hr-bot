@@ -46,5 +46,4 @@ Quy tắc tính công nằm trọn trong `src/domain/`. Ghi chấm công nằm t
 
 ## Xong khi
 
-- Mọi thẻ và lệnh ở mục 8 và 9 đều có handler, test xanh.
-- Đã chạy thử app "HR Bot (Dev)" qua tunnel và nhận được 1 thẻ chủ động, hoặc báo cáo nói rõ vì sao chưa chạy được.
+Đạt mọi mục DoD của `teams-bot` trong plan toàn cục, mục P1.
