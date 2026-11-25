@@ -21,6 +21,6 @@ export type WeeklyTaskCounts = Record<string, { done: number; inProgress: number
 
 export interface LogworkSource {
   getDailyLogwork(clickUpUserId: string, date: LocalDate): Promise<DailyLogwork>;
-  /** Khóa của kết quả là `clickUpUserId`. */
+  /** Khóa của kết quả là `clickUpUserId`. Gọi ClickUp lỗi thì reject, không trả số 0. */
   getWeeklyTaskCounts(clickUpUserIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts>;
 }

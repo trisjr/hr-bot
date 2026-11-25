@@ -27,6 +27,9 @@ export interface AttendanceRepo {
   /**
    * Cách ghi duy nhất. Các lượt cùng `recordId` chạy tuần tự.
    * `fn` phải thuần, không sửa `current`, và có thể bị gọi lại nhiều lần khi thử lại.
+   * `fn` phải đặt giá trị tuyệt đối, không cộng dồn: một lần ghi đã thành công nhưng response
+   * lỗi có thể khiến `fn` chạy lại trên chính kết quả của nó.
+   * `current` của lần gọi `fn` cuối cùng chính là bản ghi bị thay thế (dùng làm giá trị cũ cho log).
    * `fn` ném lỗi thì bản ghi giữ nguyên và promise reject với lỗi đó.
    */
   mutate(
@@ -48,6 +51,7 @@ export interface RequestRepo {
 }
 
 export interface AdjustmentLogRepo {
+  /** Không tự thử lại khi gặp 5xx hoặc timeout (tránh log trùng); lỗi thì reject cho nơi gọi. */
   append(entries: Omit<AdjustmentLog, 'id'>[]): Promise<void>;
   /** Lọc theo ngày của `at` tính theo giờ VN. */
   listInRange(from: LocalDate, to: LocalDate): Promise<AdjustmentLog[]>;
@@ -56,6 +60,7 @@ export interface AdjustmentLogRepo {
 export interface BotStateRepo {
   /** Khóa là `aadObjectId`. */
   upsertConversation(entry: Omit<ConversationEntry, 'updatedAt'>): Promise<void>;
+  getConversation(aadObjectId: string): Promise<ConversationEntry | null>;
   listConversations(): Promise<ConversationEntry[]>;
   getCard(key: string): Promise<CardLogEntry | null>;
   /** Khóa là `key`: tạo mới hoặc ghi đè. */

@@ -65,7 +65,7 @@ Lời nhân viên báo trước sẽ đi muộn ở một ca. Không cần duy�
 _Avoid_: xin phép muộn, đơn đi muộn
 
 **Làm bù** (`Compensation`):
-Ở lại sau giờ để bù phút muộn đã được ân hạn, tính tới khi đủ 480 phút trong ngày.
+Ở lại sau giờ kết thúc ca cuối để bù phút muộn đã được ân hạn; chỉ tính phút làm sau giờ đó (design mục 7).
 _Avoid_: bù giờ, OT (làm bù không phải OT)
 
 **Giải trình** (`Explanation`):

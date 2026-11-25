@@ -193,6 +193,11 @@ export class InMemoryBotStateRepo implements BotStateRepo {
     return Promise.resolve();
   }
 
+  getConversation(aadObjectId: string): Promise<ConversationEntry | null> {
+    const c = this.conversations.get(aadObjectId);
+    return Promise.resolve(c ? copy(c) : null);
+  }
+
   listConversations(): Promise<ConversationEntry[]> {
     return Promise.resolve([...this.conversations.values()].map(copy));
   }

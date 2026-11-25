@@ -277,5 +277,7 @@ describe('bot state', () => {
     const all = await repos.botState.listConversations();
     expect(all).toHaveLength(1);
     expect(all[0]!.conversationId).toBe('a:2');
+    expect((await repos.botState.getConversation('aad-1'))?.conversationId).toBe('a:2');
+    expect(await repos.botState.getConversation('aad-x')).toBeNull();
   });
 });

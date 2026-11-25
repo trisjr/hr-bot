@@ -25,7 +25,7 @@ Các phần cần làm:
 - **4 thẻ chấm công** dùng `Action.Execute`:
   - Thẻ đổi trạng thái ngay sau khi bấm.
   - Bấm ngoài khung giờ thì thẻ hiện "Đã hết hạn, vui lòng giải trình".
-  - Các nhánh theo mục 8: hỏi lý do muộn, `[Tan ca sớm]`, logwork ở thẻ 17:30 kèm nút `[Kiểm tra lại]`, 3 lựa chọn sau 18:00.
+  - Các nhánh theo mục 8: hỏi lý do muộn, `[Tan ca sớm]`, logwork ở thẻ 17:30 kèm nút `[Kiểm tra lại]`, 2 nút sau 18:00.
 - **Thẻ giải trình và thẻ duyệt:** các nút `[Duyệt]` / `[Từ chối]` / `[Xem chi tiết]`. Người duyệt lấy đúng theo bảng ở mục 9.
 - **Lệnh:** `/baomuon`, `/dangkyot`, `/chamcongho`, `/xuatcong`. Khai báo trong command menu. Kiểm tra quyền theo `HR_Employees.Role`.
 - **Thẻ báo cáo:** render dữ liệu báo cáo do `src/reports/` trả về. Em chỉ lo phần trình bày, không tính lại số liệu.

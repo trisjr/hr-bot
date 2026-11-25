@@ -48,6 +48,7 @@
 | `ReportDatasetLoader` (`ports/reports.ts`) | `reports-export` (đọc qua các repo) | jobs |
 | `MonthlyExporter` (`ports/reports.ts`) | `reports-export` (đọc qua repo, sinh Excel, lưu qua `ExportStore`) | jobs (chốt công tháng), `teams-bot` (`/xuatcong`) |
 | `CardSender` (`ports/card-sender.ts`) | `teams-bot` | jobs, `teams-bot` |
+| `RescanLeaves` (`ports/rescan.ts`, thêm ở P1) | lead (jobs) | `teams-bot` (`/xuatcong`) |
 | Fake của mọi port có I/O (`fakes/`) | lead | mọi module (trong test) |
 
 `AttendanceRules` và `ReportBuilder` là hàm thuần nên không có fake. `ReportDatasetLoader` cũng không có fake: test của jobs dùng bản thật chạy trên fake repo. Phần sinh Excel là chi tiết bên trong `MonthlyExporter`, không nằm trong contract.
@@ -122,7 +123,7 @@ Cột nào ở design mục 6 cũng có đúng một trường. Trường `id` k
 | `SubmitDeadline` | `submitDeadline` | `Date \| null` |
 | `OTStart` | `otStart` | `Date \| null` |
 | `OTEnd` | `otEnd` | `Date \| null` |
-| `Created` (có sẵn) | `createdAt` | `Date` |
+| `CreatedAt` (cột riêng, ghi theo `Clock` của bot; sửa ở P1) | `createdAt` | `Date` |
 
 **`HR_Adjustment_Logs` → `AdjustmentLog`**
 
@@ -153,7 +154,7 @@ Cột nào ở design mục 6 cũng có đúng một trường. Trường `id` k
 | `CardStatus` | — | `status: 'Đang gửi' \| 'Đã gửi' \| 'Lỗi'` |
 | `ActivityId` | — | `activityId: string \| null` |
 | `Error` | — | `error: string \| null` |
-| `Modified` (có sẵn) | `updatedAt: Date` | `updatedAt: Date` |
+| `UpdatedAt` (cột riêng, ghi theo `Clock` của bot; sửa ở P1) | `updatedAt: Date` | `updatedAt: Date` |
 
 **`HR_Exports`** là thư viện file, không có kiểu dữ liệu. Truy cập qua `ExportStore`.
 

@@ -1,0 +1,273 @@
+import { describe, expect, test } from 'vitest';
+import { attendanceRules } from '../domain/index.js';
+import { buildMonthRows } from '../export/month-rows.js';
+import type { AttendanceRecord } from '../shared/model/attendance.js';
+import type { Employee } from '../shared/model/employee.js';
+import type { DayInput } from '../shared/ports/attendance-rules.js';
+import type { ReportDataset } from '../shared/ports/reports.js';
+import { addDays, localDateOf, parseLocalDate as d, type LocalDate } from '../shared/time.js';
+import { buildFacts } from './facts.js';
+import { attendanceRate } from './metrics/rates.js';
+import { violationsOf } from './metrics/violations.js';
+import { ctxAt, GO_LIVE, makeDataset, makeEmployee, makeRecord, makeRequest, punch, SHIFTS } from './testing/fixtures.js';
+
+/**
+ * Kiểm báo cáo và Excel bằng `attendanceRules` thật (`src/domain/`), thay cho `scriptedRules`:
+ * các giả định 2 và 3 của plan, và việc Excel khớp `dailyCode` của `computeDay`.
+ */
+describe('attendanceRules thật', () => {
+  const rules = attendanceRules;
+
+  /** Bản ghi đủ 4 mốc đúng giờ; `over` ghi đè mốc hoặc trường khác. */
+  function fullDay(personnelId: string, date: string, over: Partial<AttendanceRecord> = {}): AttendanceRecord {
+    return makeRecord(personnelId, date, {
+      inMorning: punch(date, '08:00'),
+      outMorning: punch(date, '12:00'),
+      inAfternoon: punch(date, '13:30'),
+      outAfternoon: punch(date, '17:30'),
+      ...over,
+    });
+  }
+
+  function facts(dataset: ReportDataset, dates: string[], now: string) {
+    return buildFacts({ dataset, dates: dates.map(d), ctx: ctxAt(now), rules, shifts: SHIFTS });
+  }
+
+  test('domain thật: ngày trước GoLiveDate và ngoài StartDate–EndDate có cell —', () => {
+    const joiner = makeEmployee({ personnelId: 'TNM801', startDate: d('2026-12-09') });
+    const leaver = makeEmployee({ personnelId: 'TNM802', active: false, endDate: d('2026-12-10') });
+    const regular = makeEmployee({ personnelId: 'TNM803' });
+    const dataset = makeDataset({ employees: [joiner, leaver, regular] });
+    const now = '2026-12-11T13:00:00Z';
+
+    const beforeGoLive = facts(dataset, ['2026-12-04'], now);
+    expect(beforeGoLive).toHaveLength(3);
+    expect(beforeGoLive.flatMap((f) => f.shifts.map((s) => s.cell))).toEqual(Array(6).fill('—'));
+    const rate = attendanceRate(beforeGoLive);
+    expect([rate.numerator, rate.denominator, rate.openShifts]).toEqual([0, 0, 0]);
+
+    const cellsOf = (personnelId: string, date: string) =>
+      facts(dataset, [date], now)
+        .find((f) => f.personnelId === personnelId)!
+        .shifts.map((s) => s.cell);
+    expect(cellsOf('TNM801', '2026-12-08')).toEqual(['—', '—']); // trước StartDate
+    expect(cellsOf('TNM802', '2026-12-11')).toEqual(['—', '—']); // sau EndDate
+    expect(cellsOf('TNM802', '2026-12-10')).not.toContain('—'); // EndDate lấy cả hai đầu
+    expect(cellsOf('TNM803', '2026-12-07')).not.toContain('—'); // đúng GoLiveDate
+  });
+
+  test('domain thật: mỗi vi phạm xuất hiện đúng một lần giữa shift.violations và dayViolations', () => {
+    const ids = ['TNM811', 'TNM812', 'TNM813', 'TNM814', 'TNM815', 'TNM816'] as const;
+    const [late, early, waiting, absent, noLogwork, readError] = ids;
+    const dataset = makeDataset({
+      employees: ids.map((personnelId) => makeEmployee({ personnelId })),
+      records: ids.flatMap((id) => [
+        fullDay(id, '2026-12-07'),
+        fullDay(id, '2026-12-10'),
+      ]).map((r) => {
+        const id = r.personnelId;
+        if (r.workDate === d('2026-12-07')) {
+          if (id === late) return { ...r, inMorning: punch('2026-12-07', '08:20') };
+          if (id === early) return { ...r, outAfternoon: punch('2026-12-07', '17:00') };
+          if (id === absent) return { ...r, inMorning: null, outMorning: null };
+          if (id === noLogwork) return { ...r, logworkStatus: 'Không' as const };
+          if (id === readError) return { ...r, logworkStatus: 'Lỗi đọc' as const };
+        }
+        if (r.workDate === d('2026-12-10') && id === waiting) return { ...r, inMorning: null, outMorning: null };
+        return r;
+      }),
+    });
+    // Thứ 5 20:00 giờ VN: ca sáng thứ 2 đã quá hạn giải trình (10:00 thứ 3) nên là Ro;
+    // ca sáng thứ 5 chưa quá hạn (10:00 thứ 6) nên là Chờ giải trình.
+    const all = facts(dataset, ['2026-12-07', '2026-12-10'], '2026-12-10T13:00:00Z');
+
+    const items = violationsOf(all);
+    const key = (i: (typeof items)[number]) => `${i.personnelId}|${i.date}|${i.shift ?? '-'}|${i.kind}`;
+    expect(items.map(key).sort()).toEqual(
+      [
+        `${late}|2026-12-07|Sáng|LATE_NOT_GRACED`,
+        `${early}|2026-12-07|Chiều|EARLY_LEAVE`,
+        `${waiting}|2026-12-10|Sáng|MISSING_DATA`,
+        `${absent}|2026-12-07|Sáng|MISSING_DATA`,
+        `${noLogwork}|2026-12-07|-|NO_LOGWORK`,
+      ].sort(),
+    );
+    expect(new Set(items.map(key)).size).toBe(items.length);
+
+    // `describeDay` thật đặt MISSING_DATA vào shift.violations khi ca là Chờ giải trình hoặc Ro.
+    const shiftOf = (personnelId: string, date: string) =>
+      all.find((f) => f.personnelId === personnelId && f.date === d(date))!.shifts[0];
+    expect(shiftOf(waiting, '2026-12-10')).toMatchObject({ status: 'Chờ giải trình', cell: 'Chờ', violations: ['MISSING_DATA'] });
+    expect(shiftOf(absent, '2026-12-07')).toMatchObject({ status: 'Vắng (Ro)', cell: 'Ro', violations: ['MISSING_DATA'] });
+    // `Lỗi đọc` không bao giờ là vi phạm.
+    expect(items.some((i) => i.personnelId === readError)).toBe(false);
+  });
+
+  test('domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn', () => {
+    const em = makeEmployee({ personnelId: 'TNM821' });
+    const dataset = makeDataset({
+      employees: [em],
+      records: [fullDay(em.personnelId, '2026-12-08', { inAfternoon: punch('2026-12-08', '13:50'), outAfternoon: punch('2026-12-08', '17:40') })],
+      requests: [
+        makeRequest({
+          personnelId: em.personnelId,
+          type: 'LATE_GRACE',
+          shift: 'Chiều',
+          workDate: d('2026-12-08'),
+          status: 'Chờ duyệt',
+          approver: 'TNM900',
+        }),
+      ],
+    });
+    const [fact] = facts(dataset, ['2026-12-08'], '2026-12-08T11:00:00Z');
+    expect(fact!.shifts[0]).toMatchObject({ status: 'Đúng giờ', cell: 'X' });
+    expect(fact!.shifts[1]).toMatchObject({ status: 'Muộn', cell: 'Chờ', lateMinutes: 20 });
+    // Vẫn là ca đã làm: vào tử số Attendance Rate (giả định 2).
+    const rate = attendanceRate([fact!]);
+    expect([rate.numerator, rate.denominator]).toEqual([2, 2]);
+
+    const rows = buildMonthRows({
+      dataset,
+      month: { year: 2026, month: 12 },
+      now: new Date('2026-12-08T11:00:00Z'),
+      rules,
+      shifts: SHIFTS,
+      goLiveDate: GO_LIVE,
+    });
+    expect(rows.pendingShifts).toEqual([{ person: em.fullName, date: d('2026-12-08'), shift: 'Chiều' }]);
+    expect(rows.detail[0]!.cells['08-C']?.code).toBe('Chờ');
+  });
+
+  /** Đếm số ca theo mã từ `dailyCode`: `X`, `0.5X+0.5P`, `0.5Ro`. */
+  function shiftsByCode(code: string | null): Record<string, number> {
+    if (code === null) return {};
+    const compound = /^0\.5(.+)\+0\.5(.+)$/.exec(code);
+    if (compound) return { [compound[1]!]: 1, [compound[2]!]: 1 };
+    const single = /^0\.5(.+)$/.exec(code);
+    if (single) return { [single[1]!]: 1 };
+    return { [code]: 2 };
+  }
+
+  test('domain thật: tổng mã theo ca bằng dailyCode của computeDay', () => {
+    const [an, binh, chi, em] = ['TNM831', 'TNM832', 'TNM833', 'TNM834'].map((personnelId) =>
+      makeEmployee({ personnelId }),
+    );
+    const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
+    const leave = (personnelId: string, date: string, type: 'P' | 'Ô' | 'KL', half: 'Cả ngày' | 'Sáng' | 'Chiều') => ({
+      id: `L-${personnelId}-${date}`,
+      personnelId,
+      date: d(date),
+      type,
+      half,
+    });
+    const people = [an!, binh!, chi!, em!];
+    const records = people.flatMap((e) =>
+      week.map((date) => {
+        const id = e.personnelId;
+        if (id === binh!.personnelId && date === '2026-12-08') return fullDay(id, date, { inMorning: null, outMorning: null });
+        if (id === binh!.personnelId && date === '2026-12-09') return makeRecord(id, date);
+        if (id === binh!.personnelId && date === '2026-12-10') return fullDay(id, date, { inAfternoon: null, outAfternoon: null });
+        if (id === chi!.personnelId && (date === '2026-12-07' || date === '2026-12-10')) {
+          return fullDay(id, date, { inMorning: null, outMorning: null });
+        }
+        if (id === em!.personnelId && date === '2026-12-07') return fullDay(id, date, { inMorning: punch(date, '08:20') });
+        return fullDay(id, date);
+      }),
+    );
+    const dataset = makeDataset({
+      employees: people,
+      records,
+      leaves: [
+        leave(binh!.personnelId, '2026-12-08', 'P', 'Sáng'),
+        leave(binh!.personnelId, '2026-12-09', 'Ô', 'Cả ngày'),
+        leave(binh!.personnelId, '2026-12-10', 'KL', 'Chiều'),
+      ],
+      holidays: [{ id: 'H1', date: d('2026-12-11'), name: 'Nghỉ lễ thử' }],
+    });
+    // Thứ 6 20:00 giờ VN: thứ 2 của Chi đã là Ro; thứ 5 của Chi còn Chờ giải trình (hạn 10:00 thứ 2 vì thứ 6 là ngày lễ).
+    const now = new Date('2026-12-11T13:00:00Z');
+    const rows = buildMonthRows({
+      dataset,
+      month: { year: 2026, month: 12 },
+      now,
+      rules,
+      shifts: SHIFTS,
+      goLiveDate: GO_LIVE,
+    });
+
+    const today = localDateOf(now);
+    const dayInput = (e: Employee, date: LocalDate): DayInput => ({
+      now,
+      workDate: date,
+      goLiveDate: GO_LIVE,
+      employee: e,
+      record: dataset.records.find((r) => r.personnelId === e.personnelId && r.workDate === date) ?? null,
+      leaves: dataset.leaves.filter((l) => l.personnelId === e.personnelId && l.date === date),
+      holidays: dataset.holidays.map((h) => h.date).filter((h) => h >= date && h <= addDays(date, 31)),
+      requests: dataset.requests.filter((r) => r.personnelId === e.personnelId && r.workDate === date),
+      shifts: SHIFTS,
+    });
+
+    for (const e of people) {
+      const expected: Record<string, number> = {};
+      for (const date of week.map(d).filter((x) => x <= today)) {
+        for (const [code, n] of Object.entries(shiftsByCode(rules.computeDay(dayInput(e, date)).dailyCode))) {
+          expected[code] = (expected[code] ?? 0) + n;
+        }
+      }
+      const s = rows.summary.find((r) => r.personnelId === e.personnelId)!;
+      const half = (code: string) => (expected[code] ?? 0) * 0.5;
+      expect({ x: s.x, p: s.p, sick: s.sick, kl: s.kl, l: s.l, ro: s.ro }).toEqual({
+        x: half('X'),
+        p: half('P'),
+        sick: half('Ô'),
+        kl: half('KL'),
+        l: half('L'),
+        ro: half('Ro'),
+      });
+    }
+    // Vài giá trị cụ thể để chắc rằng so sánh không rỗng.
+    const pick = (e: Employee | undefined) => rows.summary.find((r) => r.personnelId === e!.personnelId)!;
+    expect([pick(an).x, pick(an).l]).toEqual([4, 1]);
+    expect([pick(binh).x, pick(binh).p, pick(binh).sick, pick(binh).kl]).toEqual([2, 0.5, 1, 0.5]);
+    // Chi: thứ 2 sáng Ro; thứ 5 sáng Chờ giải trình không tính X, không tính Ro.
+    expect([pick(chi).x, pick(chi).ro]).toEqual([3, 0.5]);
+    expect(rows.pendingShifts).toEqual([{ person: chi!.fullName, date: d('2026-12-10'), shift: 'Sáng' }]);
+  });
+
+  test('domain thật: Σ shortfallMinutes trong tháng đưa vào monthlyDeduction cho đúng bậc 59, 60, 179, 180', () => {
+    // Về sớm ca chiều N phút = N phút thiếu hụt của ngày đó (Out 17:30 − N).
+    const earlyOn = (personnelId: string, date: string, minutes: number) =>
+      fullDay(personnelId, date, {
+        outAfternoon: new Date(punch(date, '17:30').getTime() - minutes * 60_000),
+      });
+    const cases: { total: number; days: number[]; deduction: number }[] = [
+      { total: 59, days: [59], deduction: 0 },
+      { total: 60, days: [60], deduction: 0.25 },
+      { total: 179, days: [60, 60, 59], deduction: 0.25 },
+      { total: 180, days: [60, 60, 60], deduction: 0.5 },
+    ];
+    const employees = cases.map((_, i) => makeEmployee({ personnelId: `TNM84${i}` }));
+    const dates = ['2026-12-08', '2026-12-09', '2026-12-10'];
+    const dataset = makeDataset({
+      employees,
+      records: cases.flatMap((c, i) =>
+        c.days.map((minutes, k) => earlyOn(employees[i]!.personnelId, dates[k]!, minutes)),
+      ),
+    });
+    const rows = buildMonthRows({
+      dataset,
+      month: { year: 2026, month: 12 },
+      now: new Date('2027-01-04T03:30:00Z'),
+      rules,
+      shifts: SHIFTS,
+      goLiveDate: GO_LIVE,
+    });
+    cases.forEach((c, i) => {
+      const s = rows.summary.find((r) => r.personnelId === employees[i]!.personnelId)!;
+      expect(s.shortfallMinutes).toBe(c.total);
+      expect(s.deduction).toBe(c.deduction);
+      expect(s.deduction).toBe(rules.monthlyDeduction(c.total));
+    });
+  });
+});

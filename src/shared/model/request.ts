@@ -25,7 +25,7 @@ export interface HrRequest {
   submitDeadline: Date | null;
   otStart: Date | null;
   otEnd: Date | null;
-  /** Cột có sẵn `Created`. */
+  /** Cột `CreatedAt` (D10), không dùng cột có sẵn `Created`. */
   createdAt: Date;
 }
 

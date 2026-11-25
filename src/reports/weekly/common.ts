@@ -1,0 +1,65 @@
+import type { LeaveType } from '../../shared/model/leave.js';
+import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
+import type { HrRequest } from '../../shared/model/request.js';
+import { addDays, localDateOf, type IsoWeek, type LocalDate } from '../../shared/time.js';
+import { buildFacts, type DayFact } from '../facts.js';
+import type { ReportInput } from '../input.js';
+import { LABELS } from '../labels.js';
+import { EXPLANATION_TYPES } from '../metrics/pending.js';
+import { isoWeekDates } from '../weeks.js';
+
+/** Thứ 2 đến thứ 6 của tuần, tới hết ngày VN của `now` (không báo cáo ngày chưa tới). */
+export function reportDates(week: IsoWeek, now: Date): LocalDate[] {
+  const today = localDateOf(now);
+  return isoWeekDates(week).filter((d) => d <= today);
+}
+
+/** Fact của mọi người chấm công cho các ngày đã tới của một tuần. */
+export function weekFacts(input: ReportInput, week: IsoWeek): DayFact[] {
+  const { dataset, ctx, rules, shifts } = input;
+  return buildFacts({ dataset, dates: reportDates(week, ctx.now), ctx, rules, shifts });
+}
+
+/** Số ngày nghỉ theo loại: số ca nhân 0.5. */
+export function leaveDays(facts: DayFact[]): Record<LeaveType, number> {
+  const shifts = { P: 0, 'Ô': 0, KL: 0 };
+  for (const f of facts) {
+    if (!f.eligible) continue;
+    for (const s of f.shifts) {
+      if (s.status === 'Nghỉ phép (P)') shifts.P += 1;
+      else if (s.status === 'Nghỉ ốm (Ô)') shifts['Ô'] += 1;
+      else if (s.status === 'Nghỉ không lương (KL)') shifts.KL += 1;
+    }
+  }
+  return { P: shifts.P * 0.5, 'Ô': shifts['Ô'] * 0.5, KL: shifts.KL * 0.5 };
+}
+
+export interface AuditCounts {
+  approved: number;
+  rejected: number;
+  pending: number;
+}
+
+export function auditCounts(requests: HrRequest[]): AuditCounts {
+  const explanations = requests.filter((r) => EXPLANATION_TYPES.includes(r.type));
+  return {
+    approved: explanations.filter((r) => r.status === 'Đã duyệt').length,
+    rejected: explanations.filter((r) => r.status === 'Từ chối').length,
+    pending: explanations.filter((r) => r.status === 'Chờ duyệt').length,
+  };
+}
+
+/** Log chấm hộ trong tuần, theo ngày VN của `at`. */
+export function proxyLogsOf(logs: AdjustmentLog[], week: IsoWeek, now: Date): AdjustmentLog[] {
+  const monday = isoWeekDates(week)[0]!;
+  const lastDay = addDays(monday, 6);
+  const today = localDateOf(now);
+  return logs.filter((l) => {
+    const day = localDateOf(l.at);
+    return l.source === 'ADMIN_PROXY' && day >= monday && day <= lastDay && day <= today;
+  });
+}
+
+export function shiftWord(shift: 'Sáng' | 'Chiều'): string {
+  return shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon;
+}
