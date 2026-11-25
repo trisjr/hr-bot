@@ -76,6 +76,12 @@ export interface MonthRows {
   daysInMonth: number;
 }
 
+/** Khối "Ca chờ xử lý" ở cuối `Tong_Hop_Cong` (ca ghi `Chờ` trong bản nháp). */
+export const PENDING_BLOCK = {
+  title: 'Ca chờ xử lý',
+  headers: ['Họ và tên', 'Ngày', 'Ca'],
+} as const;
+
 const NUM = '0.0';
 
 export const SUMMARY_COLUMNS: ColumnDef<SummaryRow>[] = [
