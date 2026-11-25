@@ -4,6 +4,7 @@ import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { dayOfWeek } from '../shared/time.js';
 import { explanationDeadline } from './calendar.js';
 import { formatDailyCode, type HalfCode } from './daily-code.js';
+import { otMinutes } from './ot.js';
 import { isShiftClosed, shiftEarlyMinutes, shiftEnd, shiftLateMinutes, wholeMinutes } from './shift.js';
 
 export interface ShiftEval {
@@ -160,7 +161,12 @@ export function evaluateDay(input: DayInput): DayEval {
       lateMinutes: morning.lateMinutes + afternoon.lateMinutes,
       earlyMinutes: morning.earlyMinutes + afternoon.earlyMinutes,
       shortfallMinutes: shortfall,
-      otMinutes: 0,
+      otMinutes: isInScope(input)
+        ? otMinutes(input, {
+            afternoonValid: afternoon.valid,
+            compensationUsed: Math.min(compensation, gracedLate),
+          })
+        : 0,
       isCompensated: gracedLate > 0 && compensation >= gracedLate,
     },
   };
