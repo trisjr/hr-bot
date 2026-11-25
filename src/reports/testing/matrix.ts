@@ -1,8 +1,8 @@
-import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
+import type { AttendanceRules, DayInput } from '../../shared/ports/attendance-rules.js';
 import type { ReportContext, ReportDataset } from '../../shared/ports/reports.js';
 import { parseLocalDate } from '../../shared/time.js';
 import { ctxAt, makeDataset, makeRecord, makeRequest, PEOPLE, punch, world } from './fixtures.js';
-import { SHIFT, scriptedDay, scriptedRules } from './scripted-rules.js';
+import { SHIFT, scriptedDay, scriptedRules, type ScriptedDay } from './scripted-rules.js';
 
 /**
  * Ma trận của Task 5: thứ 3 2026-12-08, 18:00 giờ VN (11:00Z).
@@ -21,8 +21,11 @@ import { SHIFT, scriptedDay, scriptedRules } from './scripted-rules.js';
 export const MATRIX_DATE = parseLocalDate('2026-12-08');
 export const MATRIX_CTX: ReportContext = ctxAt('2026-12-08T11:00:00Z');
 
-export function matrixRules(): AttendanceRules {
+/** `override` được hỏi trước: trả `undefined` thì dùng kịch bản của ma trận. */
+export function matrixRules(override?: (input: DayInput) => ScriptedDay | undefined): AttendanceRules {
   return scriptedRules((input) => {
+    const custom = override?.(input);
+    if (custom) return custom;
     if (input.workDate !== MATRIX_DATE) return undefined;
     switch (input.employee.personnelId) {
       case PEOPLE.an.personnelId:

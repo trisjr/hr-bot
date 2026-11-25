@@ -1,7 +1,10 @@
 import type { Role } from '../../shared/model/employee.js';
-import type { HrRequest } from '../../shared/model/request.js';
+import type { HrRequest, RequestType } from '../../shared/model/request.js';
 import type { ReportAudience, ReportDataset } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
+
+/** Các loại đơn tính là "giải trình" trong báo cáo. `OT` chỉ vào danh sách chờ duyệt. */
+export const EXPLANATION_TYPES: RequestType[] = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK'];
 
 export interface PendingItem {
   request: HrRequest;
