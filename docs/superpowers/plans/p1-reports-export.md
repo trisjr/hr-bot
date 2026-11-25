@@ -651,8 +651,8 @@ Nhánh `reports-export-p1`, cắt từ `b8560b4`. Tiến độ theo danh sách c
 
 | Mục | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- |
-| `pnpm test`, `pnpm typecheck`, `pnpm lint` chạy sạch | Đạt trong worktree | `pnpm test`: 37 file, 216 test xanh (gồm test của `src/shared`). `pnpm typecheck` và `pnpm lint` không báo lỗi. Chưa chạy trên bản clone mới sau khi ghép nhánh: để lead kiểm sau khi ghép |
-| Test xanh với `TZ=UTC` | Đạt | `pnpm test` chạy với `TZ=UTC`; chạy thêm `TZ=America/Los_Angeles`: `src/reports` và `src/export` 23 file, 160 test xanh |
+| `pnpm test`, `pnpm typecheck`, `pnpm lint` chạy sạch | Đạt trong worktree | `pnpm test`: 37 file, 218 test xanh (gồm test của `src/shared`). `pnpm typecheck` và `pnpm lint` không báo lỗi. Chưa chạy trên bản clone mới sau khi ghép nhánh: để lead kiểm sau khi ghép |
+| Test xanh với `TZ=UTC` | Đạt | `pnpm test` chạy với `TZ=UTC`; chạy thêm `TZ=America/Los_Angeles`: `src/reports` và `src/export` 23 file, 162 test xanh |
 | Không có test skip | Đạt | `grep -rnE "\.(skip\|todo\|only)\(" src/reports src/export` không ra dòng nào |
 | Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Module không đọc biến môi trường và không thêm biến mới |
 | Chỗ code làm khác design thì design đã sửa cho khớp | Treo (cần lead) | Em không sửa design. Các giả định 1–9 của plan đã được lead duyệt và ghi vào design ở mục J. Các điểm lệch nhỏ mới phát sinh khi code, cần lead đọc rồi quyết có ghi vào design hay không, nằm ở mục "Điểm lệch so với plan" bên dưới |
@@ -667,6 +667,8 @@ Nhánh `reports-export-p1`, cắt từ `b8560b4`. Tiến độ theo danh sách c
 3. `domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn` (kiểm giả định 2).
 4. `domain thật: tổng mã theo ca bằng dailyCode của computeDay` (so `x`, `p` của `buildMonthRows` với phần tách của `dailyCode`, mọi ngày làm việc của tuần).
 5. `domain thật: Σ shortfallMinutes trong tháng đưa vào monthlyDeduction cho đúng bậc 59, 60, 179, 180`.
+
+Lead cũng xác nhận giúp một điều với domain thật: `describeDay` có đặt `MISSING_DATA` vào `shift.violations` của ca `Chờ giải trình` hay không. Preset `SHIFT.missing` trong test giả định là có; mục "ca thiếu dữ liệu" của báo cáo tuần Admin và mục "Bất thường" của báo cáo tuần Head dựa vào điều này.
 
 Các bước còn lại của Task 18 đã chạy: `pnpm test`, chạy lại với `TZ=America/Los_Angeles`, `pnpm typecheck`, `pnpm lint`, `grep -rnE "new Date\(\)|Date\.now\(" src/reports src/export` (không ra dòng nào; cũng được lint `no-restricted-syntax` chặn), `grep` skip/todo/only (không ra dòng nào).
 
@@ -689,6 +691,13 @@ Các bước còn lại của Task 18 đã chạy: `pnpm test`, chạy lại v�
 7. Excel: ô cuối tuần luôn trống (kể cả khi `describeDay` trả mã) và ngày sau hôm nay luôn trống (kể cả khi `describeDay` trả mã), để khớp "cuối tuần để trống, ngày chưa tới để trống" mà không phụ thuộc cách domain trả `cell` cho ngày tương lai.
 8. Số liệu thêm vào cấu trúc: `ShiftScript.earlyMinutes` (test helper), `PENDING_BLOCK` trong `columns.ts` (tên và tiêu đề khối "Ca chờ xử lý").
 9. Task 3 và Task 4 là hai commit riêng như plan. Commit của Task 18 là `docs(plan): record reports-export dod results` thay cho `test(reports): verify ... real domain`, vì chưa kiểm bằng domain thật.
+
+### Giả định mới khi code (ngoài 9 giả định của plan)
+
+1. Ngày không làm việc (cuối tuần, ngày lễ): mốc trong `record` là mốc OT (In ở `inMorning`, Out ở `outAfternoon`, quyết định G1), nên `buildFacts` đặt `hasIn = false`, `hasOut = false`, `lateMinutes = 0` cho mọi ca của ngày đó (hỏi `rules.isWorkingDay`). Nếu không, In OT trễ hơn 08:15 bị đếm là đi muộn và vào mẫu số On-time Rate. Test: `buildFacts: mốc OT ở ngày không làm việc không tính là check-in ca`, `monthRows: mốc OT cuối tuần không tính là đi muộn`.
+2. Đơn chờ của báo cáo Head khớp theo Unit của người được giao duyệt (`approverUnit`), vì `ReportAudience` không mang `personnelId` của Head.
+3. Ca đã đóng mà thiếu Out nằm ngoài cả "đã check-out" lẫn "chưa check-out" của báo cáo ngày; nó thuộc mục "thiếu dữ liệu".
+4. "Chờ Head" của CEO ngày nhóm theo `Employee.unit` hiện tại của người nộp đơn, không theo `record.unit`.
 
 ### Việc cần lead
 
