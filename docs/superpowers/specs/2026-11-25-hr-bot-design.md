@@ -76,8 +76,10 @@ Teams (25 user)  ⇄  Bot service (Node.js/TypeScript, Microsoft Teams SDK, 1 in
 - **Cài đặt:** IT admin dùng app setup policy để cài sẵn Teams app cho toàn bộ nhân sự. Khi một người được cài app, bot nhận sự kiện cài đặt và lưu conversation reference của người đó (mục 6). Thiếu reference này thì không gửi thẻ chủ động cho người đó được.
 - **Thẻ:** Adaptive Card dùng `Action.Execute` (Universal Actions) để thẻ đổi trạng thái ngay sau khi bấm (UAT #2 "chuyển xanh") và tự hiện "đã hết hạn" khi bấm ngoài khung giờ.
 - **Ghi đồng thời:** mọi thao tác ghi lên một bản ghi chấm công đi qua **hàng đợi theo RecordID** trong bộ nhớ, mỗi lúc chỉ xử lý 1 lượt cho mỗi bản ghi. Cột `Title` (RecordID) bật index và "Enforce unique values". Lỗi trùng khi tạo mới thì bot đọc lại rồi cập nhật. Mọi lệnh cập nhật đều kèm ETag.
-- **Sau khi server khởi động lại:** bot gửi bù các thẻ của khung giờ đang mở mà chưa được gửi *(đề xuất)*. Lịch sử đã gửi lưu ở `HR_Bot_State`.
-- **Tính công là một hàm thuần:** `computeDay(bản ghi chấm công, nghỉ phép, ngày lễ, đơn từ)` trả về trạng thái từng ca, `DailyCode`, số phút muộn, số phút thiếu và cờ `IsCompensated`. Hàm này được gọi lại mỗi khi bất kỳ dữ liệu đầu vào nào thay đổi (bấm thẻ, duyệt đơn, HR sửa nghỉ phép, chấm hộ). Toàn bộ báo cáo cũng là hàm thuần trên dữ liệu đọc từ SharePoint, nên test được bằng dữ liệu mẫu.
+  - Repo chấm công chỉ có một cách ghi: `mutate(recordId, (bản ghi hiện tại hoặc null) => bản ghi mới)`. Hàng đợi, ETag và việc thử lại khi gặp 412, lỗi trùng hay 429 đều nằm bên trong repo. Nơi gọi chỉ viết hàm biến đổi.
+- **Thẻ không thiếu, không trùng:** mỗi thẻ có khóa `CARD-<ngày>-<loại>-<PersonnelID>`, lưu ở `HR_Bot_State` với `Title` unique. Bot ghi `Đang gửi` trước khi gửi, sau đó ghi `Đã gửi` (kèm activity ID) hoặc `Lỗi` (và báo Admin). Sau khi server khởi động lại, bot gửi bù các thẻ của khung giờ đang mở chưa có trong nhật ký, và gửi lại các thẻ còn ở `Đang gửi`. Như vậy thẻ có thể đến 2 lần trong trường hợp hiếm, nhưng không bị mất mà không ai biết.
+- **Tính công là một hàm thuần:** `computeDay(now, bản ghi chấm công, nghỉ phép, ngày lễ, đơn từ của ngày đó)` trả về trạng thái từng ca, `DailyCode`, số phút muộn, số phút thiếu và cờ `IsCompensated`. Hàm này được gọi lại mỗi khi bất kỳ dữ liệu đầu vào nào thay đổi (bấm thẻ, duyệt đơn, HR sửa nghỉ phép, chấm hộ). Toàn bộ báo cáo cũng là hàm thuần trên dữ liệu đọc từ SharePoint, nên test được bằng dữ liệu mẫu.
+- **Phát hiện HR sửa `HR_Leaves` và `HR_Holidays`:** cứ khoảng 5 phút bot quét hai list này trong *khoảng ngày còn mở* (tháng hiện tại, cộng tháng trước nếu chưa chốt công) và so với lần quét trước, để bắt cả item được thêm, sửa hay xóa. Mỗi thay đổi kéo theo việc gọi lại `computeDay` cho đúng người và ngày bị ảnh hưởng (một ngày lễ thay đổi thì tính lại cho mọi người). Ngoài ra bot luôn quét ngay trước chuỗi việc 18:00, báo cáo 18:15, chốt công tháng và `/xuatcong`. Snapshot của lần quét chỉ giữ trong bộ nhớ: khi khởi động, bot tính lại toàn bộ khoảng ngày còn mở. Đã loại webhook của Graph vì phải gia hạn subscription và vẫn cần polling dự phòng.
 
 ## 6. Dữ liệu (SharePoint)
 
@@ -87,13 +89,23 @@ Teams (25 user)  ⇄  Bot service (Node.js/TypeScript, Microsoft Teams SDK, 1 in
 | `HR_Leaves` | HR | `PersonnelID`, `Date`, `Type` (`P`, `Ô`, `KL`), `Half` (Cả ngày/Sáng/Chiều) |
 | `HR_Holidays` | HR | `Date`, `Name` |
 | `HR_Attendance_Records` | Bot | Mỗi người mỗi ngày 1 item (chi tiết bên dưới) |
-| `HR_Requests` | Bot (Head/Admin duyệt qua thẻ) | Đơn từ: `Type` (`LATE_GRACE`, `MISSING_PUNCH`, `NO_LOGWORK`, `OT`), `PersonnelID`, `WorkDate`, `Shift`, `Reason`, `Note`, `PreNotified` (Có/Không), `Status` (Chờ duyệt/Đã duyệt/Từ chối/Quá hạn), `Approver`, `DecidedAt`, `SubmitDeadline` |
-| `HR_Adjustment_Logs` | Bot | Nhật ký mọi thay đổi không đến từ việc nhân viên tự bấm: thời điểm, người thực hiện, người bị áp dụng, nguồn (`ADMIN_PROXY`/`Giải trình duyệt`/`Tự điền`), trường bị đổi, giá trị cũ, giá trị mới, lý do |
-| `HR_Bot_State` | Bot | Conversation reference của từng người, nhật ký thẻ đã gửi (để gửi bù và để cập nhật lại thẻ) |
+| `HR_Requests` | Bot (Head/Admin duyệt qua thẻ) | Đơn từ: `Type` (`LATE_GRACE`, `MISSING_PUNCH`, `NO_LOGWORK`, `OT`, `LATE_NOTICE`), `PersonnelID`, `WorkDate`, `Shift`, `Reason`, `Note`, `PreNotified` (Có/Không), `Status` (Chờ duyệt/Đã duyệt/Từ chối/Quá hạn/Đã ghi nhận), `Approver` (người được giao duyệt, gán lúc tạo đơn theo mục 9), `DecidedBy` (người thực sự bấm duyệt hoặc từ chối), `DecidedAt`, `SubmitDeadline`, `OTStart` và `OTEnd` (chỉ cho đơn `OT`). `Title` là mã đơn, bật unique, nên mỗi người chỉ có 1 đơn cùng loại cho cùng ngày và cùng ca (xem mục 9) |
+| `HR_Adjustment_Logs` | Bot | Nhật ký mọi thay đổi không đến từ việc nhân viên tự bấm: thời điểm, người thực hiện, người bị áp dụng, nguồn (`ADMIN_PROXY`/`Giải trình duyệt`/`Tự điền`), RecordID của bản ghi bị đổi, trường bị đổi, giá trị cũ, giá trị mới, lý do |
+| `HR_Bot_State` | Bot | 1 list cho 2 loại item, phân biệt bằng cột `Kind`: `CONVERSATION` (conversation reference và AAD object ID của từng người) và `CARD` (nhật ký thẻ đã gửi, mỗi thẻ một item theo khóa ở mục 5, để gửi bù và cập nhật lại thẻ). Cột `Payload` chứa JSON: conversation reference, hoặc người nhận kèm nội dung thẻ để gửi lại được |
+
+**Định danh người:** mọi cột chỉ người (`Approver`, `DecidedBy`, người thực hiện, người bị áp dụng) lưu `PersonnelID`. Thao tác do bot tự làm (`Tự điền`, chuyển ca sang `Ro` khi quá hạn) ghi người thực hiện là `BOT`. Bot nhận ra người dùng Teams bằng cách so UPN với `HR_Employees.Email`, không phân biệt hoa thường. Người cài app mà UPN không khớp ai thì hiện ở mục "Lỗi dữ liệu" của báo cáo Admin.
+
+**Role và Unit trong `HR_Employees`:**
+- Không có role HR. Người làm HR mang `Role = Admin`.
+- Member và Head bắt buộc có `Unit`. Admin và CEO có thể để trống.
+- Mỗi Unit có đúng 1 Head đang `Active`. Sai điều kiện này thì hiện ở mục "Lỗi dữ liệu".
 | Thư viện file `HR_Exports` | Bot | Các file Excel bảng công |
 
 **Các cột của `HR_Attendance_Records`:** giữ nguyên các cột của spec gốc, kèm những thay đổi sau:
-- `Shift1Status` / `Shift2Status`: `Đúng giờ`, `Muộn`, `Nghỉ phép (P)`, `Nghỉ ốm (Ô)`, `Nghỉ không lương (KL)`, `Nghỉ lễ (L)`, `Vắng (Ro)`, `Chờ giải trình`. **Bỏ** giá trị `Nghỉ WFH`.
+- `Shift1Status` / `Shift2Status`: `Đúng giờ`, `Muộn`, `Nghỉ phép (P)`, `Nghỉ ốm (Ô)`, `Nghỉ không lương (KL)`, `Nghỉ lễ (L)`, `Vắng (Ro)`, `Chờ giải trình`. **Bỏ** giá trị `Nghỉ WFH`. Ca đang mở (khung giờ chưa đóng và chưa đủ mốc) để trống.
+- `SourceAudit`: đổi thành **multi-choice**, là tập các nguồn đã ghi mốc vào bản ghi: `Tự bấm Teams`, `Tự điền`, `Giải trình duyệt`, `ADMIN_PROXY`. Muốn biết nguồn của từng mốc thì tra `HR_Adjustment_Logs`.
+- `ShortfallMinutes` là phút thiếu hụt **của riêng ngày đó**, được ghi đè mỗi lần tính lại. Phút thiếu hụt lũy kế của tháng là tổng `ShortfallMinutes` các ngày trong tháng, không có bộ đếm riêng. Nhờ vậy gọi lại `computeDay` bao nhiêu lần cũng không cộng trùng.
+- Ngày OT vào Thứ 7, CN hoặc ngày lễ dùng cùng list và cùng dạng RecordID. Mốc In và Out của OT ghi vào `InMorning` và `OutAfternoon`. `DailyCode` để trống (hoặc `L` nếu là ngày lễ), chỉ có `OTMinutes`.
 - `DailyCode`: các mã `X`, `0.5X`, `P`, `0.5P`, `Ô`, `KL`, `L`, `Ro`. Ngày có hai nửa khác nhau thì ghép bằng dấu `+`, ví dụ `0.5X+0.5P` *(đề xuất)*. `CIM` không phải mã ngày công mà là cờ, thể hiện qua `LateMinutes > 0`.
 - Thêm các cột: `EarlyMinutes`, `ShortfallMinutes` (số phút thực sự bị cộng vào lũy kế), `OTMinutes`, `LogworkStatus` (Có/Không/Đã giải trình/Lỗi đọc/Không áp dụng), `Flags` (ví dụ `AUTO_OUT_MORNING`).
 - `ClickUpTasks` chứa các dòng logwork của ngày đó.
@@ -127,6 +139,8 @@ Mọi phút đi muộn và về sớm đều bị cộng vào *phút thiếu h�
   - Bù không đủ thì phần còn thiếu (tối đa bằng số phút muộn) bị cộng vào lũy kế.
 - Không được ân hạn (không báo, bị từ chối, lần thứ 2 trong tuần, muộn từ 30 phút trở lên) thì toàn bộ số phút muộn bị cộng vào lũy kế.
 - Về sớm thì không có ân hạn.
+- **"Lần đầu trong tuần":** tuần đó chưa có đơn `LATE_GRACE` nào ở trạng thái Chờ duyệt hoặc Đã duyệt. Đơn bị từ chối không tính là đã dùng. Điều kiện này được kiểm tra lúc tạo đơn và kiểm tra lại lúc Admin duyệt, bằng một hàm domain riêng. `computeDay` chỉ cần tin đơn `LATE_GRACE` đã duyệt của ngày đó.
+- **Đơn `LATE_GRACE` đang chờ duyệt:** `computeDay` tạm tính như không được ân hạn, tức cộng toàn bộ phút muộn vào phút thiếu hụt của ngày. Khi Admin duyệt thì tính lại. Bảng công nháp ghi ca đó là `Chờ`.
 
 **Trừ công cuối tháng**
 - `công trừ = round_half_up(tổng phút lũy kế / 120) × 0.25`. Dưới 60 phút thì trừ 0, từ 60 đến 179 phút trừ 0.25, cứ mỗi 120 phút tiếp theo trừ thêm 0.25. Cách tính này khớp với bảng bậc của spec gốc; công thức `/480` trong spec gốc bị bỏ.
@@ -188,12 +202,15 @@ Lịch gửi: Thứ 2 đến Thứ 6, chỉ gửi cho người có `AttendanceRe
 | Đơn của chính Head | Admin |
 | Đơn của Admin | CEO |
 
+Unit không có đúng 1 Head đang `Active` (0 hoặc từ 2 trở lên) thì đơn của Unit đó do Admin duyệt.
+
 - Nhân viên nộp qua thẻ giải trình (theo mẫu ở mục 3.1 của spec gốc). Bot đẩy thẻ có nút `[Duyệt]` / `[Từ chối]` / `[Xem chi tiết]` sang người duyệt. Thẻ báo cáo ngày cho Head cũng liệt kê các đơn đang chờ, kèm nút duyệt 1 chạm cho từng đơn.
-- **Không tự động duyệt và không tự động từ chối.** Đơn chưa xử lý cứ nằm ở trạng thái chờ và được đếm vào mục "Pending Head" / "Pending HR".
+- **Không tự động duyệt và không tự động từ chối.** Đơn chưa xử lý cứ nằm ở trạng thái chờ và được đếm vào mục "Chờ Head" / "Chờ Admin".
 - Mỗi lần duyệt hoặc từ chối: ghi vào `HR_Requests`, ghi một dòng vào `HR_Adjustment_Logs` nếu dữ liệu chấm công thay đổi, rồi gọi lại `computeDay`.
 
 **Các lệnh** (khai báo trong command menu của bot):
-- **`/baomuon`** (mọi người): báo trước sẽ đi muộn, ghi ngày, ca, lý do. Lý do này được gắn vào đơn `LATE_GRACE` khi người đó check-in muộn, với `PreNotified = Có`.
+- **`/baomuon`** (mọi người): báo trước sẽ đi muộn, ghi ngày, ca, lý do. Lời báo trước lưu thành một item `Type = LATE_NOTICE`, `Status = Đã ghi nhận`, `Approver` để trống, và không cần ai duyệt. Khi người đó check-in muộn, bot tạo đơn `LATE_GRACE` với `PreNotified = Có` và lý do lấy từ lời báo trước. Lời báo trước không tính là đã dùng ân hạn của tuần, nên đến đúng giờ thì không mất gì.
+- **Mã đơn trùng:** đơn cùng người, cùng loại, cùng ngày, cùng ca đã có thì bot dùng lại đơn đó, không tạo đơn mới. Riêng đơn `OT` đang ở trạng thái `Từ chối` thì được mở lại thành `Chờ duyệt` với dữ liệu mới.
 - **`/dangkyot`** (mọi người): đăng ký OT với ngày, giờ bắt đầu, giờ kết thúc, lý do. Đơn được gửi tới Head duyệt.
 - **`/chamcongho`** (chỉ Admin): giao diện như mục 1.5 của spec gốc.
   - Chế độ "Toàn bộ công ty" chỉ điền vào các mốc còn trống.
@@ -218,6 +235,7 @@ Lịch gửi: Thứ 2 đến Thứ 6, chỉ gửi cho người có `AttendanceRe
 - **Kiểm thử bộ đọc logwork:** dùng 3–5 task logwork thật, lấy từ ít nhất 2 project, làm dữ liệu mẫu.
 - **Đếm task cho báo cáo tuần:** gộp các dòng trùng `<Hạng mục> — <Nội dung>` trong cả tuần và lấy trạng thái mới nhất, rồi đếm số task `Done` và `In Progress` theo Unit *(đề xuất)*.
 - ClickUp giới hạn khoảng 100 request/phút. Các lệnh gọi lúc 17:30 cần gom lại và giới hạn số request chạy song song.
+- Module ClickUp trả thẳng kết quả nghiệp vụ: logwork của 1 người trong 1 ngày (`LogworkStatus` kèm các dòng logwork), và số task theo tuần. Task thô và parser không ra khỏi module này.
 
 ## 11. Báo cáo
 
@@ -233,15 +251,20 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
 - **Điểm nóng và đề xuất cho CEO:** sinh từ các quy tắc cố định. Ví dụ: Unit có On-time Rate giảm 2 tuần liên tiếp; Head để đơn chờ quá 24 giờ; một người là Repeat Violator 2 tuần liên tiếp.
 - **Xếp hạng Unit:** xếp theo Attendance Rate, nếu bằng nhau thì xét On-time Rate. Số task Done chỉ hiển thị, **không dùng để xếp hạng**.
 
+**Tỷ lệ theo Unit:** người không có `Unit` (Admin, CEO) vẫn được tính vào tỷ lệ toàn công ty nếu `AttendanceRequired = Có`, nhưng không được tính vào tỷ lệ và xếp hạng theo Unit. Danh sách Unit lấy từ `HR_Employees`, không viết cứng trong code.
+
 **Các mục trong báo cáo cho Admin**
-- **Lỗi dữ liệu:** các trường hợp như Out sớm hơn In, hoặc có Out mà không có In.
+- **Lỗi dữ liệu:**
+  - Out sớm hơn In, hoặc có Out mà không có In.
+  - Người đã cài app nhưng UPN không khớp ai trong `HR_Employees`.
+  - Unit không có đúng 1 Head đang `Active`.
+  - Member hoặc Head để trống `Unit`.
 - **Chưa cài bot:** những người không có conversation reference.
 
-**Nơi nhận:** đặt trong file cấu hình của service.
-- Admin: 1 group chat hoặc 1 kênh.
-- Head: chat 1-1.
-- CEO: chat 1-1 hoặc kênh BOM.
-- Danh sách Head, Admin, CEO lấy từ `HR_Employees.Role`.
+**Nơi nhận:**
+- Admin: 1 group chat hoặc 1 kênh. Cấu hình lưu `conversationId` của chat đó, lấy từ log của bot khi bot được thêm vào chat.
+- Head: chat 1-1, lấy theo `HR_Employees.Role`, không cần cấu hình.
+- CEO: mặc định chat 1-1. Cấu hình có thể đặt thêm `conversationId` của kênh BOM để gửi vào đó.
 
 ## 12. Chốt công tháng và Excel
 
@@ -271,6 +294,10 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
 7. Thẻ 17:30 khi không có logwork: thay ô "nhập mã task" bằng nút `[Kiểm tra lại]`. Mã task dạng `#TNM-101` được thay bằng các dòng logwork.
 8. Ân hạn đi muộn mang nghĩa "được làm bù"; "KL" và "trừ công lũy kế" là cùng một cơ chế.
 9. Đơn đi muộn do Admin duyệt, không phải Head. Mẫu báo cáo cho Head ở mục 2.2 của spec gốc sẽ không có đơn loại này.
+10. `SourceAudit` đổi thành multi-choice và thêm giá trị `Tự điền`. Lý do: một bản ghi có 4 mốc, mỗi mốc có thể đến từ một nguồn khác nhau, nên một giá trị Choice duy nhất không mô tả được bản ghi.
+11. Không có role HR. "Pending HR" trong spec gốc đổi thành "Chờ Admin".
+12. Thêm cột `DecidedBy`, `OTStart`, `OTEnd` cho `HR_Requests`, và cột `ShortfallMinutes`, `EarlyMinutes`, `OTMinutes`, `LogworkStatus`, `Flags` cho `HR_Attendance_Records` (mục 6). Các cột Có/Không được tạo dưới dạng cột Yes/No của SharePoint. Thêm cột `RecordID` cho `HR_Adjustment_Logs`.
+13. `/baomuon` lưu thành item `LATE_NOTICE` trong `HR_Requests`, thêm trạng thái `Đã ghi nhận` (mục 9).
 
 ## 14. Môi trường và việc cần chuẩn bị
 

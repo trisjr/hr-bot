@@ -17,7 +17,7 @@ Thư mục `src/reports/` và `src/export/`.
 - Spec gốc mục 3.3: phần bảng công.
 
 Các phần cần làm:
-- **Báo cáo:** hàm thuần nhận dữ liệu đã đọc từ SharePoint, trả về model dữ liệu cho từng báo cáo:
+- **Báo cáo:** hàm thuần nhận dữ liệu đã đọc từ SharePoint, trả về `ReportDocument` (cấu trúc chung trong `src/shared/ports/reports.ts`) cho từng báo cáo:
   - Báo cáo ngày cho Admin, Head, CEO.
   - Báo cáo tuần cho Admin, Head, CEO.
 
