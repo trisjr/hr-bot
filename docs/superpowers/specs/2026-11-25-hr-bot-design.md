@@ -107,6 +107,11 @@ Teams (25 user)  ⇄  Bot service (Node.js/TypeScript, Microsoft Teams SDK, 1 in
 - `Title` không bắt buộc ở các list do HR nhập (`HR_Employees`, `HR_Leaves`, `HR_Holidays`).
 - Bật unique cho `Title` của `HR_Attendance_Records`, `HR_Requests`, `HR_Bot_State`, và cho `PersonnelID`, `Email` của `HR_Employees`.
 - `SourceAudit` và `Flags` là Choice cho phép chọn nhiều. Nếu Graph không tạo được loại cột này, script provisioning dừng và hướng dẫn chủ site tạo tay một lần; các lần chạy sau chỉ kiểm tra.
+  - Script chỉ ghi thử một item để kiểm cột multi-choice vừa tạo trong lần chạy đó, hoặc cột mà Graph còn trả kiểu `choice`. Cột Graph trả về không kèm kiểu (cột chủ site tạo tay) thì coi là đạt. `--check` báo cột còn kiểu `choice` là `CHƯA KIỂM`. Smoke test trên site thật xác nhận giả định này (E1b).
+- Các cột chính của 3 list do HR nhập là cột bắt buộc: `PersonnelID`, `FullName`, `Email`, `Role`, `StartDate` của `HR_Employees`; `PersonnelID`, `Date`, `Type`, `Half` của `HR_Leaves`; `Date`, `Name` của `HR_Holidays`.
+- Cột DateTime ghi tới giây, bỏ phần mili giây.
+- Chuỗi rỗng được ghi thành ô trống. `HrRequest.reason` đọc về ô trống thì trả chuỗi rỗng.
+- `Title` của `HR_Adjustment_Logs` chứa RecordID của bản ghi bị đổi.
 - Item HR nhập sai (thiếu `PersonnelID`, `Role` lạ) thì repo bỏ qua dòng đó và ghi cảnh báo vào log của service. Một dòng sai không làm hỏng cả list.
 - HR không sửa tay `HR_Attendance_Records`. Các cột tính toán bị bot ghi đè mỗi lần tính lại, và sửa tay không có log. Sửa mốc giờ thì Admin dùng `/chamcongho`.
 
@@ -206,6 +211,8 @@ Ca đi muộn mà cuối cùng tính `Ro` (thiếu mốc, không giải trình) 
   - Vi phạm đi muộn, về sớm và thiếu dữ liệu gắn với ca. Vi phạm thiếu logwork gắn với ngày. Mỗi vi phạm chỉ xuất hiện ở một chỗ.
 - Đơn `MISSING_PUNCH` đã duyệt mà mốc chưa được điền thì ca vẫn là `Chờ giải trình`: domain chỉ tin mốc giờ, không tin trạng thái đơn.
 - Ca có Out sớm hơn In đi theo đúng luồng của ca thiếu mốc: `Chờ giải trình` trước hạn, `Ro` khi qua hạn không nộp hoặc đơn bị từ chối.
+- Đơn `LATE_GRACE` và `MISSING_PUNCH` gắn với ca qua cột `Shift`. Đơn có `Shift` trống không áp cho ca nào, nên bot luôn ghi `Shift` khi tạo hai loại đơn này.
+- Nghỉ phép ghi vào Thứ 7 hoặc CN không phải ngày lễ thì bị bỏ qua: hai ca để trống, `DailyCode` để trống.
 
 **OT**
 - OT được tính khi đơn `OT` đã được Head duyệt lúc tính lại, kể cả khi đơn được duyệt sau khi đã làm.
@@ -231,6 +238,9 @@ Lịch gửi: Thứ 2 đến Thứ 6, chỉ gửi cho người có `AttendanceRe
 - **`AUTO_OUT_MORNING`** chỉ áp khi In chiều do chính nhân viên bấm, đã có In sáng và chưa có Out sáng. Mốc In chiều đến từ `/chamcongho` hay giải trình được duyệt thì không kích hoạt. Việc tự điền ghi 1 dòng log với người thực hiện là `BOT`.
 - `[Tan ca sớm]` ghi Out vào thời điểm bấm. Số phút về sớm cộng vào lũy kế.
 - Nhập nghỉ phép sau khi thẻ đã gửi: thẻ vẫn nằm trong chat, nhưng công vẫn tính đúng theo nghỉ phép. Đây là hệ quả đã được chấp nhận.
+- Nút **Quên bấm** chỉ ghi Out chiều 17:30, không tạo đơn.
+- **Thông báo chỉ cho người bấm:** lỗi, từ chối, thẻ hết hạn, thẻ của người khác, không có quyền duyệt, chưa nhận ra người dùng, hay không tìm thấy đơn đều trả lời riêng người bấm và không cập nhật thẻ. Nhờ vậy người không có quyền bấm `[Duyệt]` trên thẻ báo cáo trong group Admin không làm thẻ đó đổi cho mọi người.
+- Sự kiện cài app mà không rõ loại hội thoại thì coi như không phải chat 1-1 và chỉ ghi log, để không lưu nhầm conversation của group làm chat 1-1 của người cài.
 
 **Chuỗi việc lúc 18:00:**
 1. Quét các ca thiếu mốc **trừ mốc Out chiều**, quét ngày thiếu logwork, và gửi thẻ giải trình cho đúng người.
@@ -271,6 +281,7 @@ Cách áp bảng trên, theo thứ tự:
 - **Không tự động duyệt và không tự động từ chối.** Đơn chưa xử lý cứ nằm ở trạng thái chờ và được đếm vào mục "Chờ Head" / "Chờ Admin".
 - Mỗi lần duyệt hoặc từ chối: ghi vào `HR_Requests`, ghi vào `HR_Adjustment_Logs` một dòng cho mỗi mốc giờ bị đổi, rồi gọi lại `computeDay`. Đơn `NO_LOGWORK` được duyệt thì `LogworkStatus` chuyển `Đã giải trình`.
 - Đơn giải trình (`MISSING_PUNCH`, `NO_LOGWORK`) chỉ được tạo khi nhân viên bấm gửi trên thẻ giải trình. Thẻ lúc 18:00 chưa tạo đơn.
+- Ghi chú khi từ chối được nối vào `Note` dạng `Ghi chú từ chối: …`, giữ nguyên ghi chú của người nộp.
 
 **Các lệnh** (khai báo trong command menu của bot):
 - **`/baomuon`** (mọi người): báo trước sẽ đi muộn, ghi ngày, ca, lý do. Nhận tới khi người đó check-in ca đó; đã check-in rồi thì từ chối. Lời báo trước lưu thành một item `Type = LATE_NOTICE`, `Status = Đã ghi nhận`, `Approver` để trống, và không cần ai duyệt. Khi người đó check-in muộn, bot tạo đơn `LATE_GRACE` với `PreNotified = Có` và lý do lấy từ lời báo trước. Lời báo trước không tính là đã dùng ân hạn của tuần, nên đến đúng giờ thì không mất gì.
@@ -301,12 +312,13 @@ Cách áp bảng trên, theo thứ tự:
   - Có dòng logwork thì thẻ liệt kê các dòng đó.
   - Không có dòng nào thì thẻ hiện cảnh báo và nút `[Kiểm tra lại]`, bấm vào thì đọc lại logwork. **Không chặn check-out.** Check-out xong mà vẫn không có logwork thì ngày đó có `LogworkStatus = Không`, và đến 18:00 bot gửi thẻ giải trình `NO_LOGWORK`.
 - **Không đọc được khác với không có:** nếu task logwork tồn tại nhưng bot không đọc được định dạng, hoặc gọi ClickUp bị lỗi, thì bot ghi `LogworkStatus = Lỗi đọc`, báo lỗi cho Admin, và **không** đánh dấu nhân viên thiếu logwork. Lỗi phía bot không được biến thành sai công của nhân viên.
-  - Không tìm thấy task nào thì là `Không`. Có task gần giống tên (có `Report` và đúng `W<số tuần>`) mà không khớp mẫu thì là `Lỗi đọc`.
+  - Không tìm thấy task nào thì là `Không`. Có task gần giống tên (có `Report` và đúng `W<số tuần>`, không phân biệt hoa thường, kể cả khi dùng `_` thay dấu cách) mà không khớp mẫu thì là `Lỗi đọc`.
+  - Hạn chót cho một lượt đọc logwork ngày là 20 giây, cho một lượt đếm task tuần là 60 giây, tính cả thời gian xếp hàng và request đang chạy. Quá hạn thì là `Lỗi đọc`.
   - Người làm nhiều project: có dòng ở bất kỳ task nào thì là `Có`. Không có dòng nào, mà có task đọc không được hoặc API lỗi, thì là `Lỗi đọc`.
   - Dòng có `[HH:MM]` nhưng thiếu `(Status: ...)` vẫn tính là có logwork, nhưng không được đếm vào Done hay In Progress.
   - Báo Admin: lúc 18:00 bot gửi 1 thông báo gộp, liệt kê mọi người có `LogworkStatus = Lỗi đọc` trong ngày.
 - **Ai đặt `LogworkStatus`:** hàm domain `logworkStatusOf` quy kết quả đọc ClickUp, nghỉ phép và đơn từ thành `LogworkStatus`. Bot gọi hàm này lúc Check-out chiều hoặc `[Tan ca sớm]` ca chiều (đọc lại ClickUp), và khi đơn `NO_LOGWORK` được duyệt. Job 18:00 gọi cho người chưa check-out. `Không áp dụng` dùng khi `LogworkRequired = Không`, thiếu `ClickUpUserId`, hoặc nghỉ cả ngày. Không có kết quả đọc ClickUp (`null`) mà đơn `NO_LOGWORK` chưa được duyệt thì ra `Lỗi đọc`. Vì vậy khi từ chối đơn `NO_LOGWORK`, bot giữ nguyên `LogworkStatus` đã lưu, không tính lại.
-- **Tìm task:** ClickUp API không lọc được theo tên task. Bot lấy các task giao cho người đó (gồm cả task đã đóng), rồi lọc tên ở phía bot. Số tuần ISO lấy theo ngày được hỏi, và bot chỉ nhận dòng có ngày tiêu đề thuộc đúng tuần đó. Năm 2026 có tuần W53 (28/12/2026–03/01/2027).
+- **Tìm task:** ClickUp API không lọc được theo tên task. Bot lấy các task giao cho người đó (gồm cả task đã đóng) có `date_updated` sau ngày trước Thứ 2 của tuần, rồi lọc tên ở phía bot. Bộ lọc `date_updated` dựa trên giả định sửa mô tả làm đổi `date_updated`, chờ E3, E4 xác nhận. Số tuần ISO lấy theo ngày được hỏi, và bot chỉ nhận dòng có ngày tiêu đề thuộc đúng tuần đó. Năm 2026 có tuần W53 (28/12/2026–03/01/2027).
 - **Kiểm thử bộ đọc logwork:** dùng 3–5 task logwork thật, lấy từ ít nhất 2 project, làm dữ liệu mẫu.
 - **Đếm task cho báo cáo tuần:** gộp các dòng trùng `<Hạng mục> — <Nội dung>` trong cả tuần và lấy trạng thái mới nhất, rồi đếm số task `Done` và `In Progress` theo Unit *(đề xuất)*.
   - "Task" ở đây là dòng logwork sau khi gộp, không phải task ClickUp.
@@ -322,7 +334,7 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
 **Cách tính các tỷ lệ** (mọi tỷ lệ và mọi con số đếm nhân sự chỉ tính người có `AttendanceRequired = Có`)
 - **Attendance Rate** = số ca đã hoàn thành ÷ số ca phải làm. Ca nghỉ P, Ô, L không tính vào mẫu số. Đếm theo ca chứ không theo người, để tính đúng các trường hợp nghỉ nửa ngày.
   - Ca đang mở (chưa đóng khung) không tính vào cả tử số lẫn mẫu số, và được hiện riêng. Ca `KL`, `Ro`, `Chờ giải trình` nằm trong mẫu số, không nằm trong tử số.
-- **On-time Rate** = số lượt check-in đúng giờ ÷ tổng số lượt check-in (cả sáng lẫn chiều). Tính mọi mốc In đang có, từ mọi nguồn, kể cả ca chưa có Out.
+- **On-time Rate** = số lượt check-in đúng giờ ÷ tổng số lượt check-in (cả sáng lẫn chiều). Tính mọi mốc In đang có, từ mọi nguồn, kể cả ca chưa có Out. Mốc OT ở ngày không làm việc không tính.
 - **Absence Rate** (báo cáo tuần) = số ca vắng (P, KL, Ô, Ro) ÷ số ca theo lịch.
 - Mẫu số bằng 0 thì hiện `—`, không hiện 0%.
 - Người vào làm hoặc nghỉ việc giữa kỳ chỉ được tính trong các ngày nằm trong `StartDate`–`EndDate`. Ngày trước `GoLiveDate` không tính.
@@ -344,7 +356,8 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
   - Member hoặc Head để trống `Unit`.
   - Người có `Active = Không` mà không có `EndDate`.
 - **Chưa cài bot:** mọi người `Active` không có conversation reference, kèm cờ `AttendanceRequired` (CEO vẫn cần conversation để nhận báo cáo).
-- **Danh sách đơn chờ** có nút duyệt 1 chạm. Báo cáo Head chỉ có đơn có `Approver` là chính Head đó. Báo cáo Admin có đơn chờ Admin và cả đơn chờ Head, để Admin duyệt thay (mục 9).
+- **Danh sách đơn chờ** có nút duyệt 1 chạm. Báo cáo Head chỉ có đơn có `Approver` là chính Head đó (khớp theo Unit của người duyệt, vì mỗi Unit có đúng 1 Head). Báo cáo Admin có đơn chờ Admin và cả đơn chờ Head, để Admin duyệt thay (mục 9). Mục "Chờ Head" của CEO nhóm theo Unit hiện tại của người nộp.
+- Ca đã đóng mà thiếu Out nằm ở mục "thiếu dữ liệu", không nằm ở "đã check-out" hay "chưa check-out".
 
 **Nơi nhận:**
 - Admin: 1 group chat hoặc 1 kênh. Cấu hình lưu `conversationId` của chat đó, lấy từ log của bot khi bot được thêm vào chat.

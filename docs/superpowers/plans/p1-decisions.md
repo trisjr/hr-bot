@@ -153,6 +153,9 @@ logworkStatusOf(input: { employee: Employee; daily: DailyLogwork | null; leaves:
 - Chống gửi trùng và gửi bù thẻ dựa trên nhật ký thẻ.
 - Gọi `getWeeklyTaskCounts`; bắt lỗi thì truyền `null` cho báo cáo tuần.
 - Đơn OT cuối tuần được duyệt trong khung giờ: thẻ In do handler duyệt của `teams-bot` gửi; job không gửi lại.
+- Gửi thẻ `OT_PUNCH` Out lúc `OTEnd` (sau khi ghép P1: handler duyệt chỉ gửi thẻ In).
+- Cập nhật `personnelId` của conversation theo UPN, cho người cài app trước khi HR nhập hoặc sửa email. Thiếu bước này thì người đó bấm thẻ được nhưng không nhận thẻ bot gửi chủ động.
+- Job chốt công và `/xuatcong` gặp `ExportNameConflictError` thì báo lỗi cho người gọi, không thử lại ngay.
 
 **Trước khi teammate code (lead):** sửa `src/shared/` theo D1–D10 kèm fake `getConversation`; thêm dependency `exceljs`, `@azure/identity`, `@microsoft/teams.apps` và `@microsoft/teams.cards` 2.2.1; cập nhật bảng cột → trường và bảng interface của P0.
 
