@@ -98,7 +98,7 @@ src/domain/uat.test.ts         UAT #3, #8, #9 và 4 tình huống DoD
 | Thêm nghỉ phép rồi tính lại | 10 | `uat.test.ts` › `DoD thêm nghỉ phép cùng bản ghi → đổi theo nghỉ phép` |
 | `Lỗi đọc` không thành vi phạm | 9 | `R30 Lỗi đọc không vi phạm` (cả sau hạn và khi có đơn bị từ chối) |
 | `NO_LOGWORK` bị từ chối vẫn tính công theo giờ | 9 | `R29 NO_LOGWORK từ chối vẫn X` |
-| Biên mơ hồ đã chốt và ghi vào design | 11 | **Treo** tới khi lead chốt G1–G8 ở cuối plan và sửa design, gồm cả ví dụ "chiều muộn 15" ở mục 7. Biên của vòng 1 đã có trong design |
+| Biên mơ hồ đã chốt và ghi vào design | 11 | Đạt: lead chốt G1–G8 ở `p1-decisions.md` phần J và đã ghi vào design mục 7, mục 10 (bằng chứng ở "Kết quả DoD") |
 
 ## Biên trong file agent → test
 
@@ -559,4 +559,55 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
 | G8 | Nơi gọi `isGraceEligible` truyền đơn trong [`workDate − 6`, `workDate + 6`]. Domain tự lọc theo tuần, nên không cần thêm hàm tuần vào contract | — |
 
 ## Kết quả DoD
+
+Nhánh `attendance-rules-p1`, cắt từ `b8560b4`. Chạy ngày 25/11/2026 trong worktree `.claude/worktrees/attendance-rules-p1`.
+
+**Lệnh và output:**
+
+- `pnpm test` (`TZ=UTC vitest run`): `Test Files 25 passed (25)`, `Tests 246 passed (246)`. Riêng `src/domain`: 11 file, 190 test.
+- `TZ=Asia/Tokyo pnpm vitest run src/domain`: `Test Files 11 passed (11)`, `Tests 190 passed (190)`.
+- `pnpm typecheck` (`tsc --noEmit`): không có lỗi, exit 0.
+- `pnpm lint` (`eslint .`): không có lỗi, exit 0.
+- `grep -rnE "\.(skip|todo|only)\(" src/domain`: không ra dòng nào (exit 1).
+- `for r in $(seq 1 38); do grep -rq "'R$r " src/domain || echo "thiếu R$r"; done`: không in dòng nào.
+
+**DoD `attendance-rules` (roadmap mục 5):**
+
+| Mục | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Cài mọi hàm domain trong contract | Đạt | `src/domain/index.ts` xuất `attendanceRules` với `satisfies AttendanceRules`; `pnpm typecheck` sạch; `index.test.ts` › `có đủ 9 hàm của AttendanceRules` |
+| Bảng quy tắc mục 7 → test, không quy tắc nào thiếu | Đạt | Bảng "Quy tắc → test" ở trên; vòng `grep` R1–R38 không in dòng nào |
+| Test cho mọi biên trong file agent | Đạt | Bảng "Biên trong file agent → test": `R4 08:15:59 đúng giờ, 08:16:00 muộn 16`, `R8 muộn 29 đủ, muộn 30 không đủ`, `R17 bảng bậc` (59/60/179/180), `R14 tuần đã có đơn…`, `R14 CN sang Thứ 2`, `R10 bù đủ`, `R10 bù thiếu 3 phút`, `R28 ghép theo thứ tự cố định`, `R28 nghỉ chiều P`, `R24 Thứ 6 → Thứ 2`, `R24 qua lễ và cuối tuần`, `R32 trước GoLive` |
+| UAT #3 | Đạt | `uat.test.ts` › `UAT3 ca sáng đủ In/Out được 0.5 công` |
+| UAT #8 | Đạt | `uat.test.ts` › `UAT8 muộn 20 có ân hạn, bù đủ → X, IsCompensated` |
+| UAT #9 | Đạt | `uat.test.ts` › `UAT9 có lý do bị từ chối → cộng đủ, cuối tháng 0.25`, `UAT9 không có đơn → như bị từ chối` |
+| Một phút muộn chỉ cộng 1 lần, kể cả gọi lại nhiều lần | Đạt | `R6 idempotent`; `R11 bất biến` (24 kịch bản); `uat.test.ts` › `DoD tính lại 5 lần, tổng tháng không đổi` |
+| Thêm nghỉ phép rồi tính lại thì đổi theo nghỉ phép | Đạt | `uat.test.ts` › `DoD thêm nghỉ phép cùng bản ghi → đổi theo nghỉ phép`; `R26 xóa nghỉ sau hạn` |
+| `Lỗi đọc` không thành vi phạm | Đạt | `describe-day.test.ts` › `R30 Lỗi đọc không vi phạm` (qua hạn, và có đơn `Từ chối`); `logwork.test.ts` › `R38 chưa đọc` |
+| `NO_LOGWORK` bị từ chối vẫn tính công theo giờ | Đạt | `describe-day.test.ts` › `R29 NO_LOGWORK từ chối vẫn X` |
+| Biên mơ hồ đã được lead chốt và ghi vào design | Đạt | `p1-decisions.md` phần J chấp nhận G1–G8 và "Out sớm hơn In". Trong design: mục 7 có làm tròn giây (C1), ca muộn rồi `Ro` (C2), ví dụ "chiều muộn 16 phút (In 13:46)", ô `—`/`null`/`L` của `describeDay` (G2, G3), ca có `LATE_GRACE` đang chờ góp `X` (G4), `MISSING_PUNCH` duyệt mà chưa điền mốc (G5), "OT ngày thường chỉ được tính khi ca chiều hợp lệ" (G6), `StartDate`/`EndDate` trong phạm vi và không xét `Active` (G7), Out sớm hơn In theo luồng thiếu mốc. Mục 10: `null` mà đơn chưa duyệt ra `Lỗi đọc` (G1). G8 nằm ở comment `GraceCheckInput.weekRequests` trong contract |
+
+**DoD chung (roadmap mục 3), phần của module này:**
+
+| Mục | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Test, typecheck, lint sạch | Đạt trên nhánh này | 3 lệnh ở trên. Chạy trên repo vừa clone là việc của lead sau khi ghép |
+| Test xanh với `TZ=UTC` | Đạt | `pnpm test` dùng `TZ=UTC`; thêm `TZ=Asia/Tokyo` cho `src/domain` cũng xanh |
+| Không có test bị skip | Đạt | `grep` skip/todo/only không ra dòng nào |
+| Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Module không đọc biến môi trường, không thêm biến mới |
+| Code làm khác design thì design đã sửa | Đạt | Không có chỗ code làm khác design. Các điểm lệch so với plan ở dưới chỉ là chữ ký nội bộ |
+| Plan có "Kết quả DoD" | Đạt | Phần này |
+
+**Lệch so với plan:**
+
+- `otMinutes` (nội bộ) nhận `(input, { afternoonValid, compensationUsed })` thay vì `(input, compensationUsed)`, vì cần biết ca chiều có hợp lệ (G6) mà không đánh giá lại ngày. Ngày ngoài phạm vi do `evaluateDay` chặn trước khi gọi.
+- `isLogworkViolation` không tự xét phạm vi; `describeDay` xét `isInScope` rồi mới gọi, để `logwork.ts` không phụ thuộc vòng vào `evaluate-day.ts`.
+- `shift.ts` xuất thêm `shiftStart`, `shiftEnd`, `wholeMinutes` để dùng chung cho làm bù và OT.
+- Bảng kịch bản dùng chung `SCENARIOS` nằm trong `fixtures.ts` để `R11 bất biến`, `R33 vi phạm nằm đúng một chỗ` và `R33 khớp computeDay` cùng dùng mà không import file test vào nhau.
+- Thêm test ngoài plan: `R24 qua lễ giữa tuần`, `R14 createdAt bằng nhau thì so requestId`, `R14 đơn bị loại không có trong danh sách…`, `R13 về sớm ca sáng không được bù…`, `R35 ca chiều không hợp lệ thì OT ngày thường = 0`, `R36 In sau khung OT thì 0`, OT âm bị chặn về 0 (trong `R35 giao khung`), `R36 ngoài phạm vi thì OT = 0`, `R30 LogworkRequired = Không thì không vi phạm`.
+
+**Giả định mới khi code:**
+
+- Đơn `LATE_GRACE` và `MISSING_PUNCH` gắn với ca qua `HrRequest.shift`. Đơn có `shift = null` không áp cho ca nào.
+- Thứ 7, CN không phải ngày lễ thì bỏ qua nghỉ phép (ca `none`), theo đúng thứ tự phân loại của Task 6.
 
