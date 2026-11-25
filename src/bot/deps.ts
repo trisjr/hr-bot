@@ -39,9 +39,15 @@ export interface BotDeps {
   config: Pick<Config, 'shifts' | 'goLiveDate' | 'reports'>;
 }
 
-/** Kết quả một lượt bấm: thẻ mới thay thẻ cũ, hoặc một dòng thông báo. */
+/**
+ * Kết quả một lượt bấm. `card`: trạng thái mới của thẻ, thay thẻ cũ cho mọi người (B16).
+ * `message`: thông báo chỉ cho người bấm, thẻ gốc giữ nguyên.
+ */
 export type CardResult = { kind: 'card'; card: Card } | { kind: 'message'; text: string };
 
 export type Reply = (content: { text: string } | { card: Card }) => Promise<void>;
 
 export const cardResult = (card: Card): CardResult => ({ kind: 'card', card });
+
+/** Lỗi, từ chối, thẻ không hợp lệ: chỉ báo người bấm, không đổi thẻ của người khác. */
+export const notice = (text: string): CardResult => ({ kind: 'message', text });

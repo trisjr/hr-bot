@@ -3,7 +3,7 @@ import type { ActionData } from '../../cards/action-data.js';
 import { allText } from '../../cards/testing.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import { parseLocalDate } from '../../shared/time.js';
-import { cardOf, D, makeTestDeps, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { cardOf, D, makeTestDeps, messageOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { handleSubmitExplanation } from './explanation.js';
 
 type Explain = Extract<ActionData, { verb: 'explain' }>;
@@ -95,8 +95,8 @@ describe('handleSubmitExplanation', () => {
 
   test('MISSING_PUNCH không có ca: từ chối, không tạo đơn (domain bỏ qua đơn thiếu ca)', async () => {
     const t = await setup();
-    const c = await submit(t, explain({ shift: null }));
-    expect(allText(c)).toContain('phải có ca');
+    const result = await handleSubmitExplanation(t.deps, t.employee('TNM001'), explain({ shift: null }));
+    expect(messageOf(result)).toContain('phải có ca');
     expect(await t.repos.requests.listInRange(D, D)).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import type { NewHrRequest } from '../../shared/model/request.js';
 import type { GraceCheckInput, LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
-import { ADMIN_CONVERSATION, cardOf, D, makeTestDeps, newRequest, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { ADMIN_CONVERSATION, cardOf, D, makeTestDeps, messageOf, newRequest, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { handleDecision } from './approval.js';
 
 type Decide = Extract<ActionData, { verb: 'decide' }>;
@@ -132,16 +132,14 @@ describe('duyệt MISSING_PUNCH', () => {
 
   test('Member bấm duyệt: forbidden, không ghi', async () => {
     const { t, requestId } = await setup();
-    const c = cardOf(await decide(t, 'TNM002', requestId));
-    expect(allText(c)).toContain('không có quyền');
+    expect(messageOf(await decide(t, 'TNM002', requestId))).toContain('không có quyền');
     expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
     expect(await recordOf(t, 'TNM001')).toBeNull();
   });
 
   test('người nộp tự duyệt: forbidden', async () => {
     const { t, requestId } = await setup({ personnelId: 'TNM020', approver: 'TNM030' });
-    const c = cardOf(await decide(t, 'TNM020', requestId));
-    expect(allText(c)).toContain('không có quyền');
+    expect(messageOf(await decide(t, 'TNM020', requestId))).toContain('không có quyền');
     expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
   });
 

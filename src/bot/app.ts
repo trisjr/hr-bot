@@ -31,8 +31,9 @@ export function createTransport(app: App): TeamsTransport {
 
 const CONVERSATION_TYPES = ['personal', 'groupChat', 'channel'] as const;
 type ConversationType = (typeof CONVERSATION_TYPES)[number];
+/** Chỉ coi là chat 1-1 khi Teams nói đúng `personal`; giá trị lạ đi nhánh chỉ ghi log, không lưu. */
 const asConversationType = (t: string | undefined): ConversationType =>
-  CONVERSATION_TYPES.find((c) => c === t) ?? 'personal';
+  CONVERSATION_TYPES.find((c) => c === t) ?? 'channel';
 
 export function registerHandlers(app: App, deps: BotDeps, transport: TeamsTransport): void {
   app.on('install.add', async ({ activity, api, ref }) => {

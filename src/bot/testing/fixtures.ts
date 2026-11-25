@@ -188,6 +188,12 @@ export function recordReplies() {
   return { replies, reply };
 }
 
+/** Dòng thông báo trong `CardResult`; ném lỗi nếu kết quả là thẻ. */
+export function messageOf(result: CardResult): string {
+  if (result.kind !== 'message') throw new Error('Kết quả là thẻ, không phải message');
+  return result.text;
+}
+
 /** Thẻ trong `CardResult`; ném lỗi nếu kết quả là message. */
 export function cardOf(result: CardResult): Card {
   if (result.kind !== 'card') throw new Error(`Kết quả là message: ${result.text}`);

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { allText } from '../../cards/testing.js';
 import type { RequestStatus } from '../../shared/model/request.js';
 import { parseLocalDate } from '../../shared/time.js';
-import { cardOf, makeTestDeps, newRequest, recordOf, vn, type TestDeps } from '../testing/fixtures.js';
+import { cardOf, makeTestDeps, messageOf, newRequest, recordOf, vn, type TestDeps } from '../testing/fixtures.js';
 import { handleOtPunch } from './ot-punch.js';
 
 const SAT = parseLocalDate('2026-12-12');
@@ -52,15 +52,13 @@ describe('handleOtPunch', () => {
 
   test('OT đơn chưa duyệt: từ chối', async () => {
     const { t, requestId } = await setup('09:05', 'Chờ duyệt');
-    const c = cardOf(await press(t, requestId, 'In'));
-    expect(allText(c)).toContain('chưa ghi giờ được');
+    expect(messageOf(await press(t, requestId, 'In'))).toContain('chưa ghi giờ được');
     expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
   });
 
   test('OT đơn của người khác: từ chối', async () => {
     const { t, requestId } = await setup('09:05', 'Đã duyệt', 'TNM003');
-    const c = cardOf(await press(t, requestId, 'In'));
-    expect(allText(c)).toContain('Không tìm thấy đơn OT');
+    expect(messageOf(await press(t, requestId, 'In'))).toContain('Không tìm thấy đơn OT');
     expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
     expect(await recordOf(t, 'TNM003', SAT)).toBeNull();
   });

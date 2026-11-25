@@ -1,10 +1,9 @@
 import type { ActionData, PunchSlot } from '../../cards/action-data.js';
-import { renderNotice } from '../../cards/common.js';
 import { renderExplanation, type ExplanationView } from '../../cards/request-cards.js';
 import { recordIdOf, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { loadDayContext } from '../day-write.js';
-import { cardResult, type BotDeps, type CardResult } from '../deps.js';
+import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
 import { missingSlots } from '../punches.js';
 import { submitRequest } from '../requests.js';
 
@@ -33,7 +32,7 @@ export async function handleSubmitExplanation(
 ): Promise<CardResult> {
   const now = deps.clock.now();
   if (a.requestType === 'MISSING_PUNCH' && a.shift === null) {
-    return cardResult(renderNotice('Thẻ không hợp lệ', ['Giải trình thiếu mốc phải có ca.']));
+    return notice('Thẻ không hợp lệ: giải trình thiếu mốc phải có ca.');
   }
   const [ctx, record] = await Promise.all([
     loadDayContext(deps, actor.personnelId, a.workDate),

@@ -1,12 +1,11 @@
 import type { ActionData, PunchSlot } from '../../cards/action-data.js';
-import { renderNotice } from '../../cards/common.js';
 import { renderCheckIn, renderCheckOut } from '../../cards/punch-cards.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
 import { instantAt, type LocalDate } from '../../shared/time.js';
 import { writeDay } from '../day-write.js';
-import { cardResult, type BotDeps, type CardResult } from '../deps.js';
+import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
 import { applyPunch, slotOf, standardTime } from '../punches.js';
 import { CHECKOUT_CHOICE_TIME, isOpen, punchWindow } from '../windows.js';
 import { checkInDoneCard, decideLatePrompt } from './late.js';
@@ -14,7 +13,7 @@ import { formatLogworkLines, readLogwork } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
 
-const invalid = () => cardResult(renderNotice('Thẻ không hợp lệ', ['Lựa chọn này không áp dụng cho thẻ này.']));
+const invalid = () => notice('Thẻ không hợp lệ: lựa chọn này không áp dụng cho thẻ này.');
 
 /**
  * Ghi một mốc do nhân viên tự bấm. Mốc Out chiều đọc logwork trước rồi đặt `LogworkStatus`
@@ -81,7 +80,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
   if (a.choice !== 'early') return invalid();
   let record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   if (record === null || record[inSlot] === null) {
-    return cardResult(renderNotice('Tan ca sớm', ['Chưa có giờ vào ca này, hãy check-in trước.']));
+    return notice('Chưa có giờ vào ca này, hãy check-in trước.');
   }
   if (record[outSlot] === null) {
     const daily = outSlot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;

@@ -1,11 +1,10 @@
 import type { ActionData } from '../../cards/action-data.js';
-import { renderNotice } from '../../cards/common.js';
 import { renderCheckIn, type LatePrompt } from '../../cards/punch-cards.js';
 import { recordIdOf, type AttendanceRecord, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import { addDays, type LocalDate } from '../../shared/time.js';
-import { cardResult, type BotDeps, type CardResult } from '../deps.js';
+import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
 import { slotOf } from '../punches.js';
 import { submitRequest } from '../requests.js';
 import { isOpen, punchWindow } from '../windows.js';
@@ -114,7 +113,7 @@ export async function handleLateReason(
   const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const inAt = record?.[slotOf('CHECK_IN', a.shift)] ?? null;
   if (record === null || inAt === null) {
-    return cardResult(renderNotice('Lý do đi muộn', ['Chưa có giờ vào ca này, hãy check-in trước.']));
+    return notice('Chưa có giờ vào ca này, hãy check-in trước.');
   }
 
   let late = await decideLatePrompt(deps, {

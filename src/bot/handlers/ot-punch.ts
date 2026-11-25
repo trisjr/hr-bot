@@ -1,9 +1,8 @@
 import type { ActionData } from '../../cards/action-data.js';
-import { renderNotice } from '../../cards/common.js';
 import { renderOtPunch } from '../../cards/punch-cards.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { writeDay } from '../day-write.js';
-import { cardResult, type BotDeps, type CardResult } from '../deps.js';
+import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
 import { applyPunch } from '../punches.js';
 import { isOpen, otWindow } from '../windows.js';
 
@@ -16,10 +15,10 @@ export async function handleOtPunch(
   const now = deps.clock.now();
   const request = await deps.requests.get(a.requestId);
   if (request === null || request.type !== 'OT' || request.personnelId !== actor.personnelId) {
-    return cardResult(renderNotice('OT', ['Không tìm thấy đơn OT của bạn.']));
+    return notice('Không tìm thấy đơn OT của bạn.');
   }
   if (request.status !== 'Đã duyệt' || request.otStart === null || request.otEnd === null) {
-    return cardResult(renderNotice('OT', [`Đơn OT đang ở trạng thái "${request.status}", chưa ghi giờ được.`]));
+    return notice(`Đơn OT đang ở trạng thái "${request.status}", chưa ghi giờ được.`);
   }
 
   const view = {

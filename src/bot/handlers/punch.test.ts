@@ -4,7 +4,7 @@ import { allActions, allText, findAction } from '../../cards/testing.js';
 import type { LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
 import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
-import { cardOf, D, makeTestDeps, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { cardOf, D, makeTestDeps, messageOf, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { handlePunch } from './punch.js';
 
 type Punch = Extract<ActionData, { verb: 'punch' }>;
@@ -52,8 +52,8 @@ describe('Check-in', () => {
 
   test('Tan ca sớm khi chưa check-in: không ghi', async () => {
     const t = makeTestDeps(at('10:30'));
-    const c = await press(t, at('10:30'), action('CHECK_IN', 'Sáng', 'early'));
-    expect(allText(c)).toContain('check-in trước');
+    const result = await handlePunch(t.deps, t.employee('TNM001'), action('CHECK_IN', 'Sáng', 'early'));
+    expect(messageOf(result)).toContain('check-in trước');
     expect(await recordsOn(t)).toEqual([]);
   });
 

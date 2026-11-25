@@ -3,7 +3,7 @@ import { allText, findAction, inputIds } from '../../cards/testing.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import type { GraceCheckInput } from '../../shared/ports/attendance-rules.js';
 import { addDays, parseLocalDate } from '../../shared/time.js';
-import { cardOf, D, makeTestDeps, newRequest, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { cardOf, D, makeTestDeps, messageOf, newRequest, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { decideLatePrompt, handleLateReason } from './late.js';
 
 const at = (t: string) => vn('2026-12-07', t);
@@ -143,8 +143,7 @@ describe('handleLateReason', () => {
   test('chưa có In: báo check-in trước, không tạo đơn', async () => {
     const t = makeTestDeps(at('08:25'));
     late(t, 20);
-    const c = cardOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')));
-    expect(allText(c)).toContain('check-in trước');
+    expect(messageOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')))).toContain('check-in trước');
     expect(await recordsOn(t)).toEqual([]);
     expect(await t.repos.requests.listInRange(D, parseLocalDate('2026-12-07'))).toEqual([]);
   });

@@ -1,5 +1,5 @@
 import type { ActionData } from '../../cards/action-data.js';
-import { renderNotice, type Card } from '../../cards/common.js';
+import type { Card } from '../../cards/common.js';
 import { renderApproval, REQUEST_TITLE, type ApprovalView } from '../../cards/request-cards.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
@@ -7,7 +7,7 @@ import type { HrRequest } from '../../shared/model/request.js';
 import { instantAt } from '../../shared/time.js';
 import { canDecide } from '../approver.js';
 import { alertAdmin, writeDay, type DayWrite } from '../day-write.js';
-import { cardResult, type BotDeps, type CardResult } from '../deps.js';
+import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
 import { applyPunch, emptyRecord, missingSlots, standardTime, type PunchChange } from '../punches.js';
 import { weekRequestsOf } from './late.js';
 
@@ -123,7 +123,7 @@ export async function handleDecision(
 ): Promise<CardResult> {
   const now = deps.clock.now();
   const [request, employees] = await Promise.all([deps.requests.get(a.requestId), deps.employees.list()]);
-  if (request === null) return cardResult(renderNotice('Duyệt đơn', ['Không tìm thấy đơn này.']));
+  if (request === null) return notice('Không tìm thấy đơn này.');
   const fromReport = a.from === 'report';
   const requester = employees.find((e) => e.personnelId === request.personnelId);
   const title = `${REQUEST_TITLE[request.type]} của ${requester?.fullName ?? request.personnelId}`;
@@ -162,10 +162,8 @@ export async function handleDecision(
     return respond(request, decidedState(request, employees, !ok), decidedMessage(request));
   }
 
-  // 3. Quyền.
-  if (!canDecide(actor, request, employees)) {
-    return respond(request, { kind: 'forbidden' }, 'Bạn không có quyền quyết đơn này.');
-  }
+  // 3. Quyền. Chỉ báo người bấm; thẻ duyệt trong group chat giữ nguyên cho người có quyền.
+  if (!canDecide(actor, request, employees)) return notice('Bạn không có quyền quyết đơn này.');
 
   // 4. Duyệt LATE_GRACE: chỉ kiểm lại điều kiện tuần (C11).
   if (a.decision === 'approve' && request.type === 'LATE_GRACE') {

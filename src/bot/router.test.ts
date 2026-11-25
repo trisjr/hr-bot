@@ -5,8 +5,8 @@ import { parseLocalDate } from '../shared/time.js';
 import { respondToAction, routeAction, routeMessage } from './router.js';
 import {
   aadOf,
-  cardOf,
   D,
+  messageOf,
   FakeTransport,
   makeTestDeps,
   newRequest,
@@ -29,26 +29,23 @@ const checkIn = { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN
 describe('routeAction', () => {
   test('routeAction: data của người khác thì từ chối, không ghi', async () => {
     const t = makeTestDeps(at('08:05'));
-    const c = cardOf(await route(t, 'TNM002', 'punch', checkIn));
-    expect(allText(c)).toContain('không phải của bạn');
+    expect(messageOf(await route(t, 'TNM002', 'punch', checkIn))).toContain('không phải của bạn');
     expect(await recordsOn(t)).toEqual([]);
     expect(await t.repos.attendance.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'))).toEqual([]);
   });
 
   test('routeAction: người chưa cài app hoặc không khớp email bị từ chối', async () => {
     const t = makeTestDeps(at('08:05'));
-    const unknown = cardOf(await routeAction(t.deps, { aadObjectId: 'aad-nobody', verb: 'punch', data: checkIn }));
-    expect(allText(unknown)).toContain('Chưa nhận ra bạn');
+    const unknown = await routeAction(t.deps, { aadObjectId: 'aad-nobody', verb: 'punch', data: checkIn });
+    expect(messageOf(unknown)).toContain('Chưa nhận ra bạn');
     t.repos.employees.update(t.employee('TNM001').id, { email: 'doi@tenomad.test' });
-    const mismatch = cardOf(await route(t, 'TNM001', 'punch', checkIn));
-    expect(allText(mismatch)).toContain('Chưa nhận ra bạn');
+    expect(messageOf(await route(t, 'TNM001', 'punch', checkIn))).toContain('Chưa nhận ra bạn');
     expect(await recordsOn(t)).toEqual([]);
   });
 
   test('routeAction: data sai schema trả Thẻ không hợp lệ', async () => {
     const t = makeTestDeps(at('08:05'));
-    const c = cardOf(await route(t, 'TNM001', 'punch', { ...checkIn, workDate: '07/12/2026' }));
-    expect(allText(c)).toContain('Thẻ không hợp lệ');
+    expect(messageOf(await route(t, 'TNM001', 'punch', { ...checkIn, workDate: '07/12/2026' }))).toContain('Thẻ không hợp lệ');
     expect(await recordsOn(t)).toEqual([]);
   });
 
@@ -164,6 +161,25 @@ describe('respondToAction', () => {
     });
     expect(res).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: 'Chỉ Admin dùng được /chamcongho.' });
     expect(transport.updated).toEqual([]);
+  });
+
+  test('respondToAction: người lạ bấm Duyệt trên thẻ báo cáo trong group: không đổi thẻ của mọi người', async () => {
+    const t = makeTestDeps(at('18:30'));
+    const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
+    const transport = new FakeTransport();
+    const data = { requestId: req.requestId, decision: 'approve', from: 'report' };
+    const stranger = await respondToAction(t.deps, transport, {
+      aadObjectId: 'aad-nobody',
+      verb: 'decide',
+      data,
+      conversationId: '19:admins',
+      replyToId: 'act-report',
+    });
+    const member = await invoke(t, transport, 'TNM002', 'decide', { ...data, from: 'approval' });
+    expect(stranger.type).toBe('application/vnd.microsoft.activity.message');
+    expect(member).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: 'Bạn không có quyền quyết đơn này.' });
+    expect(transport.updated).toEqual([]);
+    expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
   });
 
   test('respondToAction: không có replyToId thì không update', async () => {

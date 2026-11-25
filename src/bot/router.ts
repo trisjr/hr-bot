@@ -1,12 +1,12 @@
 import { parseActionData } from '../cards/action-data.js';
-import { renderNotice, type Card } from '../cards/common.js';
+import type { Card } from '../cards/common.js';
 import type { TeamsTransport } from './card-sender.js';
 import { parseCommand } from './commands/parse.js';
 import { runExport } from './commands/export.js';
 import { showLateNoticeForm, submitLateNotice } from './commands/late-notice.js';
 import { showOtRequestForm, submitOtRequest } from './commands/ot-request.js';
 import { showProxyForm, submitProxy } from './commands/proxy.js';
-import { cardResult, type BotDeps, type CardResult, type Reply } from './deps.js';
+import { notice, type BotDeps, type CardResult, type Reply } from './deps.js';
 import { handleDecision } from './handlers/approval.js';
 import { handleSubmitExplanation } from './handlers/explanation.js';
 import { handleLateReason } from './handlers/late.js';
@@ -33,12 +33,12 @@ export async function routeAction(
   i: { aadObjectId: string; verb: string; data: unknown },
 ): Promise<CardResult> {
   const a = parseActionData(i.verb, i.data);
-  if (a === null) return cardResult(renderNotice('Thẻ không hợp lệ', ['Thẻ này không còn dùng được.']));
+  if (a === null) return notice('Thẻ không hợp lệ hoặc không còn dùng được.');
   const actor = await resolveActor(deps, i.aadObjectId);
-  if (actor === null) return cardResult(renderNotice('Chưa nhận ra bạn', [UNKNOWN_USER]));
+  if (actor === null) return notice(UNKNOWN_USER);
   if (OWNED_VERBS.has(a.verb) && 'personnelId' in a && a.personnelId !== actor.personnelId) {
     deps.logger.error('Bấm thẻ của người khác', { actor: actor.personnelId, verb: a.verb });
-    return cardResult(renderNotice('Thẻ này không phải của bạn', ['Bạn không thao tác được trên thẻ của người khác.']));
+    return notice('Thẻ này không phải của bạn.');
   }
 
   switch (a.verb) {
