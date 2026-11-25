@@ -1,13 +1,7 @@
-import type { ExportStore } from '../shared/ports/export-store.js';
+import { ExportNameConflictError, type ExportStore } from '../shared/ports/export-store.js';
 import { GraphError, type GraphClient } from './graph/graph-client.js';
 
-/** Đã có file cùng tên trong `HR_Exports` (B14: không ghi đè). */
-export class ExportNameConflictError extends Error {
-  constructor(readonly fileName: string) {
-    super(`HR_Exports đã có file ${fileName}`);
-    this.name = 'ExportNameConflictError';
-  }
-}
+export { ExportNameConflictError };
 
 /** Thư viện file `HR_Exports`; file nằm ở thư mục gốc của drive. */
 export class SharePointExportStore implements ExportStore {
