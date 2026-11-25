@@ -114,12 +114,14 @@ export function renderHeadWeekly(data: HeadWeeklyData): ReportDocument {
           metric(M.onTime, formatPercent(data.onTime.value)),
         ],
       },
-      {
-        kind: 'table',
-        heading: H.compliance,
-        columns: [...L.memberColumns],
-        rows: data.perMember.map((m) => [m.person.fullName, String(m.late), String(m.early)]),
-      },
+      data.members === 0
+        ? { kind: 'list', heading: H.compliance, emptyText: L.emptyText.compliance, items: [] }
+        : {
+            kind: 'table',
+            heading: H.compliance,
+            columns: [...L.memberColumns],
+            rows: data.perMember.map((m) => [m.person.fullName, String(m.late), String(m.early)]),
+          },
       {
         kind: 'metrics',
         heading: H.leaves,

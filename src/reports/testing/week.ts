@@ -1,5 +1,6 @@
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
-import { recordIdOf } from '../../shared/model/attendance.js';
+import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
+import type { Employee } from '../../shared/model/employee.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
 import { parseLocalDate, type IsoWeek } from '../../shared/time.js';
@@ -104,6 +105,29 @@ export function weekDataset(opts: { transfer?: boolean } = {}): ReportDataset {
       log({ id: 'g', at: new Date('2026-12-14T04:00:00Z'), recordId: recordIdOf(d('2026-12-14'), id('an')) }),
     ],
   });
+}
+
+/**
+ * Mỗi người phải chấm công có bản ghi In sáng 08:00 và In chiều 13:30 cho mọi ngày trong `dates`,
+ * để On-time Rate có mẫu số. `late(personnelId, date)` true thì cả hai mốc In trễ 30 phút.
+ */
+export function punchRecords(
+  employees: Employee[],
+  dates: string[],
+  late: (personnelId: string, date: string) => boolean = () => false,
+): AttendanceRecord[] {
+  return employees
+    .filter((e) => e.attendanceRequired)
+    .flatMap((e) =>
+      dates.map((date) => {
+        const l = late(e.personnelId, date);
+        return makeRecord(e.personnelId, date, {
+          unit: e.unit,
+          inMorning: punch(date, l ? '08:30' : '08:00'),
+          inAfternoon: punch(date, l ? '14:00' : '13:30'),
+        });
+      }),
+    );
 }
 
 export function weeklyInput(over: Partial<WeeklyInput> = {}): WeeklyInput {
