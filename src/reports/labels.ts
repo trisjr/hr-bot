@@ -68,6 +68,49 @@ export const LABELS = {
     notInstalledLine: (name: string, required: boolean) =>
       `${name} (${required ? 'phải chấm công' : 'không phải chấm công'})`,
   },
+  headDaily: {
+    title: (unit: string, date: string) => `Báo cáo Unit ${unit} ngày ${date}`,
+    headings: {
+      members: 'Quân số',
+      attendance: 'Chấm công',
+      late: 'Đi muộn',
+      absent: 'Vắng mặt',
+      pending: 'Đơn chờ bạn duyệt',
+      exceptions: 'Ngoại lệ',
+    },
+    emptyText: {
+      late: 'Không có ai đi muộn',
+      absent: 'Không có ai vắng mặt',
+      pending: 'Không có đơn nào chờ bạn duyệt',
+      exceptions: 'Không có ngoại lệ',
+      noMembers: 'Unit chưa có thành viên',
+    },
+    metric: { members: 'Thành viên', present: 'Có mặt' },
+    noPunchData: 'chưa có dữ liệu điểm danh',
+    compensated: (name: string) => `${name}: làm bù giờ`,
+    waiting: (name: string, shift: string) => `${name}: ca ${shift} đang chờ xử lý`,
+    absentLine: (name: string, reason: string) => `${name}: ${reason}`,
+  },
+  ceoDaily: {
+    title: (date: string) => `Báo cáo điều hành ngày ${date}`,
+    headings: { kpi: 'Chỉ số vận hành', bottleneck: 'Độ trễ phê duyệt' },
+    metric: {
+      personnel: 'Tổng nhân sự Active',
+      attendance: 'Attendance Rate',
+      onTime: 'On-time Rate',
+      absence: 'Absence',
+      exceptions: 'Exceptions',
+      pendingHead: 'Chờ Head duyệt',
+      pendingAdmin: 'Chờ HR xử lý',
+    },
+    rateDetail: (r: { numerator: number; denominator: number }, pct: string) =>
+      `${pct} (${r.numerator}/${r.denominator})`,
+    attendanceDetail: (pct: string, r: { numerator: number; denominator: number }, open: number) =>
+      open > 0 ? `${pct} (${r.numerator}/${r.denominator} ca, ${open} ca đang mở)` : `${pct} (${r.numerator}/${r.denominator} ca)`,
+    absenceDetail: (shifts: number, people: number) => `${shifts} ca (${people} người)`,
+    pendingHeadDetail: (total: number, byUnit: string) => (byUnit === '' ? String(total) : `${total} (${byUnit})`),
+    unitCount: (unit: string, count: number) => `${unit}: ${count}`,
+  },
   common: {
     punch: (kind: 'In' | 'Out', part: string) => `${kind === 'In' ? 'Check-in' : 'Check-out'} ${part}`,
     noData: '—',
