@@ -97,7 +97,7 @@ export function renderExplanation(v: ExplanationView): Card {
   }
 }
 
-const REQUEST_TITLE: Record<RequestType, string> = {
+export const REQUEST_TITLE: Record<RequestType, string> = {
   LATE_GRACE: 'Đơn xin ân hạn đi muộn',
   MISSING_PUNCH: 'Giải trình thiếu mốc chấm công',
   NO_LOGWORK: 'Giải trình thiếu logwork',

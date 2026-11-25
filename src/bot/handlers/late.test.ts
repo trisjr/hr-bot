@@ -71,7 +71,7 @@ describe('decideLatePrompt', () => {
     expect(await prompt(t)).toEqual({ kind: 'graceRequested', lateMinutes: 20, preNotified: true });
 
     const grace = await t.repos.requests.get(GRACE_ID);
-    expect(grace).toMatchObject({ preNotified: true, reason: 'đi khám', approver: 'TNM020', status: 'Chờ duyệt' });
+    expect(grace).toMatchObject({ preNotified: true, reason: 'đi khám', approver: 'TNM020', status: 'Chờ duyệt', shift: 'Sáng' });
     expect(t.cards.sent.map((s) => s.target)).toEqual([{ kind: 'person', personnelId: 'TNM020' }]);
 
     const input = t.rules.callsOf('isGraceEligible')[0] as GraceCheckInput;
@@ -111,7 +111,12 @@ describe('handleLateReason', () => {
   test('gửi lý do: tạo LATE_GRACE, gửi thẻ duyệt cho Admin', async () => {
     const t = await checkedIn('08:25');
     const c = cardOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')));
-    expect(await t.repos.requests.get(GRACE_ID)).toMatchObject({ reason: 'kẹt xe', preNotified: false, approver: 'TNM020' });
+    expect(await t.repos.requests.get(GRACE_ID)).toMatchObject({
+      reason: 'kẹt xe',
+      preNotified: false,
+      approver: 'TNM020',
+      shift: 'Sáng',
+    });
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
       [{ kind: 'person', personnelId: 'TNM020' }, 'APPROVAL'],
     ]);
