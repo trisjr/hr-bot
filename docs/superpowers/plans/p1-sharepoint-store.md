@@ -56,11 +56,11 @@ Năm tình huống dưới đây dễ hỏng nhất và chưa có ở DoD. Mỗi
 | Mục DoD (roadmap mục 5, `sharepoint-store`) | Task | Test |
 | :--- | :--- | :--- |
 | Có repo cho mọi list ở design mục 6, đúng interface, có test trên Graph giả lập | 5–10, 11 | `src/data/contract.test.ts` (cùng bộ test hành vi chạy trên fake in-memory và repo thật trên FakeGraph), cộng test riêng của từng repo |
-| 25 lượt ghi song song, cùng 1 bản ghi và 25 bản ghi khác nhau, không mất và không ghi đè | 6 | `src/data/concurrency.test.ts`: `25 writes to one record across 2 repo instances keep all 25 markers`, `forced create race and 412 both resolve`, `25 writes to 25 records under 429 bursts`, `without If-Match the 2-instance test loses markers` |
-| Tạo mới bị lỗi trùng `Title`; cập nhật bị lỗi 412; gặp 429 có `Retry-After` | 2, 4, 5 | `duplicate Title on create re-reads and updates (status 400 and 409)`, `retries fn on 412 with the other writer's state`, `waits Retry-After seconds then succeeds` |
-| Mỗi dòng `HR_Adjustment_Logs` có đủ trường, gồm giá trị cũ và mới | 7 | `append writes all 9 columns and reads them back` |
-| Provisioning chạy 2 lần trên `HR-Bot-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | 12 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `second run makes no writes`, `--check reports drift and exits 1 without writing`. Trên site thật: các bước ở Task 14 |
-| Smoke test trên `HR-Bot-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | 13 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `smoke passes against FakeGraph`. Trên site thật: Task 14 |
+| 25 lượt ghi song song, cùng 1 bản ghi và 25 bản ghi khác nhau, không mất và không ghi đè | 6 | `src/data/concurrency.test.ts`: `25 lượt vào 1 bản ghi qua 2 instance giữ đủ 25 marker (seed %i)`, `tranh nhau tạo mới và tranh nhau cập nhật đều được giải quyết`, `25 lượt vào 25 bản ghi khi bị 429 dồn dập (seed %i)`, `bỏ If-Match thì kịch bản 2 instance mất marker (chứng minh test bắt được lỗi thật)` |
+| Tạo mới bị lỗi trùng `Title`; cập nhật bị lỗi 412; gặp 429 có `Retry-After` | 2, 4, 5 | `tạo mới bị trùng Title thì đọc lại rồi cập nhật (status 400)` và `(status 409)`, `412 thì chạy lại fn với dữ liệu của writer kia`, `chờ đúng số giây của Retry-After rồi thành công` |
+| Mỗi dòng `HR_Adjustment_Logs` có đủ trường, gồm giá trị cũ và mới | 7 | `append ghi đủ 9 cột rồi đọc lại đúng` |
+| Provisioning chạy 2 lần trên `HR-Bot-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | 12 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `chạy lần hai không ghi gì; schema đủ list, index và unique`, `--check báo lệch, trả 1 và không ghi gì`. Trên site thật: các bước ở Task 14 |
+| Smoke test trên `HR-Bot-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | 13 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `smoke chạy đạt trên FakeGraph và dọn sạch dữ liệu thử`. Trên site thật: Task 14 |
 
 ## Cây file
 
@@ -112,12 +112,12 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `HR_Employees`: `PersonnelID` và `Email` unique.
   - `Title` không bắt buộc ở 3 list HR nhập. `Unit` là `text`. `SourceAudit`, `Flags` là `multiChoice`. `Payload` là `json`. 4 list do bot ghi có thêm `CreatedAt` và `UpdatedAt`.
 
-- [ ] **Step 1:** Viết `schema.test.ts`:
+- [x] **Step 1:** Viết `schema.test.ts`:
   - `every P0 column maps to exactly one schema column`: với từng list, tập `field` khác `null` bằng đúng tập trường của model trong bảng cột → trường của P0, đã đổi `createdAt`/`updatedAt` theo D10. Danh sách trường kỳ vọng viết cứng trong test.
   - `indexes and unique match design section 6`: so với danh sách ở trên.
   - `every unique column is also indexed`.
   - `bot-written lists have CreatedAt and UpdatedAt`.
-- [ ] **Step 2:** Viết `codecs.test.ts`:
+- [x] **Step 2:** Viết `codecs.test.ts`:
   - `dateOnly encodes VN midnight`: `encodeField(dateOnly,'2026-12-07')` → `'2026-12-06T17:00:00Z'`; decode `'2026-12-06T17:00:00Z'` → `'2026-12-07'`; decode `'2026-12-07T00:00:00Z'` (site để UTC) → `'2026-12-07'`.
   - `dateTime round-trips Date`.
   - `missing fields decode to defaults`: `undefined` → `null` (text, dateTime, choice), `0` (number), `false` (boolean), `[]` (multiChoice).
@@ -125,11 +125,11 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `json round-trips every CardIntent variant`: với cả 8 biến thể, `decodeJson(encodeJson(x))` toEqual `x`, và `EXPLANATION.deadline` là `instanceof Date`.
   - `json leaves ISO-looking strings as strings`: `{ message: '2026-12-07T01:00:00Z' }` vẫn là chuỗi.
   - `json over PAYLOAD_MAX_CHARS throws`.
-- [ ] **Step 3:** Cài đặt. Thuật toán JSON:
+- [x] **Step 3:** Cài đặt. Thuật toán JSON:
   - Replacer kiểm tra `this[key] instanceof Date`, vì `toJSON` chạy trước replacer. Gặp `Date` thì trả `{ $date: iso }`.
   - Reviver gặp object có đúng một khóa `$date` thì trả `new Date(v.$date)`.
-- [ ] **Step 4:** Chạy `pnpm test src/data/schema.test.ts src/data/codecs.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 5:** Commit `feat(data): add sharepoint schema and field codecs`.
+- [x] **Step 4:** Chạy `pnpm test src/data/schema.test.ts src/data/codecs.test.ts`. Kỳ vọng PASS.
+- [x] **Step 5:** Commit `feat(data): add sharepoint schema and field codecs`.
 
 ### Task 2: Graph client
 
@@ -147,7 +147,7 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `class GraphClient { constructor(o: GraphClientOptions); send(r: GraphRequest): Promise<GraphResponse>; listAll(path: string): Promise<unknown[]> }`. `send` ném `GraphError` khi status ≥ 400 (đã thử lại theo policy). `listAll` đi theo `@odata.nextLink`.
   - `retryDelayMs(headers: Headers, attempt: number, now: Date): number`. `Retry-After` là số giây hoặc HTTP-date. Thiếu header thì chờ 1, 2, 4, 8 giây.
 
-- [ ] **Step 1:** Viết test với `fetch` giả theo kịch bản (chưa dùng FakeGraph):
+- [x] **Step 1:** Viết test với `fetch` giả theo kịch bản (chưa dùng FakeGraph):
   - `waits Retry-After seconds then succeeds`: 429 kèm `Retry-After: 2`, rồi 200 → `sleep` được gọi với `2000`, tổng 2 lần `fetch`.
   - `Retry-After as HTTP-date uses clock`.
   - `503 retried for idempotent, not for throttleOnly`: với `throttleOnly`, 503 ném `GraphError` sau đúng 1 lần `fetch`.
@@ -156,9 +156,9 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `never more than maxConcurrent requests in flight`: 20 request với `maxConcurrent = 6`, `fetch` giả đếm số request đang chạy, đỉnh bằng 6.
   - `sends bearer token and JSON body`.
   - `follows nextLink until exhausted`: 3 trang → đủ item theo thứ tự.
-- [ ] **Step 2:** Cài đặt. Timeout dùng `AbortSignal.timeout`. Semaphore viết tay (khoảng 15 dòng), không thêm dependency.
-- [ ] **Step 3:** Chạy `pnpm test src/data/graph/graph-client.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(data): add graph client with throttling retry`.
+- [x] **Step 2:** Cài đặt. Timeout dùng `AbortSignal.timeout`. Semaphore viết tay (khoảng 15 dòng), không thêm dependency.
+- [x] **Step 3:** Chạy `pnpm test src/data/graph/graph-client.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(data): add graph client with throttling retry`.
 
 ### Task 3: FakeGraph
 
@@ -186,7 +186,7 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - Cột multi-choice làm tay: định nghĩa cột đọc về **không có facet kiểu nào**, đúng như ghi chú ở trang `columnDefinition`. Khi `supportsMultiChoice: false`, cột do Graph tạo chỉ giữ giá trị đầu tiên của mảng.
   - Hook của `beforeNext` bị gỡ ra trước khi chạy, nên request do chính hook gửi không kích hoạt lại hook.
 
-- [ ] **Step 1:** Viết test cho fake:
+- [x] **Step 1:** Viết test cho fake:
   - `enforces unique Title with duplicateStatus`.
   - `PATCH with stale If-Match returns 412 and does not write`.
   - `two concurrent PATCHes with one ETag: one 200, one 412`.
@@ -197,9 +197,9 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `failNext injects 429 with Retry-After once`.
   - `beforeNext runs the hook once before the matching request`.
   - `upload with conflictBehavior=fail returns 409 on existing name`.
-- [ ] **Step 2:** Cài đặt.
-- [ ] **Step 3:** Chạy `pnpm test src/data/graph/fake-graph.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `test(data): add in-process fake graph for sharepoint lists`.
+- [x] **Step 2:** Cài đặt.
+- [x] **Step 3:** Chạy `pnpm test src/data/graph/fake-graph.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `test(data): add in-process fake graph for sharepoint lists`.
 
 ### Task 4: `ListStore`
 
@@ -217,7 +217,7 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   2. Nếu `current === null` thì POST. Lỗi bất kỳ ≥ 400 khác 429 thì `findByTitle` lại. Thấy item thì coi là trùng `Title` và quay lại bước 1; không thấy thì ném lỗi gốc. Cách này không phụ thuộc mã lỗi trùng.
   3. Nếu không, PATCH `items/{itemId}/fields`, chỉ gửi các cột khác `current`, kèm `If-Match: current.etag`. Gặp 412 thì quay lại bước 1.
 
-- [ ] **Step 1:** Viết test trên FakeGraph:
+- [x] **Step 1:** Viết test trên FakeGraph:
   - `resolveListIds fails naming the missing list`.
   - `date-only range bounds at VN midnight` (Review Focus 3).
   - `follows nextLink until exhausted` với `pageSize = 3` và 10 item (Review Focus 4).
@@ -225,9 +225,9 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `PATCH sends only changed columns and always If-Match`: đọc `requests`, mọi PATCH đều có header `If-Match`.
   - `fn returning null makes no write`.
   - `gives up with ConcurrencyError after 10 conflicting attempts`.
-- [ ] **Step 2:** Cài đặt.
-- [ ] **Step 3:** Chạy `pnpm test src/data/list-store.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(data): add list store with etag write loop`.
+- [x] **Step 2:** Cài đặt.
+- [x] **Step 3:** Chạy `pnpm test src/data/list-store.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(data): add list store with etag write loop`.
 
 ### Task 5: `SharePointAttendanceRepo`
 
@@ -246,16 +246,16 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `listInRange` lọc trên `WorkDate`. `get` đọc theo `Title`.
   - `describeAttendanceRepoContract(make: () => Promise<AttendanceRepo>)` và các hàm tương tự cho 6 repo còn lại, trong `testing/repo-contract.ts`. Các hàm này chứa đúng các ca test của `in-memory-repos.test.ts` nhưng chỉ dùng API của port.
 
-- [ ] **Step 1:** Viết `repo-contract.ts` cho attendance: ghi rồi đọc lại đúng, kể cả `Date` và mảng; `listInRange` lấy cả hai đầu; `fn` ném lỗi thì bản ghi giữ nguyên và lượt sau vẫn chạy; `fn` sửa thẳng `current` không ảnh hưởng; RecordID khác thì bị từ chối.
-- [ ] **Step 2:** `contract.test.ts` chạy bộ test này 2 lần: trên `createInMemoryRepos` và trên `createSharePointRepos(FakeGraph)` (Task 11). Trong lúc chờ Task 11, dựng tạm repo trực tiếp.
-- [ ] **Step 3:** Viết `attendance-repo.test.ts`:
+- [x] **Step 1:** Viết `repo-contract.ts` cho attendance: ghi rồi đọc lại đúng, kể cả `Date` và mảng; `listInRange` lấy cả hai đầu; `fn` ném lỗi thì bản ghi giữ nguyên và lượt sau vẫn chạy; `fn` sửa thẳng `current` không ảnh hưởng; RecordID khác thì bị từ chối.
+- [x] **Step 2:** `contract.test.ts` chạy bộ test này 2 lần: trên `createInMemoryRepos` và trên `createSharePointRepos(FakeGraph)` (Task 11). Trong lúc chờ Task 11, dựng tạm repo trực tiếp.
+- [x] **Step 3:** Viết `attendance-repo.test.ts`:
   - `retries fn on 412 with the other writer's state` (Review Focus 1): `beforeNext({ method: 'PATCH' }, () => repoB.mutate(... inAfternoon ...))`, tức là B ghi sau khi A đọc và trước khi PATCH của A tới. Lần gọi `fn` thứ 2 của A nhận `current.inAfternoon` khác `null`; bản ghi cuối có cả `inMorning` của A lẫn `inAfternoon` của B.
   - `clearing a punch sends null and reads back null` (Review Focus 2).
   - `writes CreatedAt once and UpdatedAt from clock`: tua `FakeClock`, `CreatedAt` giữ nguyên, `UpdatedAt` đổi.
   - `unit snapshot is not rewritten`: `fn` giữ `unit` cũ thì không có PATCH cho `Unit`.
-- [ ] **Step 4:** Cài đặt.
-- [ ] **Step 5:** Chạy `pnpm test src/data/attendance-repo.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 6:** Commit `feat(data): add sharepoint attendance repo`.
+- [x] **Step 4:** Cài đặt.
+- [x] **Step 5:** Chạy `pnpm test src/data/attendance-repo.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
+- [x] **Step 6:** Commit `feat(data): add sharepoint attendance repo`.
 
 ### Task 6: Test 25 lượt ghi song song
 
@@ -265,7 +265,7 @@ Test đặt cạnh file nguồn (`*.test.ts`).
 **Interfaces:**
 - Consumes: `SharePointAttendanceRepo`, `FakeGraph` có `seed` cố định.
 
-- [ ] **Step 1:** Viết test:
+- [x] **Step 1:** Viết test:
   - `25 writes to one record across 2 repo instances keep all 25 markers`:
     - 2 instance repo (2 `KeyedQueue` riêng) dùng chung 1 FakeGraph, tức là xếp hàng trong bộ nhớ không che được xung đột.
     - Chạy 25 lượt `mutate` cùng RecordID, lượt `i` vào instance `i % 2`. Mỗi lượt thêm marker `M<i>` vào `clickUpTasks` (dòng mới) và cộng `lateMinutes += 1`.
@@ -275,8 +275,8 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `25 writes to one record in one instance stay serialized`: 1 instance, kỳ vọng như test đầu, và không có 412 nào.
   - `25 writes to 25 records under 429 bursts`: 25 RecordID khác nhau, `failNext` bơm 429 kèm `Retry-After: 1` cho 10 request. Kỳ vọng: đủ 25 item, mỗi item đúng `personnelId` và đúng mốc của mình. Chạy với 5 `seed`.
   - `without If-Match the 2-instance test loses markers`: bọc `fake.fetch` để xóa header `If-Match` khỏi mọi PATCH, rồi chạy kịch bản 2 instance với `seed` cố định. Kỳ vọng thiếu ít nhất 1 marker. Test này chứng minh test chính bắt được lỗi thật (DoD "test phải đỏ khi bỏ `If-Match`") và chạy thường trực.
-- [ ] **Step 2:** Chạy `pnpm test src/data/concurrency.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 3:** Commit `test(data): prove 25 concurrent attendance writes lose nothing`.
+- [x] **Step 2:** Chạy `pnpm test src/data/concurrency.test.ts`. Kỳ vọng PASS.
+- [x] **Step 3:** Commit `test(data): prove 25 concurrent attendance writes lose nothing`.
 
 ### Task 7: `SharePointAdjustmentLogRepo`
 
@@ -289,13 +289,13 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - Lỗi ở dòng thứ k thì ném lỗi; các dòng trước k vẫn đã ghi.
   - `listInRange` lọc trên `At`, biên theo giờ VN.
 
-- [ ] **Step 1:** Thêm phần log vào `repo-contract.ts`: lọc theo ngày giờ VN của `at`, `2026-12-07T16:59Z` nằm trong ngày 07/12, `17:00Z` thì không.
-- [ ] **Step 2:** Viết test:
+- [x] **Step 1:** Thêm phần log vào `repo-contract.ts`: lọc theo ngày giờ VN của `at`, `2026-12-07T16:59Z` nằm trong ngày 07/12, `17:00Z` thì không.
+- [x] **Step 2:** Viết test:
   - `append writes all 9 columns and reads them back`: một entry có đủ `at`, `actor`, `subject`, `source`, `recordId`, `field`, `oldValue`, `newValue`, `reason`; một entry có `oldValue = null` và `reason = null`. Đọc lại toEqual (trừ `id`).
   - `append retries 429 but not 503` (Review Focus 5): bơm 429 một lần vào POST thứ nhất thì dòng vẫn được ghi; bơm 503 vào POST thứ 2 trong 3 dòng thì `append` reject, chỉ có dòng 1 được ghi, và trong `requests` có đúng 1 POST cho dòng 2.
-- [ ] **Step 3:** Cài đặt.
-- [ ] **Step 4:** Chạy `pnpm test src/data/adjustment-log-repo.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 5:** Commit `feat(data): add sharepoint adjustment log repo`.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy `pnpm test src/data/adjustment-log-repo.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
+- [x] **Step 5:** Commit `feat(data): add sharepoint adjustment log repo`.
 
 ### Task 8: `SharePointRequestRepo`
 
@@ -311,14 +311,14 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `mutate`: đơn không tồn tại thì reject.
   - `listInRange` lọc trên `WorkDate`.
 
-- [ ] **Step 1:** Thêm phần requests vào `repo-contract.ts`: create trùng trả đơn đã có; mở lại đơn OT; đơn `NO_LOGWORK` bị từ chối thì create lại vẫn trả đơn cũ; mutate đơn không tồn tại thì reject.
-- [ ] **Step 2:** Viết test:
+- [x] **Step 1:** Thêm phần requests vào `repo-contract.ts`: create trùng trả đơn đã có; mở lại đơn OT; đơn `NO_LOGWORK` bị từ chối thì create lại vẫn trả đơn cũ; mutate đơn không tồn tại thì reject.
+- [x] **Step 2:** Viết test:
   - `concurrent create from 2 instances yields one request`.
   - `createdAt comes from CreatedAt column, not Created`: FakeGraph đặt `Created` khác `CreatedAt`, đọc ra phải là `CreatedAt`.
   - `mutate uses If-Match and survives 412`.
-- [ ] **Step 3:** Cài đặt.
-- [ ] **Step 4:** Chạy `pnpm test src/data/request-repo.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 5:** Commit `feat(data): add sharepoint request repo`.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy `pnpm test src/data/request-repo.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
+- [x] **Step 5:** Commit `feat(data): add sharepoint request repo`.
 
 ### Task 9: Repo dữ liệu nền
 
@@ -328,15 +328,15 @@ Test đặt cạnh file nguồn (`*.test.ts`).
 **Interfaces:**
 - Produces: `SharePointEmployeeRepo`, `SharePointLeaveRepo`, `SharePointHolidayRepo`, đều theo dạng `constructor(store: ListStore, warn: (message: string) => void)`. Mỗi item được validate bằng zod sau khi decode; item sai thì bỏ qua và gọi `warn` (C23).
 
-- [ ] **Step 1:** Thêm phần employees, leaves, holidays vào `repo-contract.ts`: đọc lại đúng dữ liệu đã seed; `listInRange` lấy cả hai đầu. Phía fake seed bằng `seed`, phía thật bằng `FakeGraph.seedItems`. Contract nhận một hàm `seed` để hai phía dùng chung.
-- [ ] **Step 2:** Viết test:
+- [x] **Step 1:** Thêm phần employees, leaves, holidays vào `repo-contract.ts`: đọc lại đúng dữ liệu đã seed; `listInRange` lấy cả hai đầu. Phía fake seed bằng `seed`, phía thật bằng `FakeGraph.seedItems`. Contract nhận một hàm `seed` để hai phía dùng chung.
+- [x] **Step 2:** Viết test:
   - `skips invalid employee rows and warns`: 3 dòng, một dòng thiếu `PersonnelID`, một dòng `Role = 'HR'` → `list()` trả 1 người, `warn` được gọi 2 lần, mỗi lần có item ID.
   - `returns inactive employees too`.
   - `HR-entered dates read back as the typed date`: seed bằng `hrEnterDate('2026-12-07')` với `siteUtcOffsetMinutes` là 420 và 0 → đọc ra `'2026-12-07'` ở cả hai trường hợp.
   - `empty Unit and EndDate decode to null`.
-- [ ] **Step 3:** Cài đặt.
-- [ ] **Step 4:** Chạy `pnpm test src/data/reference-repos.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 5:** Commit `feat(data): add sharepoint employee, leave, holiday repos`.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy `pnpm test src/data/reference-repos.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
+- [x] **Step 5:** Commit `feat(data): add sharepoint employee, leave, holiday repos`.
 
 ### Task 10: `SharePointBotStateRepo` và `SharePointExportStore`
 
@@ -356,16 +356,16 @@ Test đặt cạnh file nguồn (`*.test.ts`).
     - 409 thì ném `ExportNameConflictError(fileName)`.
     - Trả `{ url: driveItem.webUrl }`.
 
-- [ ] **Step 1:** Thêm phần bot state vào `repo-contract.ts`: `putCard` cùng key ghi đè; `upsertConversation` theo `aadObjectId`; `getConversation` trả entry hoặc `null` (D7); `listCards` chỉ trả thẻ của ngày đó.
-- [ ] **Step 2:** Viết test:
+- [x] **Step 1:** Thêm phần bot state vào `repo-contract.ts`: `putCard` cùng key ghi đè; `upsertConversation` theo `aadObjectId`; `getConversation` trả entry hoặc `null` (D7); `listCards` chỉ trả thẻ của ngày đó.
+- [x] **Step 2:** Viết test:
   - `card intent Date fields survive SharePoint round-trip`: `putCard` với intent `EXPLANATION` → `getCard(...).intent.deadline` là `instanceof Date` và đúng giá trị.
   - `listConversations does not return CARD items`.
   - `updatedAt comes from UpdatedAt and clock`.
   - `save returns webUrl and stores bytes`.
   - `save with existing name throws ExportNameConflictError and keeps old file`.
-- [ ] **Step 3:** Cài đặt.
-- [ ] **Step 4:** Chạy `pnpm test src/data/bot-state-repo.test.ts src/data/export-store.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 5:** Commit `feat(data): add sharepoint bot state repo and export store`.
+- [x] **Step 3:** Cài đặt.
+- [x] **Step 4:** Chạy `pnpm test src/data/bot-state-repo.test.ts src/data/export-store.test.ts src/data/contract.test.ts`. Kỳ vọng PASS.
+- [x] **Step 5:** Commit `feat(data): add sharepoint bot state repo and export store`.
 
 ### Task 11: `createSharePointRepos`
 
@@ -379,12 +379,12 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `createSharePointRepos(d: SharePointDeps): Promise<{ employees: EmployeeRepo; leaves: LeaveRepo; holidays: HolidayRepo; attendance: AttendanceRepo; requests: RequestRepo; logs: AdjustmentLogRepo; botState: BotStateRepo; exportStore: ExportStore }>`. Hàm gọi `resolveListIds` một lần; site thiếu list thì reject, để service không khởi động.
   - `createGraphClient(config: Config, clock: Clock): GraphClient` (dùng `fetch` thật, `setTimeout` cho `sleep`).
 
-- [ ] **Step 1:** Viết test:
+- [x] **Step 1:** Viết test:
   - `rejects when a list is missing`.
   - `every repo query passes strict threshold mode` (Review Focus 4): FakeGraph với `listViewThreshold = 20`, seed 30 item cho mỗi list, rồi gọi mọi hàm đọc của mọi repo. Kỳ vọng không lỗi; `employees.list()` đi qua phân trang.
-- [ ] **Step 2:** Cài đặt; chuyển `contract.test.ts` sang dùng factory.
-- [ ] **Step 3:** Chạy `pnpm test src/data`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(data): add sharepoint repos factory`.
+- [x] **Step 2:** Cài đặt; chuyển `contract.test.ts` sang dùng factory.
+- [x] **Step 3:** Chạy `pnpm test src/data`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(data): add sharepoint repos factory`.
 
 ### Task 12: Script provisioning
 
@@ -409,7 +409,7 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - PATCH `Title` bị từ chối cũng sinh `manual`.
   - Lần chạy sau, cột đã đúng thì không còn `manual`.
 
-- [ ] **Step 1:** Viết test:
+- [x] **Step 1:** Viết test:
   - `planSchema on empty site creates every list and column`.
   - `second run makes no writes`: chạy `runProvision` 2 lần trên cùng FakeGraph; lần 2 trả 0 và `requests` của lần 2 chỉ có GET.
   - `fixes drift by patching index and unique`: xóa index `WorkDate` trong fake, chạy lại, có đúng 1 PATCH.
@@ -419,9 +419,9 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `multi-choice unsupported stops with manual instruction and exit 2`: `supportsMultiChoice: false` → trả 2, output có tên cột `SourceAudit` và `Flags` cùng bước xóa rồi tạo lại.
   - `hand-made multi-choice column without type facet passes`: giả lập chủ site đã tạo tay (cột không có facet) → chạy lại trả 0, không có `typeMismatch`, và item probe đã bị xóa.
   - `Title patch unsupported yields manual step`.
-- [ ] **Step 2:** Cài đặt. README ghi cách chạy, role cần có (`fullcontrol` lúc provisioning), và từng bước làm tay.
-- [ ] **Step 3:** Chạy `pnpm test scripts/provision/provision.test.ts && pnpm typecheck && pnpm lint`. Kỳ vọng sạch.
-- [ ] **Step 4:** Commit `feat(provision): add idempotent sharepoint provisioning script`.
+- [x] **Step 2:** Cài đặt. README ghi cách chạy, role cần có (`fullcontrol` lúc provisioning), và từng bước làm tay.
+- [x] **Step 3:** Chạy `pnpm test scripts/provision/provision.test.ts && pnpm typecheck && pnpm lint`. Kỳ vọng sạch.
+- [x] **Step 4:** Commit `feat(provision): add idempotent sharepoint provisioning script`.
 
 ### Task 13: Smoke test
 
@@ -444,10 +444,10 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   11. In định nghĩa cột `SourceAudit` mà Graph trả về, để ghi lại cách Graph mô tả cột multi-choice làm tay.
   12. Xóa các item và file smoke vừa tạo.
 
-- [ ] **Step 1:** Viết `smoke passes against FakeGraph`: mọi bước `ok`, và sau khi chạy không còn item hay file smoke nào.
-- [ ] **Step 2:** Cài đặt.
-- [ ] **Step 3:** Chạy `pnpm test scripts/provision/smoke.test.ts`. Kỳ vọng PASS.
-- [ ] **Step 4:** Commit `feat(provision): add sharepoint smoke test script`.
+- [x] **Step 1:** Viết `smoke passes against FakeGraph`: mọi bước `ok`, và sau khi chạy không còn item hay file smoke nào.
+- [x] **Step 2:** Cài đặt.
+- [x] **Step 3:** Chạy `pnpm test scripts/provision/smoke.test.ts`. Kỳ vọng PASS.
+- [x] **Step 4:** Commit `feat(provision): add sharepoint smoke test script`.
 
 ### Task 14: Chạy trên `HR-Bot-Dev` *(cần E1b)*
 
@@ -470,10 +470,10 @@ Treo cho tới khi IT đã consent, cấp `Sites.Selected` role `fullcontrol` tr
 
 ### Task 15: Kiểm tra cuối
 
-- [ ] **Step 1:** Chạy `pnpm test && pnpm typecheck && pnpm lint`. Kỳ vọng sạch.
-- [ ] **Step 2:** Chạy `grep -rnE "\.(skip|todo|only)\(" src/data scripts/provision`. Kỳ vọng không ra dòng nào.
-- [ ] **Step 3:** Chạy `grep -rn "HonorNonIndexedQueries" src/data`. Kỳ vọng không ra dòng nào.
-- [ ] **Step 4:** Điền phần Kết quả DoD.
+- [x] **Step 1:** Chạy `pnpm test && pnpm typecheck && pnpm lint`. Kỳ vọng sạch.
+- [x] **Step 2:** Chạy `grep -rnE "\.(skip|todo|only)\(" src/data scripts/provision`. Kỳ vọng không ra dòng nào.
+- [x] **Step 3:** Chạy `grep -rn "HonorNonIndexedQueries" src/data`. Kỳ vọng không ra dòng nào.
+- [x] **Step 4:** Điền phần Kết quả DoD.
 
 ---
 
@@ -487,7 +487,75 @@ Treo cho tới khi IT đã consent, cấp `Sites.Selected` role `fullcontrol` tr
 - `AdjustmentLogRepo.listInRange` lọc theo `At` như contract. Sheet `Nhat_Ky_Dieu_Chinh` cần lọc theo ngày của RecordID (design mục 12), nên `reports-export` phải gọi với khoảng `At` rộng hơn (từ đầu tháng tới hiện tại) rồi tự lọc.
 - `HR_Exports` dùng drive của chính thư viện đó; file nằm ở thư mục gốc.
 - Lần ghi đã vào SharePoint nhưng response trả 429/503 rồi được thử lại: POST trùng thì bị coi là trùng `Title`, PATCH thì nhận 412. Cả hai trường hợp đều đọc lại và chạy `fn` trên chính kết quả của mình. Với `fn` đặt giá trị tuyệt đối (ghi mốc giờ) thì không sao. Với `fn` cộng dồn thì bị cộng 2 lần. Hai mã này thường có nghĩa là request bị từ chối trước khi xử lý, nên em chấp nhận rủi ro này. Nơi gọi nên viết `fn` dạng đặt giá trị.
-- Tên test viết tiếng Anh, khác với `in-memory-repos.test.ts` (tiếng Việt). Nếu lead muốn thống nhất thì em đổi sang tiếng Việt lúc code; tên trong plan giữ nguyên để tra cứu.
+- Tên test viết tiếng Việt, thống nhất với `src/shared/` (lead chốt ở `p1-decisions.md` phần J). Bảng DoD ở trên dùng tên thật; tên tiếng Anh trong các task và Review Focus giữ nguyên để tra cứu.
 
 ## Kết quả DoD
+
+Nhánh `sharepoint-store-p1`, cắt từ `b8560b4`. Lệnh chạy trong worktree sau `pnpm install --frozen-lockfile`:
+
+- `pnpm test`: 30 file, 179 test, tất cả đạt. Riêng `src/data` và `scripts/provision`: 16 file, 123 test. Cùng phần này chạy với `TZ=America/Los_Angeles` và `TZ=Asia/Ho_Chi_Minh` cũng đạt.
+- `pnpm typecheck`: không lỗi.
+- `pnpm lint`: không lỗi.
+- `grep -rnE "\.(skip|todo|only)\(" src/data scripts/provision`: không ra dòng nào.
+- `grep -rn "HonorNonIndexedQueries" src/data`: không ra dòng nào.
+
+Mọi bằng chứng bên dưới chạy trên FakeGraph. Chưa có lệnh nào gọi Graph thật.
+
+### Roadmap mục 5, `sharepoint-store`
+
+| Mục DoD | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Repo cho mọi list ở design mục 6, đúng interface, có test trên Graph giả lập | **Đạt** (trên FakeGraph) | `src/data/contract.test.ts` chạy cùng một bộ test hành vi (`src/data/testing/repo-contract.ts`, 18 ca) trên fake in-memory và trên `createSharePointRepos` qua FakeGraph. Gồm 7 repo; `SharePointExportStore` có test riêng trong `export-store.test.ts`, vì fake in-memory ghi đè khi trùng tên. `index.test.ts` > `mọi truy vấn của mọi repo qua được chế độ ngưỡng nghiêm ngặt` kiểm rằng chỉ `HR_Employees` được liệt kê không lọc |
+| 25 lượt ghi song song, cùng 1 bản ghi và 25 bản ghi khác nhau, không mất, không ghi đè | **Đạt** (trên FakeGraph) | `concurrency.test.ts`, 13 test: 2 instance (hàng đợi và GraphClient riêng) × 5 seed, mỗi seed khẳng định có xung đột thật (trùng `Title` hoặc 412) và đủ 25 marker; ca ép tranh tạo mới rồi tranh cập nhật (đúng 1 POST trùng, ≥1 lần 412); 25 bản ghi khác nhau dưới 10 lần 429 × 5 seed; ca đối chứng bỏ `If-Match` thì mất marker |
+| Tạo mới bị lỗi trùng `Title`; cập nhật bị lỗi 412; gặp 429 có `Retry-After` | **Đạt** (trên FakeGraph) | `list-store.test.ts` > `tạo mới bị trùng Title thì đọc lại rồi cập nhật (status 400)` và `(status 409)`; `attendance-repo.test.ts` > `412 thì chạy lại fn với dữ liệu của writer kia`; `request-repo.test.ts` > `mutate kèm If-Match và vượt qua 412`; `graph-client.test.ts` > `chờ đúng số giây của Retry-After rồi thành công`, `Retry-After dạng HTTP-date tính theo clock` |
+| Mỗi dòng `HR_Adjustment_Logs` có đủ trường, gồm giá trị cũ và mới | **Đạt** (trên FakeGraph) | `adjustment-log-repo.test.ts` > `append ghi đủ 9 cột rồi đọc lại đúng` (kể cả `oldValue = null`, `reason = null`), `append thử lại 429 nhưng không thử lại 503` |
+| Provisioning chạy 2 lần trên `HR-Bot-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | **Treo** (chờ E1b) | Code và test trên FakeGraph xong: `provision.test.ts`, 9 test, gồm `chạy lần hai không ghi gì; schema đủ list, index và unique`. Phần chạy thật là Task 14 bước 1–3 |
+| Smoke test trên `HR-Bot-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | **Treo** (chờ E1b) | `smoke.test.ts` > `smoke chạy đạt trên FakeGraph và dọn sạch dữ liệu thử` (12 bước đều đạt), `smoke báo lỗi khi Title chưa bật unique`. Phần chạy thật là Task 14 bước 4–6 |
+
+### Roadmap mục 3, DoD chung
+
+| Mục DoD | Trạng thái | Bằng chứng |
+| :--- | :--- | :--- |
+| Test, typecheck, lint chạy sạch | **Đạt** | Output ở đầu mục này |
+| Test vẫn xanh với `TZ=UTC` | **Đạt** | Script `test` đặt sẵn `TZ=UTC`; thêm 2 múi giờ khác ở trên |
+| Không có test bị skip mà không ghi lý do | **Đạt** | `grep` không ra dòng nào |
+| Không có secret; biến môi trường mới có trong `.env.example` | **Đạt** | Không thêm biến mới. Script đọc `ENTRA_*` và `SHAREPOINT_SITE_ID` đã có |
+| Code làm khác design thì design đã được sửa | **Treo** (cần lead) | Em không được sửa design. Các điểm design chưa nói tới, cần lead quyết có ghi vào design mục 6 không: (1) cột bắt buộc (`required`) ở list HR nhập: `PersonnelID`, `FullName`, `Email`, `Role`, `StartDate` của `HR_Employees`; mọi cột của `HR_Leaves` và `HR_Holidays`; (2) cột DateTime ghi tới giây, bỏ mili giây; (3) `HR_Adjustment_Logs.Title` mang RecordID cho dễ đọc; (4) cột multi-choice không có facet kiểu thì coi là đạt mà không probe (xem "Lệch so với plan") |
+| Plan có phần "Kết quả DoD" kèm bằng chứng | **Đạt** | Mục này |
+
+### Lệch so với plan
+
+- **Quy tắc ngưỡng của FakeGraph** (Task 3): liệt kê không lọc thì được phép, theo trang (SharePoint thật cho phép). Lọc trên cột chưa index thì luôn 400. Lọc trên cột đã index mà ra quá `listViewThreshold` item thì 500. Test `strict threshold rejects unindexed listing over threshold` đổi thành `list vượt ngưỡng: lọc trả quá ngưỡng thì lỗi, lọc hẹp và liệt kê không lọc thì được`. Bù lại, test ngưỡng ở Task 11 kiểm rằng chỉ `HR_Employees` được liệt kê không lọc.
+- **Probe cột multi-choice** (Task 12): plan muốn vừa "kết quả chỉ dựa vào probe", vừa "lần chạy thứ hai chỉ có GET". Hai điều này mâu thuẫn, nên em chọn:
+  - cột không có facet kiểu thì coi là multi-choice làm tay, đạt, không probe;
+  - chỉ probe cột vừa tạo trong lần chạy đó, hoặc cột còn facet `choice`.
+
+  FakeGraph mô phỏng cột multi-choice đọc về không có facet. Hệ quả: ý "item probe đã bị xóa" trong test cột làm tay đúng một cách hiển nhiên, vì không có probe nào chạy. `--check` báo cột multi-choice còn facet `choice` là `CHƯA KIỂM` (mã 1). Smoke bước 11 sẽ xác nhận giả định này trên site thật.
+- **Chữ ký mở rộng** (chỉ trong `src/data/`):
+  - `ListSpec.title` có thêm `field`;
+  - `ListStore.upsertByTitle` trả `StoredItem | null`;
+  - thêm `ListStore.delete` và `ListStore.changed`;
+  - `RecordedRequest` của FakeGraph có thêm `body` và `status`;
+  - FakeGraph có thêm các helper `installSchema`, `itemsOf`, `filesOf`, `column`, `removeColumn`, `addHandMadeMultiChoice`, `editItem`, `hasList`;
+  - thêm route DELETE item, DELETE file theo id và theo đường dẫn;
+  - thêm `src/data/testing/fake-site.ts`.
+- **Chuỗi rỗng:** `encodeField` ghi `''` thành `null`, vì SharePoint không phân biệt hai giá trị này. `HrRequest.reason` đọc về `null` thì trả `''`, cho khớp kiểu `string` và fake in-memory (test contract `lý do để trống đọc lại là chuỗi rỗng`).
+- **Smoke bước 7** thêm việc xóa giá trị bằng `null` và `[]`. Bước 8 kiểm `listConversations` bằng truy vấn `Kind = CONVERSATION`.
+- **Lệnh chạy script:** dùng `node --env-file=.env --import tsx …` theo cách của `scripts/spike`, thay cho `tsx …`.
+
+### Việc còn phải chạy trên `HR-Bot-Dev` (Task 14, cần E1b)
+
+1. IT consent `Sites.Selected`, cấp role `fullcontrol` trên `HR-Bot-Dev`, đặt Regional Settings là UTC+07:00.
+2. Chạy `provision.ts` tới khi trả 0 (làm các bước `LÀM TAY` trong `scripts/provision/README.md` nếu có). Chạy lại thì phải trả 0 và chỉ có GET. Chạy `--check` thì phải trả 0, với từng list in đủ số cột, index và unique.
+3. Nhờ HR nhập 1 ngày lễ thử. Chạy `smoke.ts` và ghi lại:
+   - status và body của lỗi trùng `Title`;
+   - giá trị thô của cột Date-only;
+   - ngày đọc từ item HR nhập;
+   - định nghĩa cột `SourceAudit`;
+   - DateTime có giữ mili giây không;
+   - `PATCH …/fields` có trả `@odata.etag` không;
+   - `null` và `[]` có xóa được giá trị không;
+   - tên nội bộ của các cột `Name`, `Type`, `Date` có giữ đúng không.
+4. IT hạ role về `write`, chạy lại smoke.
+5. Sai khác nào so với FakeGraph thì sửa fake và test tương ứng.
 
