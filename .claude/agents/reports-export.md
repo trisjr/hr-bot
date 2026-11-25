@@ -25,6 +25,8 @@ Các phần cần làm:
 - **Tỷ lệ:** tính đúng định nghĩa ở mục 11. Chỉ tính người có `AttendanceRequired = Có`. Attendance Rate đếm theo ca, không đếm theo người.
 - **Báo cáo ngày lúc 18:00:** tách mục "chưa check-out" khỏi mục "thiếu dữ liệu" (design mục 8).
 - **Báo cáo tuần:** tuần đầu tiên chưa có tuần trước để so, thì phần xu hướng hiện "chưa có dữ liệu so sánh".
+- **Đọc dữ liệu:** cài `ReportDatasetLoader` (đọc qua các repo của `sharepoint-store`) để jobs lấy `ReportDataset` cho báo cáo.
+- **Xuất tháng:** cài `MonthlyExporter`: đọc dữ liệu, sinh Excel, lưu qua `ExportStore`, trả link. Job chốt công tháng và `/xuatcong` cùng gọi hàm này.
 - **Excel** bằng `exceljs`, gồm 3 sheet `Tong_Hop_Cong`, `Chi_Tiet_Thang`, `Nhat_Ky_Dieu_Chinh`:
   - Ở `Chi_Tiet_Thang`, mỗi ô chỉ chứa 1 mã.
   - Ngày trước `GoLiveDate` thì ghi `—`.

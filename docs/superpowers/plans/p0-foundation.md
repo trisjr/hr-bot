@@ -481,10 +481,11 @@ Spike chạy thủ công và không có unit test. Bằng chứng ghi vào "Kế
 | Cột Date-only của SharePoint có thể lệch ngày do múi giờ của site | `sharepoint-store` |
 | Đơn `LATE_GRACE` vẫn chờ duyệt lúc 23:59 thì lượt "Làm bù" được xử lý thế nào | `attendance-rules` |
 | Ghi bản ghi chấm công rồi ghi log là 2 lần ghi riêng; process chết ở giữa thì mất dòng log | `sharepoint-store` |
+| `CardLogEntry.intent` lưu dạng JSON trong `Payload`, nên các trường `Date` (ví dụ `EXPLANATION.deadline`) đọc lại từ SharePoint sẽ là chuỗi, trong khi fake vẫn giữ `Date`. Repo thật phải khôi phục `Date` khi đọc | `sharepoint-store` |
 
 ## Kết quả DoD
 
-Kiểm tra ngày 25/11/2026 ở commit `dc4931f`, trên bản clone mới (`git clone` rồi `pnpm install --frozen-lockfile`).
+Kiểm tra ngày 25/11/2026 ở commit `dc4931f`, trên bản clone mới (`git clone` rồi `pnpm install --frozen-lockfile`), chạy bằng Node 26.11.1. Chưa chạy lại bằng Node 24 như `.nvmrc`.
 
 **DoD chung (roadmap mục 3)**
 - [x] **Đạt.** Test, typecheck, lint sạch trên repo vừa clone. `pnpm test` cho `Test Files 14 passed (14)`, `Tests 56 passed (56)`; `pnpm typecheck` và `pnpm lint` không báo lỗi.

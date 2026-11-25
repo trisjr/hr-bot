@@ -34,9 +34,9 @@ _Avoid_: lượt bấm, timestamp, check
 Ca mà khung giờ bấm mốc chưa đóng và chưa đủ mốc. Ca đang mở chưa có trạng thái, và báo cáo gọi là "chưa check-out".
 _Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc)
 
-**Nguồn mốc** (`PunchSource`):
-Cách một mốc được ghi: tự bấm, tự điền, giải trình được duyệt, hoặc chấm hộ.
-_Avoid_: audit, source audit (khi nói về một mốc)
+**Nguồn mốc** (`SourceAudit`):
+Cách một mốc được ghi: tự bấm, tự điền, giải trình được duyệt, hoặc chấm hộ. Một bản ghi chấm công mang tập các nguồn đã ghi mốc vào nó.
+_Avoid_: audit, PunchSource
 
 **Tự điền** (`AutoFill`):
 Mốc do bot tự ghi theo quy tắc, không cần ai duyệt. Ví dụ: Out sáng 12:00 khi người đó quên bấm nhưng vẫn check-in chiều.

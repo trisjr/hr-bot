@@ -13,7 +13,7 @@ Thư mục `src/data/` và `scripts/provision/`.
 
 Đọc kỹ trong design:
 - Mục 3: ràng buộc, SharePoint là nguồn dữ liệu duy nhất.
-- Mục 5: dòng "Ghi đồng thời" và dòng "Sau khi server khởi động lại".
+- Mục 5: dòng "Ghi đồng thời" và dòng "Thẻ không thiếu, không trùng".
 - Mục 6: toàn bộ các list và cột.
 
 Các phần cần làm:

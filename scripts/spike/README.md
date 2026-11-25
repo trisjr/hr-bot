@@ -28,7 +28,7 @@ Kiểm tra 3 điều của mục go/no-go trong roadmap (mục 4): lưu conversa
    ```
 
    ```bash
-   node --env-file=.env node_modules/.bin/tsx scripts/spike/go-no-go.ts
+   node --env-file=.env --import tsx scripts/spike/go-no-go.ts
    ```
 
 6. Cài app "HR Bot (Dev)" cho 1 tài khoản dev (upload custom app). Log phải có dòng "Đã lưu conversation", và `.spike/conversations.json` có 1 mục.

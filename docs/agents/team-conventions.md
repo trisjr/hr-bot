@@ -7,6 +7,8 @@ Mọi agent trong `.claude/agents/` đọc file này trước khi bắt đầu v
 - Design: `docs/superpowers/specs/2026-11-25-hr-bot-design.md` (gọi tắt "design").
 - Spec gốc: `docs/requirements/HR-Bot-Dev-Spec-M365.md`.
 - Plan toàn cục: `docs/superpowers/plans/2026-11-25-hr-bot-roadmap.md`. Đây là nguồn DoD duy nhất. Việc của em xong khi đạt mọi mục DoD của em trong plan này.
+- Plan P0: `docs/superpowers/plans/p0-foundation.md`. Đọc bảng "interface → người cài → module dùng", bảng đối chiếu cột → trường, và mục "Câu hỏi chuyển cho P1" (câu nào giao cho em thì trả lời trong plan P1 của em).
+- Thuật ngữ: `GLOSSARY.md` ở gốc repo. Dùng đúng tên tiếng Anh trong đó cho identifier.
 - Hai tài liệu lệch nhau thì **design thắng**. Các điểm lệch đã biết nằm ở mục 13 của design.
 - Chỗ cả hai tài liệu đều không nói rõ: ghi lại chỗ mơ hồ, đề xuất một cách hiểu, rồi hỏi lead. Mọi giả định đều phải ghi trong báo cáo.
 
