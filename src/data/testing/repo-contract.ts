@@ -3,12 +3,14 @@
 import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
+import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import type {
   AdjustmentLogRepo,
   AttendanceRepo,
+  BotStateRepo,
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
@@ -26,6 +28,7 @@ export interface ContractHarness {
   employees: EmployeeRepo;
   leaves: LeaveRepo;
   holidays: HolidayRepo;
+  botState: BotStateRepo;
   /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía thật gọi `FakeGraph.seedItems`. */
   seedEmployees(items: Omit<Employee, 'id'>[]): void;
   seedLeaves(items: Omit<Leave, 'id'>[]): void;
@@ -284,6 +287,76 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
         '2026-12-07T16:59:00.000Z',
       ]);
       expect(new Set(got.map((l) => l.id)).size).toBe(2);
+    });
+  });
+
+  describe(`${label}: bot state`, () => {
+    const card: Omit<CardLogEntry, 'updatedAt'> = {
+      key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM001',
+      workDate: d('2026-12-07'),
+      cardKind: 'CHECK_IN',
+      status: 'Đang gửi',
+      target: { kind: 'person', personnelId: 'TNM001' },
+      intent: { kind: 'CHECK_IN', workDate: d('2026-12-07'), shift: 'Sáng' },
+      conversationId: null,
+      activityId: null,
+      error: null,
+    };
+    const conv = {
+      aadObjectId: 'aad-1',
+      upn: 'a@tenomad.com',
+      personnelId: 'TNM001',
+      conversationId: 'a:1',
+      reference: { serviceUrl: 'https://smba', conversation: { id: 'a:1' } },
+    };
+
+    test('putCard cùng key ghi đè, giữ trạng thái mới nhất', async () => {
+      const { botState, clock } = await make();
+      await botState.putCard(card);
+      clock.advance(1_000);
+      await botState.putCard({ ...card, status: 'Đã gửi', conversationId: 'a:1', activityId: 'act-1' });
+      const cards = await botState.listCards(d('2026-12-07'));
+      expect(cards).toHaveLength(1);
+      expect(cards[0]).toEqual({
+        ...card,
+        status: 'Đã gửi',
+        conversationId: 'a:1',
+        activityId: 'act-1',
+        updatedAt: new Date('2026-12-07T01:00:01.000Z'),
+      });
+      expect(await botState.getCard(card.key)).toEqual(cards[0]);
+      expect(await botState.getCard('CARD-khong-co')).toBeNull();
+    });
+
+    test('listCards chỉ trả thẻ của đúng ngày đó', async () => {
+      const { botState } = await make();
+      for (const day of ['2026-12-06', '2026-12-07', '2026-12-08']) {
+        await botState.putCard({
+          ...card,
+          key: `CARD-${day}-CHECK_IN-Sáng-TNM001`,
+          workDate: d(day),
+          intent: { kind: 'CHECK_IN', workDate: d(day), shift: 'Sáng' },
+        });
+      }
+      const cards = await botState.listCards(d('2026-12-07'));
+      expect(cards.map((c) => c.key)).toEqual(['CARD-2026-12-07-CHECK_IN-Sáng-TNM001']);
+    });
+
+    test('upsertConversation theo aadObjectId; getConversation trả entry hoặc null', async () => {
+      const { botState } = await make();
+      await botState.upsertConversation(conv);
+      await botState.upsertConversation({ ...conv, conversationId: 'a:2', personnelId: null });
+      await botState.putCard(card);
+      const all = await botState.listConversations();
+      expect(all).toHaveLength(1);
+      expect(all[0]).toEqual({
+        ...conv,
+        conversationId: 'a:2',
+        personnelId: null,
+        updatedAt: new Date('2026-12-07T01:00:00Z'),
+      });
+      expect(await botState.getConversation('aad-1')).toEqual(all[0]);
+      expect(await botState.getConversation('aad-x')).toBeNull();
     });
   });
 }

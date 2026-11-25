@@ -2,6 +2,7 @@ import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { createInMemoryRepos } from '../shared/fakes/in-memory-repos.js';
 import { SharePointAdjustmentLogRepo } from './adjustment-log-repo.js';
 import { SharePointAttendanceRepo } from './attendance-repo.js';
+import { SharePointBotStateRepo } from './bot-state-repo.js';
 import { encodeFields, fieldsFromModel } from './list-store.js';
 import { SharePointEmployeeRepo, SharePointHolidayRepo, SharePointLeaveRepo } from './reference-repos.js';
 import { SharePointRequestRepo } from './request-repo.js';
@@ -39,6 +40,7 @@ describeRepoContract('SharePoint (FakeGraph)', async () => {
     employees: new SharePointEmployeeRepo(site.store('HR_Employees'), warn),
     leaves: new SharePointLeaveRepo(site.store('HR_Leaves'), warn),
     holidays: new SharePointHolidayRepo(site.store('HR_Holidays'), warn),
+    botState: new SharePointBotStateRepo(site.store('HR_Bot_State'), site.clock),
     seedEmployees: seed('HR_Employees'),
     seedLeaves: seed('HR_Leaves'),
     seedHolidays: seed('HR_Holidays'),
