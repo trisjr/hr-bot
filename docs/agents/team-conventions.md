@@ -1,0 +1,52 @@
+# Quy ước chung cho các teammate
+
+Mọi agent trong `.claude/agents/` đọc file này trước khi bắt đầu việc.
+
+## Nguồn sự thật
+
+- Design: `docs/superpowers/specs/2026-11-25-hr-bot-design.md` (gọi tắt "design").
+- Spec gốc: `docs/requirements/HR-Bot-Dev-Spec-M365.md`.
+- Hai tài liệu lệch nhau thì **design thắng**. Các điểm lệch đã biết nằm ở mục 13 của design.
+- Chỗ cả hai tài liệu đều không nói rõ: ghi lại chỗ mơ hồ, đề xuất một cách hiểu, rồi hỏi lead. Mọi giả định đều phải ghi trong báo cáo.
+
+## Ranh giới thư mục
+
+Mỗi teammate chỉ sửa thư mục mình sở hữu. Cần thay đổi ở thư mục khác thì nhắn người sở hữu hoặc lead.
+
+| Thư mục | Người sở hữu |
+| :--- | :--- |
+| `src/shared/` (kiểu dữ liệu, interface, config) | lead |
+| `src/jobs/` (lịch chạy, chuỗi việc theo giờ, gửi bù, chốt công tháng) | lead |
+| `src/domain/` | `attendance-rules` |
+| `src/data/`, `scripts/provision/` | `sharepoint-store` |
+| `src/bot/`, `src/cards/` | `teams-bot` |
+| `src/integrations/clickup/` | `clickup-logwork` |
+| `src/reports/`, `src/export/` | `reports-export` |
+| `tests/uat/`, `scripts/stress/` | `uat-qa` |
+
+Unit test của module nào đặt cạnh module đó, thuộc người sở hữu module.
+
+## Contract
+
+- `src/shared/` là contract giữa các module. Gọi module khác qua interface trong đó và dùng fake khi cần test.
+- Contract thiếu hoặc sai: nhắn lead, kèm chữ ký (signature) muốn đổi và lý do. Trong lúc chờ, tiếp tục với phần không bị chặn.
+
+## Thời gian
+
+- Lưu mốc giờ dạng UTC, tính toán nghiệp vụ theo `Asia/Ho_Chi_Minh`.
+- Code nhận thời điểm hiện tại (`now`) qua tham số hoặc qua clock được inject, để test được với giờ giả.
+- Test chạy với múi giờ cố định, không phụ thuộc múi giờ của máy.
+
+## Bí mật
+
+Token, client secret, site ID đọc từ biến môi trường. Thêm tên biến (không kèm giá trị) vào `.env.example`.
+
+## Kết thúc việc
+
+- Chạy toàn bộ test của module và đọc kết quả trước khi báo xong.
+- Để thay đổi ở working tree. Lead review rồi commit.
+- Báo cáo gồm:
+  - Đã làm gì, theo mục nào của design.
+  - Lệnh test đã chạy và kết quả thật.
+  - Giả định đã đặt và chỗ còn mơ hồ.
+  - Việc còn thiếu, hoặc việc cần người quyết.
