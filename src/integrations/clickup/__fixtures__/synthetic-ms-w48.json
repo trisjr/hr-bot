@@ -1,0 +1,7 @@
+{
+  "id": "9001",
+  "name": "MS - TrisJr - W48 - Report",
+  "assignees": [{ "id": 1001 }],
+  "date_updated": "1764057600000",
+  "markdown_description": "### Thứ 2 (2026-11-23)\n- [09:30] Dev — Login form (Status: In Progress)\n- [11:00] Review — PR #12 (Status: Done)\n  - https://github.com/org/repo/pull/12\n- [15:20] Meeting — Sprint planning (Status: Done)\n### Thứ 3 (2026-11-24)\n- [10:00] Dev — Login form (Status: In Progress)\n- [14:00] Dev — Logout API (Status: In Progress)\n### Thứ 4 (2026-11-25)\n- [09:00] Dev — Login form (Status: Done)\n"
+}
