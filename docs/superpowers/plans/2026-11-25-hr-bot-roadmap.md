@@ -150,6 +150,8 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 - [ ] Có test cho từng tỷ lệ, với dữ liệu gồm nghỉ nửa ngày, người có `AttendanceRequired = Không` và ca `Chờ`.
 - [ ] Có test phạm vi dữ liệu: báo cáo của Head chỉ chứa Unit của Head đó.
 - [ ] Mỗi quy tắc điểm nóng có test. Báo cáo tuần đầu tiên hiện "chưa có dữ liệu so sánh".
+- [ ] Cài `ReportDatasetLoader`. Có test trên fake repo: dataset trả về chứa đủ dữ liệu trong khoảng ngày yêu cầu, lấy cả hai đầu, và không có dữ liệu ngoài khoảng.
+- [ ] Cài `MonthlyExporter`. Có test trên fake repo và `InMemoryExportStore`: file được lưu vào `ExportStore`, link trả về đúng là link của file đó, và chạy lại cho cùng tháng thì sinh file mới từ dữ liệu hiện tại.
 - [ ] File Excel đọc lại được, đủ 3 sheet. Mỗi ô của `Chi_Tiet_Thang` chứa đúng 1 mã. Ngày trước `GoLiveDate` ghi `—`.
 - [ ] Tên và thứ tự cột khớp file bảng công của HR *(cần E5)*.
 
