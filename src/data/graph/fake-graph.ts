@@ -213,7 +213,8 @@ export class FakeGraph {
           indexed: col.indexed ?? false,
           enforceUniqueValues: col.unique ?? false,
           required: col.required ?? false,
-          facet: facetFor(col),
+          // Cột multi-choice đọc về không có facet kiểu nào (giả định, xác minh ở smoke bước 11).
+          facet: col.type === 'multiChoice' ? null : facetFor(col),
           multi: col.type === 'multiChoice',
         });
       }
@@ -467,7 +468,7 @@ export class FakeGraph {
       indexed,
       enforceUniqueValues: unique,
       required: b.required === true,
-      facet,
+      facet: multi ? null : facet,
       multi,
     };
     list.columns.push(col);
