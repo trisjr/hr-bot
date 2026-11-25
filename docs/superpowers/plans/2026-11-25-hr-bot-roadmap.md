@@ -96,7 +96,7 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 - [ ] Plan module có bảng đối chiếu: mỗi quy tắc ở design mục 7 → các test kiểm tra quy tắc đó. Không quy tắc nào thiếu test.
 - [ ] Có test cho mọi biên liệt kê trong `.claude/agents/attendance-rules.md`.
 - [ ] Có test cho UAT #3: ca sáng có đủ In và Out thì được 0.5 công.
-- [ ] Có test cho UAT #8: muộn 20 phút, được ân hạn, làm bù đủ 480 phút thì ra `X` và `IsCompensated = Yes`.
+- [ ] Có test cho UAT #8: muộn 20 phút, được ân hạn, làm bù đủ 20 phút sau ca cuối thì ra `X` và `IsCompensated = Yes`.
 - [ ] Có test cho UAT #9: Admin từ chối ân hạn thì toàn bộ phút muộn cộng vào lũy kế, và cuối tháng quy ra `KL` theo bảng bậc.
 - [ ] Có test cho từng tình huống sau:
   - Một phút muộn chỉ cộng vào lũy kế đúng 1 lần, kể cả khi `computeDay` được gọi lại nhiều lần.
@@ -121,7 +121,7 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 - [ ] Bảng người duyệt ở design mục 9 có test cho cả 4 dòng.
 - [ ] 4 lệnh có test. `/chamcongho` và `/xuatcong` có test bị từ chối khi người gọi không phải Admin. `/chamcongho` có test bị từ chối khi thiếu lý do.
 - [ ] `/chamcongho` có test cho cả 2 chế độ: "Toàn bộ công ty" chỉ điền mốc còn trống; "1 nhân viên" ghi đè được mốc đã có.
-- [ ] Có test: 3 trường hợp sau mỗi lần ghi đúng 1 dòng `HR_Adjustment_Logs`, kèm giá trị cũ và giá trị mới:
+- [ ] Có test: 3 trường hợp sau ghi vào `HR_Adjustment_Logs` đúng 1 dòng cho mỗi mốc giờ bị đổi, kèm giá trị cũ và giá trị mới:
   - `/chamcongho`.
   - Giải trình được duyệt.
   - Tự ghi Out sáng (`AUTO_OUT_MORNING`).

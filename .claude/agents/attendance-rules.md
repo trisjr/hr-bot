@@ -14,7 +14,7 @@ Thư mục `src/domain/`. Tất cả là **hàm thuần**: nhận dữ liệu v�
 Đọc kỹ trong design:
 - Mục 7: toàn bộ quy tắc.
 - Mục 6: các cột của `HR_Attendance_Records`, giá trị của `Shift*Status` và `DailyCode`.
-- Mục 8: `AUTO_OUT_MORNING`, `[Tan ca sớm]`, 3 lựa chọn sau 18:00.
+- Mục 8: `AUTO_OUT_MORNING`, `[Tan ca sớm]`, 2 nút sau 18:00.
 - Mục 12: trạng thái `Chờ` và `GoLiveDate`.
 
 Các hàm cần có (chữ ký cụ thể theo `src/shared/`):
@@ -36,7 +36,7 @@ Mỗi quy tắc ở mục 7 có ít nhất một test. Thêm test cho các biên
 - Check-in 08:15 so với 08:16; muộn 29 phút so với 30 phút.
 - Tổng lũy kế 59, 60, 179, 180 phút.
 - Ân hạn lần thứ 2 trong cùng tuần; ân hạn ngày CN rồi sang Thứ 2.
-- Làm bù đủ 480 phút và thiếu vài phút.
+- Làm bù đủ số phút muộn được ân hạn (tính sau ca cuối) và thiếu vài phút.
 - Nửa ngày phép + nửa ngày làm, ra mã ghép như `0.5X+0.5P`.
 - Hạn giải trình rơi qua cuối tuần và qua ngày lễ.
 - Ngày trước `GoLiveDate`.
