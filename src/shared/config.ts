@@ -1,0 +1,146 @@
+import { z } from 'zod';
+import type { ShiftConfig } from './ports/attendance-rules.js';
+import { parseLocalDate, parseLocalTime, type LocalDate } from './time.js';
+
+export interface Config {
+  appEnv: 'development' | 'production';
+  port: number;
+  goLiveDate: LocalDate;
+  shifts: ShiftConfig;
+  reports: { adminConversationId: string; ceoConversationId: string | null };
+  entra: { tenantId: string; clientId: string; clientSecret: string };
+  sharepoint: { siteId: string };
+  clickup: { apiToken: string; teamId: string };
+  /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
+  devClockStart: Date | null;
+}
+
+export class ConfigError extends Error {
+  constructor(
+    readonly variables: string[],
+    details: string[],
+  ) {
+    super(['Cấu hình không hợp lệ:', ...details.map((d) => `- ${d}`)].join('\n'));
+    this.name = 'ConfigError';
+  }
+}
+
+const DEFAULTS: Record<string, string> = {
+  PORT: '3978',
+  SHIFT_MORNING_START: '08:00',
+  SHIFT_MORNING_END: '12:00',
+  SHIFT_AFTERNOON_START: '13:30',
+  SHIFT_AFTERNOON_END: '17:30',
+  ON_TIME_WINDOW_MINUTES: '15',
+};
+
+const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+const required = z.string().min(1);
+
+function parsed<T>(parse: (s: string) => T, hint: string) {
+  return z.string().transform((s, ctx) => {
+    try {
+      return parse(s);
+    } catch {
+      ctx.addIssue({ code: 'custom', message: hint });
+      return z.NEVER;
+    }
+  });
+}
+
+const localTime = parsed(parseLocalTime, 'phải có dạng HH:MM');
+
+const schema = z
+  .object({
+    APP_ENV: z.enum(['development', 'production']),
+    PORT: z.coerce.number().int().min(1).max(65535),
+    GO_LIVE_DATE: parsed(parseLocalDate, 'phải có dạng YYYY-MM-DD'),
+    SHIFT_MORNING_START: localTime,
+    SHIFT_MORNING_END: localTime,
+    SHIFT_AFTERNOON_START: localTime,
+    SHIFT_AFTERNOON_END: localTime,
+    ON_TIME_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60),
+    ADMIN_REPORT_CONVERSATION_ID: required,
+    CEO_REPORT_CONVERSATION_ID: z.string().optional(),
+    ENTRA_TENANT_ID: required,
+    ENTRA_CLIENT_ID: required,
+    ENTRA_CLIENT_SECRET: required,
+    SHAREPOINT_SITE_ID: required,
+    CLICKUP_API_TOKEN: required,
+    CLICKUP_TEAM_ID: required,
+    DEV_CLOCK_START: z
+      .string()
+      .regex(ISO_WITH_OFFSET, 'phải là thời điểm ISO có múi giờ, ví dụ 2026-12-07T07:55:00+07:00')
+      .transform((s) => new Date(s))
+      .optional(),
+  })
+  .superRefine((v, ctx) => {
+    const order = [
+      ['SHIFT_MORNING_START', v.SHIFT_MORNING_START],
+      ['SHIFT_MORNING_END', v.SHIFT_MORNING_END],
+      ['SHIFT_AFTERNOON_START', v.SHIFT_AFTERNOON_START],
+      ['SHIFT_AFTERNOON_END', v.SHIFT_AFTERNOON_END],
+    ] as const;
+    for (let i = 1; i < order.length; i++) {
+      const [name, value] = order[i]!;
+      const [prevName, prev] = order[i - 1]!;
+      const ok = i === 2 ? value >= prev : value > prev;
+      if (!ok) {
+        // Không biết biến nào sai, nên báo cả hai.
+        const message = `${prevName}=${prev} và ${name}=${value} sai thứ tự`;
+        ctx.addIssue({ code: 'custom', path: [prevName], message });
+        ctx.addIssue({ code: 'custom', path: [name], message });
+      }
+    }
+    if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_CLOCK_START'],
+        message: 'không được đặt khi APP_ENV=production',
+      });
+    }
+  });
+
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const input: Record<string, string> = { ...DEFAULTS };
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined && value !== '') input[key] = value;
+  }
+
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    const variables: string[] = [];
+    const details: string[] = [];
+    for (const issue of result.error.issues) {
+      const name = String(issue.path[0] ?? '?');
+      if (!variables.includes(name)) variables.push(name);
+      details.push(`${name}: ${input[name] === undefined ? 'bắt buộc' : issue.message}`);
+    }
+    throw new ConfigError(variables, details);
+  }
+
+  const v = result.data;
+  return {
+    appEnv: v.APP_ENV,
+    port: v.PORT,
+    goLiveDate: v.GO_LIVE_DATE,
+    shifts: {
+      morning: { start: v.SHIFT_MORNING_START, end: v.SHIFT_MORNING_END },
+      afternoon: { start: v.SHIFT_AFTERNOON_START, end: v.SHIFT_AFTERNOON_END },
+      onTimeWindowMinutes: v.ON_TIME_WINDOW_MINUTES,
+    },
+    reports: {
+      adminConversationId: v.ADMIN_REPORT_CONVERSATION_ID,
+      ceoConversationId: v.CEO_REPORT_CONVERSATION_ID ?? null,
+    },
+    entra: {
+      tenantId: v.ENTRA_TENANT_ID,
+      clientId: v.ENTRA_CLIENT_ID,
+      clientSecret: v.ENTRA_CLIENT_SECRET,
+    },
+    sharepoint: { siteId: v.SHAREPOINT_SITE_ID },
+    clickup: { apiToken: v.CLICKUP_API_TOKEN, teamId: v.CLICKUP_TEAM_ID },
+    devClockStart: v.DEV_CLOCK_START ?? null,
+  };
+}
