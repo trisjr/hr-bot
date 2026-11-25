@@ -66,6 +66,7 @@ describe('parseDescription', () => {
     const wrong = parseDescription('### Thứ 3 (2026-11-25)\n- [09:00] Dev — A (Status: Done)\n');
     expect(wrong.days[0]!.date).toBe('2026-11-25');
     expect(wrong.days[0]!.weekdayMismatch).toBe(true);
+    expect(wrong.days[0]!.claimedWeekdays).toEqual([2]);
 
     const bad = parseDescription('### Thứ 3 (2026-02-30)\n- [09:00] Dev — A (Status: Done)\n');
     expect(bad.days).toEqual([]);

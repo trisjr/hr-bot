@@ -6,6 +6,8 @@ export interface ParsedDay {
   date: LocalDate;
   /** Thứ ghi ở tiêu đề không khớp với thứ thật của ngày. */
   weekdayMismatch: boolean;
+  /** Thứ (1 = Thứ 2 ... 7 = Chủ nhật) mà các tiêu đề của ngày này ghi, theo `dayOfWeek`. */
+  claimedWeekdays: number[];
   lines: LogworkLine[];
   /** Dòng cấp cao nhất không đọc được (nguyên văn, đã gỡ escape). */
   unrecognized: string[];
@@ -111,9 +113,10 @@ export function parseDescription(markdown: string): ParsedDescription {
       const existing = days.get(date);
       if (existing) {
         existing.weekdayMismatch ||= mismatch;
+        if (!existing.claimedWeekdays.includes(weekday)) existing.claimedWeekdays.push(weekday);
         current = existing;
       } else {
-        current = { date, weekdayMismatch: mismatch, lines: [], unrecognized: [] };
+        current = { date, weekdayMismatch: mismatch, claimedWeekdays: [weekday], lines: [], unrecognized: [] };
         days.set(date, current);
       }
       continue;
