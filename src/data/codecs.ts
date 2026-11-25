@@ -43,7 +43,8 @@ export function encodeField(col: ColumnSpec, value: unknown): unknown {
     case 'text':
     case 'note':
     case 'choice':
-      return str(value);
+      // SharePoint không phân biệt chuỗi rỗng với trống: ghi null để so sánh thay đổi cho đúng.
+      return str(value) === '' ? null : str(value);
     case 'number':
       return value;
     case 'boolean':

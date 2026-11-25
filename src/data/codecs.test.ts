@@ -33,6 +33,7 @@ test('trường vắng mặt đọc thành giá trị mặc định', () => {
 test('null vẫn ghi là null để xóa giá trị', () => {
   expect(encodeField(col('dateTime'), null)).toBeNull();
   expect(encodeField(col('text'), null)).toBeNull();
+  expect(encodeField(col('note'), '')).toBeNull();
 });
 
 test('multiChoice ghi thành mảng chuỗi', () => {

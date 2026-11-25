@@ -247,6 +247,13 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       expect(again.status).toBe('Từ chối');
     });
 
+    test('lý do để trống đọc lại là chuỗi rỗng', async () => {
+      const { requests } = await make();
+      const created = await requests.create(request({ reason: '' }));
+      expect(created.reason).toBe('');
+      expect((await requests.get(created.requestId))!.reason).toBe('');
+    });
+
     test('mutate đơn không tồn tại thì reject', async () => {
       const { requests } = await make();
       await expect(requests.mutate('REQ-x', (r) => r)).rejects.toThrow();

@@ -29,6 +29,15 @@ test('createdAt lấy từ cột CreatedAt, không lấy từ Created', async ()
   expect((await repo.get(created.requestId))!.createdAt).toEqual(new Date('2026-12-07T01:00:00Z'));
 });
 
+test('lý do rỗng không làm mutate ghi thừa', async () => {
+  const site = await fakeSite();
+  const repo = instance(site);
+  const created = await repo.create(request({ reason: '' }));
+  site.clock.advance(1_000);
+  await repo.mutate(created.requestId, (r) => ({ ...r }));
+  expect(site.fake.requests.filter((r) => r.method === 'PATCH')).toEqual([]);
+});
+
 test('mutate kèm If-Match và vượt qua 412', async () => {
   const site = await fakeSite();
   const [a, b] = [instance(site), instance(site)];

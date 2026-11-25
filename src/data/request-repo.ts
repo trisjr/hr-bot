@@ -14,7 +14,9 @@ export class SharePointRequestRepo implements RequestRepo {
   ) {}
 
   private toRequest(item: StoredItem): HrRequest {
-    return modelFromFields(this.store.spec, item.fields) as unknown as HrRequest;
+    const req = modelFromFields(this.store.spec, item.fields) as unknown as HrRequest;
+    // SharePoint không lưu chuỗi rỗng (đọc về thành null), nhưng `reason` là `string`.
+    return { ...req, reason: req.reason ?? '' };
   }
 
   create(req: NewHrRequest): Promise<HrRequest> {
