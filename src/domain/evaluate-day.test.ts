@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { computeDay } from './evaluate-day.js';
-import { D, SHIFTS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
+import { D, SCENARIOS, SHIFTS, at, d, dayInput, employee, fullDay, leave, record, request } from './fixtures.js';
 import { shiftLateMinutes } from './shift.js';
 
 const run = (overrides: Partial<DayInput> = {}) => computeDay(dayInput(overrides));
@@ -208,5 +208,103 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   it('R18 shortfall không đổi DailyCode', () => {
     const r = run({ record: fullDay({ in1: '11:20' }) });
     expect(r).toMatchObject({ dailyCode: 'X', lateMinutes: 200, shortfallMinutes: 200 });
+  });
+});
+
+describe('computeDay: ân hạn và làm bù', () => {
+  const grace = (status: 'Đã duyệt' | 'Chờ duyệt' | 'Từ chối' = 'Đã duyệt') =>
+    request('LATE_GRACE', status, { shift: 'Sáng', preNotified: true });
+
+  it('R9 bù sau 17:30', () => {
+    const r = run({ record: fullDay({ in1: '08:20', out2: '17:40' }), requests: [grace()] });
+    expect(r).toMatchObject({ shortfallMinutes: 10, isCompensated: false, lateMinutes: 20 });
+  });
+
+  it('R9 nghỉ chiều', () => {
+    const r = run({
+      record: record({ in1: '08:20', out1: '12:20' }),
+      leaves: [leave('Chiều', 'P')],
+      requests: [grace()],
+    });
+    expect(r).toMatchObject({ shortfallMinutes: 0, isCompensated: true, dailyCode: '0.5X+0.5P' });
+  });
+
+  it('R10 bù đủ', () => {
+    const r = run({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [grace()] });
+    expect(r).toMatchObject({ shortfallMinutes: 0, isCompensated: true, dailyCode: 'X', lateMinutes: 20 });
+  });
+
+  it('R10 bù thiếu 3 phút', () => {
+    const r = run({ record: fullDay({ in1: '08:20', out2: '17:47' }), requests: [grace()] });
+    expect(r).toMatchObject({ shortfallMinutes: 3, isCompensated: false });
+  });
+
+  it('R11 sáng ân hạn, chiều không → 16', () => {
+    const r = run({ record: fullDay({ in1: '08:20', in2: '13:46', out2: '17:50' }), requests: [grace()] });
+    expect(r).toMatchObject({ lateMinutes: 36, shortfallMinutes: 16, isCompensated: true });
+  });
+
+  it.each(SCENARIOS)('R11 bất biến: %s', (_name, input) => {
+    const r = computeDay(input);
+    expect(r.shortfallMinutes).toBeLessThanOrEqual(r.lateMinutes + r.earlyMinutes);
+    expect(r.shortfallMinutes).toBeGreaterThanOrEqual(0);
+  });
+
+  it('R12 từ chối', () => {
+    const r = run({ record: fullDay({ in1: '08:25', out2: '18:30' }), requests: [grace('Từ chối')] });
+    expect(r).toMatchObject({ shortfallMinutes: 25, isCompensated: false });
+  });
+
+  it('R12 không có đơn', () => {
+    const r = run({ record: fullDay({ in1: '08:25', out2: '18:30' }) });
+    expect(r).toMatchObject({ shortfallMinutes: 25, isCompensated: false });
+  });
+
+  it('R12 muộn ≥ 30 không có đơn', () => {
+    expect(run({ record: fullDay({ in1: '08:40', out2: '18:30' }) }).shortfallMinutes).toBe(40);
+  });
+
+  it('R13 về sớm khi có đơn ân hạn đã duyệt', () => {
+    const r = run({ record: fullDay({ in1: '08:20', out2: '17:00' }), requests: [grace()] });
+    expect(r).toMatchObject({ shortfallMinutes: 50, isCompensated: false });
+  });
+
+  it('R13 về sớm ca sáng không được bù bằng giờ ở lại chiều', () => {
+    const r = run({ record: fullDay({ out1: '11:30', out2: '18:30' }) });
+    expect(r).toMatchObject({ earlyMinutes: 30, shortfallMinutes: 30 });
+  });
+
+  it('R15 đang chờ', () => {
+    const r = run({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [grace('Chờ duyệt')] });
+    expect(r).toMatchObject({ shortfallMinutes: 20, isCompensated: false });
+  });
+
+  it('R15 duyệt sau 23:59', () => {
+    const r = run({
+      record: fullDay({ in1: '08:20', out2: '17:50' }),
+      requests: [grace('Đã duyệt')],
+      now: at('2026-12-10', '15:00'),
+    });
+    expect(r).toMatchObject({ shortfallMinutes: 0, isCompensated: true });
+  });
+
+  it('R16 tin đơn đã duyệt', () => {
+    expect(run({ record: fullDay({ in1: '08:35', out2: '17:30' }), requests: [grace()] })).toMatchObject({
+      lateMinutes: 35,
+      shortfallMinutes: 35,
+    });
+    expect(run({ record: fullDay({ in1: '08:35', out2: '18:05' }), requests: [grace()] })).toMatchObject({
+      shortfallMinutes: 0,
+      isCompensated: true,
+    });
+  });
+
+  it('R7 ân hạn nhưng ca thành Ro', () => {
+    const r = run({
+      record: record({ in1: '08:20', in2: '13:30', out2: '17:50' }),
+      requests: [grace()],
+      now: at('2026-12-09', '10:00'),
+    });
+    expect(r).toMatchObject({ shift1Status: 'Vắng (Ro)', lateMinutes: 20, shortfallMinutes: 0, isCompensated: false });
   });
 });

@@ -150,3 +150,95 @@ export function dayInput(overrides: Partial<DayInput> = {}): DayInput {
     ...overrides,
   };
 }
+
+const graced = (shift: ShiftName, status: RequestStatus = 'Đã duyệt') => request('LATE_GRACE', status, { shift });
+const otRequest = (date: LocalDate, from: string, to: string, status: RequestStatus = 'Đã duyệt') =>
+  request('OT', status, { workDate: date, otStart: at(date, from), otEnd: at(date, to) });
+
+/**
+ * Bảng kịch bản dùng chung cho các test bất biến (R11, R33). Mỗi kịch bản là một `DayInput`
+ * phủ một nhánh của `evaluateDay`: muộn, sớm, ân hạn, làm bù, thiếu mốc, nghỉ, lễ, OT, ngoài phạm vi.
+ */
+export const SCENARIOS: Array<[string, DayInput]> = [
+  ['đủ 4 mốc đúng giờ', dayInput({ record: fullDay() })],
+  ['muộn 20 về sớm 30', dayInput({ record: fullDay({ in1: '08:20', out2: '17:00' }) })],
+  ['ân hạn bù đủ', dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('Sáng')] })],
+  ['ân hạn bù thiếu', dayInput({ record: fullDay({ in1: '08:20', out2: '17:47' }), requests: [graced('Sáng')] })],
+  [
+    'sáng ân hạn, chiều muộn 16',
+    dayInput({ record: fullDay({ in1: '08:20', in2: '13:46', out2: '17:50' }), requests: [graced('Sáng')] }),
+  ],
+  [
+    'ân hạn và về sớm',
+    dayInput({ record: fullDay({ in1: '08:20', out2: '17:00' }), requests: [graced('Sáng')] }),
+  ],
+  [
+    'ân hạn hai ca',
+    dayInput({
+      record: fullDay({ in1: '08:20', in2: '13:50', out1: '11:50', out2: '18:00' }),
+      requests: [graced('Sáng'), graced('Chiều')],
+    }),
+  ],
+  [
+    'ân hạn đang chờ',
+    dayInput({ record: fullDay({ in1: '08:20', out2: '17:50' }), requests: [graced('Sáng', 'Chờ duyệt')] }),
+  ],
+  [
+    'ân hạn bị từ chối',
+    dayInput({ record: fullDay({ in1: '08:25', out2: '18:30' }), requests: [graced('Sáng', 'Từ chối')] }),
+  ],
+  ['muộn 40 không đơn', dayInput({ record: fullDay({ in1: '08:40', out2: '18:30' }) })],
+  [
+    'tin đơn đã duyệt dù muộn 35',
+    dayInput({ record: fullDay({ in1: '08:35', out2: '17:30' }), requests: [graced('Sáng')] }),
+  ],
+  [
+    'ân hạn, nghỉ chiều, bù tới 12:20',
+    dayInput({
+      record: record({ in1: '08:20', out1: '12:20' }),
+      leaves: [leave('Chiều', 'P')],
+      requests: [graced('Sáng')],
+    }),
+  ],
+  [
+    'ân hạn nhưng ca thành Ro',
+    dayInput({
+      record: record({ in1: '08:20', in2: '13:30', out2: '17:50' }),
+      requests: [graced('Sáng')],
+      now: at('2026-12-09', '10:00'),
+    }),
+  ],
+  [
+    'muộn rồi Ro, chiều về sớm',
+    dayInput({ record: record({ in1: '08:20', in2: '13:30', out2: '17:00' }), now: at('2026-12-09', '10:00') }),
+  ],
+  ['thiếu Out sáng, chờ giải trình', dayInput({ record: record({ in1: '08:30', in2: '13:30', out2: '17:30' }) })],
+  [
+    'Out sớm hơn In',
+    dayInput({ record: fullDay({ in2: '14:00', out2: '13:40' }), now: at('2026-12-09', '10:00') }),
+  ],
+  ['ca đang mở', dayInput({ record: record({ in1: '08:20' }), now: at(D, '10:00') })],
+  ['không có bản ghi, qua hạn', dayInput({ now: at('2026-12-09', '10:00') })],
+  [
+    'nghỉ sáng, chiều muộn',
+    dayInput({ record: record({ in2: '13:50', out2: '17:30' }), leaves: [leave('Sáng', 'KL')] }),
+  ],
+  ['nghỉ cả ngày có mốc', dayInput({ record: fullDay({ in1: '08:40' }), leaves: [leave('Cả ngày', 'P')] })],
+  ['ngày lễ', dayInput({ holidays: [D], record: fullDay({ in1: '08:40' }) })],
+  ['trước GoLive', dayInput({ workDate: d('2026-12-04'), record: fullDay({ in1: '08:40', date: d('2026-12-04') }) })],
+  [
+    'OT ngày thường, bù trước',
+    dayInput({
+      record: fullDay({ in1: '08:20', out2: '18:30' }),
+      requests: [graced('Sáng'), otRequest(D, '17:30', '19:00')],
+    }),
+  ],
+  [
+    'OT Thứ 7',
+    dayInput({
+      workDate: d('2026-12-12'),
+      record: record({ in1: '08:10', out2: '17:30', date: d('2026-12-12') }),
+      requests: [otRequest(d('2026-12-12'), '08:00', '17:00')],
+    }),
+  ],
+];

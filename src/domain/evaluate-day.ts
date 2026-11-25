@@ -4,7 +4,7 @@ import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
 import { dayOfWeek } from '../shared/time.js';
 import { explanationDeadline } from './calendar.js';
 import { formatDailyCode, type HalfCode } from './daily-code.js';
-import { isShiftClosed, shiftEarlyMinutes, shiftLateMinutes } from './shift.js';
+import { isShiftClosed, shiftEarlyMinutes, shiftEnd, shiftLateMinutes, wholeMinutes } from './shift.js';
 
 export interface ShiftEval {
   kind: 'out-of-scope' | 'none' | 'holiday' | 'leave' | 'work';
@@ -71,12 +71,20 @@ export function punchesOf(input: DayInput, shift: ShiftName): { punchIn: Date | 
     : { punchIn: r.inAfternoon, punchOut: r.outAfternoon };
 }
 
+/** Tin đơn `LATE_GRACE` đã duyệt, không xét lại ngưỡng 30 phút (design mục 7). */
+function graceOf(input: DayInput, shift: ShiftName): ShiftEval['grace'] {
+  const r = input.requests.find((q) => q.type === 'LATE_GRACE' && q.shift === shift);
+  if (r?.status === 'Đã duyệt') return 'approved';
+  if (r?.status === 'Chờ duyệt') return 'pending';
+  return 'none';
+}
+
 function evalWorkShift(input: DayInput, shift: ShiftName): ShiftEval {
   const { workDate, shifts, now, requests, holidays } = input;
   const { punchIn, punchOut } = punchesOf(input, shift);
   const lateMinutes = punchIn === null ? 0 : shiftLateMinutes(workDate, shift, punchIn, shifts);
   const earlyMinutes = punchOut === null ? 0 : shiftEarlyMinutes(workDate, shift, punchOut, shifts);
-  const base = { lateMinutes, earlyMinutes };
+  const base = { lateMinutes, earlyMinutes, grace: graceOf(input, shift) };
 
   const reversed = punchIn !== null && punchOut !== null && punchOut.getTime() < punchIn.getTime();
   if (punchIn !== null && punchOut !== null && !reversed) {
@@ -106,15 +114,42 @@ function evalShift(input: DayInput, shift: ShiftName): ShiftEval {
   return evalWorkShift(input, shift);
 }
 
-function shortfallOf(morning: ShiftEval, afternoon: ShiftEval): number {
-  return [morning, afternoon]
-    .filter((s) => s.valid)
-    .reduce((sum, s) => sum + s.lateMinutes + s.earlyMinutes, 0);
+/**
+ * Phút làm sau giờ kết thúc ca cuối có làm (ca chiều, hoặc ca sáng nếu ca chiều không phải ca làm).
+ * 0 khi ca cuối không hợp lệ.
+ */
+function compensationOf(input: DayInput, morning: ShiftEval, afternoon: ShiftEval): number {
+  const shift: ShiftName | null = afternoon.kind === 'work' ? 'Chiều' : morning.kind === 'work' ? 'Sáng' : null;
+  if (shift === null) return 0;
+  const last = shift === 'Chiều' ? afternoon : morning;
+  const { punchOut } = punchesOf(input, shift);
+  if (!last.valid || punchOut === null) return 0;
+  return Math.max(0, wholeMinutes(shiftEnd(input.workDate, shift, input.shifts), punchOut));
+}
+
+/**
+ * Mỗi phút muộn hoặc về sớm của ca hợp lệ vào lũy kế đúng một lần. Phút muộn được ân hạn chỉ
+ * vào lũy kế phần chưa được làm bù. Ca không hợp lệ (`Ro`, chờ giải trình) không góp phút nào.
+ */
+function shortfallOf(
+  morning: ShiftEval,
+  afternoon: ShiftEval,
+  compensation: number,
+): { shortfall: number; gracedLate: number } {
+  const valid = [morning, afternoon].filter((s) => s.valid);
+  const gracedLate = valid.filter((s) => s.grace === 'approved').reduce((sum, s) => sum + s.lateMinutes, 0);
+  const plain = valid.reduce(
+    (sum, s) => sum + (s.grace === 'approved' ? 0 : s.lateMinutes) + s.earlyMinutes,
+    0,
+  );
+  return { shortfall: plain + Math.max(0, gracedLate - compensation), gracedLate };
 }
 
 export function evaluateDay(input: DayInput): DayEval {
   const morning = evalShift(input, 'Sáng');
   const afternoon = evalShift(input, 'Chiều');
+  const compensation = compensationOf(input, morning, afternoon);
+  const { shortfall, gracedLate } = shortfallOf(morning, afternoon, compensation);
   return {
     morning,
     afternoon,
@@ -124,9 +159,9 @@ export function evaluateDay(input: DayInput): DayEval {
       dailyCode: formatDailyCode(morning.half, afternoon.half),
       lateMinutes: morning.lateMinutes + afternoon.lateMinutes,
       earlyMinutes: morning.earlyMinutes + afternoon.earlyMinutes,
-      shortfallMinutes: shortfallOf(morning, afternoon),
+      shortfallMinutes: shortfall,
       otMinutes: 0,
-      isCompensated: false,
+      isCompensated: gracedLate > 0 && compensation >= gracedLate,
     },
   };
 }
