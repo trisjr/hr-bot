@@ -159,6 +159,33 @@ logworkStatusOf(input: { employee: Employee; daily: DailyLogwork | null; leaves:
 
 **Trước khi teammate code (lead):** sửa `src/shared/` theo D1–D10 kèm fake `getConversation`; thêm dependency `exceljs`, `@azure/identity`, `@microsoft/teams.apps` và `@microsoft/teams.cards` 2.2.1; cập nhật bảng cột → trường và bảng interface của P0.
 
+## K. Kết quả DoD P1 (lead)
+
+Kiểm tra ngày 26/11/2026 ở commit `7cdbd37` trên nhánh `claude/hr-bot-roadmap-p1-e3c11f`, trên bản clone mới (`git clone` rồi `pnpm install --frozen-lockfile`), chạy bằng Node 26.11.1. Chưa chạy lại bằng Node 24 như `.nvmrc`.
+
+**Ghép nhánh:** 5 nhánh cắt từ `b8560b4`, ghép bằng `--no-ff` theo thứ tự `attendance-rules-p1`, `sharepoint-store-p1`, `clickup-logwork-p1`, `reports-export-p1`, `worktree-agent-a35568b49d6ec49db` (teams-bot). Không có xung đột. Sau đó `reports-export` fast-forward lên nhánh ghép để làm Task 18, rồi lead fast-forward lại.
+
+**DoD chung (roadmap mục 3)**
+- [x] **Đạt.** Test, typecheck, lint sạch trên repo vừa clone. `pnpm test` cho `Test Files 100 passed (100)`, `Tests 912 passed (912)`. `pnpm typecheck` và `pnpm lint` không báo lỗi.
+- [x] **Đạt.** Test xanh với `TZ=UTC` (script `test` đặt sẵn). Chạy lại với `TZ=America/Los_Angeles`: 911/912 pass. Test duy nhất fail là `src/shared/smoke.test.ts`, vốn cố ý kiểm `TZ=UTC`.
+- [x] **Đạt.** Không có test bị skip: `grep -rnE "\.(skip|todo|only)\(" src scripts tests` không ra dòng nào.
+- [x] **Đạt.** Không có secret: grep mẫu khóa, token, mật khẩu trong `src` và `scripts` (trừ test) không ra dòng nào; không commit file `.env`. Mọi `process.env.*` trong code đều có trong `.env.example`, trừ `PATH` và `TZ` chỉ dùng trong test.
+- [x] **Đạt.** Design đã sửa ở mọi chỗ code làm khác: commit `c3104a5` (mục 6, 7, 8, 9, 10, 11) cùng phần F ở trên. `GLOSSARY.md` mục "Làm bù" sửa theo A1a (`b47eb0d`).
+- [x] **Đạt.** Plan của cả 5 module có phần "Kết quả DoD" kèm bằng chứng.
+
+**DoD P1 (roadmap mục 5)**
+- [x] **Xong có điều kiện.** Cả 5 module đạt DoD, chỉ còn các mục treo:
+  - `attendance-rules`: đạt hết.
+  - `sharepoint-store`: provisioning chạy 2 lần và smoke test trên `HR-Bot-Dev` *(cần E1b)*.
+  - `teams-bot`: chạy thật trên "HR Bot (Dev)" *(cần E1a)*. Còn thiếu 2 file icon trong `appPackage/`.
+  - `clickup-logwork`: parser trên task thật *(cần E4)*, smoke test token thật *(cần E3)*.
+  - `reports-export`: tên và thứ tự cột Excel *(cần E5)*. Task 18 kiểm bằng domain thật đã đạt (`a6209e9`).
+- [x] **Đạt.** Lead đã ghép code của 5 module và đạt DoD chung trên toàn repo.
+
+**Sửa của lead khi ghép:** `ExportNameConflictError` chuyển vào `src/shared/ports/export-store.ts` (`7abf9e3`); `InMemoryExportStore` reject khi trùng tên; comment `HrRequest.createdAt` theo D10.
+
+**Trước khi vào P2** (roadmap mục 1): go/no-go ở P0 đạt (E1a), có E1b và E3, và làm xong các mục treo vì E1b, E3.
+
 ## F. Sửa design (lead, sau khi anh chốt A)
 
 - Mục 5: B1, B3, B16, B6.
