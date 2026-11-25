@@ -4,12 +4,15 @@ import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import { RecordingMonthlyExporter } from '../../shared/fakes/recording-monthly-exporter.js';
-import type { AttendanceRecord } from '../../shared/model/attendance.js';
+import type { Card } from '../../cards/common.js';
+import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
+import type { NewHrRequest } from '../../shared/model/request.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
-import type { BotDeps, BotLogger } from '../deps.js';
+import type { BotDeps, BotLogger, CardResult } from '../deps.js';
+import { emptyRecord } from '../punches.js';
 import { StubRules } from './stub-rules.js';
 
 /** Thời điểm theo giờ VN: `vn('2026-12-07', '08:05')`. */
@@ -123,6 +126,44 @@ export type TestDeps = ReturnType<typeof makeTestDeps>;
 
 /** Mọi bản ghi của ngày `date`. */
 export const recordsOn = (t: TestDeps, date: LocalDate = D) => t.repos.attendance.listInRange(date, date);
+
+export const recordOf = (t: TestDeps, personnelId: string, date: LocalDate = D) =>
+  t.repos.attendance.get(recordIdOf(date, personnelId));
+
+/** Đặt sẵn bản ghi (không qua `writeDay`, không log). */
+export async function seedRecord(
+  t: TestDeps,
+  personnelId: string,
+  patch: Partial<AttendanceRecord>,
+  date: LocalDate = D,
+): Promise<AttendanceRecord> {
+  const base = emptyRecord(t.employee(personnelId), date);
+  return t.repos.attendance.mutate(base.recordId, () => ({ ...base, ...patch }));
+}
+
+export function newRequest(patch: Partial<NewHrRequest> & Pick<NewHrRequest, 'type' | 'personnelId'>): NewHrRequest {
+  return {
+    workDate: D,
+    shift: null,
+    reason: 'lý do',
+    note: null,
+    preNotified: false,
+    status: 'Chờ duyệt',
+    approver: null,
+    decidedBy: null,
+    decidedAt: null,
+    submitDeadline: null,
+    otStart: null,
+    otEnd: null,
+    ...patch,
+  };
+}
+
+/** Thẻ trong `CardResult`; ném lỗi nếu kết quả là message. */
+export function cardOf(result: CardResult): Card {
+  if (result.kind !== 'card') throw new Error(`Kết quả là message: ${result.text}`);
+  return result.card;
+}
 
 /**
  * Giả lập repo thử lại: gọi `fn` một lần với bản sao cũ (không có `inMorning`) rồi bỏ kết quả,

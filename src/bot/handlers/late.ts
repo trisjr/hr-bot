@@ -1,0 +1,134 @@
+import type { ActionData } from '../../cards/action-data.js';
+import { renderNotice } from '../../cards/common.js';
+import { renderCheckIn, type LatePrompt } from '../../cards/punch-cards.js';
+import { recordIdOf, type AttendanceRecord, type ShiftName } from '../../shared/model/attendance.js';
+import type { Employee } from '../../shared/model/employee.js';
+import type { HrRequest } from '../../shared/model/request.js';
+import { addDays, type LocalDate } from '../../shared/time.js';
+import { cardResult, type BotDeps, type CardResult } from '../deps.js';
+import { slotOf } from '../punches.js';
+import { submitRequest } from '../requests.js';
+import { isOpen, punchWindow } from '../windows.js';
+
+/** Đơn của người đó trong [`workDate − 6`, `workDate + 6`]; domain tự lọc theo tuần. */
+export async function weekRequestsOf(deps: BotDeps, personnelId: string, workDate: LocalDate): Promise<HrRequest[]> {
+  const all = await deps.requests.listInRange(addDays(workDate, -6), addDays(workDate, 6));
+  return all.filter((r) => r.personnelId === personnelId);
+}
+
+const sameShift = (r: HrRequest, type: HrRequest['type'], workDate: LocalDate, shift: ShiftName) =>
+  r.type === type && r.workDate === workDate && r.shift === shift;
+
+/** Thẻ hỏi lý do muộn sau khi đã ghi In (design mục 8, C10). Mọi ngưỡng đều hỏi domain. */
+export async function decideLatePrompt(
+  deps: BotDeps,
+  i: { employee: Employee; workDate: LocalDate; shift: ShiftName; inAt: Date; now: Date; createFromNotice: boolean },
+): Promise<LatePrompt> {
+  const lateMinutes = deps.rules.shiftLateMinutes(i.workDate, i.shift, i.inAt, deps.config.shifts);
+  if (lateMinutes === 0) return { kind: 'none' };
+
+  const weekRequests = await weekRequestsOf(deps, i.employee.personnelId, i.workDate);
+  const grace = weekRequests.find((r) => sameShift(r, 'LATE_GRACE', i.workDate, i.shift));
+  if (grace) return { kind: 'graceRequested', lateMinutes, preNotified: grace.preNotified };
+
+  const check = (minutes: number) =>
+    deps.rules.isGraceEligible({
+      workDate: i.workDate,
+      lateMinutes: minutes,
+      hasReason: true,
+      weekRequests,
+      excludeRequestId: null,
+    });
+  if (!check(lateMinutes)) {
+    // Hỏi lại với 1 phút để biết lý do mà không tự giữ ngưỡng 30 phút.
+    return { kind: 'ineligible', lateMinutes, why: check(1) ? 'TOO_LATE' : 'WEEK_USED' };
+  }
+
+  const notice = weekRequests.find((r) => sameShift(r, 'LATE_NOTICE', i.workDate, i.shift));
+  if (notice && i.createFromNotice) {
+    await submitRequest(deps, {
+      requester: i.employee,
+      draft: {
+        type: 'LATE_GRACE',
+        workDate: i.workDate,
+        shift: i.shift,
+        reason: notice.reason,
+        note: null,
+        preNotified: true,
+        submitDeadline: null,
+        otStart: null,
+        otEnd: null,
+      },
+      now: i.now,
+    });
+    return { kind: 'graceRequested', lateMinutes, preNotified: true };
+  }
+  return { kind: 'askReason', lateMinutes };
+}
+
+/** Thẻ Check-in sau khi đã có In. */
+export function checkInDoneCard(
+  deps: BotDeps,
+  v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord; late: LatePrompt; now: Date },
+) {
+  const inAt = v.record[slotOf('CHECK_IN', v.shift)];
+  if (inAt === null) throw new Error('checkInDoneCard cần mốc In');
+  const outAt = v.record[slotOf('CHECK_OUT', v.shift)];
+  const open = isOpen(punchWindow(v.workDate, 'CHECK_IN', v.shift, deps.config.shifts), v.now);
+  return renderCheckIn({
+    personnelId: v.personnelId,
+    workDate: v.workDate,
+    shift: v.shift,
+    state: { kind: 'done', inAt, late: v.late, outAt, canLeaveEarly: open },
+  });
+}
+
+export async function handleLateReason(
+  deps: BotDeps,
+  actor: Employee,
+  a: Extract<ActionData, { verb: 'lateReason' }>,
+): Promise<CardResult> {
+  const now = deps.clock.now();
+  const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
+  if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
+    return cardResult(renderCheckIn({ ...base, state: { kind: 'expired' } }));
+  }
+  const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
+  const inAt = record?.[slotOf('CHECK_IN', a.shift)] ?? null;
+  if (record === null || inAt === null) {
+    return cardResult(renderNotice('Lý do đi muộn', ['Chưa có giờ vào ca này, hãy check-in trước.']));
+  }
+
+  let late = await decideLatePrompt(deps, {
+    employee: actor,
+    workDate: a.workDate,
+    shift: a.shift,
+    inAt,
+    now,
+    createFromNotice: true,
+  });
+  if (late.kind === 'askReason') {
+    const reason = a.reason.trim();
+    if (reason === '') {
+      late = { kind: 'reasonSkipped', lateMinutes: late.lateMinutes };
+    } else {
+      await submitRequest(deps, {
+        requester: actor,
+        draft: {
+          type: 'LATE_GRACE',
+          workDate: a.workDate,
+          shift: a.shift,
+          reason,
+          note: null,
+          preNotified: false,
+          submitDeadline: null,
+          otStart: null,
+          otEnd: null,
+        },
+        now,
+      });
+      late = { kind: 'graceRequested', lateMinutes: late.lateMinutes, preNotified: false };
+    }
+  }
+  return cardResult(checkInDoneCard(deps, { ...base, record, late, now }));
+}
