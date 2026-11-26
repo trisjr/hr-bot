@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { makeDataset, makeRequest, PEOPLE, world } from '../testing/fixtures.js';
-import { createdOnDate, pendingApprovals, pendingFor, pendingOverHours } from './pending.js';
+import { createdOnDate, pendingApprovals, pendingFor, pendingOverHours, waitsForAdmin } from './pending.js';
 
 const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;
 
@@ -67,6 +67,35 @@ test('pendingFor Admin: gồm đơn chờ Admin và chờ Head, bỏ đơn chờ
   const admin = pendingFor({ role: 'Admin' }, items);
   expect(admin.map((i) => i.request.type).sort()).toEqual(['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK']);
   expect(pendingFor({ role: 'CEO' }, items)).toHaveLength(4);
+});
+
+test('đơn không có người duyệt (approver trống hoặc không tìm thấy) là đơn chờ Admin', () => {
+  const ds = dataset([
+    makeRequest({ personnelId: id('an'), type: 'NO_LOGWORK', shift: null, approver: null }),
+    makeRequest({ personnelId: id('binh'), type: 'MISSING_PUNCH', approver: 'TNM999' }),
+    makeRequest({ personnelId: id('dung'), type: 'MISSING_PUNCH', shift: 'Chiều', approver: id('em') }),
+    makeRequest({ personnelId: id('giang'), type: 'OT', shift: null, approver: id('hoa') }),
+  ]);
+  const items = pendingApprovals(ds);
+  expect(items.map((i) => [i.requesterName, i.approverRole])).toEqual([
+    [PEOPLE.an.fullName, null],
+    [PEOPLE.binh.fullName, null],
+    [PEOPLE.dung.fullName, 'Head'],
+    [PEOPLE.giang.fullName, 'CEO'],
+  ]);
+  expect(items.map(waitsForAdmin)).toEqual([true, true, false, false]);
+  // Admin thấy 2 đơn mồ côi và đơn chờ Head, không thấy đơn chờ CEO.
+  expect(pendingFor({ role: 'Admin' }, items).map((i) => i.requesterName)).toEqual([
+    PEOPLE.an.fullName,
+    PEOPLE.binh.fullName,
+    PEOPLE.dung.fullName,
+  ]);
+  // Head không thấy đơn mồ côi; CEO thấy mọi đơn; không đơn nào bị tính là chờ Head quá hạn.
+  expect(pendingFor({ role: 'Head', unit: 'Mountain' }, items)).toEqual([]);
+  expect(pendingFor({ role: 'CEO' }, items)).toHaveLength(4);
+  expect(pendingOverHours(items, new Date('2027-01-01T00:00:00Z'), 24).map((i) => i.requesterName)).toEqual([
+    PEOPLE.dung.fullName,
+  ]);
 });
 
 test('pendingOverHours: đúng 24 giờ chưa tính, 24 giờ 1 phút tính', () => {

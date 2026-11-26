@@ -30,4 +30,9 @@ describe('nền thẻ', () => {
     expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
     expect(allActions(c)).toHaveLength(0);
   });
+
+  test('thẻ hết hạn giữ các mốc đã ghi, trước chữ hết hạn', () => {
+    const c = renderExpired('Check-in sáng', parseLocalDate('2026-12-07'), ['Đã check-in lúc 08:05']);
+    expect(allText(c).split('\n')).toEqual(['Check-in sáng', 'Ngày 07/12/2026', 'Đã check-in lúc 08:05', 'Đã hết hạn, vui lòng giải trình']);
+  });
 });

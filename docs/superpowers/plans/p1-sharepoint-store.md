@@ -487,6 +487,7 @@ Treo cho tới khi IT đã consent, cấp `Sites.Selected` role `fullcontrol` tr
 - `AdjustmentLogRepo.listInRange` lọc theo `At` như contract. Sheet `Nhat_Ky_Dieu_Chinh` cần lọc theo ngày của RecordID (design mục 12), nên `reports-export` phải gọi với khoảng `At` rộng hơn (từ đầu tháng tới hiện tại) rồi tự lọc.
 - `HR_Exports` dùng drive của chính thư viện đó; file nằm ở thư mục gốc.
 - Lần ghi đã vào SharePoint nhưng response trả 429/503 rồi được thử lại: POST trùng thì bị coi là trùng `Title`, PATCH thì nhận 412. Cả hai trường hợp đều đọc lại và chạy `fn` trên chính kết quả của mình. Với `fn` đặt giá trị tuyệt đối (ghi mốc giờ) thì không sao. Với `fn` cộng dồn thì bị cộng 2 lần. Hai mã này thường có nghĩa là request bị từ chối trước khi xử lý, nên em chấp nhận rủi ro này. Nơi gọi nên viết `fn` dạng đặt giá trị.
+- Mặc định của cột Yes/No gửi qua Graph là `defaultValue: { value: '1' }` (SharePoint lưu Yes/No là `1`/`0`). Chưa xác minh Graph nhận `'1'` hay `'true'`; smoke không kiểm, phải kiểm tay trên site thật (bước 3 của "Việc còn phải chạy trên `HR-Bot-Dev`").
 - Tên test viết tiếng Việt, thống nhất với `src/shared/` (lead chốt ở `p1-decisions.md` phần J). Bảng DoD ở trên dùng tên thật; tên tiếng Anh trong các task và Review Focus giữ nguyên để tra cứu.
 
 ## Kết quả DoD
@@ -505,11 +506,11 @@ Mọi bằng chứng bên dưới chạy trên FakeGraph. Chưa có lệnh nào 
 
 | Mục DoD | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- |
-| Repo cho mọi list ở design mục 6, đúng interface, có test trên Graph giả lập | **Đạt** (trên FakeGraph) | `src/data/contract.test.ts` chạy cùng một bộ test hành vi (`src/data/testing/repo-contract.ts`, 18 ca) trên fake in-memory và trên `createSharePointRepos` qua FakeGraph. Gồm 7 repo; `SharePointExportStore` có test riêng trong `export-store.test.ts`, vì fake in-memory ghi đè khi trùng tên. `index.test.ts` > `mọi truy vấn của mọi repo qua được chế độ ngưỡng nghiêm ngặt` kiểm rằng chỉ `HR_Employees` được liệt kê không lọc |
+| Repo cho mọi list ở design mục 6, đúng interface, có test trên Graph giả lập | **Đạt** (trên FakeGraph) | `src/data/contract.test.ts` chạy cùng một bộ test hành vi (`src/data/testing/repo-contract.ts`, 20 ca) trên fake in-memory và trên `createSharePointRepos` qua FakeGraph. Gồm 7 repo và `ExportStore` (`save trả url và lưu đúng nội dung`, `save trùng tên thì reject ExportNameConflictError và giữ file cũ`); `export-store.test.ts` kiểm thêm phần riêng của SharePoint (`webUrl`, drive chỉ tra một lần). `index.test.ts` > `mọi truy vấn của mọi repo qua được chế độ ngưỡng nghiêm ngặt` kiểm rằng chỉ `HR_Employees` được liệt kê không lọc |
 | 25 lượt ghi song song, cùng 1 bản ghi và 25 bản ghi khác nhau, không mất, không ghi đè | **Đạt** (trên FakeGraph) | `concurrency.test.ts`, 13 test: 2 instance (hàng đợi và GraphClient riêng) × 5 seed, mỗi seed khẳng định có xung đột thật (trùng `Title` hoặc 412) và đủ 25 marker; ca ép tranh tạo mới rồi tranh cập nhật (đúng 1 POST trùng, ≥1 lần 412); 25 bản ghi khác nhau dưới 10 lần 429 × 5 seed; ca đối chứng bỏ `If-Match` thì mất marker |
 | Tạo mới bị lỗi trùng `Title`; cập nhật bị lỗi 412; gặp 429 có `Retry-After` | **Đạt** (trên FakeGraph) | `list-store.test.ts` > `tạo mới bị trùng Title thì đọc lại rồi cập nhật (status 400)` và `(status 409)`; `attendance-repo.test.ts` > `412 thì chạy lại fn với dữ liệu của writer kia`; `request-repo.test.ts` > `mutate kèm If-Match và vượt qua 412`; `graph-client.test.ts` > `chờ đúng số giây của Retry-After rồi thành công`, `Retry-After dạng HTTP-date tính theo clock` |
 | Mỗi dòng `HR_Adjustment_Logs` có đủ trường, gồm giá trị cũ và mới | **Đạt** (trên FakeGraph) | `adjustment-log-repo.test.ts` > `append ghi đủ 9 cột rồi đọc lại đúng` (kể cả `oldValue = null`, `reason = null`), `append thử lại 429 nhưng không thử lại 503` |
-| Provisioning chạy 2 lần trên `HR-Bot-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | **Treo** (chờ E1b) | Code và test trên FakeGraph xong: `provision.test.ts`, 9 test, gồm `chạy lần hai không ghi gì; schema đủ list, index và unique`. Phần chạy thật là Task 14 bước 1–3 |
+| Provisioning chạy 2 lần trên `HR-Bot-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | **Treo** (chờ E1b) | Code và test trên FakeGraph xong: `provision.test.ts`, 11 test, gồm `chạy lần hai không ghi gì; schema đủ list, index và unique` và `Graph nhận PATCH cột mà không áp dụng thì báo chưa áp dụng và trả 1`. Phần chạy thật là Task 14 bước 1–3 |
 | Smoke test trên `HR-Bot-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | **Treo** (chờ E1b) | `smoke.test.ts` > `smoke chạy đạt trên FakeGraph và dọn sạch dữ liệu thử` (12 bước đều đạt), `smoke báo lỗi khi Title chưa bật unique`. Phần chạy thật là Task 14 bước 4–6 |
 
 ### Roadmap mục 3, DoD chung
@@ -520,8 +521,35 @@ Mọi bằng chứng bên dưới chạy trên FakeGraph. Chưa có lệnh nào 
 | Test vẫn xanh với `TZ=UTC` | **Đạt** | Script `test` đặt sẵn `TZ=UTC`; thêm 2 múi giờ khác ở trên |
 | Không có test bị skip mà không ghi lý do | **Đạt** | `grep` không ra dòng nào |
 | Không có secret; biến môi trường mới có trong `.env.example` | **Đạt** | Không thêm biến mới. Script đọc `ENTRA_*` và `SHAREPOINT_SITE_ID` đã có |
-| Code làm khác design thì design đã được sửa | **Treo** (cần lead) | Em không được sửa design. Các điểm design chưa nói tới, cần lead quyết có ghi vào design mục 6 không: (1) cột bắt buộc (`required`) ở list HR nhập: `PersonnelID`, `FullName`, `Email`, `Role`, `StartDate` của `HR_Employees`; mọi cột của `HR_Leaves` và `HR_Holidays`; (2) cột DateTime ghi tới giây, bỏ mili giây; (3) `HR_Adjustment_Logs.Title` mang RecordID cho dễ đọc; (4) cột multi-choice không có facet kiểu thì coi là đạt mà không probe (xem "Lệch so với plan") |
+| Code làm khác design thì design đã được sửa | **Đạt** | Cả 4 điểm đã có trong design mục 6: cột bắt buộc ở 3 list HR nhập, cột DateTime ghi tới giây, `HR_Adjustment_Logs.Title` chứa RecordID, cột multi-choice không có facet kiểu thì coi là đạt (lead ghi, xem `p1-decisions.md` mục K). Đợt bổ sung 26/11 thêm mặc định `Có` cho 3 cột Yes/No của `HR_Employees` và ghi vào design mục 6, đoạn "Ai phải chấm công, ai phải logwork" |
 | Plan có phần "Kết quả DoD" kèm bằng chứng | **Đạt** | Mục này |
+
+### Câu hỏi P0 chuyển cho `sharepoint-store`
+
+| Câu hỏi (plan P0, "Câu hỏi chuyển cho P1") | Trả lời |
+| :--- | :--- |
+| Cột Date-only của SharePoint có thể lệch ngày do múi giờ của site | Bot ghi ngày là 00:00 giờ VN quy ra UTC và đọc bằng cách quy ngược về ngày giờ VN; lọc `[from, to]` bằng `ge` 00:00 của `from` và `lt` 00:00 của ngày sau `to` (Global Constraints ở trên). Site phải đặt Regional Settings UTC+07:00 để ngày HR gõ khớp ngày bot đọc (design mục 6, đoạn "Cột ngày (Date-only)"; `p1-decisions.md` E1b). Test: `codecs.test.ts` > `dateOnly ghi thành 00:00 giờ VN`, `list-store.test.ts` > `biên khoảng ngày Date-only ở nửa đêm giờ VN`. Smoke bước đọc ngày HR nhập tay xác nhận trên site thật (cần E1b) |
+| Ghi bản ghi chấm công rồi ghi log là 2 lần ghi riêng; process chết ở giữa thì mất dòng log | Chấp nhận: công không sai, chỉ mất dòng log. Repo không tự ghi log; nơi gọi gọi `logs.append` ngay sau `mutate`, `append` không thử lại khi gặp 5xx hoặc timeout để không sinh log trùng, lỗi thì gửi `ADMIN_ALERT` (design mục 5, "Ghi log điều chỉnh"; `p1-decisions.md` B1, G3). Test: `adjustment-log-repo.test.ts` > `append thử lại 429 nhưng không thử lại 503` |
+| `CardLogEntry.intent` lưu JSON trong `Payload`, trường `Date` đọc lại là chuỗi | Repo thật khôi phục `Date` khi đọc `Payload`. Test: `codecs.test.ts` > `json giữ nguyên mọi biến thể CardIntent`, `bot-state-repo.test.ts` > `trường Date trong intent của thẻ giữ nguyên sau khi qua SharePoint` |
+
+### Bổ sung sau nghiệm thu (26/11/2026)
+
+Sửa các mục còn mở sau nghiệm thu P0/P1 (roadmap mục 4 và 5):
+
+- Test riêng của repo trong bộ nhớ (`src/shared/fakes/in-memory-repos.test.ts`): đọc lại bằng `toEqual` đủ mọi trường cho leaves, holidays, attendance `listInRange`, requests (`create`, `get`, `listInRange`, `mutate`), logs, thẻ và conversation. Test 25 lượt song song cũ vẫn xanh khi bỏ hàng đợi, vì `fn` là hàm đồng bộ và thân `mutate` không có `await`, nên lượt gọi từ ngoài không chen được giữa lúc đọc và lúc ghi. Đã thay bằng `lượt mutate gọi trong lúc fn của lượt khác cùng bản ghi đang chạy thì chờ lượt đó ghi xong`: `fn` của lượt đầu gọi thêm 24 lượt cùng RecordID. Đã thử thay `this.queue.run(recordId, …)` bằng `(async () => …)()`: đúng test này đỏ (`expected 1 to be 25`), rồi khôi phục.
+- `provision.ts`: lần đọc lại cuối coi mọi thay đổi còn lại (trừ lỗi kiểu và cột `Title` đã thành bước làm tay) là `CHƯA ÁP DỤNG`, trả 1 và không in "Schema khớp". FakeGraph có thêm tùy chọn `appliesColumnPatch: false`.
+- Cột Yes/No `AttendanceRequired`, `LogworkRequired`, `Active` tạo với `defaultValue: { value: '1' }` (`ColumnSpec.defaultValue`). Chỉ áp lúc tạo cột: script không sửa mặc định của cột đã có. Test `cột Yes/No của HR_Employees tạo với mặc định Có, cột Yes/No khác không có mặc định`.
+- `ExportStore` vào bộ test contract chung (fake in-memory nay reject khi trùng tên).
+
+Lệnh chạy trong worktree `feat+phase-2`, không chạy được `pnpm install`. `node_modules` dùng chung thiếu `@azure/identity` và `exceljs`, nên 4 file test import `src/data/index.ts` (`provision.test.ts`, `smoke.test.ts`, `contract.test.ts`, `index.test.ts`) không nạp được với config gốc. Để chạy chúng, em dùng một config vitest tạm ngoài repo, trỏ `@azure/identity` sang một stub (các test này không gọi tới token thật):
+
+- `TZ=UTC vitest run --config <config tạm> src/data scripts/provision src/shared`: 29 file, 191 test, tất cả đạt.
+- Cùng lệnh với config gốc: 25 file, 136 test đạt; 4 file trên không nạp được vì thiếu `@azure/identity`.
+- `tsc --noEmit`: chỉ còn lỗi do thiếu `@azure/identity` và `exceljs`.
+- `eslint src/data scripts/provision src/shared/fakes`: chỉ còn 7 lỗi ở `src/data/graph/token.ts`, đều do thiếu `@azure/identity`.
+- `grep -rnE "\.(skip|todo|only)\(" src/data scripts/provision src/shared/fakes`: không ra dòng nào.
+
+Cần chạy lại `pnpm test`, `pnpm typecheck`, `pnpm lint` trên bản cài đủ dependency trước khi ghép.
 
 ### Lệch so với plan
 
@@ -556,6 +584,8 @@ Mọi bằng chứng bên dưới chạy trên FakeGraph. Chưa có lệnh nào 
    - `PATCH …/fields` có trả `@odata.etag` không;
    - `null` và `[]` có xóa được giá trị không;
    - tên nội bộ của các cột `Name`, `Type`, `Date` có giữ đúng không.
+
+   Kiểm tay thêm (smoke không in): 3 cột Yes/No của `HR_Employees` có mặc định `Yes` trong List settings, và item thêm trên giao diện mà không đụng tới các cột này thì cả ba là `Yes`.
 4. IT hạ role về `write`, chạy lại smoke.
 5. Sai khác nào so với FakeGraph thì sửa fake và test tương ứng.
 

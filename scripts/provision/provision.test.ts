@@ -57,6 +57,21 @@ test('chạy lần hai không ghi gì; schema đủ list, index và unique', asy
   expect(fake.itemsOf('HR_Attendance_Records')).toEqual([]);
 });
 
+test('cột Yes/No của HR_Employees tạo với mặc định Có, cột Yes/No khác không có mặc định', async () => {
+  const { run } = setup();
+  const first = await run();
+  const posted = (column: string) =>
+    first.requests.find((r) => r.method === 'POST' && (r.body as { name?: string } | undefined)?.name === column)!
+      .body as Record<string, unknown>;
+  for (const column of ['AttendanceRequired', 'LogworkRequired', 'Active']) {
+    expect(posted(column), column).toMatchObject({ boolean: {}, defaultValue: { value: '1' } });
+  }
+  for (const column of ['IsCompensated', 'PreNotified']) {
+    expect(posted(column), column).toMatchObject({ boolean: {} });
+    expect(posted(column), column).not.toHaveProperty('defaultValue');
+  }
+});
+
 test('sửa lệch bằng cách bật lại index và unique', async () => {
   const { fake, run } = setup();
   await run();
@@ -80,6 +95,19 @@ test('thêm lựa chọn còn thiếu, giữ lựa chọn thừa', async () => {
   const choices = fake.column('HR_Attendance_Records', 'Shift1Status').facet!.choice!.choices as string[];
   expect(choices.slice(0, 2)).toEqual(['Đúng giờ', 'Nghỉ WFH']);
   expect(choices).toEqual(expect.arrayContaining(['Muộn', 'Vắng (Ro)', 'Chờ giải trình']));
+});
+
+test('Graph nhận PATCH cột mà không áp dụng thì báo chưa áp dụng và trả 1', async () => {
+  const { fake, run } = setup({ appliesColumnPatch: false });
+  fake.installSchema(Object.values(SCHEMA));
+  fake.column('HR_Attendance_Records', 'WorkDate').indexed = false;
+  fake.column('HR_Requests', 'Title').enforceUniqueValues = false;
+  const res = await run();
+  expect(res.code).toBe(1);
+  expect(res.text).toContain('CHƯA ÁP DỤNG: Sửa cột HR_Attendance_Records.WorkDate');
+  expect(res.text).toContain('CHƯA ÁP DỤNG: Sửa cột HR_Requests.Title');
+  expect(res.text).not.toContain('Schema khớp');
+  expect(fake.column('HR_Attendance_Records', 'WorkDate').indexed).toBe(false);
 });
 
 test('--check báo lệch, trả 1 và không ghi gì', async () => {

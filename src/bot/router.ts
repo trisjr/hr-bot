@@ -17,6 +17,10 @@ import { resolveActor } from './identity.js';
 
 export const UNKNOWN_USER = 'Chưa nhận ra bạn, liên hệ HR.';
 
+export const ACTION_FAILED = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
+
+export const MESSAGE_FAILED = 'Bot gặp lỗi khi xử lý lệnh, vui lòng thử lại sau ít phút.';
+
 export const HELP_TEXT = [
   'Các lệnh của HR Bot:',
   '/baomuon: báo trước sẽ đi muộn',
@@ -70,13 +74,21 @@ export type InvokeResponse =
 /**
  * Trả lời `Action.Execute`. Thẻ mới chỉ hiện ở client đã bấm, nên còn update message gốc
  * để mọi client và mọi người trong group chat thấy cùng trạng thái (B16).
+ * Handler ném lỗi (vd ghi SharePoint vẫn lỗi sau khi repo thử lại): ghi log, chỉ báo người bấm,
+ * không đổi thẻ (design mục 8).
  */
 export async function respondToAction(
   deps: BotDeps,
   transport: TeamsTransport,
   i: { aadObjectId: string; verb: string; data: unknown; conversationId: string; replyToId: string | null },
 ): Promise<InvokeResponse> {
-  const result = await routeAction(deps, i);
+  let result: CardResult;
+  try {
+    result = await routeAction(deps, i);
+  } catch (e) {
+    deps.logger.error('Lỗi khi xử lý lượt bấm', { aadObjectId: i.aadObjectId, verb: i.verb, error: String(e) });
+    result = notice(ACTION_FAILED);
+  }
   if (result.kind === 'message') {
     return { statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: result.text };
   }
@@ -90,7 +102,24 @@ export async function respondToAction(
   return { statusCode: 200, type: 'application/vnd.microsoft.card.adaptive', value: result.card };
 }
 
+/**
+ * Trả lời tin nhắn gõ chữ. Lỗi bất ngờ (kể cả gửi trả lời lỗi): ghi log, báo người gõ một câu ngắn;
+ * gửi câu đó cũng lỗi thì chỉ ghi log.
+ */
 export async function routeMessage(deps: BotDeps, i: { aadObjectId: string; text: string }, reply: Reply): Promise<void> {
+  try {
+    await dispatchMessage(deps, i, reply);
+  } catch (e) {
+    deps.logger.error('Lỗi khi xử lý lệnh', { aadObjectId: i.aadObjectId, error: String(e) });
+    try {
+      await reply({ text: MESSAGE_FAILED });
+    } catch (e2) {
+      deps.logger.error('Không gửi được câu báo lỗi lệnh', { aadObjectId: i.aadObjectId, error: String(e2) });
+    }
+  }
+}
+
+async function dispatchMessage(deps: BotDeps, i: { aadObjectId: string; text: string }, reply: Reply): Promise<void> {
   const command = parseCommand(i.text);
   if (command === null) return reply({ text: HELP_TEXT });
   const actor = await resolveActor(deps, i.aadObjectId);

@@ -3,6 +3,7 @@ import { formatDate, renderNotice } from '../../cards/common.js';
 import { renderLateNoticeForm } from '../../cards/forms.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
+import { requestIdOf } from '../../shared/model/request.js';
 import { instantAt, localDateOf } from '../../shared/time.js';
 import { cardResult, type BotDeps, type CardResult, type Reply } from '../deps.js';
 import { slotOf } from '../punches.js';
@@ -18,7 +19,10 @@ export async function showLateNoticeForm(deps: BotDeps, actor: Employee, reply: 
   return reply({ card: renderLateNoticeForm({ workDate: today, shift }) });
 }
 
-/** `/baomuon`: lưu `LATE_NOTICE` `Đã ghi nhận`, không cần duyệt (design mục 9). */
+/**
+ * `/baomuon`: lưu `LATE_NOTICE` `Đã ghi nhận`, không cần duyệt (design mục 9).
+ * Ca đã có lời báo trước thì giữ lời cũ; câu trả lời luôn hiện lý do đang lưu, không phải lý do vừa gõ.
+ */
 export async function submitLateNotice(
   deps: BotDeps,
   actor: Employee,
@@ -32,7 +36,8 @@ export async function submitLateNotice(
   const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   if (record?.[slotOf('CHECK_IN', a.shift)]) return refuse(`Bạn đã check-in ca ${a.shift.toLowerCase()} rồi.`);
 
-  await deps.requests.create({
+  const existing = await deps.requests.get(requestIdOf('LATE_NOTICE', a.workDate, actor.personnelId, a.shift));
+  const stored = await deps.requests.create({
     type: 'LATE_NOTICE',
     personnelId: actor.personnelId,
     workDate: a.workDate,
@@ -48,7 +53,13 @@ export async function submitLateNotice(
     otStart: null,
     otEnd: null,
   });
+  const what = `ca ${a.shift.toLowerCase()} ngày ${formatDate(a.workDate)}`;
   return cardResult(
-    renderNotice('Báo trước đi muộn', [`Đã ghi nhận: ca ${a.shift.toLowerCase()} ngày ${formatDate(a.workDate)}.`, `Lý do: ${reason}`]),
+    existing === null
+      ? renderNotice('Báo trước đi muộn', [`Đã ghi nhận: ${what}.`, `Lý do: ${stored.reason}`])
+      : renderNotice('Báo trước đi muộn', [
+          `Bạn đã báo trước cho ${what} rồi, bot giữ lời báo trước đó.`,
+          `Lý do đã lưu: ${stored.reason}`,
+        ]),
   );
 }

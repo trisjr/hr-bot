@@ -32,21 +32,24 @@ export async function renderIntent(deps: ViewDeps, personnelId: string | null, i
       const inAt = record?.[slotOf('CHECK_IN', intent.shift)] ?? null;
       if (record === null || inAt === null) {
         const w = punchWindow(intent.workDate, 'CHECK_IN', intent.shift, shifts);
-        return renderCheckIn({ ...base, state: { kind: now >= w.end ? 'expired' : 'open' } });
+        return renderCheckIn({ ...base, state: now >= w.end ? { kind: 'expired', inAt: null, outAt: null } : { kind: 'open' } });
       }
       const { prompt } = await assessLate(deps, { personnelId: pid, workDate: intent.workDate, shift: intent.shift, inAt });
       return checkInDoneCard(deps, { ...base, record, late: prompt, now });
     }
     case 'CHECK_OUT': {
       const pid = requirePerson(personnelId, intent.kind);
-      const view = { personnelId: pid, workDate: intent.workDate, shift: intent.shift, logwork: intent.logwork };
+      // Logwork chỉ hiện khi thẻ còn mở trước 18:00 (design mục 8).
+      const view = { personnelId: pid, workDate: intent.workDate, shift: intent.shift, logwork: null };
       const record = await deps.attendance.get(recordIdOf(intent.workDate, pid));
       const outAt = record?.[slotOf('CHECK_OUT', intent.shift)] ?? null;
       if (outAt !== null) return renderCheckOut({ ...view, state: { kind: 'done', outAt } });
       const w = punchWindow(intent.workDate, 'CHECK_OUT', intent.shift, shifts);
-      if (now >= w.end) return renderCheckOut({ ...view, state: { kind: 'expired' } });
-      const choices = intent.shift === 'Chiều' && now >= instantAt(intent.workDate, CHECKOUT_CHOICE_TIME);
-      return renderCheckOut({ ...view, state: { kind: choices ? 'choices' : 'open' } });
+      if (now >= w.end) return renderCheckOut({ ...view, state: { kind: 'expired', outAt: null } });
+      if (intent.shift === 'Chiều' && now >= instantAt(intent.workDate, CHECKOUT_CHOICE_TIME)) {
+        return renderCheckOut({ ...view, state: { kind: 'choices' } });
+      }
+      return renderCheckOut({ ...view, logwork: intent.logwork, state: { kind: 'open' } });
     }
     case 'OT_PUNCH': {
       const pid = requirePerson(personnelId, intent.kind);
@@ -62,7 +65,7 @@ export async function renderIntent(deps: ViewDeps, personnelId: string | null, i
           ? { kind: 'done' as const, at }
           : isOpen(w, now) || now < w.start
             ? { kind: 'open' as const }
-            : { kind: 'expired' as const };
+            : { kind: 'expired' as const, at: null };
       return renderOtPunch({
         personnelId: pid,
         requestId: request.requestId,

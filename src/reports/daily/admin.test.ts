@@ -68,7 +68,8 @@ test('adminDaily: người nghỉ cả ngày không nằm trong mẫu số check
 test('adminDaily: check-out: người còn ca đang mở thiếu Out là chưa check-out', () => {
   const data = adminDailyData(matrixInput(), MATRIX_DATE);
   expect(names(data.checkOut.notYet)).toEqual([PEOPLE.dung.fullName]);
-  expect(data.checkOut.done).toBe(4);
+  // Nam, Bích, Yến đã check-out. Chương có ca sáng Ro thiếu Out nên không đếm là đã check-out.
+  expect(data.checkOut.done).toBe(3);
   expect(data.openShifts).toBe(1);
 });
 
@@ -203,6 +204,74 @@ test('adminDaily: chấm hộ đếm theo recordId, không theo dòng log', () =
   );
   expect(data.exceptions.proxyCases).toBe(2);
   expect(data.exceptions.autoFillCases).toBe(1);
+});
+
+test('adminDaily: điều chỉnh công đếm log Giải trình duyệt theo recordId, tách khỏi chấm hộ và tự điền', () => {
+  const dataset = world();
+  const log = (over: Partial<AdjustmentLog>): AdjustmentLog => ({
+    id: 'LOG',
+    at: new Date('2026-12-08T04:00:00Z'),
+    actor: id('chi'),
+    subject: id('an'),
+    source: 'Giải trình duyệt',
+    recordId: recordIdOf(d('2026-12-08'), id('an')),
+    field: 'InMorning',
+    oldValue: null,
+    newValue: '08:00',
+    reason: 'Quên bấm',
+    ...over,
+  });
+  dataset.logs = [
+    // Một ca được duyệt đổi 2 mốc: 2 dòng log, 1 trường hợp.
+    log({ id: 'a', field: 'InMorning' }),
+    log({ id: 'b', field: 'OutMorning' }),
+    log({ id: 'c', recordId: recordIdOf(d('2026-12-08'), id('binh')), subject: id('binh') }),
+    log({ id: 'd', source: 'ADMIN_PROXY', recordId: recordIdOf(d('2026-12-08'), id('chi')) }),
+    log({ id: 'e', source: 'Tự điền', actor: 'BOT', recordId: recordIdOf(d('2026-12-08'), id('dung')) }),
+    // 2026-12-08T17:00Z là 09/12 giờ VN nên không tính vào ngày 08/12.
+    log({ id: 'f', recordId: recordIdOf(d('2026-12-08'), id('em')), at: new Date('2026-12-08T17:00:00Z') }),
+  ];
+  const data = adminDailyData(
+    { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T11:00:00Z'), rules: scriptedRules(), shifts: SHIFTS },
+    d('2026-12-08'),
+  );
+  expect(data.exceptions).toMatchObject({ proxyCases: 1, adjustCases: 2, autoFillCases: 1 });
+
+  const section = renderAdminDaily(data).sections.find((s) => s.heading === L.headings.exceptions);
+  if (section?.kind !== 'metrics') throw new Error('Thiếu mục ngoại lệ');
+  expect(section.items.find((i) => i.label === L.metric.adjust)?.value).toBe('2');
+});
+
+test('adminDaily: đơn không có người duyệt vào danh sách chờ và Cần xử lý ngay của Admin', () => {
+  const dataset = matrixDataset();
+  dataset.requests.push(
+    // Unit không có đúng 1 Head: đơn do Admin duyệt nhưng `Approver` để trống (design 9).
+    makeRequest({
+      personnelId: id('binh'),
+      type: 'NO_LOGWORK',
+      shift: null,
+      approver: null,
+      createdAt: new Date('2026-12-08T05:30:00Z'),
+    }),
+    // `Approver` trỏ tới PersonnelID không còn trong HR_Employees.
+    makeRequest({
+      personnelId: id('an'),
+      type: 'MISSING_PUNCH',
+      shift: 'Chiều',
+      approver: 'TNM999',
+      createdAt: new Date('2026-12-08T05:40:00Z'),
+    }),
+  );
+  const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
+  const orphans = data.pending.filter((p) => p.approverRole === null);
+  expect(orphans.map((p) => p.requesterName).sort()).toEqual([PEOPLE.an.fullName, PEOPLE.binh.fullName].sort());
+  expect(data.pending).toHaveLength(5);
+  expect(data.actionItems).toContain(L.actionPending(PEOPLE.binh.fullName, LABELS.common.requestType.NO_LOGWORK));
+
+  const section = renderAdminDaily(data).sections.find((s) => s.heading === L.headings.pending);
+  if (section?.kind !== 'list') throw new Error('Thiếu mục đơn chờ');
+  const ids = section.items.map((i) => i.approvalRequestId);
+  for (const p of orphans) expect(ids).toContain(p.request.requestId);
 });
 
 test('adminDaily: hạn giải trình Thứ 6 là 10:00 Thứ 2', () => {

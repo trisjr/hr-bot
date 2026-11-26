@@ -16,6 +16,13 @@ const line = (time: string, content: string): LogworkLine => ({
 });
 
 describe('readTaskForDate', () => {
+  it('ghi chú con có "Thứ" và ngày không làm ngày thành Lỗi đọc', () => {
+    const md = '### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n  - Thứ 2 tuần sau 2026-12-01 họp review\n';
+    const r = readTaskForDate(md, d('2026-11-23'));
+    expect(r.kind).toBe('lines');
+    if (r.kind === 'lines') expect(r.lines.map((l) => l.content)).toEqual(['A']);
+  });
+
   it('có dòng cho ngày', () => {
     const r = read('synthetic-ms-w48.json', '2026-11-23');
     expect(r.kind).toBe('lines');
@@ -53,6 +60,26 @@ describe('readTaskForDate', () => {
     expect(readTaskForDate(md, d('2026-11-24')).kind).toBe('unreadable');
     const withValid = '### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n### Thứ 3 (2026-02-30)\n';
     expect(readTaskForDate(withValid, d('2026-11-24')).kind).toBe('unreadable');
+  });
+
+  it('tiêu đề lạ xen giữa tiêu đề chuẩn: hỏi ngày của nó → unreadable, ngày trước không lẫn dòng ngày sau', () => {
+    const md =
+      '### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n' +
+      '### Thứ 3 (2026-11-24)\n- [10:00] Dev — B (Status: Done)\n' +
+      '### Thứ Tư (2026-11-25)\n- [11:00] Dev — C (Status: Done)\n' +
+      '### Thứ 5 (2026-11-26)\n- [12:00] Dev — D (Status: Done)\n';
+    expect(readTaskForDate(md, d('2026-11-25')).kind).toBe('unreadable');
+    expect(readTaskForDate(md, d('2026-11-24'))).toEqual({
+      kind: 'lines',
+      lines: [{ time: '10:00', category: 'Dev', content: 'B', status: 'Done' }],
+    });
+    expect(readTaskForDate(md, d('2026-11-26')).kind).toBe('lines');
+    // ngày không có tiêu đề nào, mà mô tả có tiêu đề lạ: phân vân → unreadable, không phải none
+    expect(readTaskForDate(md, d('2026-11-27')).kind).toBe('unreadable');
+    // ngày chuẩn không có dòng nào + tiêu đề lạ ở nơi khác → unreadable
+    const emptyDay = '### Thứ 2 (2026-11-23)\n### Thứ 4 - 2026-11-25\n- [11:00] Dev — C (Status: Done)\n';
+    expect(readTaskForDate(emptyDay, d('2026-11-23')).kind).toBe('unreadable');
+    expect(readTaskForDate(emptyDay, d('2026-11-25')).kind).toBe('unreadable');
   });
 
   it('ngày có dòng không nhận ra và không có dòng hợp lệ → unreadable; có cả hai → lines', () => {

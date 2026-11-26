@@ -16,6 +16,8 @@ export interface FakeGraphOptions {
   supportsMultiChoice?: boolean;
   /** `false`: PATCH cột `Title` bị từ chối. */
   supportsTitlePatch?: boolean;
+  /** `false`: PATCH cột trả 200 nhưng không đổi gì. */
+  appliesColumnPatch?: boolean;
   /** Múi giờ của site (phút so với UTC), dùng cho `hrEnterDate`. */
   siteUtcOffsetMinutes?: number;
 }
@@ -178,6 +180,7 @@ export class FakeGraph {
       duplicateStatus: 400,
       supportsMultiChoice: true,
       supportsTitlePatch: true,
+      appliesColumnPatch: true,
       siteUtcOffsetMinutes: 420,
       ...o,
     };
@@ -488,6 +491,7 @@ export class FakeGraph {
     if (col.name === 'Title' && !this.o.supportsTitlePatch) {
       return error(400, 'invalidRequest', 'Không sửa được cột Title qua Graph');
     }
+    if (!this.o.appliesColumnPatch) return json(200, this.columnJson(col));
     const b = (body ?? {}) as Record<string, unknown>;
     const indexed = typeof b.indexed === 'boolean' ? b.indexed : col.indexed;
     const unique = typeof b.enforceUniqueValues === 'boolean' ? b.enforceUniqueValues : col.enforceUniqueValues;

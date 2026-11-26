@@ -39,7 +39,10 @@ function titleInstruction(list: ListName, patch: object): string {
   return `Graph không sửa được cột Title. Chủ site vào List settings của ${list} > Title, đặt ${JSON.stringify(patch)} (Indexed / Enforce unique values / Require), rồi chạy lại script.`;
 }
 
-/** 0 = khớp schema; 1 = `--check` thấy lệch hoặc có cột sai kiểu; 2 = còn bước phải làm tay. */
+/**
+ * 0 = khớp schema; 1 = `--check` thấy lệch, có cột sai kiểu, hoặc đọc lại vẫn còn thay đổi chưa áp dụng;
+ * 2 = còn bước phải làm tay.
+ */
 export async function runProvision(o: ProvisionOptions): Promise<0 | 1 | 2> {
   const { graph, siteId, out } = o;
   let actual = await readActualSchema(graph, siteId, SCHEMA);
@@ -92,16 +95,21 @@ export async function runProvision(o: ProvisionOptions): Promise<0 | 1 | 2> {
     }
   }
 
-  // 3. Đọc lại; còn gì khác ngoài lỗi kiểu thì là bước làm tay đã ghi ở trên.
+  // 3. Đọc lại. Ngoài lỗi kiểu và cột Title đã thành bước làm tay, thay đổi nào còn lại là chưa áp dụng.
   actual = await readActualSchema(graph, siteId, SCHEMA);
   const remaining = planSchema(SCHEMA, actual);
   const mismatches = remaining.filter((a) => a.kind === 'typeMismatch');
+  const handled = new Set(manual.flatMap((m) => (m.kind === 'manual' ? [`${m.list}.${m.column}`] : [])));
+  const unapplied = remaining.filter(
+    (a) => a.kind !== 'typeMismatch' && !(a.kind === 'patchColumn' && handled.has(`${a.list}.${a.column}`)),
+  );
 
   // 4. Kiểm cột multi-choice bằng hành vi.
   manual.push(...(await probeMultiChoice(o, actual, createdColumns)));
 
   for (const a of [...mismatches, ...manual]) out(describeAction(a));
-  if (mismatches.length > 0) return 1;
+  for (const a of unapplied) out(`CHƯA ÁP DỤNG: ${describeAction(a)}`);
+  if (mismatches.length > 0 || unapplied.length > 0) return 1;
   if (manual.length > 0) return 2;
   out('Schema khớp.');
   return 0;

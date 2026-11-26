@@ -28,7 +28,8 @@ const WINDOW_MS = 60_000;
 /**
  * Hàng đợi FIFO. Một job bắt đầu khi: số job đang chạy dưới `maxConcurrent`, đã qua mốc `pauseUntil`,
  * và số lần bắt đầu trong 60 giây gần nhất dưới `floor(0.9 × rateLimitPerMinute)`.
- * Job mà mốc có thể bắt đầu vượt `deadlineAt` bị từ chối (`timeout`) mà không chạy.
+ * Job có `deadlineAt` bị từ chối (`timeout`) mà không chạy khi tới mốc đó, ở bất kỳ vị trí nào trong hàng;
+ * job đứng đầu hàng mà biết chắc không kịp bắt đầu trước mốc thì bị từ chối sớm hơn.
  */
 export function createRequestScheduler(opts: SchedulerOptions): RequestScheduler {
   const maxConcurrent = opts.maxConcurrent ?? 4;
@@ -52,18 +53,31 @@ export function createRequestScheduler(opts: SchedulerOptions): RequestScheduler
     });
   }
 
+  function expire(now: number): void {
+    for (let i = 0; i < queue.length; ) {
+      const q = queue[i]!;
+      if (q.deadlineAt !== undefined && now >= q.deadlineAt) {
+        queue.splice(i, 1);
+        q.reject(timeout(q.deadlineAt));
+      } else {
+        i += 1;
+      }
+    }
+  }
+
   function pump(): void {
+    const now = opts.clock.now().getTime();
+    while (startTimes.length > 0 && startTimes[0]! <= now - WINDOW_MS) startTimes.shift();
+    expire(now);
+    drain(now);
+    // Job còn xếp hàng phải được đánh thức đúng mốc hết hạn, dù đứng sau job khác.
+    for (const q of queue) if (q.deadlineAt !== undefined) wakeAt(q.deadlineAt, now);
+  }
+
+  function drain(now: number): void {
     for (;;) {
       const head = queue[0];
       if (!head) return;
-      const now = opts.clock.now().getTime();
-      while (startTimes.length > 0 && startTimes[0]! <= now - WINDOW_MS) startTimes.shift();
-
-      if (head.deadlineAt !== undefined && now > head.deadlineAt) {
-        queue.shift();
-        head.reject(timeout(head.deadlineAt));
-        continue;
-      }
       if (running >= maxConcurrent) return; // job xong sẽ gọi pump
 
       let waitUntil = now;
@@ -73,7 +87,7 @@ export function createRequestScheduler(opts: SchedulerOptions): RequestScheduler
       waitUntil = Math.max(waitUntil, pausedUntil);
 
       if (waitUntil > now) {
-        if (head.deadlineAt !== undefined && waitUntil > head.deadlineAt) {
+        if (head.deadlineAt !== undefined && waitUntil >= head.deadlineAt) {
           queue.shift();
           head.reject(timeout(head.deadlineAt));
           continue;

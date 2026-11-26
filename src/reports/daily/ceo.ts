@@ -4,7 +4,7 @@ import { buildFacts, isEligible } from '../facts.js';
 import { formatDate, formatPercent } from '../format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
-import { pendingApprovals } from '../metrics/pending.js';
+import { pendingApprovals, waitsForAdmin } from '../metrics/pending.js';
 import { absenceRate, attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
 import { violationsOf } from '../metrics/violations.js';
 
@@ -57,7 +57,7 @@ export function ceoDailyData(input: ReportInput, date: LocalDate): CeoDailyData 
     absence: { shifts: absence.numerator, people: absentPeople.size },
     exceptions: violationsOf(facts).length,
     pendingHead: { total: headPending.length, byUnit },
-    pendingAdmin: pending.filter((p) => p.approverRole === 'Admin').length,
+    pendingAdmin: pending.filter(waitsForAdmin).length,
   };
 }
 

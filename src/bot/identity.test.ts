@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { handleInstall, resolveActor } from './identity.js';
+import { asConversationType, handleInstall, resolveActor } from './identity.js';
 import { aadOf, makeTestDeps, vn } from './testing/fixtures.js';
 
 const NOW = vn('2026-12-07', '07:00');
@@ -60,6 +60,33 @@ describe('handleInstall', () => {
     });
     expect(await t.repos.botState.getConversation('aad-y')).toBeNull();
     expect(t.logger.lines.some((l) => l.startsWith('ERROR'))).toBe(true);
+  });
+});
+
+describe('asConversationType', () => {
+  test('giữ nguyên 3 loại Teams gửi', () => {
+    expect(asConversationType('personal')).toBe('personal');
+    expect(asConversationType('groupChat')).toBe('groupChat');
+    expect(asConversationType('channel')).toBe('channel');
+  });
+
+  test.each([undefined, '', 'Personal', 'meeting'])('loại hội thoại %j: không coi là chat 1-1', (raw) => {
+    expect(asConversationType(raw)).not.toBe('personal');
+  });
+
+  test('cài app không rõ loại hội thoại: chỉ ghi log, không lưu như chat 1-1', async () => {
+    const t = makeTestDeps(NOW);
+    const before = (await t.repos.botState.listConversations()).length;
+    await handleInstall(t.deps, {
+      conversationType: asConversationType(undefined),
+      conversationId: '19:la@thread.v2',
+      aadObjectId: 'aad-TNM001',
+      upn: 'tnm001@tenomad.test',
+      reference: { ref: 'group' },
+    });
+    expect(await t.repos.botState.listConversations()).toHaveLength(before);
+    expect((await t.repos.botState.getConversation('aad-TNM001'))?.conversationId).toBe('conv-TNM001');
+    expect(t.logger.lines.some((l) => l.startsWith('INFO Bot được thêm vào hội thoại') && l.includes('19:la@thread.v2'))).toBe(true);
   });
 });
 

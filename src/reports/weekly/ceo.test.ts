@@ -3,7 +3,7 @@ import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
 import { isoWeekDates } from '../weeks.js';
-import { ctxAt, makeDataset, makeEmployee, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { ctxAt, makeDataset, makeEmployee, makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../testing/scripted-rules.js';
 import { punchRecords, WEEK, WEEK_NOW, weeklyInput } from '../testing/week.js';
 import { ceoWeeklyData, renderCeoWeekly } from './ceo.js';
@@ -43,6 +43,18 @@ test('ceoWeekly: tuần thứ hai có xu hướng, chưa có hotspot On-time gi�
   expect(data.hotspots.some((h) => h.rule === 'UNIT_ON_TIME_DECLINING')).toBe(false);
   const doc = renderCeoWeekly(data);
   expect(cell(doc, LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.metric.compliance)).toBe('Đi xuống');
+});
+
+test('ceoWeekly: đơn không có người duyệt được đếm vào Chờ Admin', () => {
+  const dataset = world();
+  dataset.records = punchRecords(dataset.employees, dates(WEEK));
+  dataset.requests = [
+    makeRequest({ personnelId: PEOPLE.an.personnelId, type: 'NO_LOGWORK', shift: null, approver: null }),
+    makeRequest({ personnelId: PEOPLE.dung.personnelId, type: 'MISSING_PUNCH', shift: 'Chiều', approver: PEOPLE.em.personnelId }),
+    makeRequest({ personnelId: PEOPLE.em.personnelId, type: 'LATE_GRACE', shift: 'Chiều', approver: PEOPLE.giang.personnelId }),
+  ];
+  const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules: scriptedRules() }));
+  expect(data.pendingApproval).toEqual({ head: 1, admin: 2 });
 });
 
 function fourUnits() {

@@ -129,11 +129,46 @@ describe('createRequestScheduler', () => {
     expect(called).toBe(0);
   });
 
-  it('job xếp hàng quá lâu sau job đang chạy cũng bị từ chối khi tới lượt', async () => {
+  // Ghi lại mốc giờ ảo lúc job được xử lý xong (chạy xong hoặc bị từ chối).
+  const outcome = <T>(p: Promise<T>, now: () => number) =>
+    p.then(
+      (value) => ({ ok: true as const, value, at: now() }),
+      (reason: unknown) => ({ ok: false as const, reason, at: now() }),
+    );
+
+  it('job xếp hàng sau job đang chạy bị từ chối đúng lúc hết hạn, không đợi tới lượt', async () => {
     const { vt, scheduler, now } = setup({ maxConcurrent: 1 });
-    const slow = scheduler.run(() => vt.sleep(30_000));
-    const waiting = scheduler.run(() => Promise.resolve(), { deadlineAt: now() + 20_000 });
-    const [, r] = await vt.run(Promise.allSettled([slow, waiting]));
-    expect(r.status).toBe('rejected');
+    const t0 = now();
+    const slow = outcome(scheduler.run(() => vt.sleep(30_000)), now);
+    const waiting = outcome(scheduler.run(() => Promise.resolve(), { deadlineAt: t0 + 20_000 }), now);
+    const [, r] = await vt.run(Promise.all([slow, waiting]));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect((r.reason as LogworkReadError).kind).toBe('timeout');
+    expect(r.at - t0).toBe(20_000);
+  });
+
+  it('job hết hạn ở giữa hàng bị từ chối đúng lúc hết hạn, job trước và sau vẫn chạy', async () => {
+    const { vt, scheduler, now } = setup({ maxConcurrent: 1 });
+    const t0 = now();
+    scheduler.pauseUntil(t0 + 30_000); // job đầu hàng (không hạn chót) phải chờ tới 30 giây
+    const calls: string[] = [];
+    const job = (name: string) => () => {
+      calls.push(name);
+      return Promise.resolve(name);
+    };
+    const head = outcome(scheduler.run(job('head')), now);
+    const expired = outcome(scheduler.run(job('expired'), { deadlineAt: t0 + 20_000 }), now);
+    const late = outcome(scheduler.run(job('late'), { deadlineAt: t0 + 50_000 }), now);
+    const [h, e, l] = await vt.run(Promise.all([head, expired, late]));
+
+    expect(e.ok).toBe(false);
+    if (!e.ok) {
+      expect(e.reason).toBeInstanceOf(LogworkReadError);
+      expect((e.reason as LogworkReadError).kind).toBe('timeout');
+    }
+    expect(e.at - t0).toBe(20_000);
+    expect(h.ok && l.ok).toBe(true);
+    expect(h.at - t0).toBe(30_000);
+    expect(calls).toEqual(['head', 'late']);
   });
 });

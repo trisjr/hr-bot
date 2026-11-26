@@ -26,7 +26,10 @@ export function formatLogworkLines(lines: LogworkLine[]): string {
   return lines.map((l) => `[${l.time}] ${l.category} — ${l.content} (Status: ${l.status})`).join('\n');
 }
 
-/** `[Kiểm tra lại]` trên thẻ Check-out chiều: đọc lại ClickUp, dựng lại thẻ, không ghi bản ghi. */
+/**
+ * `[Kiểm tra lại]` trên thẻ Check-out chiều: dựng lại thẻ, không ghi bản ghi. Chỉ đọc lại ClickUp
+ * trước 18:00; từ 18:00 thẻ không hiện logwork nên không đọc (design mục 8).
+ */
 export async function handleRecheckLogwork(
   deps: BotDeps,
   actor: Employee,
@@ -34,19 +37,15 @@ export async function handleRecheckLogwork(
 ): Promise<CardResult> {
   const now = deps.clock.now();
   const view = { personnelId: actor.personnelId, workDate: a.workDate, shift: 'Chiều' as const };
-  if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', 'Chiều', deps.config.shifts), now)) {
-    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'expired' } }));
-  }
-  const [daily, record] = await Promise.all([
-    readLogwork(deps, actor, a.workDate),
-    deps.attendance.get(recordIdOf(a.workDate, actor.personnelId)),
-  ]);
+  const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const outAt = record?.outAfternoon ?? null;
-  const state =
-    outAt !== null
-      ? { kind: 'done' as const, outAt }
-      : now >= instantAt(a.workDate, CHECKOUT_CHOICE_TIME)
-        ? { kind: 'choices' as const }
-        : { kind: 'open' as const };
-  return cardResult(renderCheckOut({ ...view, logwork: daily, state }));
+  if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', 'Chiều', deps.config.shifts), now)) {
+    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'expired', outAt } }));
+  }
+  const state = outAt !== null ? { kind: 'done' as const, outAt } : null;
+  if (now >= instantAt(a.workDate, CHECKOUT_CHOICE_TIME)) {
+    return cardResult(renderCheckOut({ ...view, logwork: null, state: state ?? { kind: 'choices' } }));
+  }
+  const daily = await readLogwork(deps, actor, a.workDate);
+  return cardResult(renderCheckOut({ ...view, logwork: daily, state: state ?? { kind: 'open' } }));
 }

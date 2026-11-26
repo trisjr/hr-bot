@@ -50,6 +50,15 @@ describe('handleOtPunch', () => {
     expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
   });
 
+  test('OT In bấm lại ngoài khung khi đã ghi: hết hạn, vẫn hiện giờ đã ghi', async () => {
+    const { t, requestId } = await setup('09:05');
+    await press(t, requestId, 'In');
+    t.clock.set(at('12:00'));
+    const c = cardOf(await press(t, requestId, 'In'));
+    expect(allText(c)).toContain('Đã hết hạn');
+    expect(allText(c)).toContain('Đã ghi lúc 09:05');
+  });
+
   test('OT đơn chưa duyệt: từ chối', async () => {
     const { t, requestId } = await setup('09:05', 'Chờ duyệt');
     expect(messageOf(await press(t, requestId, 'In'))).toContain('chưa ghi giờ được');

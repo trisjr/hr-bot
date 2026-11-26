@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { allText } from '../cards/testing.js';
 import { requestIdOf } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
-import { respondToAction, routeAction, routeMessage } from './router.js';
+import type { Reply } from './deps.js';
+import { ACTION_FAILED, MESSAGE_FAILED, respondToAction, routeAction, routeMessage } from './router.js';
 import {
   aadOf,
   D,
@@ -182,6 +183,22 @@ describe('respondToAction', () => {
     expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
   });
 
+  test('respondToAction: handler ném lỗi (ghi SharePoint lỗi): log, chỉ báo người bấm, không update thẻ', async () => {
+    const t = makeTestDeps(at('08:05'));
+    const inner = t.repos.attendance;
+    t.deps.attendance = {
+      get: (id) => inner.get(id),
+      listInRange: (from, to) => inner.listInRange(from, to),
+      mutate: () => Promise.reject(new Error('SharePoint 503 sau khi đã thử lại')),
+    };
+    const transport = new FakeTransport();
+    const res = await invoke(t, transport, 'TNM001', 'punch', checkIn);
+    expect(res).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: ACTION_FAILED });
+    expect(transport.updated).toEqual([]);
+    expect(t.logger.lines.some((l) => l.startsWith('ERROR Lỗi khi xử lý lượt bấm') && l.includes('SharePoint 503'))).toBe(true);
+    expect(await recordsOn(t)).toEqual([]);
+  });
+
   test('respondToAction: không có replyToId thì không update', async () => {
     const t = makeTestDeps(at('08:05'));
     const transport = new FakeTransport();
@@ -222,5 +239,28 @@ describe('routeMessage', () => {
       'Đang tạo bảng công tháng 11/2026…',
       'Bảng công tháng 11/2026',
     ]);
+  });
+
+  test('routeMessage: lệnh ném lỗi (gửi form lỗi): log, báo người gõ câu lỗi ngắn', async () => {
+    const t = makeTestDeps(at('07:00'));
+    const replies: Parameters<Reply>[0][] = [];
+    let calls = 0;
+    const reply: Reply = (c) => {
+      calls += 1;
+      if (calls === 1) return Promise.reject(new Error('Teams 502'));
+      replies.push(c);
+      return Promise.resolve();
+    };
+    await routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: '/baomuon' }, reply);
+    expect(replies).toEqual([{ text: MESSAGE_FAILED }]);
+    expect(t.logger.lines.some((l) => l.startsWith('ERROR Lỗi khi xử lý lệnh') && l.includes('Teams 502'))).toBe(true);
+  });
+
+  test('routeMessage: gửi cả câu báo lỗi cũng lỗi: chỉ ghi log, không ném ra ngoài', async () => {
+    const t = makeTestDeps(at('07:00'));
+    const reply: Reply = () => Promise.reject(new Error('Teams 502'));
+    await expect(routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: '/baomuon' }, reply)).resolves.toBeUndefined();
+    expect(t.logger.lines.filter((l) => l.startsWith('ERROR'))).toHaveLength(2);
+    expect(t.logger.lines.some((l) => l.startsWith('ERROR Không gửi được câu báo lỗi lệnh'))).toBe(true);
   });
 });

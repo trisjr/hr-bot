@@ -127,8 +127,11 @@ test('workbook: ngày trước GoLiveDate ghi —', async () => {
   expect(sheet.getCell(anRow, columnOf(headers, '04 Sáng')).value).toBe('—');
   expect(sheet.getCell(anRow, columnOf(headers, '04 Chiều')).value).toBe('—');
   expect(sheet.getCell(anRow, columnOf(headers, '07 Sáng')).value).toBe('X');
-  // Cuối tuần để trống.
-  expect(sheet.getCell(anRow, columnOf(headers, '05 Sáng')).value).toBeNull();
+  // Cuối tuần trước go-live cũng ghi — (và tô xám); cuối tuần từ go-live trở đi để trống.
+  expect(sheet.getCell(anRow, columnOf(headers, '05 Sáng')).value).toBe('—');
+  expect(sheet.getCell(anRow, columnOf(headers, '06 Chiều')).value).toBe('—');
+  expect(sheet.getCell(anRow, columnOf(headers, '05 Sáng')).fill).toMatchObject({ type: 'pattern', fgColor: { argb: 'FFE7E6E6' } });
+  expect(sheet.getCell(anRow, columnOf(headers, '12 Sáng')).value).toBeNull();
 });
 
 test('workbook: ô Chờ có nền vàng, ô cuối tuần có nền xám', async () => {

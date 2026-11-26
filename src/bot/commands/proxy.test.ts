@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { ActionData } from '../../cards/action-data.js';
 import { allText, findAction, inputIds } from '../../cards/testing.js';
+import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
 import type { Reply } from '../deps.js';
 import { cardOf, D, makeTestDeps, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
@@ -111,6 +112,33 @@ describe('/chamcongho', () => {
     expect(text).toContain('Đã ghi: 1 người');
     expect(text).toContain('đã có mốc: 1 người');
     expect(text).toContain('nghỉ: 1 người');
+  });
+
+  test('toàn bộ công ty: 1 người ghi lỗi không chặn người khác, bảng tổng hợp liệt kê người lỗi', async () => {
+    const t = makeTestDeps(NOW);
+    onlyThreeMembers(t);
+    await seedRecord(t, 'TNM003', { inMorning: at('08:10') });
+    const inner = t.repos.attendance;
+    t.deps.attendance = {
+      get: (id) => inner.get(id),
+      listInRange: (from, to) => inner.listInRange(from, to),
+      mutate: (id, fn) => (id === recordIdOf(D, 'TNM002') ? Promise.reject(new Error('SharePoint 503')) : inner.mutate(id, fn)),
+    };
+    const c = cardOf(await submit(t, proxy({ mode: 'all', personnelId: null })));
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:00'));
+    expect(await recordOf(t, 'TNM002')).toBeNull();
+    expect((await recordOf(t, 'TNM003'))?.inMorning).toEqual(at('08:10'));
+    const text = allText(c);
+    expect(text).toContain('Đã ghi: 1 người');
+    expect(text).toContain('đã có mốc: 1 người');
+    expect(text).toContain('Lỗi, chưa ghi được: 1 người: Trần Thị B (TNM002)');
+    expect(t.logger.lines.some((l) => l.startsWith('ERROR Chấm công hộ lỗi') && l.includes('TNM002'))).toBe(true);
+  });
+
+  test('toàn bộ công ty không lỗi: không có dòng lỗi', async () => {
+    const t = makeTestDeps(NOW);
+    onlyThreeMembers(t);
+    expect(allText(cardOf(await submit(t, proxy({ mode: 'all', personnelId: null }))))).not.toContain('Lỗi');
   });
 
   test('toàn bộ công ty: nghỉ buổi chiều không chặn mốc buổi sáng', async () => {

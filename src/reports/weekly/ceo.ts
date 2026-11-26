@@ -5,7 +5,7 @@ import { formatNumber, formatPercent, formatWeek } from '../format.js';
 import type { WeeklyInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { findHotspots, type Hotspot } from '../metrics/hotspots.js';
-import { pendingApprovals, pendingOverHours } from '../metrics/pending.js';
+import { pendingApprovals, pendingOverHours, waitsForAdmin } from '../metrics/pending.js';
 import { personnelChanges } from '../metrics/personnel.js';
 import { absenceRate, attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
 import { rankUnits, type UnitRank } from '../metrics/ranking.js';
@@ -70,7 +70,7 @@ export function ceoWeeklyData(input: WeeklyInput): CeoWeeklyData {
     trend: complianceTrend(current, previous),
     pendingApproval: {
       head: pending.filter((p) => p.approverRole === 'Head').length,
-      admin: pending.filter((p) => p.approverRole === 'Admin').length,
+      admin: pending.filter(waitsForAdmin).length,
     },
     ranking: rankUnits(current, dataset.employees, taskCounts),
     outstanding,

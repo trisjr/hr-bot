@@ -1,5 +1,6 @@
 import type { ActionData } from '../../cards/action-data.js';
 import { renderOtPunch } from '../../cards/punch-cards.js';
+import { recordIdOf } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { writeDay } from '../day-write.js';
 import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
@@ -29,9 +30,12 @@ export async function handleOtPunch(
     otStart: request.otStart,
     otEnd: request.otEnd,
   };
-  if (!isOpen(otWindow(request, a.punch), now)) return cardResult(renderOtPunch({ ...view, state: { kind: 'expired' } }));
-
   const slot = a.punch === 'In' ? 'inMorning' : 'outAfternoon';
+  if (!isOpen(otWindow(request, a.punch), now)) {
+    const existing = await deps.attendance.get(recordIdOf(request.workDate, actor.personnelId));
+    return cardResult(renderOtPunch({ ...view, state: { kind: 'expired', at: existing?.[slot] ?? null } }));
+  }
+
   const { record } = await writeDay(deps, {
     employee: actor,
     workDate: request.workDate,

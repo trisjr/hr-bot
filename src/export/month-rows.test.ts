@@ -110,6 +110,19 @@ test('monthRows: ngày trước GoLiveDate và ngoài StartDate–EndDate ghi �
   expect(summaryOf(rows, id('an')).ro).toBe(0);
 });
 
+test('monthRows: cuối tuần trước GoLiveDate ghi — và vẫn đánh dấu weekend', () => {
+  // GoLiveDate là Thứ 2 2026-12-07, nên 05/12 (thứ 7) và 06/12 (chủ nhật) nằm trước go-live.
+  const rows = buildMonthRows(input());
+  const an = detailOf(rows, id('an')).cells;
+  expect(an['05-S']).toEqual({ code: '—', weekend: true });
+  expect(an['05-C']).toEqual({ code: '—', weekend: true });
+  expect(an['06-S']).toEqual({ code: '—', weekend: true });
+  expect(an['06-C']).toEqual({ code: '—', weekend: true });
+  // Cuối tuần đầu tiên từ go-live trở đi vẫn trống.
+  expect(an['12-S']?.code).toBeNull();
+  expect(summaryOf(rows, id('an')).ro).toBe(0);
+});
+
 test('monthRows: cuối tuần trống và đánh dấu weekend; ngày chưa tới trống; ca mở hôm nay ghi Chờ', () => {
   // Thứ 5 2026-12-10, 18:00 giờ VN.
   const now = new Date('2026-12-10T11:00:00Z');

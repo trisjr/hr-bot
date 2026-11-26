@@ -15,8 +15,15 @@ export async function resolveActor(deps: BotDeps, aadObjectId: string): Promise<
   return employeeByUpn(deps, conversation.upn);
 }
 
+const CONVERSATION_TYPES = ['personal', 'groupChat', 'channel'] as const;
+export type ConversationType = (typeof CONVERSATION_TYPES)[number];
+
+/** Chỉ coi là chat 1-1 khi Teams nói đúng `personal`; giá trị thiếu hoặc lạ đi nhánh chỉ ghi log, không lưu. */
+export const asConversationType = (t: string | undefined): ConversationType =>
+  CONVERSATION_TYPES.find((c) => c === t) ?? 'channel';
+
 export interface InstallInput {
-  conversationType: 'personal' | 'groupChat' | 'channel';
+  conversationType: ConversationType;
   conversationId: string;
   aadObjectId: string;
   upn: string | null;

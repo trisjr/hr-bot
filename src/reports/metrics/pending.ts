@@ -16,6 +16,13 @@ export interface PendingItem {
   approverUnit: string | null;
 }
 
+/**
+ * Đơn Admin phải xử lý: `Approver` là Admin, hoặc không có người duyệt (để trống hoặc không tìm thấy
+ * trong `HR_Employees`). Design 9: "Không có ai phù hợp thì báo Admin".
+ */
+export const waitsForAdmin = (i: PendingItem): boolean =>
+  i.approverRole === 'Admin' || i.approverRole === null;
+
 /** Ngày VN của `createdAt` (không theo UTC). */
 export function createdOnDate(request: HrRequest): LocalDate {
   return localDateOf(request.createdAt);
@@ -41,13 +48,14 @@ export function pendingApprovals(dataset: ReportDataset): PendingItem[] {
 }
 
 /**
- * Admin: đơn chờ Admin và đơn chờ Head (Admin duyệt thay, design 9); không có đơn chờ CEO.
+ * Admin: đơn chờ Admin (kể cả đơn không có người duyệt) và đơn chờ Head (Admin duyệt thay, design 9);
+ * không có đơn chờ CEO.
  * Head: chỉ đơn có `Approver` là Head của đúng Unit đó. CEO: tất cả (chỉ để đếm).
  */
 export function pendingFor(audience: ReportAudience, items: PendingItem[]): PendingItem[] {
   switch (audience.role) {
     case 'Admin':
-      return items.filter((i) => i.approverRole === 'Admin' || i.approverRole === 'Head');
+      return items.filter((i) => waitsForAdmin(i) || i.approverRole === 'Head');
     case 'Head':
       return items.filter((i) => i.approverRole === 'Head' && i.approverUnit === audience.unit);
     case 'CEO':

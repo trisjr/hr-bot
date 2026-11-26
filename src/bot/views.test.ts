@@ -69,6 +69,19 @@ describe('renderIntent', () => {
     expect(findAction(c, 'punch', { choice: 'forgot' })).toBeDefined();
   });
 
+  test('renderIntent CHECK_OUT chiều: logwork chỉ hiện khi thẻ còn mở trước 18:00', async () => {
+    const t = makeTestDeps(at('17:30'));
+    const intent: CardIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: { status: 'Không', lines: [], error: null } };
+    expect(allText(await renderIntent(t.deps, 'TNM001', intent, at('17:30')))).toContain('CẢNH BÁO');
+    const choices = await renderIntent(t.deps, 'TNM001', intent, at('18:05'));
+    expect(findAction(choices, 'punch', { choice: 'forgot' })).toBeDefined();
+    expect(allText(choices)).not.toContain('CẢNH BÁO');
+    await seedRecord(t, 'TNM001', { outAfternoon: at('17:40') });
+    const done = await renderIntent(t.deps, 'TNM001', intent, at('17:45'));
+    expect(allText(done)).toContain('Đã check-out lúc 17:40');
+    expect(allText(done)).not.toContain('CẢNH BÁO');
+  });
+
   test('renderIntent APPROVAL đã quyết: hiện người quyết', async () => {
     const t = makeTestDeps(at('19:00'));
     const req = await t.repos.requests.create(

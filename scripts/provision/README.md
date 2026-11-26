@@ -27,7 +27,7 @@ Mã thoát:
 | Mã | Nghĩa |
 | :--- | :--- |
 | 0 | Schema khớp |
-| 1 | `--check` thấy lệch, hoặc có cột sai kiểu (`SAI KIỂU`). Script không tự sửa cột sai kiểu; chủ site xem lại cột đó |
+| 1 | `--check` thấy lệch, hoặc có cột sai kiểu (`SAI KIỂU`), hoặc đọc lại sau khi ghi vẫn còn thay đổi chưa áp dụng (`CHƯA ÁP DỤNG`, Graph nhận lệnh mà site không đổi). Script không tự sửa cột sai kiểu; chủ site xem lại cột đó |
 | 2 | Còn bước làm tay (`LÀM TAY`), xem bên dưới |
 
 ## Các bước làm tay
@@ -57,5 +57,7 @@ Smoke test (`smoke.ts`) in ra các giá trị dưới đây. Ghi lại vào ph�
 - `PATCH …/items/{id}/fields` có trả `@odata.etag` không (repo cần giá trị này; thiếu thì báo lỗi dù đã ghi xong);
 - ghi `null` (DateTime) và `[]` (multi-choice) có xóa được giá trị không (smoke bước 7);
 - tên nội bộ của các cột `Name`, `Type`, `Date` có giữ đúng như script yêu cầu không (bước 1 và 10 sẽ lỗi nếu bị đổi).
+
+Smoke không in, phải kiểm tay sau lần provisioning đầu: cột `AttendanceRequired`, `LogworkRequired`, `Active` của `HR_Employees` có mặc định `Yes` trong List settings (script gửi `defaultValue: { "value": "1" }`, chưa xác minh Graph nhận `"1"` hay `"true"`), và một item thêm trên giao diện mà không đụng tới các cột này thì cả ba là `Yes`. Script chỉ đặt mặc định lúc tạo cột; `--check` không kiểm mặc định.
 
 Lưu ý với `--check`: cột multi-choice đọc về còn facet `choice` được báo `CHƯA KIỂM` (mã 1), vì chỉ probe (có ghi) mới biết cột chọn được nhiều giá trị hay không. Nếu smoke bước 11 cho thấy cột làm tay vẫn có facet `choice`, giả định "cột multi-choice không có facet" sai và quy tắc này phải sửa.

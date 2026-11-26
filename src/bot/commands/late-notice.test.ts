@@ -30,6 +30,22 @@ describe('/baomuon', () => {
     expect(t.cards.sent).toEqual([]);
   });
 
+  test('/baomuon gửi lại cho cùng ca: giữ đơn cũ, trả lời nói đã báo trước và hiện lý do đã lưu', async () => {
+    const t = makeTestDeps(vn('2026-12-07', '20:00'));
+    const first = await submit(t, notice({ reason: 'đi khám' }));
+    expect(first.kind === 'card' && allText(first.card)).toContain('Lý do: đi khám');
+
+    const again = await submit(t, notice({ reason: 'kẹt xe' }));
+    expect(again.kind).toBe('card');
+    const text = again.kind === 'card' ? allText(again.card) : '';
+    expect(text).toContain('Bạn đã báo trước cho ca sáng ngày 08/12/2026 rồi');
+    expect(text).toContain('Lý do đã lưu: đi khám');
+    expect(text).not.toContain('kẹt xe');
+    const stored = await t.repos.requests.listInRange(TOMORROW, TOMORROW);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ type: 'LATE_NOTICE', reason: 'đi khám', status: 'Đã ghi nhận' });
+  });
+
   test('/baomuon trong ngày, trước khi check-in ca đó: nhận', async () => {
     const t = makeTestDeps(vn('2026-12-07', '07:50'));
     await submit(t, notice({ workDate: D, shift: 'Chiều' }));

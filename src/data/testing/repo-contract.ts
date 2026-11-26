@@ -7,6 +7,7 @@ import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
+import { ExportNameConflictError, type ExportStore } from '../../shared/ports/export-store.js';
 import type {
   AdjustmentLogRepo,
   AttendanceRepo,
@@ -29,6 +30,9 @@ export interface ContractHarness {
   leaves: LeaveRepo;
   holidays: HolidayRepo;
   botState: BotStateRepo;
+  exportStore: ExportStore;
+  /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
+  readExport(fileName: string): Uint8Array | undefined;
   /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía thật gọi `FakeGraph.seedItems`. */
   seedEmployees(items: Omit<Employee, 'id'>[]): void;
   seedLeaves(items: Omit<Leave, 'id'>[]): void;
@@ -364,6 +368,28 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       });
       expect(await botState.getConversation('aad-1')).toEqual(all[0]);
       expect(await botState.getConversation('aad-x')).toBeNull();
+    });
+  });
+
+  describe(`${label}: export store`, () => {
+    const name = 'BangCong_2026-12_20261201-103000.xlsx';
+
+    test('save trả url và lưu đúng nội dung', async () => {
+      const h = await make();
+      const content = new Uint8Array([1, 2, 3]);
+      const { url } = await h.exportStore.save(name, content);
+      content[0] = 9;
+      expect(url).toContain(name);
+      expect([...h.readExport(name)!]).toEqual([1, 2, 3]);
+    });
+
+    test('save trùng tên thì reject ExportNameConflictError và giữ file cũ', async () => {
+      const h = await make();
+      await h.exportStore.save(name, new Uint8Array([1]));
+      const err = await h.exportStore.save(name, new Uint8Array([2])).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ExportNameConflictError);
+      expect((err as ExportNameConflictError).fileName).toBe(name);
+      expect([...h.readExport(name)!]).toEqual([1]);
     });
   });
 }

@@ -49,6 +49,7 @@ export const LABELS = {
       approved: 'Đã duyệt',
       rejected: 'Từ chối',
       proxy: 'Chấm công hộ (ADMIN_PROXY)',
+      adjust: 'Điều chỉnh công (giải trình duyệt)',
       autoFill: 'Tự điền',
       dataErrors: 'Lỗi dữ liệu',
     },
@@ -101,7 +102,7 @@ export const LABELS = {
       absence: 'Absence',
       exceptions: 'Exceptions',
       pendingHead: 'Chờ Head duyệt',
-      pendingAdmin: 'Chờ HR xử lý',
+      pendingAdmin: 'Chờ Admin',
     },
     rateDetail: (r: { numerator: number; denominator: number }, pct: string) =>
       `${pct} (${r.numerator}/${r.denominator})`,
