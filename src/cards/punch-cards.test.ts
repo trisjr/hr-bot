@@ -58,9 +58,19 @@ describe('thẻ Check-in', () => {
   });
 
   test('hết hạn: chữ Đã hết hạn, vui lòng giải trình, không có action', () => {
-    const c = renderCheckIn(checkIn({ kind: 'expired' }));
+    const c = renderCheckIn(checkIn({ kind: 'expired', inAt: null, outAt: null }));
+    expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allText(c)).not.toContain('Đã check-in');
+    expect(allActions(c)).toHaveLength(0);
+  });
+
+  test('hết hạn: giữ giờ In và Out tan ca sớm đã ghi, không có ô nhập', () => {
+    const c = renderCheckIn(checkIn({ kind: 'expired', inAt: at('08:05'), outAt: at('10:30') }));
+    expect(allText(c)).toContain('Đã check-in lúc 08:05');
+    expect(allText(c)).toContain('Đã tan ca sớm lúc 10:30');
     expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
     expect(allActions(c)).toHaveLength(0);
+    expect(inputIds(c)).toEqual([]);
   });
 });
 
@@ -100,6 +110,13 @@ describe('thẻ Check-out', () => {
     expect(punches.map((a) => (a.data as { choice: string }).choice)).toEqual(['forgot', 'actual']);
   });
 
+  test('choices: không hiện logwork dù có dữ liệu', () => {
+    const c = renderCheckOut(checkOut({ kind: 'choices' }, { status: 'Không', lines: [], error: null }));
+    expect(allText(c)).not.toContain('CẢNH BÁO');
+    expect(findAction(c, 'recheckLogwork')).toBeUndefined();
+    expect(allActions(c)).toHaveLength(2);
+  });
+
   test('done: hiện giờ Out, không còn nút punch', () => {
     const c = renderCheckOut(checkOut({ kind: 'done', outAt: at('17:45') }));
     expect(allText(c)).toContain('Đã check-out lúc 17:45');
@@ -113,7 +130,14 @@ describe('thẻ Check-out', () => {
   });
 
   test('hết hạn', () => {
-    expect(allText(renderCheckOut(checkOut({ kind: 'expired' })))).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allText(renderCheckOut(checkOut({ kind: 'expired', outAt: null })))).toContain('Đã hết hạn, vui lòng giải trình');
+  });
+
+  test('hết hạn khi đã có Out: giữ giờ Out, không có nút', () => {
+    const c = renderCheckOut(checkOut({ kind: 'expired', outAt: at('17:40') }, { status: 'Không', lines: [], error: null }));
+    expect(allText(c)).toContain('Đã check-out lúc 17:40');
+    expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allActions(c)).toHaveLength(0);
   });
 });
 

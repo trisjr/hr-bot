@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { allText } from '../cards/testing.js';
 import { requestIdOf } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
-import { respondToAction, routeAction, routeMessage } from './router.js';
+import { ACTION_FAILED, respondToAction, routeAction, routeMessage } from './router.js';
 import {
   aadOf,
   D,
@@ -180,6 +180,22 @@ describe('respondToAction', () => {
     expect(member).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: 'Bạn không có quyền quyết đơn này.' });
     expect(transport.updated).toEqual([]);
     expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
+  });
+
+  test('respondToAction: handler ném lỗi (ghi SharePoint lỗi): log, chỉ báo người bấm, không update thẻ', async () => {
+    const t = makeTestDeps(at('08:05'));
+    const inner = t.repos.attendance;
+    t.deps.attendance = {
+      get: (id) => inner.get(id),
+      listInRange: (from, to) => inner.listInRange(from, to),
+      mutate: () => Promise.reject(new Error('SharePoint 503 sau khi đã thử lại')),
+    };
+    const transport = new FakeTransport();
+    const res = await invoke(t, transport, 'TNM001', 'punch', checkIn);
+    expect(res).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: ACTION_FAILED });
+    expect(transport.updated).toEqual([]);
+    expect(t.logger.lines.some((l) => l.startsWith('ERROR Lỗi khi xử lý lượt bấm') && l.includes('SharePoint 503'))).toBe(true);
+    expect(await recordsOn(t)).toEqual([]);
   });
 
   test('respondToAction: không có replyToId thì không update', async () => {

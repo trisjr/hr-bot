@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { allText, findAction, inputIds } from '../../cards/testing.js';
+import { allActions, allText, findAction, inputIds } from '../../cards/testing.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import type { GraceCheckInput } from '../../shared/ports/attendance-rules.js';
 import { addDays, parseLocalDate } from '../../shared/time.js';
@@ -133,10 +133,13 @@ describe('handleLateReason', () => {
     expect(allText(c)).toContain('Không có lý do');
   });
 
-  test('gửi lý do sau 12:00: hết hạn', async () => {
+  test('gửi lý do sau 12:00: hết hạn, vẫn giữ giờ In đã ghi, không còn ô nhập và nút', async () => {
     const t = await checkedIn('12:00');
     const c = cardOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')));
     expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allText(c)).toContain('Đã check-in lúc 08:20');
+    expect(allActions(c)).toHaveLength(0);
+    expect(inputIds(c)).toEqual([]);
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
   });
 

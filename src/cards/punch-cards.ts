@@ -16,7 +16,8 @@ export interface CheckInView {
   shift: ShiftName;
   state:
     | { kind: 'open' }
-    | { kind: 'expired' }
+    /** `outAt`: chỉ Out tan ca sớm (trước khi khung Check-in đóng). */
+    | { kind: 'expired'; inAt: Date | null; outAt: Date | null }
     | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; canLeaveEarly: boolean };
 }
 
@@ -25,7 +26,7 @@ export interface CheckOutView {
   workDate: LocalDate;
   shift: ShiftName;
   logwork: DailyLogwork | null;
-  state: { kind: 'open' } | { kind: 'choices' } | { kind: 'expired' } | { kind: 'done'; outAt: Date };
+  state: { kind: 'open' } | { kind: 'choices' } | { kind: 'expired'; outAt: Date | null } | { kind: 'done'; outAt: Date };
 }
 
 export interface OtPunchView {
@@ -35,7 +36,7 @@ export interface OtPunchView {
   punch: 'In' | 'Out';
   otStart: Date;
   otEnd: Date;
-  state: { kind: 'open' } | { kind: 'expired' } | { kind: 'done'; at: Date };
+  state: { kind: 'open' } | { kind: 'expired'; at: Date | null } | { kind: 'done'; at: Date };
 }
 
 const shiftLabel = (shift: ShiftName) => (shift === 'Sáng' ? 'sáng' : 'chiều');
@@ -78,8 +79,12 @@ export function renderCheckIn(v: CheckInView): Card {
   const date = text(`Ngày ${formatDate(v.workDate)}`, { isSubtle: true });
   const base = { personnelId: v.personnelId, workDate: v.workDate, card: 'CHECK_IN' as const, shift: v.shift };
   switch (v.state.kind) {
-    case 'expired':
-      return renderExpired(title, v.workDate);
+    case 'expired': {
+      const marks: string[] = [];
+      if (v.state.inAt !== null) marks.push(`Đã check-in lúc ${formatTime(v.state.inAt)}`);
+      if (v.state.outAt !== null) marks.push(`Đã tan ca sớm lúc ${formatTime(v.state.outAt)}`);
+      return renderExpired(title, v.workDate, marks);
+    }
     case 'open':
       return card(title, [date, text('Bấm để ghi giờ vào ca.')], [
         execute('Check-in', { verb: 'punch', ...base, choice: 'confirm' }, 'positive'),
@@ -104,8 +109,9 @@ export function renderCheckIn(v: CheckInView): Card {
   }
 }
 
+/** Chỉ thẻ Check-out chiều; thẻ 2 lựa chọn sau 18:00 không hiện logwork (design mục 8). */
 function logworkSection(v: CheckOutView): { body: CardElement[]; actions: CardAction[] } {
-  if (v.shift !== 'Chiều' || v.logwork === null) return { body: [], actions: [] };
+  if (v.shift !== 'Chiều' || v.logwork === null || v.state.kind === 'choices') return { body: [], actions: [] };
   const recheck = execute('Kiểm tra lại', { verb: 'recheckLogwork', personnelId: v.personnelId, workDate: v.workDate });
   switch (v.logwork.status) {
     case 'Có':
@@ -138,7 +144,10 @@ function logworkSection(v: CheckOutView): { body: CardElement[]; actions: CardAc
 
 export function renderCheckOut(v: CheckOutView): Card {
   const title = `Check-out ${shiftLabel(v.shift)}`;
-  if (v.state.kind === 'expired') return renderExpired(title, v.workDate);
+  if (v.state.kind === 'expired') {
+    const out = v.state.outAt;
+    return renderExpired(title, v.workDate, out === null ? [] : [`Đã check-out lúc ${formatTime(out)}`]);
+  }
   const base = { personnelId: v.personnelId, workDate: v.workDate, card: 'CHECK_OUT' as const, shift: v.shift };
   const lw = logworkSection(v);
   const body: CardElement[] = [text(`Ngày ${formatDate(v.workDate)}`, { isSubtle: true }), ...lw.body];
@@ -163,7 +172,10 @@ export function renderCheckOut(v: CheckOutView): Card {
 
 export function renderOtPunch(v: OtPunchView): Card {
   const title = `OT: ghi giờ ${v.punch === 'In' ? 'vào' : 'ra'}`;
-  if (v.state.kind === 'expired') return renderExpired(title, v.workDate);
+  if (v.state.kind === 'expired') {
+    const at = v.state.at;
+    return renderExpired(title, v.workDate, at === null ? [] : [`Đã ghi lúc ${formatTime(at)}`]);
+  }
   const body: CardElement[] = [
     text(`Ngày ${formatDate(v.workDate)}`, { isSubtle: true }),
     text(`Khung OT đã duyệt: ${formatTime(v.otStart)}–${formatTime(v.otEnd)}`),

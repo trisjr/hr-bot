@@ -61,6 +61,11 @@ export function renderNotice(title: string, lines: string[]): Card {
 
 export const EXPIRED_TEXT = 'Đã hết hạn, vui lòng giải trình';
 
-export function renderExpired(title: string, workDate: LocalDate): Card {
-  return card(title, [text(`Ngày ${formatDate(workDate)}`, { isSubtle: true }), text(EXPIRED_TEXT, { color: 'Attention' })]);
+/** Thẻ hết hạn: bỏ mọi nút, giữ các mốc đã ghi (`marks`) để người bấm không mất thông tin. */
+export function renderExpired(title: string, workDate: LocalDate, marks: string[] = []): Card {
+  return card(title, [
+    text(`Ngày ${formatDate(workDate)}`, { isSubtle: true }),
+    ...marks.map((m) => text(m)),
+    text(EXPIRED_TEXT, { color: 'Attention' }),
+  ]);
 }

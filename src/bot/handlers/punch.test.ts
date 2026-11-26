@@ -65,6 +65,28 @@ describe('Check-in', () => {
     expect(await recordOf(t, 'TNM001')).toBeNull();
   });
 
+  test('check-in 08:05 rồi 12:10 bấm Tan ca sớm: thẻ hết hạn vẫn hiện giờ In 08:05, không ghi Out', async () => {
+    const t = makeTestDeps(at('08:05'));
+    await press(t, at('08:05'), action('CHECK_IN', 'Sáng'));
+    const c = await press(t, at('12:10'), action('CHECK_IN', 'Sáng', 'early'));
+    expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allText(c)).toContain('Đã check-in lúc 08:05');
+    expect(allActions(c)).toHaveLength(0);
+    expect((await recordOf(t, 'TNM001'))?.outMorning).toBeNull();
+  });
+
+  test('thẻ Check-in hết hạn giữ Out tan ca sớm, không hiện Out của thẻ Check-out', async () => {
+    const t = makeTestDeps(at('12:30'));
+    await seedRecord(t, 'TNM001', { inMorning: at('08:05'), outMorning: at('10:30') });
+    const early = await press(t, at('12:30'), action('CHECK_IN', 'Sáng', 'early'));
+    expect(allText(early)).toContain('Đã tan ca sớm lúc 10:30');
+
+    await seedRecord(t, 'TNM001', { inMorning: at('08:05'), outMorning: at('12:05') });
+    const normal = await press(t, at('12:30'), action('CHECK_IN', 'Sáng', 'early'));
+    expect(allText(normal)).toContain('Đã check-in lúc 08:05');
+    expect(allText(normal)).not.toContain('12:05');
+  });
+
   test('bấm lại Check-in: không đổi mốc, không thêm log', async () => {
     const t = makeTestDeps(at('08:05'));
     await press(t, at('08:05'), action('CHECK_IN', 'Sáng'));
@@ -169,6 +191,15 @@ describe('Check-out', () => {
     expect(await recordOf(t, 'TNM001')).toBeNull();
   });
 
+  test('bấm lại Check-out sáng lúc 13:40 khi đã có Out: hết hạn, vẫn hiện giờ Out', async () => {
+    const t = makeTestDeps(at('13:40'));
+    await seedRecord(t, 'TNM001', { inMorning: at('08:05'), outMorning: at('12:05') });
+    const c = await press(t, at('13:40'), action('CHECK_OUT', 'Sáng'));
+    expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allText(c)).toContain('Đã check-out lúc 12:05');
+    expect(allActions(c)).toHaveLength(0);
+  });
+
   test('Check-out chiều 17:45: Out 17:45, LogworkStatus từ logworkStatusOf, ClickUpTasks', async () => {
     const t = makeTestDeps(at('17:45'));
     t.logwork.setDaily('cu1', D, LOGWORK);
@@ -205,6 +236,28 @@ describe('Check-out', () => {
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('17:30'));
   });
 
+  for (const choice of ['forgot', 'actual'] as const) {
+    test(`ghi Out sau 18:00 (${choice}): vẫn đọc lại logwork và đặt LogworkStatus, thẻ không hiện danh sách logwork`, async () => {
+      const t = makeTestDeps(at('19:00'));
+      t.logwork.setDaily('cu1', D, LOGWORK);
+      t.rules.logworkStatus = 'Có';
+      const c = await press(t, at('19:00'), action('CHECK_OUT', 'Chiều', choice));
+      expect(await recordOf(t, 'TNM001')).toMatchObject({ logworkStatus: 'Có', clickUpTasks: '[09:00] Dev — Làm API (Status: Done)' });
+      expect(t.logwork.calls).toHaveLength(1);
+      expect(allText(c)).toContain('Đã check-out lúc');
+      expect(allText(c)).not.toContain('Làm API');
+      expect(findAction(c, 'recheckLogwork')).toBeUndefined();
+    });
+  }
+
+  test('thẻ 2 nút sau 18:00 không hiện logwork', async () => {
+    const t = makeTestDeps(at('18:10'));
+    t.logwork.setDaily('cu1', D, { status: 'Không', lines: [], error: null });
+    const c = await press(t, at('18:10'), action('CHECK_OUT', 'Chiều'));
+    expect(allText(c)).not.toContain('CẢNH BÁO');
+    expect(findAction(c, 'recheckLogwork')).toBeUndefined();
+  });
+
   test('Ghi giờ ra thực tế: Out bằng giờ bấm', async () => {
     const t = makeTestDeps(at('19:00'));
     await press(t, at('19:00'), action('CHECK_OUT', 'Chiều', 'actual'));
@@ -226,6 +279,8 @@ describe('Check-out', () => {
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('17:40'));
     expect(t.logwork.calls).toEqual([]);
     expect(allText(c)).toContain('17:40');
+    expect(allText(c)).not.toContain('Logwork hôm nay');
+    expect(allText(c)).not.toContain('CẢNH BÁO');
   });
 
   test('tự bấm không ghi log điều chỉnh', async () => {

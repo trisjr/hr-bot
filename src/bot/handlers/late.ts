@@ -83,6 +83,25 @@ export async function decideLatePrompt(
   return { kind: 'askReason', lateMinutes };
 }
 
+/**
+ * Thẻ Check-in bấm ngoài khung: chỉ đọc, không còn nút, giữ mốc In và Out tan ca sớm đã ghi.
+ * Out từ lúc khung đóng trở đi là Check-out thường, thuộc thẻ Check-out nên không hiện ở đây.
+ */
+export function expiredCheckInCard(
+  deps: Pick<BotDeps, 'config'>,
+  v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord | null },
+) {
+  const closesAt = punchWindow(v.workDate, 'CHECK_IN', v.shift, deps.config.shifts).end;
+  const inAt = v.record?.[slotOf('CHECK_IN', v.shift)] ?? null;
+  const out = v.record?.[slotOf('CHECK_OUT', v.shift)] ?? null;
+  return renderCheckIn({
+    personnelId: v.personnelId,
+    workDate: v.workDate,
+    shift: v.shift,
+    state: { kind: 'expired', inAt, outAt: out !== null && out < closesAt ? out : null },
+  });
+}
+
 /** Thẻ Check-in sau khi đã có In. */
 export function checkInDoneCard(
   deps: Pick<BotDeps, 'config'>,
@@ -107,10 +126,10 @@ export async function handleLateReason(
 ): Promise<CardResult> {
   const now = deps.clock.now();
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
-  if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
-    return cardResult(renderCheckIn({ ...base, state: { kind: 'expired' } }));
-  }
   const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
+  if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
+    return cardResult(expiredCheckInCard(deps, { ...base, record }));
+  }
   const inAt = record?.[slotOf('CHECK_IN', a.shift)] ?? null;
   if (record === null || inAt === null) {
     return notice('Chưa có giờ vào ca này, hãy check-in trước.');

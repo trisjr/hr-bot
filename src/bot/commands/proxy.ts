@@ -81,14 +81,28 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
   );
   const targets = employees.filter((e) => inScope(e, a.workDate));
   const toWrite = targets.filter((e) => !onLeave.has(e.personnelId));
-  const results = await Promise.all(toWrite.map((e) => proxyWrite(deps, actor, a, e, now, false)));
-  const written = results.filter((r) => r.changes.length > 0).length;
-  return cardResult(
-    renderNotice('Chấm công hộ toàn công ty', [
-      `${what}.`,
-      `Đã ghi: ${written} người.`,
-      `Bỏ qua vì đã có mốc: ${toWrite.length - written} người.`,
-      `Bỏ qua vì nghỉ: ${targets.length - toWrite.length} người.`,
-    ]),
-  );
+  // Mỗi người ghi độc lập: một người lỗi không làm hỏng lượt ghi của người khác.
+  const results = await Promise.allSettled(toWrite.map((e) => proxyWrite(deps, actor, a, e, now, false)));
+  let written = 0;
+  let unchanged = 0;
+  const failed: Employee[] = [];
+  results.forEach((r, i) => {
+    const employee = toWrite[i]!;
+    if (r.status === 'rejected') {
+      deps.logger.error('Chấm công hộ lỗi', { personnelId: employee.personnelId, workDate: a.workDate, error: String(r.reason) });
+      failed.push(employee);
+    } else if (r.value.changes.length > 0) written++;
+    else unchanged++;
+  });
+  const lines = [
+    `${what}.`,
+    `Đã ghi: ${written} người.`,
+    `Bỏ qua vì đã có mốc: ${unchanged} người.`,
+    `Bỏ qua vì nghỉ: ${targets.length - toWrite.length} người.`,
+  ];
+  if (failed.length > 0) {
+    const names = failed.map((e) => `${e.fullName} (${e.personnelId})`).join(', ');
+    lines.push(`Lỗi, chưa ghi được: ${failed.length} người: ${names}. Chạy lại lệnh để ghi bù cho những người này.`);
+  }
+  return cardResult(renderNotice('Chấm công hộ toàn công ty', lines));
 }
