@@ -5,7 +5,7 @@ Người nghiệm thu: lead (Claude), ngày 26/11/2026. Nguồn DoD: [roadmap](2
 ## Kết luận
 
 - **Lần 1** (commit `ac30d09`): P0 và P1 **chưa đạt**. Kiểm tĩnh bằng 6 người soát độc lập, rồi lead tự đọc code xác nhận các phát hiện chính.
-- **Sau khi sửa** (commit `9e745d7` đến `afb2440`): mọi mục *không cần điều kiện ngoài* đã có code và test. Còn 2 việc trước khi chốt "đạt":
+- **Sau khi sửa** (commit `9e745d7` đến `afb2440`): mọi mục DoD *không cần điều kiện ngoài* đã có code và test (bảng điểm dưới), nhưng chưa chốt "đạt" vì còn 2 việc kiểm chứng:
   1. Chạy `pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm lint` trên bản clone sạch bằng Node 24 (DoD chung #1). Hiện bị pnpm chặn theo `minimumReleaseAge`, vì gói mới nhất trong lockfile (vitest 5.1.2) phát hành 25/11 lúc 11:42 UTC.
   2. Chạy 3 file test của `src/export` cần `exceljs` (có `workbook.test.ts` vừa đổi kỳ vọng ô trước go-live).
 - Mục treo đúng quy định: E1a (go/no-go, chạy thật teams-bot), E1b (provisioning, smoke SharePoint), E3 (smoke ClickUp), E4 (parser trên task thật), E5 (cột Excel). Vì vậy P1 hiện chỉ có thể là *xong có điều kiện*.
@@ -16,7 +16,21 @@ Người nghiệm thu: lead (Claude), ngày 26/11/2026. Nguồn DoD: [roadmap](2
 - 4 file cần `@azure/identity` chạy với stub: 129/129 xanh. 3 file cần `exceljs`: chưa chạy.
 - `TZ=America/Los_Angeles`: chỉ thêm lỗi của `smoke.test.ts` (cố ý đòi `TZ=UTC`).
 - Typecheck, lint: sạch ngoài các lỗi do thiếu 2 gói.
-- Test mới của các lần sửa đã được chạy trên code cũ: đều đỏ (23 test ở lần sửa đầu, cùng các test của config, scheduler, provisioning, hàng đợi).
+- Chạy test mới trên code cũ để chắc test bắt được lỗi: lần sửa đầu, 23 test đỏ (domain, bot, reports, clickup); config 4 test đỏ; scheduler 2 test, provisioning, mặc định Yes/No và hàng đợi fake mỗi phần có test đỏ (người sửa tự chạy). Các test còn lại của lần sửa thứ hai chưa được chạy trên code cũ.
+
+## Bảng điểm DoD ở HEAD
+
+| Phần | Đạt | Treo | Chưa kiểm được |
+|---|---|---|---|
+| DoD chung | không skip; không secret, env đủ; design đã sửa ở các chỗ lệch đã biết; plan có Kết quả DoD | – | #1 test/typecheck/lint trên clone sạch |
+| P0 | khung; kiểu dữ liệu và bảng cột; interface; bảng phân công; fake có test; config fail-fast; cơ chế quét lại nghỉ phép | go/no-go (E1a) | – |
+| attendance-rules | 11/11 | – | – |
+| sharepoint-store | repo + Graph giả; 25 lượt song song; trùng/412/429; log đủ trường | provisioning, smoke (E1b) | – |
+| teams-bot | 6/6 mục không cần E1a | chạy thật (E1a) | – |
+| clickup-logwork | 4/4 mục không cần E3/E4 | parser task thật (E4), smoke (E3) | – |
+| reports-export | 12/12 mục không cần E5 | cột khớp file HR (E5) | Excel: 3 file test cần `exceljs` (có `workbook.test.ts` vừa đổi kỳ vọng mà chưa chạy) |
+
+Ghi chú: báo cáo ngày Admin, nhóm Check-in/out chỉ liệt kê tên người chưa làm, cờ đi muộn chỉ có "đã báo/chưa báo"; cả hai khớp ví dụ ở spec gốc 2.2 nên tính đạt.
 
 ## Đã sửa
 
@@ -45,6 +59,15 @@ Người nghiệm thu: lead (Claude), ngày 26/11/2026. Nguồn DoD: [roadmap](2
 | Design | Khóa thẻ, thử lại 503, cột `KL`, giả định báo cáo, các quyết định trên | Đã ghi vào design | (docs) |
 
 ## Còn lại, không chặn P1
+
+Các phát hiện mức thấp của lần nghiệm thu đầu, chưa xử lý:
+- reports-export: mục "Ngoại lệ" của Head ngày chưa có test; đơn chờ cũ hơn đầu tháng trước rơi khỏi báo cáo ngày; báo cáo tuần Admin thiếu so sánh giữa Unit và lý do điều chỉnh (spec 2.3); ca `Ro` có In thiếu Out không nằm ở danh sách check-out nào (design mục 11 đã ghi là nằm ở Vắng).
+- teams-bot: ca Out sớm hơn In không có đường giải trình (`explanation.ts:60`, `approval.ts:63`); `forgot`/`actual` được nhận cho ca sáng; test log khi giải trình được duyệt điền 2 mốc chỉ kiểm tên cột, chưa kiểm giá trị cũ/mới.
+- attendance-rules: ô `Chờ` vẫn hiện khi ca không còn muộn (`evaluate-day.ts`, `LATE_GRACE` đang chờ); test R26, R11 yếu; quy ước G8 (`workDate ± 6`) chưa vào design; `logworkStatusOf` không loại ngày nghỉ (P2 không được gọi cho ngày nghỉ).
+- clickup-logwork: báo cáo tuần bỏ qua task không đọc được nên có thể đếm thấp; bộ lọc `date_updated` chưa được test tác dụng.
+- P0: phần "Produces" của Task 4 trong plan P0 còn chữ ký cũ trước khi đóng băng contract.
+
+Khác:
 
 - `/dangkyot` gửi lại cho đơn OT chưa bị từ chối: câu trả lời in giờ vừa gõ trong khi đơn giữ giờ cũ (`src/bot/commands/ot-request.ts:47`), cùng kiểu lỗi `/baomuon` đã sửa.
 - Cuối tuần ngoài `StartDate`–`EndDate` vẫn để trống trong Excel, trong khi `describeDay` trả `—`.
