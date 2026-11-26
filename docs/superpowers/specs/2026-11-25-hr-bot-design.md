@@ -165,6 +165,8 @@ Mọi phút đi muộn và về sớm đều bị cộng vào *phút thiếu h�
 
 Ca đi muộn mà cuối cùng tính `Ro` (thiếu mốc, không giải trình) thì **không** cộng phút muộn của ca đó vào lũy kế, vì ca đó đã mất 0.5 công. `LateMinutes` vẫn ghi số phút muộn.
 
+Ca đang mở và ca `Chờ giải trình` tạm cộng phút muộn và về sớm như ca thường (giống đơn `LATE_GRACE` đang chờ); khi ca thành `Ro` thì lần tính lại bỏ phút muộn ra. Phút về sớm luôn cộng, kể cả ở ca `Ro`. Riêng ca có Out sớm hơn In không góp phút nào, vì hai mốc mâu thuẫn nhau.
+
 **Ân hạn**
 - Chỉ áp dụng cho đi muộn, khi đủ cả 4 điều kiện: muộn dưới 30 phút; là lần ân hạn đầu tiên trong tuần (Thứ 2 đến CN); có báo trước (`/baomuon`) hoặc báo ngay lúc bấm thẻ muộn; và Admin duyệt đơn `LATE_GRACE`.
 - Được ân hạn thì nhân viên được làm bù cuối ngày:
@@ -233,14 +235,14 @@ Lịch gửi: Thứ 2 đến Thứ 6, chỉ gửi cho người có `AttendanceRe
 | Check-in chiều | 13:30 | 13:30–17:30 | Giống Check-in sáng, mốc đúng giờ là 13:45. |
 | Check-out chiều | 17:30 | 17:30–23:59 | Hiện logwork hôm nay (mục 10). Sau 18:00 thẻ chỉ còn 2 lựa chọn: **Quên bấm** (ghi Out 17:30, không cần duyệt); **Ghi giờ ra thực tế** (ghi giờ Out thật). Làm bù và OT đều suy từ giờ Out thật theo mục 7, nên không cần nút riêng. |
 
-- Bấm ngoài khung giờ thì thẻ hiện "Đã hết hạn, vui lòng giải trình". Khung bấm là nửa mở `[bắt đầu, kết thúc)`, tính theo `WorkDate` của thẻ, không theo ngày hôm nay.
+- Bấm ngoài khung giờ thì thẻ được cập nhật thành "Đã hết hạn, vui lòng giải trình", bỏ mọi nút và ô nhập, nhưng vẫn giữ các mốc đã ghi của thẻ đó (thẻ Check-in: giờ In và giờ tan ca sớm; thẻ Check-out: giờ Out; thẻ OT: giờ đã ghi), để người bấm không mất thông tin đã thấy. Khung bấm là nửa mở `[bắt đầu, kết thúc)`, tính theo `WorkDate` của thẻ, không theo ngày hôm nay.
 - **Hỏi lý do muộn:** thẻ ghi mốc In trước, rồi mới hỏi lý do, để không mất lượt bấm. Ô lý do chỉ hiện khi người đó còn đủ điều kiện ân hạn (muộn dưới 30 phút, tuần đó chưa dùng ân hạn). Không đủ điều kiện thì thẻ nói rõ lý do. Có lời báo trước (`LATE_NOTICE`) thì tạo đơn `LATE_GRACE` ngay lúc bấm. Để trống lý do thì không tạo đơn.
 - **`AUTO_OUT_MORNING`** chỉ áp khi In chiều do chính nhân viên bấm, đã có In sáng và chưa có Out sáng. Mốc In chiều đến từ `/chamcongho` hay giải trình được duyệt thì không kích hoạt. Việc tự điền ghi 1 dòng log với người thực hiện là `BOT`.
 - `[Tan ca sớm]` ghi Out vào thời điểm bấm. Số phút về sớm cộng vào lũy kế.
 - Nhập nghỉ phép sau khi thẻ đã gửi: thẻ vẫn nằm trong chat, nhưng công vẫn tính đúng theo nghỉ phép. Đây là hệ quả đã được chấp nhận.
 - Nút **Quên bấm** chỉ ghi Out chiều 17:30, không tạo đơn.
 - Danh sách logwork chỉ hiện trên thẻ Check-out chiều trước 18:00. Thẻ 2 nút sau 18:00, và thẻ trả về khi bấm lại Check-out lúc đã có Out, không hiện danh sách này; `LogworkStatus` vẫn được đọc lại lúc ghi Out.
-- **Thông báo chỉ cho người bấm:** lỗi, từ chối, thẻ hết hạn, thẻ của người khác, không có quyền duyệt, chưa nhận ra người dùng, hay không tìm thấy đơn đều trả lời riêng người bấm và không cập nhật thẻ. Nhờ vậy người không có quyền bấm `[Duyệt]` trên thẻ báo cáo trong group Admin không làm thẻ đó đổi cho mọi người.
+- **Thông báo chỉ cho người bấm:** lỗi (kể cả lỗi bất ngờ khi xử lý, ví dụ ghi SharePoint vẫn lỗi sau khi đã thử lại: bot ghi log và trả một câu báo lỗi ngắn), từ chối, thẻ của người khác, không có quyền duyệt, chưa nhận ra người dùng, hay không tìm thấy đơn đều trả lời riêng người bấm và không cập nhật thẻ. Thẻ chấm công hết hạn không thuộc nhóm này: nó là trạng thái của chính thẻ nên được cập nhật cho mọi người, theo quy tắc ở trên. Nhờ vậy người không có quyền bấm `[Duyệt]` trên thẻ báo cáo trong group Admin không làm thẻ đó đổi cho mọi người.
 - Sự kiện cài app mà không rõ loại hội thoại thì coi như không phải chat 1-1 và chỉ ghi log, để không lưu nhầm conversation của group làm chat 1-1 của người cài.
 
 **Chuỗi việc lúc 18:00:**
@@ -317,6 +319,7 @@ Cách áp bảng trên, theo thứ tự:
   - Không tìm thấy task nào thì là `Không`. Có task gần giống tên (có `Report` và đúng `W<số tuần>`, không phân biệt hoa thường, kể cả khi dùng `_` thay dấu cách) mà không khớp mẫu thì là `Lỗi đọc`.
   - Hạn chót cho một lượt đọc logwork ngày là 20 giây, cho một lượt đếm task tuần là 60 giây, tính cả thời gian xếp hàng và request đang chạy. Đọc ngày quá hạn thì là `Lỗi đọc`; đếm tuần quá hạn thì reject, báo cáo tuần hiện "không đọc được ClickUp".
   - Người làm nhiều project: có dòng ở bất kỳ task nào thì là `Có`. Không có dòng nào, mà có task đọc không được hoặc API lỗi, thì là `Lỗi đọc`.
+  - Dòng bắt đầu bằng `Thứ <số hoặc tên thứ>`, `Chủ nhật` hay `CN` (có thể có tiền tố bullet, `#` hoặc in đậm) và có chứa một ngày mà không đúng dạng `Thứ N (YYYY-MM-DD)` (ví dụ `Thứ Tư (2026-11-25)`, `Thứ 4 - 2026-11-25`) vẫn được coi là tiêu đề ngày không hợp lệ: nó kết thúc ngày đang đọc, và mô tả có tiêu đề như vậy thì ngày không có dòng nào ra `Lỗi đọc`, không ra `Không`. Dòng công việc như `[09:00] Thứ tự ưu tiên — ...` không bị ảnh hưởng.
   - Dòng có `[HH:MM]` nhưng thiếu `(Status: ...)` vẫn tính là có logwork, nhưng không được đếm vào Done hay In Progress.
   - Báo Admin: lúc 18:00 bot gửi 1 thông báo gộp, liệt kê mọi người có `LogworkStatus = Lỗi đọc` trong ngày.
 - **Ai đặt `LogworkStatus`:** hàm domain `logworkStatusOf` quy kết quả đọc ClickUp, nghỉ phép và đơn từ thành `LogworkStatus`. Bot gọi hàm này lúc Check-out chiều hoặc `[Tan ca sớm]` ca chiều (đọc lại ClickUp), và khi đơn `NO_LOGWORK` được duyệt. Job 18:00 gọi cho người chưa check-out. `Không áp dụng` dùng khi `LogworkRequired = Không`, thiếu `ClickUpUserId`, hoặc nghỉ cả ngày. Không có kết quả đọc ClickUp (`null`) mà đơn `NO_LOGWORK` chưa được duyệt thì ra `Lỗi đọc`. Vì vậy khi từ chối đơn `NO_LOGWORK`, bot giữ nguyên `LogworkStatus` đã lưu, không tính lại.
@@ -358,7 +361,8 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
   - Member hoặc Head để trống `Unit`.
   - Người có `Active = Không` mà không có `EndDate`.
 - **Chưa cài bot:** mọi người `Active` không có conversation reference, kèm cờ `AttendanceRequired` (CEO vẫn cần conversation để nhận báo cáo).
-- **Danh sách đơn chờ** có nút duyệt 1 chạm. Báo cáo Head chỉ có đơn có `Approver` là chính Head đó (khớp theo Unit của người duyệt, vì mỗi Unit có đúng 1 Head). Báo cáo Admin có đơn chờ Admin và cả đơn chờ Head, để Admin duyệt thay (mục 9). Mục "Chờ Head" của CEO nhóm theo Unit hiện tại của người nộp.
+- **Danh sách đơn chờ** có nút duyệt 1 chạm. Báo cáo Head chỉ có đơn có `Approver` là chính Head đó (khớp theo Unit của người duyệt, vì mỗi Unit có đúng 1 Head). Báo cáo Admin có đơn chờ Admin, đơn không có người duyệt (`Approver` trống hoặc không tìm thấy trong `HR_Employees`, mục 9 "không có ai phù hợp thì báo Admin") và cả đơn chờ Head, để Admin duyệt thay (mục 9). Mục "Chờ Head" của CEO nhóm theo Unit hiện tại của người nộp; mục "Chờ Admin" của CEO đếm cả đơn không có người duyệt.
+- **Ngoại lệ** (báo cáo ngày Admin) đếm theo `RecordID`, không theo dòng log, trong ngày VN của `At`: chấm công hộ (log `ADMIN_PROXY`), điều chỉnh công (log `Giải trình duyệt`: đơn giải trình được duyệt và sửa mốc giờ), tự điền (log `Tự điền`) và lỗi dữ liệu.
 - Ca đã đóng mà thiếu Out nằm ở mục "thiếu dữ liệu", không nằm ở "đã check-out" hay "chưa check-out".
 
 **Nơi nhận:**
