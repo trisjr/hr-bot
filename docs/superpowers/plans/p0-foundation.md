@@ -55,7 +55,7 @@
 
 ## Bảng đối chiếu cột → trường
 
-Cột nào ở design mục 6 cũng có đúng một trường. Trường `id` không phải cột: đó là ID item do SharePoint cấp, chỉ có ở `Employee`, `Leave`, `Holiday` và `AdjustmentLog`. Các list còn lại dùng `Title` làm khóa, và repo tự quản lý ID item ở bên trong.
+Cột nghiệp vụ nào ở design mục 6 cũng có đúng một trường. Cột `CreatedAt`/`UpdatedAt` (design mục 6 yêu cầu cho mọi list do bot ghi) có ở mọi list đó trên SharePoint, nhưng chỉ có trường khi code cần đọc; còn lại là cột chỉ ghi (`field: null` trong `src/data/schema.ts`), repo tự điền theo `Clock`. Các dòng "chỉ ghi" dưới đây ghi rõ điều đó (bổ sung sau nghiệm thu 26/11). Trường `id` không phải cột: đó là ID item do SharePoint cấp, chỉ có ở `Employee`, `Leave`, `Holiday` và `AdjustmentLog`. Các list còn lại dùng `Title` làm khóa, và repo tự quản lý ID item ở bên trong.
 
 **`HR_Employees` → `Employee`**
 
@@ -103,6 +103,7 @@ Cột nào ở design mục 6 cũng có đúng một trường. Trường `id` k
 | `ClickUpTasks` | `clickUpTasks` | `string \| null` |
 | `SourceAudit` | `sourceAudit` | `SourceAudit[]` |
 | `Flags` | `flags` | `AttendanceFlag[]` |
+| `CreatedAt`, `UpdatedAt` | — (chỉ ghi) | — |
 
 **`HR_Requests` → `HrRequest`**
 
@@ -124,6 +125,7 @@ Cột nào ở design mục 6 cũng có đúng một trường. Trường `id` k
 | `OTStart` | `otStart` | `Date \| null` |
 | `OTEnd` | `otEnd` | `Date \| null` |
 | `CreatedAt` (cột riêng, ghi theo `Clock` của bot; sửa ở P1) | `createdAt` | `Date` |
+| `UpdatedAt` | — (chỉ ghi) | — |
 
 **`HR_Adjustment_Logs` → `AdjustmentLog`**
 
@@ -138,6 +140,7 @@ Cột nào ở design mục 6 cũng có đúng một trường. Trường `id` k
 | `OldValue` | `oldValue` | `string \| null` |
 | `NewValue` | `newValue` | `string \| null` |
 | `Reason` (lý do) | `reason` | `string \| null` |
+| `CreatedAt`, `UpdatedAt` | — (chỉ ghi) | — |
 
 **`HR_Bot_State`** là 1 list chứa 2 loại item, phân biệt bằng cột `Kind`:
 
@@ -155,6 +158,7 @@ Cột nào ở design mục 6 cũng có đúng một trường. Trường `id` k
 | `ActivityId` | — | `activityId: string \| null` |
 | `Error` | — | `error: string \| null` |
 | `UpdatedAt` (cột riêng, ghi theo `Clock` của bot; sửa ở P1) | `updatedAt: Date` | `updatedAt: Date` |
+| `CreatedAt` | — (chỉ ghi) | — (chỉ ghi) |
 
 **`HR_Exports`** là thư viện file, không có kiểu dữ liệu. Truy cập qua `ExportStore`.
 
@@ -516,3 +520,9 @@ Kiểm tra ngày 25/11/2026 ở commit `dc4931f`, trên bản clone mới (`git 
 - [x] **Đạt.** Schema cấu hình ở `src/shared/config.ts`, gồm `GoLiveDate`, giờ ca, nơi nhận báo cáo, Graph/Entra, ClickUp, `DEV_CLOCK_START` (bị từ chối khi `APP_ENV=production`). Chạy `tsx src/main.ts` khi thiếu env thì exit code 1 và liệt kê từng tên biến bắt buộc, có test `src/main.test.ts`.
 - [x] **Đạt.** Cách phát hiện HR sửa `HR_Leaves`/`HR_Holidays` đã ghi vào design mục 5: polling khoảng 5 phút, so cả danh sách để bắt được item bị xóa, và quét lại trước các mốc 18:00, 18:15, chốt tháng, `/xuatcong`.
 - [ ] **Treo *(cần E1a)*.** Go/no-go: spike `scripts/spike/go-no-go.ts` (Teams SDK 2.2.1) đã typecheck và khởi động được ở local (nghe cổng 3978, route gửi thẻ ở 3979 trả `{}` khi chưa có conversation nào). Chưa chạy được trên Teams vì chưa có E1a, chưa có App registration, và máy chưa cài `devtunnel`. Các bước chạy thật nằm trong `scripts/spike/README.md`.
+
+**Sửa sau nghiệm thu (26/11/2026, nhánh `worktree-feat+phase-2`)**
+- `DEV_CLOCK_START` có dạng đúng nhưng ngày giờ không có thật (25:00, 30/02, phút 60, offset +15:00) nay bị từ chối khi khởi động, báo đúng tên biến. Test `DEV_CLOCK_START không có thật bị từ chối` (4 ca) đỏ trên code cũ, xanh sau khi sửa (`9e745d7`).
+- Bảng đối chiếu cột → trường bổ sung cột chỉ ghi `CreatedAt`/`UpdatedAt` của 4 list do bot ghi; câu "cột nào cũng có đúng một trường" sửa thành "cột nghiệp vụ".
+- Test riêng của repo trong bộ nhớ: đọc lại so `toEqual` đủ mọi trường cho mọi repo (có `requests.get`); test hàng đợi nay đỏ khi bỏ `KeyedQueue` (`afb2440`).
+- Toàn repo (node_modules cũ, thiếu `exceljs` và `@azure/identity`): `TZ=UTC vitest run` 922/922 test xanh, 7 file không nạp được vì thiếu 2 gói đó; 4 file của `src/data`/`scripts/provision` chạy được với stub `@azure/identity`: 129/129 xanh. Typecheck và lint sạch ngoài các lỗi do thiếu 2 gói. **Chưa chạy được trên bản clone sạch** vì `pnpm install --frozen-lockfile` (pnpm 12.11.2) bị chặn theo `minimumReleaseAge`.
