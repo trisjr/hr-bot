@@ -158,6 +158,9 @@ Mã R ứng với từng ý trong design mục 7, theo thứ tự xuất hiện.
 | R36 | OT cuối tuần và lễ = giao [In, Out] với khung, không trừ trưa; thiếu mốc → 0 | `ot.test.ts` › `R36 cuối tuần`, `R36 thiếu mốc`, `R36 ngày lễ giữ L` |
 | R37 | OT tách theo loại ngày | `calendar.test.ts` › `R37 lễ > cuối tuần > thường` |
 | R38 | `LogworkStatus` (design mục 6, B5 của bản tổng hợp) | `logwork.test.ts` › `R38 …` |
+| R39 | Lũy kế theo trạng thái ca: chỉ ca `Ro` được miễn phút muộn; ca `Chờ giải trình` và ca đang mở tạm cộng như ca thường (ân hạn, làm bù áp như thường); phút về sớm luôn cộng; ca Out sớm hơn In không góp phút (chờ lead chốt) | `R39 ca Chờ giải trình tạm cộng phút muộn`, `R39 ca thành Ro thì bỏ phút muộn`, `R39 về sớm của ca Chờ giải trình tạm cộng`, `R39 về sớm của ca Ro vẫn cộng`, `R39 ca đang mở tạm cộng phút muộn`, `R39 ân hạn ở ca Chờ giải trình được bù như ca thường`; `R23 Out sớm hơn In` |
+| R40 | Đơn `LATE_GRACE`, `MISSING_PUNCH` có `Shift` trống không áp cho ca nào | `R40 đơn LATE_GRACE có Shift trống không áp cho ca nào`, `R40 đơn MISSING_PUNCH có Shift trống không áp cho ca nào` |
+| R41 | Nghỉ phép ghi vào Thứ 7, CN không phải ngày lễ bị bỏ qua: hai ca trống, `DailyCode` trống | `R41 nghỉ phép vào Thứ 7, CN bị bỏ qua` |
 
 Các test không ghi file nằm ở `evaluate-day.test.ts`.
 
@@ -344,7 +347,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `lateMinutes` và `earlyMinutes` tính cho ca `work` khi có mốc tương ứng, kể cả ca không hợp lệ.
 - **Kết quả ngày** (chưa có ân hạn và OT):
   - `lateMinutes` và `earlyMinutes` = tổng 2 ca.
-  - `shortfallMinutes` = tổng `late + early` của các ca `valid`.
+  - `shortfallMinutes` = tổng `late + early` của các ca; ca `Ro` không góp phút muộn, ca có Out sớm hơn In không góp phút nào (R39, sửa sau nghiệm thu; bản đầu chỉ cộng ca `valid`).
   - `dailyCode = formatDailyCode(morning.half, afternoon.half)`.
   - `otMinutes = 0`, `isCompensated = false`.
 
@@ -390,10 +393,10 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
 - Produces: `computeDay` có thêm phần ân hạn và làm bù; chữ ký không đổi.
 - `ShiftEval.grace` lấy từ đơn `LATE_GRACE` của ca đó: `Đã duyệt` → `approved`; `Chờ duyệt` → `pending`; không có đơn hoặc bị từ chối → `none`. Không xét lại ngưỡng 30 phút (R16).
 - Thuật toán:
-  - `gracedLate` = tổng `lateMinutes` của các ca `valid` có `grace = approved`.
+  - `gracedLate` = tổng phút muộn được tính (R39) của các ca có `grace = approved`.
   - Ca cuối có làm là ca chiều nếu ca chiều là `work`; nếu không thì là ca sáng nếu ca sáng là `work`. `lastEnd` là giờ kết thúc của ca cuối đó.
   - `compensation` = `max(0, floor((Out của ca cuối − lastEnd) / 1 phút))` nếu ca cuối `valid`, ngược lại 0.
-  - `shortfall` = tổng của các ca `valid`: `(approved ? 0 : late) + early`, cộng thêm `max(0, gracedLate − compensation)`.
+  - `shortfall` = tổng của các ca (theo R39): `(approved ? 0 : late) + early`, cộng thêm `max(0, gracedLate − compensation)`.
   - `isCompensated = gracedLate > 0 && compensation ≥ gracedLate`.
 
 - [x] **Step 1:** Viết test:
@@ -532,7 +535,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `UAT9 không có đơn → như bị từ chối`: ngày D không có đơn → shortfall 25.
   - `DoD tính lại 5 lần, tổng tháng không đổi`: 5 ngày có muộn, ân hạn và về sớm. Mỗi ngày tính, gộp vào record, rồi tính lại 5 lần. Tổng `shortfallMinutes` và `monthlyDeduction` giữ nguyên sau mỗi vòng.
   - `DoD thêm nghỉ phép cùng bản ghi → đổi theo nghỉ phép`: record có In sáng 08:30, Out sáng 12:00, chiều trống, `now` = D+3. Không có nghỉ → `'0.5X+0.5Ro'`, shortfall 30. Thêm `leave('Chiều','P')` → `'0.5X+0.5P'`, shortfall 30. Thêm `leave('Cả ngày','P')` → `'P'`, shortfall 0.
-- [x] **Step 3:** Kiểm bảng quy tắc: `for r in $(seq 1 38); do grep -rq "'R$r " src/domain || echo "thiếu R$r"; done`. Kỳ vọng không in dòng nào.
+- [x] **Step 3:** Kiểm bảng quy tắc: `for r in $(seq 1 41); do grep -rq "'R$r " src/domain || echo "thiếu R$r"; done`. Kỳ vọng không in dòng nào.
 - [x] **Step 4:** Chạy `pnpm test && pnpm typecheck && pnpm lint`. Kỳ vọng cả 3 sạch.
 - [x] **Step 5:** Commit `feat(domain): export attendance rules and uat tests`.
 
@@ -569,14 +572,15 @@ Nhánh `attendance-rules-p1`, cắt từ `b8560b4`. Chạy ngày 25/11/2026 tron
 - `pnpm typecheck` (`tsc --noEmit`): không có lỗi, exit 0.
 - `pnpm lint` (`eslint .`): không có lỗi, exit 0.
 - `grep -rnE "\.(skip|todo|only)\(" src/domain`: không ra dòng nào (exit 1).
-- `for r in $(seq 1 38); do grep -rq "'R$r " src/domain || echo "thiếu R$r"; done`: không in dòng nào.
+- `for r in $(seq 1 41); do grep -rq "'R$r " src/domain || echo "thiếu R$r"; done`: không in dòng nào.
+- Sửa sau nghiệm thu (26/11/2026, R39–R41, nhánh `worktree-feat+phase-2`): `TZ=UTC vitest run src/domain` và `TZ=Asia/Tokyo vitest run src/domain`: 11 file, 203 test pass; `eslint src/domain` exit 0; `tsc --noEmit` không có lỗi trong `src/domain`.
 
 **DoD `attendance-rules` (roadmap mục 5):**
 
 | Mục | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- |
 | Cài mọi hàm domain trong contract | Đạt | `src/domain/index.ts` xuất `attendanceRules` với `satisfies AttendanceRules`; `pnpm typecheck` sạch; `index.test.ts` › `có đủ 9 hàm của AttendanceRules` |
-| Bảng quy tắc mục 7 → test, không quy tắc nào thiếu | Đạt | Bảng "Quy tắc → test" ở trên; vòng `grep` R1–R38 không in dòng nào |
+| Bảng quy tắc mục 7 → test, không quy tắc nào thiếu | Đạt | Bảng "Quy tắc → test" ở trên; vòng `grep` R1–R41 không in dòng nào |
 | Test cho mọi biên trong file agent | Đạt | Bảng "Biên trong file agent → test": `R4 08:15:59 đúng giờ, 08:16:00 muộn 16`, `R8 muộn 29 đủ, muộn 30 không đủ`, `R17 bảng bậc` (59/60/179/180), `R14 tuần đã có đơn…`, `R14 CN sang Thứ 2`, `R10 bù đủ`, `R10 bù thiếu 3 phút`, `R28 ghép theo thứ tự cố định`, `R28 nghỉ chiều P`, `R24 Thứ 6 → Thứ 2`, `R24 qua lễ và cuối tuần`, `R32 trước GoLive` |
 | UAT #3 | Đạt | `uat.test.ts` › `UAT3 ca sáng đủ In/Out được 0.5 công` |
 | UAT #8 | Đạt | `uat.test.ts` › `UAT8 muộn 20 có ân hạn, bù đủ → X, IsCompensated` |
@@ -595,7 +599,7 @@ Nhánh `attendance-rules-p1`, cắt từ `b8560b4`. Chạy ngày 25/11/2026 tron
 | Test xanh với `TZ=UTC` | Đạt | `pnpm test` dùng `TZ=UTC`; thêm `TZ=Asia/Tokyo` cho `src/domain` cũng xanh |
 | Không có test bị skip | Đạt | `grep` skip/todo/only không ra dòng nào |
 | Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Module không đọc biến môi trường, không thêm biến mới |
-| Code làm khác design thì design đã sửa | Đạt | Không có chỗ code làm khác design. Các điểm lệch so với plan ở dưới chỉ là chữ ký nội bộ |
+| Code làm khác design thì design đã sửa | Đạt, còn 1 câu chờ lead | Ca có Out sớm hơn In không góp phút nào vào lũy kế (R39), trong khi design viết "mọi phút về sớm đều bị cộng"; đang chờ lead chốt nên chưa sửa design. Các điểm lệch so với plan ở dưới chỉ là chữ ký nội bộ |
 | Plan có "Kết quả DoD" | Đạt | Phần này |
 
 **Lệch so với plan:**
@@ -603,6 +607,7 @@ Nhánh `attendance-rules-p1`, cắt từ `b8560b4`. Chạy ngày 25/11/2026 tron
 - `otMinutes` (nội bộ) nhận `(input, { afternoonValid, compensationUsed })` thay vì `(input, compensationUsed)`, vì cần biết ca chiều có hợp lệ (G6) mà không đánh giá lại ngày. Ngày ngoài phạm vi do `evaluateDay` chặn trước khi gọi.
 - `isLogworkViolation` không tự xét phạm vi; `describeDay` xét `isInScope` rồi mới gọi, để `logwork.ts` không phụ thuộc vòng vào `evaluate-day.ts`.
 - `shift.ts` xuất thêm `shiftStart`, `shiftEnd`, `wholeMinutes` để dùng chung cho làm bù và OT.
+- `ShiftEval` (nội bộ) có thêm trường `reversed` (Out sớm hơn In) để `shortfallOf` loại ca đó khỏi lũy kế (R39).
 - Bảng kịch bản dùng chung `SCENARIOS` nằm trong `fixtures.ts` để `R11 bất biến`, `R33 vi phạm nằm đúng một chỗ` và `R33 khớp computeDay` cùng dùng mà không import file test vào nhau.
 - Thêm test ngoài plan: `R24 qua lễ giữa tuần`, `R14 createdAt bằng nhau thì so requestId`, `R14 đơn bị loại không có trong danh sách…`, `R13 về sớm ca sáng không được bù…`, `R35 ca chiều không hợp lệ thì OT ngày thường = 0`, `R36 In sau khung OT thì 0`, OT âm bị chặn về 0 (trong `R35 giao khung`), `R36 ngoài phạm vi thì OT = 0`, `R30 LogworkRequired = Không thì không vi phạm`, và 3 test cho các câu design mục 7 thêm ở vòng 2: `R21 đơn duyệt mà chưa điền mốc vẫn Chờ giải trình`, `R23 Out sớm hơn In, giải trình bị từ chối`, `R32 không xét cột Active`.
 

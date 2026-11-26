@@ -25,6 +25,8 @@ export interface ShiftEval {
   lateMinutes: number;
   earlyMinutes: number;
   grace: 'none' | 'pending' | 'approved';
+  /** Out sớm hơn In: số phút muộn và sớm đo từ hai mốc mâu thuẫn. */
+  reversed: boolean;
 }
 
 export interface DayEval {
@@ -51,6 +53,7 @@ function shiftEval(kind: ShiftEval['kind'], fields: Partial<ShiftEval> = {}): Sh
     lateMinutes: 0,
     earlyMinutes: 0,
     grace: 'none',
+    reversed: false,
     ...fields,
   };
 }
@@ -93,9 +96,9 @@ function evalWorkShift(input: DayInput, shift: ShiftName): ShiftEval {
   const { punchIn, punchOut } = punchesOf(input, shift);
   const lateMinutes = punchIn === null ? 0 : shiftLateMinutes(workDate, shift, punchIn, shifts);
   const earlyMinutes = punchOut === null ? 0 : shiftEarlyMinutes(workDate, shift, punchOut, shifts);
-  const base = { lateMinutes, earlyMinutes, grace: graceOf(input, shift) };
-
   const reversed = punchIn !== null && punchOut !== null && punchOut.getTime() < punchIn.getTime();
+  const base = { lateMinutes, earlyMinutes, grace: graceOf(input, shift), reversed };
+
   if (punchIn !== null && punchOut !== null && !reversed) {
     return shiftEval('work', { ...base, valid: true, status: lateMinutes > 0 ? 'Muộn' : 'Đúng giờ', half: 'X' });
   }
@@ -137,20 +140,22 @@ function compensationOf(input: DayInput, morning: ShiftEval, afternoon: ShiftEva
 }
 
 /**
- * Mỗi phút muộn hoặc về sớm của ca hợp lệ vào lũy kế đúng một lần. Phút muộn được ân hạn chỉ
- * vào lũy kế phần chưa được làm bù. Ca không hợp lệ (`Ro`, chờ giải trình) không góp phút nào.
+ * Mỗi phút muộn hoặc về sớm vào lũy kế đúng một lần (design mục 7):
+ * - Phút về sớm luôn cộng.
+ * - Phút muộn cộng, trừ ca `Ro` (ca đó đã mất 0.5 công). Ca `Chờ giải trình` và ca đang mở tạm cộng
+ *   như ca thường; ca thành `Ro` thì lần tính lại bỏ phút muộn ra.
+ * - Phút muộn được ân hạn chỉ vào lũy kế phần chưa được làm bù.
+ * - Ca có Out sớm hơn In không góp phút nào, vì số phút đo từ hai mốc mâu thuẫn (chờ lead chốt).
  */
 function shortfallOf(
   morning: ShiftEval,
   afternoon: ShiftEval,
   compensation: number,
 ): { shortfall: number; gracedLate: number } {
-  const valid = [morning, afternoon].filter((s) => s.valid);
-  const gracedLate = valid.filter((s) => s.grace === 'approved').reduce((sum, s) => sum + s.lateMinutes, 0);
-  const plain = valid.reduce(
-    (sum, s) => sum + (s.grace === 'approved' ? 0 : s.lateMinutes) + s.earlyMinutes,
-    0,
-  );
+  const counted = [morning, afternoon].filter((s) => !s.reversed);
+  const late = (s: ShiftEval) => (s.status === 'Vắng (Ro)' ? 0 : s.lateMinutes);
+  const gracedLate = counted.filter((s) => s.grace === 'approved').reduce((sum, s) => sum + late(s), 0);
+  const plain = counted.reduce((sum, s) => sum + (s.grace === 'approved' ? 0 : late(s)) + s.earlyMinutes, 0);
   return { shortfall: plain + Math.max(0, gracedLate - compensation), gracedLate };
 }
 
