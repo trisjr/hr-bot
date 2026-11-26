@@ -90,6 +90,29 @@ describe('parseDescription', () => {
     ]);
   });
 
+  it.each(['Thứ Tư (2026-11-25)', 'Thứ 4 - 2026-11-25', 'Thứ 4 2026-11-25:', '**Thứ Tư 25/11/2026**', 'Thứ 4 (2026/11/25)'])(
+    'tiêu đề viết lạ %s: vào invalidHeadings và kết thúc ngày đang đọc',
+    (odd) => {
+      const parsed = parseDescription(
+        `### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n- ${odd}\n- [10:00] Dev — B (Status: Done)\n### Thứ 5 (2026-11-26)\n- [11:00] Dev — C (Status: Done)\n`,
+      );
+      expect(parsed.invalidHeadings).toHaveLength(1);
+      expect(parsed.days.map((d) => [d.date, d.lines.map((l) => l.content)])).toEqual([
+        ['2026-11-23', ['A']],
+        ['2026-11-26', ['C']],
+      ]);
+    },
+  );
+
+  it('dòng công việc hoặc ghi chú bắt đầu bằng "Thứ" không phải tiêu đề ngày', () => {
+    const parsed = parseDescription(
+      '### Thứ 2 (2026-11-23)\n- [09:00] Thứ tự ưu tiên — Sắp xếp backlog 2026-11-25 (Status: Done)\nThứ tự ưu tiên hạn 2026-11-25\n',
+    );
+    expect(parsed.invalidHeadings).toEqual([]);
+    expect(parsed.days[0]!.lines.map((l) => l.category)).toEqual(['Thứ tự ưu tiên']);
+    expect(parsed.days[0]!.unrecognized).toEqual(['Thứ tự ưu tiên hạn 2026-11-25']);
+  });
+
   it('hai tiêu đề cùng ngày gộp thành một ngày', () => {
     const parsed = parseDescription(
       '### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n### Thứ 3 (2026-11-24)\n### Thứ 2 (2026-11-23)\n- [10:00] Dev — B (Status: Done)\n',

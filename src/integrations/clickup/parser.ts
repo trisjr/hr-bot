@@ -20,6 +20,14 @@ export interface ParsedDescription {
 }
 
 const HEADING_LIKE_RE = /^(?:Thứ\s*\d+|Chủ\s*nhật|CN)\s*\(.*\)\s*:?$/i;
+// Tiêu đề viết lạ ("Thứ Tư (2026-11-25)", "Thứ 4 - 2026-11-25:"): bắt đầu bằng tên thứ rồi có một ngày.
+// "Thứ" phải đi với số hoặc tên thứ để dòng như "Thứ tự ưu tiên ..." không bị coi là tiêu đề.
+const WEEKDAY_START_RE = /^(?:Thứ\s*(?:\d+|hai|ba|tư|bốn|năm|sáu|bảy)|Chủ\s*nhật|CN)(?![\p{L}\d])/iu;
+const DATE_IN_TEXT_RE = /\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}/;
+
+function looksLikeHeading(text: string): boolean {
+  return HEADING_LIKE_RE.test(text) || (WEEKDAY_START_RE.test(text) && DATE_IN_TEXT_RE.test(text));
+}
 const HEADING_RE = /^(?:Thứ\s*(\d+)|(Chủ\s*nhật|CN))\s*\(\s*(\d{4}-\d{2}-\d{2})\s*\)\s*:?$/i;
 const LINE_RE = /^\[(\d{1,2}:\d{2})\]\s*(.*)$/;
 const STATUS_RE = /\(\s*Status\s*:\s*([^)]*?)\s*\)\s*$/i;
@@ -93,7 +101,7 @@ export function parseDescription(markdown: string): ParsedDescription {
       .replace(/^#{1,6}\s*/, '')
       .replace(/^\*\*(.*)\*\*$/, '$1')
       .trim();
-    if (HEADING_LIKE_RE.test(headingText)) {
+    if (looksLikeHeading(headingText)) {
       current = null;
       topIndent = null;
       const m = HEADING_RE.exec(headingText);
