@@ -34,7 +34,28 @@ const DEFAULTS: Record<string, string> = {
   ON_TIME_WINDOW_MINUTES: '15',
 };
 
-const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const ISO_WITH_OFFSET = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
+
+/** Regex chỉ kiểm hình dạng; phần này chặn ngày giờ không có thật (25:00, 30/02) mà `new Date` sẽ cho NaN hoặc tự dời ngày. */
+function parseIsoInstant(s: string): Date {
+  const m = ISO_WITH_OFFSET.exec(s);
+  if (!m) throw new Error('bad format');
+  const [y, mo, d, h, mi, sec, oh, om] = m.slice(1).map((x) => Number(x ?? 0)) as [
+    number, number, number, number, number, number, number, number,
+  ];
+  const local = new Date(Date.UTC(y, mo - 1, d, h, mi, sec));
+  const valid =
+    local.getUTCFullYear() === y &&
+    local.getUTCMonth() === mo - 1 &&
+    local.getUTCDate() === d &&
+    local.getUTCHours() === h &&
+    local.getUTCMinutes() === mi &&
+    local.getUTCSeconds() === sec &&
+    oh <= 14 &&
+    om < 60;
+  if (!valid) throw new Error('bad value');
+  return new Date(s);
+}
 
 const required = z.string().min(1);
 
@@ -69,11 +90,10 @@ const schema = z
     SHAREPOINT_SITE_ID: required,
     CLICKUP_API_TOKEN: required,
     CLICKUP_TEAM_ID: required,
-    DEV_CLOCK_START: z
-      .string()
-      .regex(ISO_WITH_OFFSET, 'phải là thời điểm ISO có múi giờ, ví dụ 2026-12-07T07:55:00+07:00')
-      .transform((s) => new Date(s))
-      .optional(),
+    DEV_CLOCK_START: parsed(
+      parseIsoInstant,
+      'phải là thời điểm ISO có múi giờ và có thật, ví dụ 2026-12-07T07:55:00+07:00',
+    ).optional(),
   })
   .superRefine((v, ctx) => {
     const order = [

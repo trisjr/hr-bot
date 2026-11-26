@@ -68,4 +68,11 @@ describe('loadConfig', () => {
       'DEV_CLOCK_START',
     ]);
   });
+
+  test.each(['2026-12-07T25:00+07:00', '2026-02-30T07:55:00+07:00', '2026-12-07T07:60:00Z', '2026-12-07T07:55:00+15:00'])(
+    'DEV_CLOCK_START không có thật bị từ chối: %s',
+    (value) => {
+      expect(errorOf({ ...valid, DEV_CLOCK_START: value }).variables).toEqual(['DEV_CLOCK_START']);
+    },
+  );
 });
