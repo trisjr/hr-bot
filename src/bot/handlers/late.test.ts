@@ -39,19 +39,19 @@ describe('decideLatePrompt', () => {
     expect(t.rules.callsOf('shiftLateMinutes')[0]).toMatchObject({ workDate: D, shift: 'Sáng', punchIn: at('08:35') });
   });
 
-  test('muộn còn ân hạn: thẻ có ô lý do', async () => {
+  test('decideLatePrompt: muộn còn ân hạn trả askReason', async () => {
     const t = makeTestDeps(at('08:35'));
     late(t, 20);
     expect(await prompt(t)).toEqual({ kind: 'askReason', lateMinutes: 20 });
   });
 
-  test('muộn không đủ điều kiện vì quá 30 phút: thẻ nói lý do', async () => {
+  test('decideLatePrompt: quá 30 phút trả ineligible TOO_LATE', async () => {
     const t = makeTestDeps(at('08:35'));
     late(t, 35);
     expect(await prompt(t)).toEqual({ kind: 'ineligible', lateMinutes: 35, why: 'TOO_LATE' });
   });
 
-  test('muộn không đủ điều kiện vì tuần đã dùng: thẻ nói lý do', async () => {
+  test('decideLatePrompt: tuần đã dùng ân hạn trả ineligible WEEK_USED', async () => {
     const t = makeTestDeps(at('08:35'));
     late(t, 20);
     t.rules.graceEligible = () => false;

@@ -98,10 +98,10 @@ Năm tình huống dễ hỏng nhất, mỗi tình huống có test ở task s�
 | Thẻ | Nhánh | Task | Test |
 | :--- | :--- | :--- | :--- |
 | Check-in sáng | Bấm trong khung, đúng giờ | 9 | `Check-in sáng đúng giờ: ghi In, thẻ đã check-in có nút Tan ca sớm` |
-| | Muộn, còn đủ điều kiện ân hạn | 7, 8 | `muộn còn ân hạn: thẻ có ô lý do` |
-| | Muộn từ 30 phút | 8 | `muộn không đủ điều kiện vì quá 30 phút: thẻ nói lý do` |
-| | Muộn, tuần đã dùng ân hạn | 8 | `muộn không đủ điều kiện vì tuần đã dùng: thẻ nói lý do` |
-| | Có `LATE_NOTICE` | 8 | `có LATE_NOTICE: tạo LATE_GRACE PreNotified, gửi thẻ duyệt cho Admin` |
+| | Muộn, còn đủ điều kiện ân hạn | 7, 8, 9 | `punch.test.ts` › `muộn còn ân hạn: thẻ có ô lý do`, `muộn: ghi In trước rồi mới hỏi lý do`; `late.test.ts` › `decideLatePrompt: muộn còn ân hạn trả askReason` |
+| | Muộn từ 30 phút | 8, 9 | `punch.test.ts` › `muộn không đủ điều kiện vì quá 30 phút: thẻ nói lý do`; `late.test.ts` › `decideLatePrompt: quá 30 phút trả ineligible TOO_LATE` |
+| | Muộn, tuần đã dùng ân hạn | 8, 9 | `punch.test.ts` › `muộn không đủ điều kiện vì tuần đã dùng: thẻ nói lý do`; `late.test.ts` › `decideLatePrompt: tuần đã dùng ân hạn trả ineligible WEEK_USED` |
+| | Có `LATE_NOTICE` | 8, 9 | `punch.test.ts` › `có LATE_NOTICE rồi bấm muộn: tạo LATE_GRACE PreNotified ngay lúc bấm, gửi thẻ duyệt cho Admin, thẻ không hỏi lý do`; `late.test.ts` › `có LATE_NOTICE: tạo LATE_GRACE PreNotified, gửi thẻ duyệt cho Admin` |
 | | Gửi lý do | 8 | `gửi lý do: tạo LATE_GRACE, gửi thẻ duyệt cho Admin` |
 | | Lý do để trống | 8 | `lý do để trống: không tạo đơn` |
 | | `[Tan ca sớm]` | 9 | `Tan ca sớm sáng: ghi Out sáng bằng giờ bấm` |
@@ -110,12 +110,14 @@ Năm tình huống dễ hỏng nhất, mỗi tình huống có test ở task s�
 | Check-out sáng | Trong khung | 9 | `Check-out sáng: ghi Out sáng` |
 | | Ngoài khung | 9 | `Check-out sáng lúc 13:30: hết hạn` |
 | Check-in chiều | Đúng giờ hoặc muộn | 9 | `Check-in chiều gọi shiftLateMinutes với ca Chiều` |
+| | Muộn (sau 13:45) | 9 | `Check-in chiều muộn lúc 14:00: ghi In chiều, thẻ hỏi lý do cho ca Chiều` |
+| | Ngoài khung (từ 17:30) | 9 | `Check-in chiều lúc 17:30: thẻ Đã hết hạn, không ghi, không tự điền Out sáng` |
 | | `AUTO_OUT_MORNING` | 9 | `AUTO_OUT_MORNING: có In sáng, thiếu Out sáng thì điền 12:00, cờ, Tự điền, 1 dòng log BOT` |
 | | Không có In sáng | 9 | `không có In sáng thì không tự điền` |
 | | `[Tan ca sớm]` ca chiều | 9 | `Tan ca sớm chiều: ghi Out chiều, đọc logwork, đặt LogworkStatus` |
-| Check-out chiều | Logwork Có | 7 | `thẻ 17:30 có logwork liệt kê các dòng` |
-| | Logwork Không | 7 | `thẻ 17:30 không có logwork: cảnh báo và nút Kiểm tra lại` |
-| | Logwork Lỗi đọc | 7 | `thẻ 17:30 lỗi đọc: không cảnh báo vi phạm` |
+| Check-out chiều | Logwork Có | 7, 9 | `punch-cards.test.ts` › `thẻ 17:30 có logwork liệt kê các dòng`; qua handler: `punch.test.ts` › `Check-out chiều 17:45: Out 17:45, LogworkStatus từ logworkStatusOf, ClickUpTasks` |
+| | Logwork Không | 7, 10 | `punch-cards.test.ts` › `thẻ 17:30 không có logwork: cảnh báo và nút Kiểm tra lại`; qua handler: `logwork.test.ts` › `Kiểm tra lại: đọc lại LogworkSource, trả thẻ mới, không ghi bản ghi` (thẻ đầu có CẢNH BÁO) |
+| | Logwork Lỗi đọc | 7, 9 | `punch-cards.test.ts` › `thẻ 17:30 lỗi đọc: không cảnh báo vi phạm`; qua handler: `punch.test.ts` › `ClickUp lỗi khi Check-out: vẫn ghi Out, daily truyền cho domain là Lỗi đọc, không gửi ADMIN_ALERT` |
 | | `[Kiểm tra lại]` | 10 | `Kiểm tra lại: đọc lại LogworkSource, trả thẻ mới, không ghi bản ghi` |
 | | 17:30–18:00 | 9 | `Check-out chiều 17:45: Out 17:45, LogworkStatus từ logworkStatusOf, ClickUpTasks` |
 | | Sau 18:00, bấm nút thường | 9 | `sau 18:00 bấm Xác nhận: không ghi, trả thẻ 2 nút` |
@@ -128,6 +130,7 @@ Năm tình huống dễ hỏng nhất, mỗi tình huống có test ở task s�
 | | Đơn chưa duyệt | 10 | `OT đơn chưa duyệt: từ chối` |
 | Mọi thẻ | Người khác bấm | 16 | `routeAction: data của người khác thì từ chối, không ghi` |
 | Mọi thẻ | Thẻ đổi trên mọi client (B16) | 16 | `respondToAction: kết quả thẻ thì update message gốc` |
+| Mọi thẻ | Handler ném lỗi | 16 | `respondToAction: handler ném lỗi (ghi SharePoint lỗi): log, chỉ báo người bấm, không update thẻ` |
 
 ---
 
@@ -146,7 +149,7 @@ src/bot/punches.ts               applyPunch, emptyRecord, missingSlots, standard
 src/bot/approver.ts              resolveApprover, canDecide
 src/bot/deps.ts                  BotDeps, CardResult, BotLogger
 src/bot/day-write.ts             loadDayContext, writeDay, toLogEntries, alertAdmin
-src/bot/identity.ts              resolveActor, handleInstall
+src/bot/identity.ts              resolveActor, handleInstall, asConversationType
 src/bot/requests.ts              submitRequest
 src/bot/handlers/late.ts         decideLatePrompt, handleLateReason
 src/bot/handlers/punch.ts        handlePunch
@@ -171,7 +174,7 @@ appPackage/manifest.json         manifest, command menu
 appPackage/color.png, outline.png  icon, lấy từ Developer Portal
 ```
 
-Mỗi file nguồn có `*.test.ts` đặt cạnh, trừ `app.ts`, `dev/run-dev.ts` và `testing/`. Test của manifest nằm ở `src/bot/manifest.test.ts`.
+Mỗi file nguồn có `*.test.ts` đặt cạnh, trừ `app.ts`, `dev/run-dev.ts`, `deps.ts` (kiểu và 2 hàm dựng `CardResult`), `testing/`, `src/cards/testing.ts` và `src/cards/forms.ts` (form được test qua test lệnh ở `src/bot/commands/` và `router.test.ts`). Test của manifest nằm ở `src/bot/manifest.test.ts`.
 
 ---
 
@@ -680,7 +683,7 @@ Mỗi file nguồn có `*.test.ts` đặt cạnh, trừ `app.ts`, `dev/run-dev.t
 
 **Files:**
 - Create: `src/bot/commands/parse.ts`, `src/bot/commands/late-notice.ts`, `src/bot/commands/ot-request.ts`, `src/cards/forms.ts` (2 form đầu)
-- Test: `src/bot/commands/parse.test.ts`, `src/bot/commands/late-notice.test.ts`, `src/bot/commands/ot-request.test.ts`, `src/cards/forms.test.ts`
+- Test: `src/bot/commands/parse.test.ts`, `src/bot/commands/late-notice.test.ts`, `src/bot/commands/ot-request.test.ts`. Không có `src/cards/forms.test.ts` riêng: form ở `src/cards/forms.ts` được test qua các file test lệnh này và `src/bot/router.test.ts` › `routeMessage: mỗi lệnh mở đúng form`
 
 **Interfaces:**
 - `COMMAND_NAMES = ['baomuon', 'dangkyot', 'chamcongho', 'xuatcong'] as const`
@@ -718,7 +721,7 @@ Mỗi file nguồn có `*.test.ts` đặt cạnh, trừ `app.ts`, `dev/run-dev.t
   - `/dangkyot của Head về Admin`.
   - `form /baomuon có đủ ô workDate, shift, reason`.
 - [ ] **Step 2:** Cài đặt.
-- [ ] **Step 3:** Chạy `pnpm test src/bot/commands src/cards/forms.test.ts`. Kỳ vọng PASS.
+- [ ] **Step 3:** Chạy `pnpm test src/bot/commands`. Kỳ vọng PASS.
 - [ ] **Step 4:** Commit `feat(bot): add command parsing, late notice and ot request commands`.
 
 ### Task 14: `/chamcongho`
@@ -956,16 +959,16 @@ Lead đưa vào chữ ký khác thì em sửa nơi gọi, không cần đổi pl
 
 ## Kết quả DoD
 
-Nhánh `worktree-agent-a35568b49d6ec49db`, gốc `b8560b4`. Teams SDK: `@microsoft/teams.apps` và `@microsoft/teams.cards` 2.2.1 (đã có trong `package.json`, tên API trong `app.ts` đối chiếu với `.d.ts` của đúng bản này và qua `pnpm typecheck`).
+Nhánh `worktree-agent-a35568b49d6ec49db`, gốc `b8560b4`. Cập nhật sau nghiệm thu P1 trên nhánh `worktree-feat+phase-2` (gốc `35bbdd0`): bắt lỗi cho lệnh gõ chữ, test ở mức handler cho các nhánh Check-in muộn và Check-in chiều, tách `asConversationType`, sửa câu trả lời `/baomuon` gửi lại (mục 12–14 ở "Lệch so với plan" dưới đây). Teams SDK: `@microsoft/teams.apps` và `@microsoft/teams.cards` 2.2.1 (đã có trong `package.json`, tên API trong `app.ts` đối chiếu với `.d.ts` của đúng bản này và qua `pnpm typecheck`).
 
 ### DoD `teams-bot` (roadmap mục 5)
 
 | Mục | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- |
-| Mọi thẻ và mọi nhánh ở design mục 8 có test cho handler | Đạt | Bảng "thẻ × nhánh" ở trên, mỗi dòng có test cùng tên: `src/bot/handlers/punch.test.ts` (23 test), `late.test.ts`, `logwork.test.ts`, `ot-punch.test.ts`, `src/bot/router.test.ts` (Review Focus #3, B16). Thẻ dựng ở `src/cards/punch-cards.test.ts` |
+| Mọi thẻ và mọi nhánh ở design mục 8 có test cho handler | Đạt | Bảng "thẻ × nhánh" ở trên, mỗi dòng có ít nhất 1 test gọi handler thật (`handlePunch`, `handleLateReason`, `handleRecheckLogwork`, `handleOtPunch`, `routeAction`/`respondToAction`), không chỉ hàm phụ: `src/bot/handlers/punch.test.ts` (35 test, gồm describe `Check-in muộn: thẻ trả về từ handlePunch`), `late.test.ts`, `logwork.test.ts`, `ot-punch.test.ts`, `src/bot/router.test.ts` (Review Focus #3, B16, handler ném lỗi). Thẻ dựng riêng ở `src/cards/punch-cards.test.ts` |
 | UAT #2: lượt đầu tạo bản ghi, lượt sau cập nhật đúng bản ghi đó | Đạt | `punch.test.ts` › `UAT #2: lượt bấm đầu tạo bản ghi, lượt sau cập nhật đúng bản ghi đó` |
 | Bảng người duyệt mục 9 có test cho cả 4 dòng | Đạt | `src/bot/approver.test.ts` › `dòng 1` … `dòng 4`, cộng các biên (nhiều Admin, Unit 2 Head, Head không active, không có Admin) |
-| 4 lệnh có test; `/chamcongho`, `/xuatcong` từ chối người không phải Admin; `/chamcongho` từ chối khi thiếu lý do | Đạt | `src/bot/commands/late-notice.test.ts`, `ot-request.test.ts`, `proxy.test.ts` (`Member bị từ chối`, `Head bị từ chối`, `thiếu lý do bị từ chối`), `export.test.ts` (`Head bị từ chối, exporter không được gọi`, `Member bị từ chối`) |
+| 4 lệnh có test; `/chamcongho`, `/xuatcong` từ chối người không phải Admin; `/chamcongho` từ chối khi thiếu lý do | Đạt | `src/bot/commands/late-notice.test.ts` (gồm `/baomuon gửi lại cho cùng ca: giữ đơn cũ, trả lời nói đã báo trước và hiện lý do đã lưu`), `ot-request.test.ts`, `proxy.test.ts` (`Member bị từ chối`, `Head bị từ chối`, `thiếu lý do bị từ chối`), `export.test.ts` (`Head bị từ chối, exporter không được gọi`, `Member bị từ chối`). Lỗi bất ngờ khi xử lý lệnh: `router.test.ts` › `routeMessage: lệnh ném lỗi (gửi form lỗi): log, báo người gõ câu lỗi ngắn`, `routeMessage: gửi cả câu báo lỗi cũng lỗi: chỉ ghi log, không ném ra ngoài` |
 | `/chamcongho` có test cho 2 chế độ | Đạt | `proxy.test.ts` › `toàn bộ công ty chỉ điền mốc trống`, `1 nhân viên ghi đè mốc đã có` |
 | Log: đúng 1 dòng cho mỗi mốc bị đổi, kèm giá trị cũ và mới (`/chamcongho`, giải trình duyệt, `AUTO_OUT_MORNING`) | Đạt | `proxy.test.ts` › `/chamcongho 1 nhân viên: 1 dòng có giá trị cũ`; `approval.test.ts` › `duyệt MISSING_PUNCH thiếu 1 mốc: 1 dòng`, `thiếu 2 mốc: 2 dòng`; `punch.test.ts` › `AUTO_OUT_MORNING: … 1 dòng log BOT`; `day-write.test.ts` › `fn bị gọi 2 lần thì log lấy theo lần cuối` |
 | Chạy thật trên "HR Bot (Dev)" qua tunnel | **Treo** *(cần E1a)* | Dev runner `src/bot/dev/run-dev.ts` đã viết và chạy thử ở máy với cấu hình giả: bot nghe cổng, `/dev/send` trả `Chưa có conversation reference của TNM001` đúng như khi chưa ai cài app. Bước 3–7 của Task 18 chưa làm. Icon `appPackage/color.png`, `outline.png` chưa có (lấy từ Developer Portal khi có E1a) |
@@ -974,7 +977,7 @@ Nhánh `worktree-agent-a35568b49d6ec49db`, gốc `b8560b4`. Teams SDK: `@microso
 
 | Mục | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- |
-| Test, typecheck, lint sạch | Đạt | `pnpm test`: 41 file, 318 test pass. `pnpm typecheck`: không lỗi. `pnpm lint`: không lỗi |
+| Test, typecheck, lint sạch | Đạt | Lần nghiệm thu đầu: `pnpm test` 41 file, 318 test pass; `pnpm typecheck`, `pnpm lint` không lỗi. Lần cập nhật sau nghiệm thu (chỉ chạy phạm vi module, chưa chạy lại toàn repo): `TZ=UTC vitest run src/bot src/cards` 27 file, 294 test pass; `tsc --noEmit` chỉ báo lỗi ở `src/export/` và `src/data/graph/token.ts` do worktree thiếu gói `exceljs`, `@azure/identity` (lỗi môi trường, không thuộc module này); `eslint src/bot src/cards` không lỗi |
 | Test xanh với `TZ=UTC` | Đạt | Script `test` chạy `TZ=UTC vitest run` |
 | Không có test bị skip | Đạt | `grep -rnE "\.(skip\|todo\|only)\(" src/bot src/cards` không ra dòng nào |
 | Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Không thêm biến mới. Dev runner dùng biến có sẵn (`DEV_CLOCK_START`, `ENTRA_*`, `PORT`) và file `.spike/dev-employees.json` (đã gitignore) |
@@ -993,13 +996,16 @@ Ranh giới import: `grep -rn "teams.apps" src/cards` rỗng; `grep -rln "teams.
 4. Thêm `assessLate` (chỉ đọc) trong `handlers/late.ts`; `decideLatePrompt` và `renderIntent` cùng dùng, để dựng thẻ không cần `CardSender`.
 5. Từ chối đơn có ghi chú: nối vào `HrRequest.note` dạng `Ghi chú từ chối: …`, giữ ghi chú của người nộp. Contract chỉ có 1 cột `Note`.
 6. `CardResult` `card` là trạng thái mới của thẻ (update message gốc cho mọi người, B16); `message` chỉ báo người bấm, thẻ gốc giữ nguyên. Mọi lời từ chối và lỗi đều là `message`: thẻ không hợp lệ, chưa nhận ra người dùng, thẻ của người khác, không có quyền duyệt (thay cho thẻ `forbidden` trong plan), không tìm thấy đơn, lỗi nhập ở form lệnh. Lý do: người lạ bấm trên thẻ báo cáo trong group Admin không được làm thẻ đổi cho mọi người. Test: `router.test.ts` › `người lạ bấm Duyệt trên thẻ báo cáo trong group: không đổi thẻ của mọi người`. `renderApproval` vẫn dựng được trạng thái `forbidden` nhưng bot không dùng.
-6b. `app.ts`: `conversationType` thiếu hoặc lạ thì coi như không phải chat 1-1 (chỉ ghi log), để conversation của group không bị lưu làm conversation 1-1 của người cài.
+6b. `conversationType` thiếu hoặc lạ thì coi như không phải chat 1-1 (chỉ ghi log), để conversation của group không bị lưu làm conversation 1-1 của người cài. Hàm `asConversationType` nằm ở `identity.ts` (tách khỏi `app.ts` để test được). Test: `identity.test.ts` › `giữ nguyên 3 loại Teams gửi`, `loại hội thoại %j: không coi là chat 1-1`, `cài app không rõ loại hội thoại: chỉ ghi log, không lưu như chat 1-1`.
 6c. `runExport` đọc clock 2 lần: lần đầu để lấy tháng mặc định, lần hai trong hàng đợi để truyền `now` cho `exporter.export`. Như vậy lượt `/xuatcong` thứ hai cùng tháng có tên file khác lượt đầu (B14: trùng tên thì `ExportStore` ném lỗi). Khác ràng buộc "đọc clock 1 lần" của plan.
 7. Bấm lại Check-out khi đã có Out, và thẻ 2 lựa chọn sau 18:00, không hiện danh sách logwork (không đọc lại ClickUp).
 8. Manifest dùng schema v1.22; cần đối chiếu với bản Developer Portal nhận khi import. `developer.*Url` để `https://example.com`, thay khi import.
 9. Quy ước `shift` (lead nhắn trong lúc code): `LATE_GRACE` (từ lời báo trước và từ ô lý do) và `MISSING_PUNCH` luôn có `shift`; `explain` `MISSING_PUNCH` không có ca bị từ chối. `LATE_NOTICE` cũng luôn có ca. Test: `late.test.ts` › `có LATE_NOTICE: tạo LATE_GRACE PreNotified, gửi thẻ duyệt cho Admin` và `gửi lý do: tạo LATE_GRACE, gửi thẻ duyệt cho Admin` (đều kiểm `shift: 'Sáng'`); `explanation.test.ts` › `gửi giải trình trước hạn: …` (kiểm `shift: 'Chiều'`) và `MISSING_PUNCH không có ca: từ chối, không tạo đơn`; `late-notice.test.ts` › `/baomuon: lưu LATE_NOTICE Đã ghi nhận, Approver trống, không gửi thẻ duyệt` và `/baomuon trong ngày, trước khi check-in ca đó: nhận`. Cách hiểu "luồng quên bấm": nút "Quên bấm" sau 18:00 chỉ ghi Out chiều 17:30, không tạo đơn; `MISSING_PUNCH` chỉ được tạo từ thẻ giải trình (B7).
 10. Conversation lưu `personnelId` lúc cài app. `TeamsCardSender` tra người nhận theo `personnelId` đã lưu, còn `resolveActor` khớp lại theo UPN mỗi lần bấm. Người cài app trước khi HR nhập hoặc sửa email thì bấm được nhưng không nhận thẻ chủ động cho tới khi cài lại. Đề xuất cho P2: jobs làm mới `personnelId` của conversation theo UPN ở vòng quét 5 phút, hoặc `TeamsCardSender` khớp theo email.
 11. Thẻ `OT_PUNCH Out`: handler duyệt chỉ gửi thẻ In (khi duyệt trong khung). Ai gửi thẻ Out lúc `OTEnd` chưa được giao; đề xuất jobs gửi.
+12. `routeMessage` bắt mọi lỗi của lệnh gõ chữ như `respondToAction`: ghi log `Lỗi khi xử lý lệnh`, trả người gõ `MESSAGE_FAILED`; gửi câu đó cũng lỗi thì chỉ ghi log. Đã ghi vào design mục 9.
+13. `/baomuon` gửi lại cho ca đã có lời báo trước: đơn lưu giữ lý do cũ (repo dùng lại mã đơn trùng), nên câu trả lời nói rõ ca đó đã được báo trước và hiện lý do đang lưu, không hiện lý do vừa gõ. Đã ghi vào design mục 9.
+14. Test của các nhánh Check-in muộn trước đây chỉ kiểm object `LatePrompt` của `decideLatePrompt`; nay có thêm test qua `handlePunch` kiểm thẻ trả về (câu nói lý do, có hay không ô `reason` và nút `Gửi lý do`). Các test cũ trong `late.test.ts` được đổi tên thành `decideLatePrompt: …` để tên không nói "thẻ" khi không kiểm thẻ.
 
 Không có yêu cầu đổi contract: chữ ký thật trong `src/shared/` khớp plan.
 

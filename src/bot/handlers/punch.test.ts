@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { ActionData } from '../../cards/action-data.js';
-import { allActions, allText, findAction } from '../../cards/testing.js';
+import { allActions, allText, findAction, inputIds } from '../../cards/testing.js';
+import { requestIdOf } from '../../shared/model/request.js';
 import type { LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
 import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
-import { cardOf, D, makeTestDeps, messageOf, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { cardOf, D, makeTestDeps, messageOf, newRequest, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { handlePunch } from './punch.js';
 
 type Punch = Extract<ActionData, { verb: 'punch' }>;
@@ -172,6 +173,86 @@ describe('Check-in', () => {
     expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:05'));
     expect(await t.repos.logs.listInRange(D, D)).toEqual([]);
     for (const c of [c1!, c2!]) expect(allText(c)).toContain('Đã check-in lúc 08:05');
+  });
+});
+
+describe('Check-in muộn: thẻ trả về từ handlePunch', () => {
+  const GRACE_MORNING = requestIdOf('LATE_GRACE', D, 'TNM001', 'Sáng');
+
+  test('muộn còn ân hạn: thẻ có ô lý do', async () => {
+    const t = makeTestDeps(at('08:25'));
+    t.rules.lateMinutes = () => 10;
+    const c = await press(t, at('08:25'), action('CHECK_IN', 'Sáng'));
+    expect(allText(c)).toContain('Bạn vào muộn 10 phút. Nhập lý do');
+    expect(inputIds(c)).toEqual(['reason']);
+    expect(findAction(c, 'lateReason', { shift: 'Sáng' })).toBeDefined();
+  });
+
+  test('muộn không đủ điều kiện vì quá 30 phút: thẻ nói lý do', async () => {
+    const t = makeTestDeps(at('08:50'));
+    t.rules.lateMinutes = () => 35;
+    const c = await press(t, at('08:50'), action('CHECK_IN', 'Sáng'));
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:50'));
+    expect(allText(c)).toContain('Bạn vào muộn 35 phút. Muộn từ 30 phút trở lên nên không xin được ân hạn.');
+    expect(inputIds(c)).toEqual([]);
+    expect(findAction(c, 'lateReason')).toBeUndefined();
+    expect(await t.repos.requests.get(GRACE_MORNING)).toBeNull();
+  });
+
+  test('muộn không đủ điều kiện vì tuần đã dùng: thẻ nói lý do', async () => {
+    const t = makeTestDeps(at('08:35'));
+    t.rules.lateMinutes = () => 20;
+    t.rules.graceEligible = () => false;
+    const c = await press(t, at('08:35'), action('CHECK_IN', 'Sáng'));
+    expect(allText(c)).toContain('Bạn vào muộn 20 phút. Tuần này bạn đã dùng ân hạn nên không xin thêm được.');
+    expect(inputIds(c)).toEqual([]);
+    expect(findAction(c, 'lateReason')).toBeUndefined();
+    expect(await t.repos.requests.get(GRACE_MORNING)).toBeNull();
+  });
+
+  test('có LATE_NOTICE rồi bấm muộn: tạo LATE_GRACE PreNotified ngay lúc bấm, gửi thẻ duyệt cho Admin, thẻ không hỏi lý do', async () => {
+    const t = makeTestDeps(at('08:35'));
+    t.rules.lateMinutes = () => 20;
+    await t.repos.requests.create(
+      newRequest({ type: 'LATE_NOTICE', personnelId: 'TNM001', shift: 'Sáng', reason: 'đi khám', status: 'Đã ghi nhận' }),
+    );
+    const c = await press(t, at('08:35'), action('CHECK_IN', 'Sáng'));
+    expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:35'));
+    expect(await t.repos.requests.get(GRACE_MORNING)).toMatchObject({
+      preNotified: true,
+      reason: 'đi khám',
+      approver: 'TNM020',
+      status: 'Chờ duyệt',
+      shift: 'Sáng',
+    });
+    expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([[{ kind: 'person', personnelId: 'TNM020' }, 'APPROVAL']]);
+    expect(allText(c)).toContain('Đã gửi đơn xin ân hạn cho Admin theo lời báo trước');
+    expect(inputIds(c)).toEqual([]);
+    expect(findAction(c, 'lateReason')).toBeUndefined();
+  });
+
+  test('Check-in chiều muộn lúc 14:00: ghi In chiều, thẻ hỏi lý do cho ca Chiều', async () => {
+    const t = makeTestDeps(at('14:00'));
+    t.rules.lateMinutes = (shift) => (shift === 'Chiều' ? 15 : 0);
+    const c = await press(t, at('14:00'), action('CHECK_IN', 'Chiều'));
+    expect((await recordOf(t, 'TNM001'))?.inAfternoon).toEqual(at('14:00'));
+    expect(allText(c)).toContain('Đã check-in lúc 14:00');
+    expect(allText(c)).toContain('Bạn vào muộn 15 phút');
+    expect(inputIds(c)).toEqual(['reason']);
+    expect(findAction(c, 'lateReason', { shift: 'Chiều' })).toBeDefined();
+    expect(findAction(c, 'punch', { choice: 'early', shift: 'Chiều' })).toBeDefined();
+  });
+
+  test('Check-in chiều lúc 17:30: thẻ Đã hết hạn, không ghi, không tự điền Out sáng', async () => {
+    const t = makeTestDeps(at('17:30'));
+    await seedRecord(t, 'TNM001', { inMorning: at('08:05') });
+    const c = await press(t, at('17:30'), action('CHECK_IN', 'Chiều'));
+    expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allActions(c)).toHaveLength(0);
+    expect(inputIds(c)).toEqual([]);
+    const r = await recordOf(t, 'TNM001');
+    expect(r).toMatchObject({ inAfternoon: null, outMorning: null, flags: [] });
+    expect(await t.repos.logs.listInRange(D, D)).toEqual([]);
   });
 });
 
