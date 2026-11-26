@@ -33,11 +33,13 @@ function dateOfRecordId(recordId: string): LocalDate | null {
 }
 
 /**
- * Ô của một ca. Mã lấy từ `cell` của `describeDay`, không tự suy. Cuối tuần luôn trống; ngày chưa
- * tới (sau hôm nay giờ VN) trống; ca đang mở của hôm nay (hoặc ngày trước mà vẫn chưa có mã) là `Chờ`.
+ * Ô của một ca. Mã lấy từ `cell` của `describeDay`, không tự suy. Ngày trước `GoLiveDate` luôn là `—`,
+ * kể cả cuối tuần. Từ `GoLiveDate` trở đi: cuối tuần trống; ngày chưa tới (sau hôm nay giờ VN) trống;
+ * ca đang mở của hôm nay (hoặc ngày trước mà vẫn chưa có mã) là `Chờ`.
  */
-function excelCell(fact: DayFact, shiftIndex: 0 | 1, today: LocalDate): ExcelCell {
+function excelCell(fact: DayFact, shiftIndex: 0 | 1, today: LocalDate, goLiveDate: LocalDate): ExcelCell {
   const weekend = dayOfWeek(fact.date) >= 6;
+  if (fact.date < goLiveDate) return { code: '—', weekend };
   if (weekend || fact.date > today) return { code: null, weekend };
   const cell = fact.shifts[shiftIndex].cell;
   return { code: cell ?? 'Chờ', weekend };
@@ -93,7 +95,7 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
       const day = Number(fact.date.slice(8));
       for (const index of [0, 1] as const) {
         const shift = fact.shifts[index];
-        const cell = excelCell(fact, index, today);
+        const cell = excelCell(fact, index, today, goLiveDate);
         cells[cellKey(day, shift.shift)] = cell;
         if (cell.code === 'Chờ') pendingShifts.push({ person: e.fullName, date: fact.date, shift: shift.shift });
         if (cell.code !== null && cell.code !== 'Chờ' && cell.code !== '—') shiftsOf[cell.code] += 1;

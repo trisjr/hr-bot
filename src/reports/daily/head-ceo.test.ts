@@ -124,6 +124,13 @@ test('ceoDaily: đơn không có người duyệt được đếm vào Chờ Adm
   );
 });
 
+test('ceoDaily: nhãn đơn chờ Admin là "Chờ Admin", không dùng "HR" (design 13 #11)', () => {
+  const json = JSON.stringify(renderCeoDaily(ceoDailyData(input({ role: 'CEO' }), MATRIX_DATE)));
+  expect(LABELS.ceoDaily.metric.pendingAdmin).toBe(LABELS.ceoWeekly.metric.pendingAdmin);
+  expect(json).toContain('"label":"Chờ Admin"');
+  expect(json).not.toContain('Chờ HR');
+});
+
 test('ceoDaily: không chứa tên nhân viên', () => {
   const json = JSON.stringify(renderCeoDaily(ceoDailyData(input({ role: 'CEO' }), MATRIX_DATE)));
   for (const e of world().employees) {

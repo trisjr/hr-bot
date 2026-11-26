@@ -102,7 +102,7 @@ export const LABELS = {
       absence: 'Absence',
       exceptions: 'Exceptions',
       pendingHead: 'Chờ Head duyệt',
-      pendingAdmin: 'Chờ HR xử lý',
+      pendingAdmin: 'Chờ Admin',
     },
     rateDetail: (r: { numerator: number; denominator: number }, pct: string) =>
       `${pct} (${r.numerator}/${r.denominator})`,
