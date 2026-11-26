@@ -141,21 +141,19 @@ function compensationOf(input: DayInput, morning: ShiftEval, afternoon: ShiftEva
 
 /**
  * Mỗi phút muộn hoặc về sớm vào lũy kế đúng một lần (design mục 7):
- * - Phút về sớm luôn cộng.
- * - Phút muộn cộng, trừ ca `Ro` (ca đó đã mất 0.5 công). Ca `Chờ giải trình` và ca đang mở tạm cộng
- *   như ca thường; ca thành `Ro` thì lần tính lại bỏ phút muộn ra.
+ * - Ca `Ro` không góp phút nào, cả muộn lẫn về sớm (ca đó đã mất 0.5 công). Ca `Chờ giải trình` và ca
+ *   đang mở tạm cộng như ca thường; ca thành `Ro` thì lần tính lại bỏ ra.
  * - Phút muộn được ân hạn chỉ vào lũy kế phần chưa được làm bù.
- * - Ca có Out sớm hơn In không góp phút nào, vì số phút đo từ hai mốc mâu thuẫn (chờ lead chốt).
+ * - Ca có Out sớm hơn In không góp phút nào, vì số phút đo từ hai mốc mâu thuẫn.
  */
 function shortfallOf(
   morning: ShiftEval,
   afternoon: ShiftEval,
   compensation: number,
 ): { shortfall: number; gracedLate: number } {
-  const counted = [morning, afternoon].filter((s) => !s.reversed);
-  const late = (s: ShiftEval) => (s.status === 'Vắng (Ro)' ? 0 : s.lateMinutes);
-  const gracedLate = counted.filter((s) => s.grace === 'approved').reduce((sum, s) => sum + late(s), 0);
-  const plain = counted.reduce((sum, s) => sum + (s.grace === 'approved' ? 0 : late(s)) + s.earlyMinutes, 0);
+  const counted = [morning, afternoon].filter((s) => !s.reversed && s.status !== 'Vắng (Ro)');
+  const gracedLate = counted.filter((s) => s.grace === 'approved').reduce((sum, s) => sum + s.lateMinutes, 0);
+  const plain = counted.reduce((sum, s) => sum + (s.grace === 'approved' ? 0 : s.lateMinutes) + s.earlyMinutes, 0);
   return { shortfall: plain + Math.max(0, gracedLate - compensation), gracedLate };
 }
 

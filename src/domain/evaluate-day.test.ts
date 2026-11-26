@@ -392,9 +392,9 @@ describe('computeDay: lũy kế theo trạng thái ca', () => {
     expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', earlyMinutes: 30, shortfallMinutes: 30 });
   });
 
-  it('R39 về sớm của ca Ro vẫn cộng', () => {
+  it('R39 về sớm của ca Ro không cộng', () => {
     const r = run({ record: record({ out1: '11:30', in2: '13:30', out2: '17:30' }), now: at('2026-12-09', '10:00') });
-    expect(r).toMatchObject({ shift1Status: 'Vắng (Ro)', earlyMinutes: 30, shortfallMinutes: 30 });
+    expect(r).toMatchObject({ shift1Status: 'Vắng (Ro)', earlyMinutes: 30, shortfallMinutes: 0 });
   });
 
   it('R39 ca đang mở tạm cộng phút muộn', () => {

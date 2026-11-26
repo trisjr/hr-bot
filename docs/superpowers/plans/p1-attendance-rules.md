@@ -158,7 +158,7 @@ Mã R ứng với từng ý trong design mục 7, theo thứ tự xuất hiện.
 | R36 | OT cuối tuần và lễ = giao [In, Out] với khung, không trừ trưa; thiếu mốc → 0 | `ot.test.ts` › `R36 cuối tuần`, `R36 thiếu mốc`, `R36 ngày lễ giữ L` |
 | R37 | OT tách theo loại ngày | `calendar.test.ts` › `R37 lễ > cuối tuần > thường` |
 | R38 | `LogworkStatus` (design mục 6, B5 của bản tổng hợp) | `logwork.test.ts` › `R38 …` |
-| R39 | Lũy kế theo trạng thái ca: chỉ ca `Ro` được miễn phút muộn; ca `Chờ giải trình` và ca đang mở tạm cộng như ca thường (ân hạn, làm bù áp như thường); phút về sớm luôn cộng; ca Out sớm hơn In không góp phút (chờ lead chốt) | `R39 ca Chờ giải trình tạm cộng phút muộn`, `R39 ca thành Ro thì bỏ phút muộn`, `R39 về sớm của ca Chờ giải trình tạm cộng`, `R39 về sớm của ca Ro vẫn cộng`, `R39 ca đang mở tạm cộng phút muộn`, `R39 ân hạn ở ca Chờ giải trình được bù như ca thường`; `R23 Out sớm hơn In` |
+| R39 | Lũy kế theo trạng thái ca: chỉ ca `Ro` được miễn phút muộn; ca `Chờ giải trình` và ca đang mở tạm cộng như ca thường (ân hạn, làm bù áp như thường); ca `Ro` không góp phút nào, cả về sớm (anh chốt 26/11); ca Out sớm hơn In không góp phút (anh chốt 26/11) | `R39 ca Chờ giải trình tạm cộng phút muộn`, `R39 ca thành Ro thì bỏ phút muộn`, `R39 về sớm của ca Chờ giải trình tạm cộng`, `R39 về sớm của ca Ro không cộng`, `R39 ca đang mở tạm cộng phút muộn`, `R39 ân hạn ở ca Chờ giải trình được bù như ca thường`; `R23 Out sớm hơn In` |
 | R40 | Đơn `LATE_GRACE`, `MISSING_PUNCH` có `Shift` trống không áp cho ca nào | `R40 đơn LATE_GRACE có Shift trống không áp cho ca nào`, `R40 đơn MISSING_PUNCH có Shift trống không áp cho ca nào` |
 | R41 | Nghỉ phép ghi vào Thứ 7, CN không phải ngày lễ bị bỏ qua: hai ca trống, `DailyCode` trống | `R41 nghỉ phép vào Thứ 7, CN bị bỏ qua` |
 
@@ -347,7 +347,7 @@ Các test không ghi file nằm ở `evaluate-day.test.ts`.
   - `lateMinutes` và `earlyMinutes` tính cho ca `work` khi có mốc tương ứng, kể cả ca không hợp lệ.
 - **Kết quả ngày** (chưa có ân hạn và OT):
   - `lateMinutes` và `earlyMinutes` = tổng 2 ca.
-  - `shortfallMinutes` = tổng `late + early` của các ca; ca `Ro` không góp phút muộn, ca có Out sớm hơn In không góp phút nào (R39, sửa sau nghiệm thu; bản đầu chỉ cộng ca `valid`).
+  - `shortfallMinutes` = tổng `late + early` của các ca; ca `Ro` không góp phút nào (muộn lẫn về sớm), ca có Out sớm hơn In không góp phút nào (R39, sửa sau nghiệm thu; bản đầu chỉ cộng ca `valid`).
   - `dailyCode = formatDailyCode(morning.half, afternoon.half)`.
   - `otMinutes = 0`, `isCompensated = false`.
 
@@ -599,7 +599,7 @@ Nhánh `attendance-rules-p1`, cắt từ `b8560b4`. Chạy ngày 25/11/2026 tron
 | Test xanh với `TZ=UTC` | Đạt | `pnpm test` dùng `TZ=UTC`; thêm `TZ=Asia/Tokyo` cho `src/domain` cũng xanh |
 | Không có test bị skip | Đạt | `grep` skip/todo/only không ra dòng nào |
 | Không có secret; biến môi trường mới có trong `.env.example` | Đạt | Module không đọc biến môi trường, không thêm biến mới |
-| Code làm khác design thì design đã sửa | Đạt, còn 1 câu chờ lead | Ca có Out sớm hơn In không góp phút nào vào lũy kế (R39), trong khi design viết "mọi phút về sớm đều bị cộng"; đang chờ lead chốt nên chưa sửa design. Các điểm lệch so với plan ở dưới chỉ là chữ ký nội bộ |
+| Code làm khác design thì design đã sửa | Đạt | Anh chốt 26/11: ca `Ro` và ca có Out sớm hơn In không góp phút nào vào lũy kế (R39); design mục 7 đã ghi. Các điểm lệch so với plan ở dưới chỉ là chữ ký nội bộ |
 | Plan có "Kết quả DoD" | Đạt | Phần này |
 
 **Lệch so với plan:**
