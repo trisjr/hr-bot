@@ -16,6 +16,13 @@ const line = (time: string, content: string): LogworkLine => ({
 });
 
 describe('readTaskForDate', () => {
+  it('ghi chú con có "Thứ" và ngày không làm ngày thành Lỗi đọc', () => {
+    const md = '### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n  - Thứ 2 tuần sau 2026-12-01 họp review\n';
+    const r = readTaskForDate(md, d('2026-11-23'));
+    expect(r.kind).toBe('lines');
+    if (r.kind === 'lines') expect(r.lines.map((l) => l.content)).toEqual(['A']);
+  });
+
   it('có dòng cho ngày', () => {
     const r = read('synthetic-ms-w48.json', '2026-11-23');
     expect(r.kind).toBe('lines');

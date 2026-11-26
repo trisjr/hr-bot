@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listFixtures, loadFixture } from './fixtures.js';
+import { loadFixture } from './fixtures.js';
 import { parseDescription } from './parser.js';
 
 const md = (name: string) => loadFixture(name).markdown_description ?? '';
@@ -104,6 +104,33 @@ describe('parseDescription', () => {
     },
   );
 
+  it.each(['Thứ 2 tuần sau 2026-12-01 họp review', 'Thứ Tư 2026-11-25 chốt scope', 'Chủ nhật 2026-11-29 deploy'])(
+    'ghi chú con thụt sâu hơn dòng chính, dù có "Thứ" và ngày (%s): không phải tiêu đề lạ',
+    (note) => {
+      const parsed = parseDescription(
+        `### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n  - ${note}\n- [10:00] Dev — B (Status: Done)\n### Thứ 3 (2026-11-24)\n- [11:00] Dev — C (Status: Done)\n`,
+      );
+      expect(parsed.invalidHeadings).toEqual([]);
+      expect(parsed.days.map((d) => [d.date, d.lines.map((l) => l.content), d.unrecognized])).toEqual([
+        ['2026-11-23', ['A', 'B'], []],
+        ['2026-11-24', ['C'], []],
+      ]);
+    },
+  );
+
+  it('cùng nội dung ở mức thụt lề của dòng chính: vẫn là tiêu đề lạ, kết thúc ngày', () => {
+    const parsed = parseDescription(
+      '### Thứ 2 (2026-11-23)\n- [09:00] Dev — A (Status: Done)\n- Thứ 2 tuần sau 2026-12-01 họp review\n- [10:00] Dev — B (Status: Done)\n',
+    );
+    expect(parsed.invalidHeadings).toEqual(['Thứ 2 tuần sau 2026-12-01 họp review']);
+    expect(parsed.days.map((d) => [d.date, d.lines.map((l) => l.content)])).toEqual([['2026-11-23', ['A']]]);
+  });
+
+  it('dòng thụt lề nhưng chưa có dòng chính nào của ngày: vẫn xét là tiêu đề lạ', () => {
+    const parsed = parseDescription('### Thứ 2 (2026-11-23)\n  - Thứ 2 tuần sau 2026-12-01 họp review\n');
+    expect(parsed.invalidHeadings).toEqual(['Thứ 2 tuần sau 2026-12-01 họp review']);
+  });
+
   it('dòng công việc hoặc ghi chú bắt đầu bằng "Thứ" không phải tiêu đề ngày', () => {
     const parsed = parseDescription(
       '### Thứ 2 (2026-11-23)\n- [09:00] Thứ tự ưu tiên — Sắp xếp backlog 2026-11-25 (Status: Done)\nThứ tự ưu tiên hạn 2026-11-25\n',
@@ -143,12 +170,5 @@ describe('parseDescription', () => {
     expect(parsed.days[0]!.lines).toHaveLength(1);
   });
 
-  // Rỗng cho tới khi có mẫu thật (E4); test này tự chạy khi có file `real-*.json`.
-  it.each(listFixtures('real-'))('mẫu thật %s đọc được', (file) => {
-    const parsed = parseDescription(md(file));
-    expect(parsed.invalidHeadings).toEqual([]);
-    expect(parsed.days.length).toBeGreaterThan(0);
-    expect(parsed.days.every((d) => !d.weekdayMismatch)).toBe(true);
-    expect(parsed.days.flatMap((d) => d.lines).some((l) => l.status !== '')).toBe(true);
-  });
+  // Test mẫu thật (real-*.json) nằm ở real-fixtures.test.ts.
 });

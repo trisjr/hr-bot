@@ -25,8 +25,11 @@ const HEADING_LIKE_RE = /^(?:Thứ\s*\d+|Chủ\s*nhật|CN)\s*\(.*\)\s*:?$/i;
 const WEEKDAY_START_RE = /^(?:Thứ\s*(?:\d+|hai|ba|tư|bốn|năm|sáu|bảy)|Chủ\s*nhật|CN)(?![\p{L}\d])/iu;
 const DATE_IN_TEXT_RE = /\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}/;
 
-function looksLikeHeading(text: string): boolean {
-  return HEADING_LIKE_RE.test(text) || (WEEKDAY_START_RE.test(text) && DATE_IN_TEXT_RE.test(text));
+function looksLikeStrictHeading(text: string): boolean {
+  return HEADING_LIKE_RE.test(text);
+}
+function looksLikeLooseHeading(text: string): boolean {
+  return WEEKDAY_START_RE.test(text) && DATE_IN_TEXT_RE.test(text);
 }
 const HEADING_RE = /^(?:Thứ\s*(\d+)|(Chủ\s*nhật|CN))\s*\(\s*(\d{4}-\d{2}-\d{2})\s*\)\s*:?$/i;
 const LINE_RE = /^\[(\d{1,2}:\d{2})\]\s*(.*)$/;
@@ -82,6 +85,7 @@ function parseMainLine(text: string): LogworkLine | null {
 
 /**
  * Đọc phần mô tả markdown của task logwork. Dòng con (thụt sâu hơn dòng cha) bị bỏ qua.
+ * Tiêu đề viết lạ ở mức thụt lề của tiêu đề hoặc dòng chính thì kết thúc ngày; ở dòng con thì không xét.
  * Dòng cấp cao nhất không nhận ra được gom vào `unrecognized` của ngày hiện tại;
  * trước tiêu đề đầu tiên thì bỏ.
  */
@@ -101,7 +105,10 @@ export function parseDescription(markdown: string): ParsedDescription {
       .replace(/^#{1,6}\s*/, '')
       .replace(/^\*\*(.*)\*\*$/, '$1')
       .trim();
-    if (looksLikeHeading(headingText)) {
+    // Dòng thụt sâu hơn dòng chính của ngày đang đọc là ghi chú con: chỉ dạng tiêu đề viết lạ
+    // ("Thứ 2 tuần sau 2026-12-01 họp review") mới được miễn. Dạng `Thứ N (...)` vẫn là tiêu đề ở mọi mức thụt lề.
+    const isSubNote = current !== null && topIndent !== null && indent > topIndent;
+    if (looksLikeStrictHeading(headingText) || (looksLikeLooseHeading(headingText) && !isSubNote)) {
       current = null;
       topIndent = null;
       const m = HEADING_RE.exec(headingText);
