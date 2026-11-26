@@ -118,7 +118,10 @@ export function columnBody(col: ColumnSpec): Record<string, unknown> {
     case 'number':
       return { ...base, number: {} };
     case 'boolean':
-      return { ...base, boolean: {} };
+      // SharePoint lưu mặc định của cột Yes/No là '1' hoặc '0' (chưa xác minh qua Graph, kiểm tay trên site thật).
+      return col.defaultValue === undefined
+        ? { ...base, boolean: {} }
+        : { ...base, boolean: {}, defaultValue: { value: col.defaultValue ? '1' : '0' } };
     case 'dateOnly':
       return { ...base, dateTime: { format: 'dateOnly', displayAs: 'standard' } };
     case 'dateTime':

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { recordIdOf, type AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
-import type { NewHrRequest } from '../model/request.js';
+import { requestIdOf, type NewHrRequest } from '../model/request.js';
 import { parseLocalDate, type LocalDate } from '../time.js';
 import { FakeClock } from './fake-clock.js';
 import { createInMemoryRepos, type InMemoryRepos } from './in-memory-repos.js';
@@ -91,20 +91,26 @@ describe('employees, leaves, holidays', () => {
     expect(await repos.employees.list()).toEqual([]);
   });
 
-  test('listInRange lấy cả hai đầu', async () => {
-    repos.leaves.seed(
-      ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01'].map((date) => ({
-        personnelId: 'TNM001',
-        date: d(date),
-        type: 'P' as const,
-        half: 'Cả ngày' as const,
-      })),
-    );
-    const dates = (await repos.leaves.listInRange(d('2026-12-01'), d('2026-12-31'))).map((l) => l.date);
-    expect(dates.sort()).toEqual(['2026-12-01', '2026-12-31']);
+  test('listInRange lấy cả hai đầu và đọc lại đủ mọi trường', async () => {
+    const leaves = repos.leaves.seed([
+      { personnelId: 'TNM001', date: d('2026-11-30'), type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM001', date: d('2026-12-01'), type: 'Ô', half: 'Sáng' },
+      { personnelId: 'TNM002', date: d('2026-12-31'), type: 'KL', half: 'Chiều' },
+      { personnelId: 'TNM001', date: d('2027-01-01'), type: 'P', half: 'Cả ngày' },
+    ]);
+    expect(await repos.leaves.listInRange(d('2026-12-01'), d('2026-12-31'))).toEqual([
+      { id: leaves[1]!.id, personnelId: 'TNM001', date: '2026-12-01', type: 'Ô', half: 'Sáng' },
+      { id: leaves[2]!.id, personnelId: 'TNM002', date: '2026-12-31', type: 'KL', half: 'Chiều' },
+    ]);
 
-    repos.holidays.seed([{ date: d('2027-01-01'), name: 'Tết Dương lịch' }]);
-    expect(await repos.holidays.listInRange(d('2027-01-01'), d('2027-01-01'))).toHaveLength(1);
+    const holidays = repos.holidays.seed([
+      { date: d('2026-12-31'), name: 'Cuối năm' },
+      { date: d('2027-01-01'), name: 'Tết Dương lịch' },
+      { date: d('2027-01-02'), name: 'Nghỉ bù' },
+    ]);
+    expect(await repos.holidays.listInRange(d('2027-01-01'), d('2027-01-01'))).toEqual([
+      { id: holidays[1]!.id, date: '2027-01-01', name: 'Tết Dương lịch' },
+    ]);
   });
 
   test('sửa object vừa đọc hoặc đã seed không đổi dữ liệu lưu', async () => {
@@ -130,16 +136,49 @@ describe('attendance', () => {
     expect(await repos.attendance.get(id)).toEqual(r);
   });
 
-  test('25 lượt song song cùng bản ghi không mất lượt nào', async () => {
-    await Promise.all(
-      Array.from({ length: 25 }, () =>
-        repos.attendance.mutate(id, (cur) => {
-          const base = cur ?? record(date, 'TNM001');
-          return { ...base, lateMinutes: base.lateMinutes + 1 };
-        }),
-      ),
-    );
+  test('listInRange đọc lại đủ mọi trường', async () => {
+    const inRange = record(d('2026-12-01'), 'TNM002', {
+      inMorning: new Date('2026-12-01T01:20:00Z'),
+      outMorning: new Date('2026-12-01T05:00:00Z'),
+      inAfternoon: new Date('2026-12-01T06:00:00Z'),
+      outAfternoon: new Date('2026-12-01T10:30:00Z'),
+      shift1Status: 'Muộn',
+      shift2Status: 'Đúng giờ',
+      dailyCode: 'X',
+      lateMinutes: 20,
+      earlyMinutes: 0,
+      shortfallMinutes: 5,
+      otMinutes: 30,
+      isCompensated: true,
+      logworkStatus: 'Có',
+      clickUpTasks: '09:00 Dev',
+      sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'],
+      flags: ['AUTO_OUT_MORNING'],
+    });
+    await repos.attendance.mutate(inRange.recordId, () => inRange);
+    await repos.attendance.mutate(recordIdOf(d('2026-11-30'), 'TNM002'), () => record(d('2026-11-30'), 'TNM002'));
+    expect(await repos.attendance.listInRange(d('2026-12-01'), d('2026-12-31'))).toEqual([inRange]);
+  });
+
+  test('lượt mutate gọi trong lúc fn của lượt khác cùng bản ghi đang chạy thì chờ lượt đó ghi xong', async () => {
+    // fn là hàm đồng bộ và thân mutate không có await, nên lượt gọi từ bên ngoài không chen được vào
+    // giữa lúc đọc và lúc ghi, kể cả khi không có hàng đợi. Chỗ chen được duy nhất là lượt gọi từ bên
+    // trong fn: không có hàng đợi thì nó chạy ngay trên dữ liệu cũ rồi bị lượt ngoài ghi đè.
+    const seen: (number | null)[] = [];
+    const bump = (cur: AttendanceRecord | null): AttendanceRecord => {
+      seen.push(cur ? cur.lateMinutes : null);
+      const base = cur ?? record(date, 'TNM001');
+      return { ...base, lateMinutes: base.lateMinutes + 1 };
+    };
+    const inner: Promise<AttendanceRecord>[] = [];
+    await repos.attendance.mutate(id, (cur) => {
+      for (let i = 0; i < 24; i++) inner.push(repos.attendance.mutate(id, bump));
+      return bump(cur);
+    });
+    await Promise.all(inner);
     expect((await repos.attendance.get(id))!.lateMinutes).toBe(25);
+    // Lượt ngoài thấy bản ghi trống; mỗi lượt sau thấy đúng kết quả của lượt trước.
+    expect(seen).toEqual([null, ...Array.from({ length: 24 }, (_, i) => i + 1)]);
   });
 
   test('25 lượt song song vào 25 bản ghi tạo đủ 25 bản ghi', async () => {
@@ -183,6 +222,33 @@ describe('attendance', () => {
 });
 
 describe('requests', () => {
+  test('create, get, listInRange và mutate đọc lại đủ mọi trường', async () => {
+    const input = request({
+      type: 'LATE_GRACE',
+      shift: 'Sáng',
+      reason: 'Kẹt xe',
+      note: 'Có báo trước',
+      preNotified: true,
+      submitDeadline: new Date('2026-12-08T10:00:00Z'),
+      otStart: null,
+      otEnd: null,
+    });
+    const expected = {
+      ...input,
+      requestId: requestIdOf('LATE_GRACE', d('2026-12-07'), 'TNM001', 'Sáng'),
+      createdAt: new Date('2026-12-07T01:00:00Z'),
+    };
+    expect(await repos.requests.create(input)).toEqual(expected);
+    expect(await repos.requests.get(expected.requestId)).toEqual(expected);
+    expect(await repos.requests.listInRange(d('2026-12-07'), d('2026-12-07'))).toEqual([expected]);
+    expect(await repos.requests.get('REQ-khong-co')).toBeNull();
+
+    clock.advance(60_000);
+    const decided = { ...expected, status: 'Đã duyệt' as const, decidedBy: 'TNM010', decidedAt: clock.now() };
+    expect(await repos.requests.mutate(expected.requestId, () => decided)).toEqual(decided);
+    expect(await repos.requests.get(expected.requestId)).toEqual(decided);
+  });
+
   test('create trùng mã đơn trả đúng đơn đã có', async () => {
     const first = await repos.requests.create(request({ type: 'NO_LOGWORK' }));
     clock.advance(60_000);
@@ -220,8 +286,9 @@ describe('requests', () => {
 });
 
 describe('adjustment logs', () => {
-  test('lọc theo ngày giờ VN của thời điểm ghi', async () => {
-    const base = {
+  test('lọc theo ngày giờ VN của thời điểm ghi và đọc lại đủ mọi trường', async () => {
+    const auto = {
+      at: new Date('2026-12-06T17:00:00Z'),
       actor: 'BOT',
       subject: 'TNM001',
       source: 'Tự điền' as const,
@@ -231,12 +298,25 @@ describe('adjustment logs', () => {
       newValue: '2026-12-07T05:00:00.000Z',
       reason: null,
     };
-    await repos.logs.append([
-      { ...base, at: new Date('2026-12-07T16:59:00Z') },
-      { ...base, at: new Date('2026-12-07T17:00:00Z') },
-    ]);
+    const proxy = {
+      at: new Date('2026-12-07T16:59:00Z'),
+      actor: 'TNM010',
+      subject: 'TNM002',
+      source: 'ADMIN_PROXY' as const,
+      recordId: 'ATT-20261207-TNM002',
+      field: 'InMorning',
+      oldValue: '2026-12-07T01:30:00.000Z',
+      newValue: '2026-12-07T01:00:00.000Z',
+      reason: 'Quên bấm',
+    };
+    await repos.logs.append([{ ...auto, at: new Date('2026-12-06T16:59:00Z') }, auto, proxy]);
+    await repos.logs.append([{ ...proxy, at: new Date('2026-12-07T17:00:00Z') }]);
     const logs = await repos.logs.listInRange(d('2026-12-07'), d('2026-12-07'));
-    expect(logs.map((l) => l.at.toISOString())).toEqual(['2026-12-07T16:59:00.000Z']);
+    expect(logs).toEqual([
+      { ...auto, id: expect.any(String) as string },
+      { ...proxy, id: expect.any(String) as string },
+    ]);
+    expect(logs[0]!.id).not.toBe(logs[1]!.id);
   });
 });
 
@@ -258,10 +338,11 @@ describe('bot state', () => {
     clock.advance(1_000);
     await repos.botState.putCard({ ...card, status: 'Đã gửi', activityId: 'act-1' });
     const cards = await repos.botState.listCards(d('2026-12-07'));
-    expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ status: 'Đã gửi', activityId: 'act-1' });
-    expect(cards[0]!.updatedAt.toISOString()).toBe('2026-12-07T01:00:01.000Z');
+    expect(cards).toEqual([
+      { ...card, status: 'Đã gửi', activityId: 'act-1', updatedAt: new Date('2026-12-07T01:00:01.000Z') },
+    ]);
     expect(await repos.botState.getCard(card.key)).toEqual(cards[0]);
+    expect(await repos.botState.getCard('CARD-khong-co')).toBeNull();
   });
 
   test('upsertConversation theo aadObjectId', async () => {
@@ -273,11 +354,13 @@ describe('bot state', () => {
       reference: { serviceUrl: 'https://smba' },
     };
     await repos.botState.upsertConversation(conv);
-    await repos.botState.upsertConversation({ ...conv, conversationId: 'a:2' });
+    clock.advance(1_000);
+    await repos.botState.upsertConversation({ ...conv, conversationId: 'a:2', personnelId: null });
     const all = await repos.botState.listConversations();
-    expect(all).toHaveLength(1);
-    expect(all[0]!.conversationId).toBe('a:2');
-    expect((await repos.botState.getConversation('aad-1'))?.conversationId).toBe('a:2');
+    expect(all).toEqual([
+      { ...conv, conversationId: 'a:2', personnelId: null, updatedAt: new Date('2026-12-07T01:00:01.000Z') },
+    ]);
+    expect(await repos.botState.getConversation('aad-1')).toEqual(all[0]);
     expect(await repos.botState.getConversation('aad-x')).toBeNull();
   });
 });

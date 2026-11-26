@@ -22,6 +22,8 @@ export interface ColumnSpec {
   indexed?: boolean;
   unique?: boolean;
   required?: boolean;
+  /** Giá trị mặc định của cột Yes/No khi người nhập trên giao diện bỏ trống (design mục 6). */
+  defaultValue?: boolean;
 }
 
 export type ListName =
@@ -93,9 +95,9 @@ export const SCHEMA: Record<ListName, ListSpec> = {
       { name: 'Unit', field: 'unit', type: 'text' },
       { name: 'Role', field: 'role', type: 'choice', choices: ROLES, required: true },
       { name: 'ClickUpUserId', field: 'clickUpUserId', type: 'text' },
-      { name: 'AttendanceRequired', field: 'attendanceRequired', type: 'boolean' },
-      { name: 'LogworkRequired', field: 'logworkRequired', type: 'boolean' },
-      { name: 'Active', field: 'active', type: 'boolean' },
+      { name: 'AttendanceRequired', field: 'attendanceRequired', type: 'boolean', defaultValue: true },
+      { name: 'LogworkRequired', field: 'logworkRequired', type: 'boolean', defaultValue: true },
+      { name: 'Active', field: 'active', type: 'boolean', defaultValue: true },
       { name: 'StartDate', field: 'startDate', type: 'dateOnly', required: true },
       { name: 'EndDate', field: 'endDate', type: 'dateOnly' },
       { name: 'UnitHistory', field: 'unitHistory', type: 'note' },
