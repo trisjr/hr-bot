@@ -49,6 +49,7 @@ export const LABELS = {
       approved: 'Đã duyệt',
       rejected: 'Từ chối',
       proxy: 'Chấm công hộ (ADMIN_PROXY)',
+      adjust: 'Điều chỉnh công (giải trình duyệt)',
       autoFill: 'Tự điền',
       dataErrors: 'Lỗi dữ liệu',
     },

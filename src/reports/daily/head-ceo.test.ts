@@ -5,7 +5,7 @@ import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { violationsOf } from '../metrics/violations.js';
 import { buildFacts } from '../facts.js';
-import { PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from '../testing/matrix.js';
 import { ceoDailyData, renderCeoDaily } from './ceo.js';
 import { headDailyData, renderHeadDaily } from './head.js';
@@ -84,7 +84,7 @@ test('ceoDaily: 7 chỉ số đúng giá trị của ma trận', () => {
   expect(formatPercent(data.attendance.value)).toBe('60.0%');
   expect(data.attendance.openShifts).toBe(1);
   expect(formatPercent(data.onTime.value)).toBe('75.0%');
-  expect(data.absence).toEqual({ shifts: 4, people: 3 });
+  expect(data.absence).toEqual({ shifts: 4, people: 3 }); // Bích P, Chương Ro, Thắng KL
   const facts = buildFacts({
     dataset: matrixDataset(),
     dates: [MATRIX_DATE],
@@ -103,6 +103,25 @@ test('ceoDaily: 7 chỉ số đúng giá trị của ma trận', () => {
   expect(json).toContain('75.0%');
   expect(json).toContain(LABELS.ceoDaily.unitCount('Mountain', 1));
   expect(json).toContain(LABELS.ceoDaily.unitCount('Ocean', 1));
+});
+
+test('ceoDaily: đơn không có người duyệt được đếm vào Chờ Admin, không vào Chờ Head', () => {
+  const dataset = matrixDataset();
+  dataset.requests.push(
+    makeRequest({
+      personnelId: id('an'),
+      type: 'NO_LOGWORK',
+      shift: null,
+      approver: null,
+      createdAt: new Date('2026-12-08T05:30:00Z'),
+    }),
+  );
+  const data = ceoDailyData(input({ role: 'CEO' }, { dataset }), MATRIX_DATE);
+  expect(data.pendingAdmin).toBe(2);
+  expect(data.pendingHead).toEqual({ total: 2, byUnit: { Mountain: 1, Ocean: 1 } });
+  expect(JSON.stringify(renderCeoDaily(data))).toContain(
+    JSON.stringify({ label: LABELS.ceoDaily.metric.pendingAdmin, value: '2' }),
+  );
 });
 
 test('ceoDaily: không chứa tên nhân viên', () => {

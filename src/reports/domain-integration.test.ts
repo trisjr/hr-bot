@@ -1,15 +1,22 @@
 import { describe, expect, test } from 'vitest';
 import { attendanceRules } from '../domain/index.js';
 import { buildMonthRows } from '../export/month-rows.js';
-import type { AttendanceRecord } from '../shared/model/attendance.js';
+import type { AdjustmentLog } from '../shared/model/adjustment-log.js';
+import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
 import { addDays, localDateOf, parseLocalDate as d, type LocalDate } from '../shared/time.js';
+import { ceoDailyData } from './daily/ceo.js';
+import { adminDailyData } from './daily/admin.js';
 import { buildFacts } from './facts.js';
+import { formatDateTime } from './format.js';
+import type { ReportInput } from './input.js';
+import { LABELS } from './labels.js';
 import { attendanceRate } from './metrics/rates.js';
 import { violationsOf } from './metrics/violations.js';
 import { ctxAt, GO_LIVE, makeDataset, makeEmployee, makeRecord, makeRequest, punch, SHIFTS } from './testing/fixtures.js';
+import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from './testing/matrix.js';
 
 /**
  * Kiểm báo cáo và Excel bằng `attendanceRules` thật (`src/domain/`), thay cho `scriptedRules`:
@@ -268,6 +275,130 @@ describe('attendanceRules thật', () => {
       expect(s.shortfallMinutes).toBe(c.total);
       expect(s.deduction).toBe(c.deduction);
       expect(s.deduction).toBe(rules.monthlyDeduction(c.total));
+    });
+  });
+
+  test('domain thật: ma trận của test báo cáo ngày khớp ca và ô với attendanceRules thật', () => {
+    const run = (r: typeof rules) =>
+      buildFacts({ dataset: matrixDataset(), dates: [MATRIX_DATE], ctx: MATRIX_CTX, rules: r, shifts: SHIFTS }).map(
+        (f) => [f.personnelId, ...f.shifts.map((s) => `${s.status}/${s.cell}`)],
+      );
+    expect(run(matrixRules())).toEqual(run(rules));
+  });
+
+  describe('báo cáo ngày 18:00 chạy trên domain thật', () => {
+    const day = '2026-12-08';
+    const mk = (personnelId: string, over: Partial<Employee> = {}) => makeEmployee({ personnelId, ...over });
+    const [nam, bich, khanh, yen, thao, minh, head, admin] = [
+      mk('TNM851'),
+      mk('TNM852'),
+      mk('TNM853'),
+      mk('TNM854'),
+      mk('TNM855'),
+      mk('TNM856', { attendanceRequired: false }),
+      mk('TNM857', { role: 'Head' }),
+      mk('TNM858', { role: 'Admin', unit: null }),
+    ] as [Employee, Employee, Employee, Employee, Employee, Employee, Employee, Employee];
+
+    const log = (over: Partial<AdjustmentLog>): AdjustmentLog => ({
+      id: 'LOG',
+      at: new Date('2026-12-08T04:00:00Z'),
+      actor: admin.personnelId,
+      subject: khanh.personnelId,
+      source: 'ADMIN_PROXY',
+      recordId: recordIdOf(d(day), khanh.personnelId),
+      field: 'InMorning',
+      oldValue: null,
+      newValue: '08:00',
+      reason: 'Họp khách hàng',
+      ...over,
+    });
+
+    const dataset = makeDataset({
+      employees: [nam, bich, khanh, yen, thao, minh, head, admin],
+      records: [
+        fullDay(nam.personnelId, day),
+        // Muộn 20 phút ca sáng, không xin ân hạn.
+        fullDay(bich.personnelId, day, { inMorning: punch(day, '08:20') }),
+        // Ca chiều đang mở: In 13:31, chưa Out.
+        fullDay(khanh.personnelId, day, { outAfternoon: null, inAfternoon: punch(day, '13:31') }),
+        // Ca sáng thiếu cả In và Out, hạn giải trình là 10:00 ngày 09/12 nên đang Chờ giải trình.
+        fullDay(yen.personnelId, day, { inMorning: null, outMorning: null }),
+        // Nghỉ P ca sáng, ca chiều đủ.
+        fullDay(thao.personnelId, day, { inMorning: null, outMorning: null }),
+        fullDay(head.personnelId, day),
+        fullDay(admin.personnelId, day),
+      ],
+      leaves: [{ id: 'LV-1', personnelId: thao.personnelId, date: d(day), type: 'P', half: 'Sáng' }],
+      requests: [
+        // Không có người duyệt: Admin xử lý.
+        makeRequest({ personnelId: nam.personnelId, type: 'NO_LOGWORK', shift: null, approver: null }),
+        makeRequest({ personnelId: bich.personnelId, type: 'NO_LOGWORK', shift: null, approver: head.personnelId }),
+      ],
+      logs: [
+        log({ id: 'a' }),
+        log({ id: 'b', source: 'Giải trình duyệt', recordId: recordIdOf(d(day), yen.personnelId), subject: yen.personnelId }),
+      ],
+    });
+
+    const input = (role: 'Admin' | 'CEO', now: string): ReportInput => ({
+      audience: { role },
+      dataset,
+      ctx: ctxAt(now),
+      rules,
+      shifts: SHIFTS,
+    });
+    const names = (people: { fullName: string }[]) => people.map((p) => p.fullName);
+
+    test('Admin 18:00: chưa check-out tách khỏi thiếu dữ liệu, các chỉ số đúng', () => {
+      const data = adminDailyData(input('Admin', '2026-12-08T11:00:00Z'), d(day));
+      expect(data.activeCount).toBe(7); // bỏ người có AttendanceRequired = Không
+      expect(names(data.checkOut.notYet)).toEqual([khanh.fullName]);
+      expect(data.missing.map((m) => [m.person.fullName, m.missingPunches])).toEqual([
+        [
+          yen.fullName,
+          [LABELS.common.punch('In', LABELS.common.morning), LABELS.common.punch('Out', LABELS.common.morning)],
+        ],
+      ]);
+      expect(names(data.missing.map((m) => m.person))).not.toContain(khanh.fullName);
+      expect(data.checkIn.done).toBe(7);
+      expect(data.checkOut.done).toBe(6); // mọi người trừ Khánh (ca chiều đang mở)
+      expect(data.openShifts).toBe(1);
+      expect([data.onTime.numerator, data.onTime.denominator]).toEqual([11, 12]);
+      expect(data.late).toMatchObject([{ fullName: bich.fullName, shift: 'Sáng', lateMinutes: 20 }]);
+      expect(data.leaves.map((l) => [l.person.fullName, l.type, l.half])).toEqual([[thao.fullName, 'P', 'Sáng']]);
+      expect(data.exceptions).toMatchObject({ proxyCases: 1, adjustCases: 1, autoFillCases: 0 });
+      expect(data.pending.map((p) => [p.requesterName, p.approverRole])).toEqual([
+        [nam.fullName, null],
+        [bich.fullName, 'Head'],
+      ]);
+      expect(data.actionItems).toContain(
+        LABELS.adminDaily.actionMissing(
+          yen.fullName,
+          data.missing[0]!.missingPunches,
+          formatDateTime(rules.explanationDeadline(d(day), [])),
+        ),
+      );
+    });
+
+    test('Admin 24:00: ca chiều đã đóng nên Khánh chuyển từ chưa check-out sang thiếu dữ liệu', () => {
+      const data = adminDailyData(input('Admin', '2026-12-08T17:00:00Z'), d(day));
+      expect(data.checkOut.notYet).toEqual([]);
+      expect(data.openShifts).toBe(0);
+      const missing = data.missing.find((m) => m.person.personnelId === khanh.personnelId);
+      expect(missing?.missingPunches).toEqual([LABELS.common.punch('Out', LABELS.common.afternoon)]);
+    });
+
+    test('CEO 18:00: Attendance, On-time, Absence, ngoại lệ và hàng chờ', () => {
+      const data = ceoDailyData(input('CEO', '2026-12-08T11:00:00Z'), d(day));
+      expect(data.personnel).toBe(7);
+      // 14 ca − 1 ca nghỉ P − 1 ca đang mở = 12 ca phải làm; đã hoàn thành 11 (Yến ca sáng Chờ giải trình).
+      expect([data.attendance.numerator, data.attendance.denominator, data.attendance.openShifts]).toEqual([11, 12, 1]);
+      expect([data.onTime.numerator, data.onTime.denominator]).toEqual([11, 12]);
+      expect(data.absence).toEqual({ shifts: 1, people: 1 });
+      expect(data.exceptions).toBe(2); // Bích muộn không ân hạn, Yến thiếu dữ liệu
+      expect(data.pendingHead).toEqual({ total: 1, byUnit: { Mountain: 1 } });
+      expect(data.pendingAdmin).toBe(1);
     });
   });
 });

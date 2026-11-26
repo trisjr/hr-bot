@@ -10,13 +10,16 @@ import { SHIFT, scriptedDay, scriptedRules, type ScriptedDay } from './scripted-
  * | Người | Sáng | Chiều |
  * | Hồ Quang Nam | Đúng giờ, In 08:05 | Đúng giờ, In 13:30 |
  * | Vũ Thị Bích | Nghỉ phép (P) | Đúng giờ, In 13:40 |
- * | Đặng Minh Chương | Vắng (Ro), In 08:20 | Đúng giờ, In 13:30 |
+ * | Đặng Minh Chương | Vắng (Ro), In 08:20, thiếu Out, MISSING_PUNCH bị từ chối | Đúng giờ, In 13:30 |
  * | Phan Gia Khánh | Đúng giờ, In 08:00 | đang mở, In 13:31, chưa Out |
  * | Lý Hải Yến | Chờ giải trình, chưa In | Muộn, In 13:50, LATE_GRACE đang chờ |
  * | Trịnh Công Thắng | KL | KL |
  * | Ngô Bảo Châu | AttendanceRequired = Không | |
  *
  * Kỳ vọng: Attendance 6/10 (1 ca mở), On-time 6/8, Absence 4/11.
+ *
+ * Mọi ca ở đây khớp với `attendanceRules` thật (có test đối chiếu trong `domain-integration.test.ts`).
+ * Ca Ro của một ngày chưa quá hạn giải trình chỉ xảy ra khi đơn `MISSING_PUNCH` của ca đó bị từ chối.
  */
 export const MATRIX_DATE = parseLocalDate('2026-12-08');
 export const MATRIX_CTX: ReportContext = ctxAt('2026-12-08T11:00:00Z');
@@ -66,7 +69,6 @@ export function matrixDataset(): ReportDataset {
       }),
       makeRecord(id('chi'), D, {
         inMorning: punch(D, '08:20'),
-        outMorning: punch(D, '12:00'),
         inAfternoon: punch(D, '13:30'),
         outAfternoon: punch(D, '17:30'),
       }),
@@ -108,6 +110,17 @@ export function matrixDataset(): ReportDataset {
         shift: 'Chiều',
         approver: id('giang'),
         createdAt: new Date('2026-12-08T06:50:00Z'),
+      }),
+      // Đơn giải trình ca sáng của Chương bị từ chối nên ca đó là Vắng (Ro) ngay trong ngày
+      makeRequest({
+        personnelId: id('chi'),
+        type: 'MISSING_PUNCH',
+        shift: 'Sáng',
+        status: 'Từ chối',
+        approver: id('giang'),
+        decidedBy: id('giang'),
+        decidedAt: new Date('2026-12-08T09:00:00Z'),
+        createdAt: new Date('2026-12-08T05:30:00Z'),
       }),
       // Đơn của Admin do CEO duyệt: không vào "Chờ Head" hay "Chờ Admin"
       makeRequest({

@@ -17,6 +17,7 @@ import {
   EXPLANATION_TYPES,
   pendingApprovals,
   pendingFor,
+  waitsForAdmin,
   type PendingItem,
 } from '../metrics/pending.js';
 import { attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
@@ -35,7 +36,7 @@ export interface AdminDailyData {
   leaves: { person: PersonRef; type: LeaveType; half: LeaveHalf }[];
   missing: { person: PersonRef; missingPunches: string[] }[];
   audit: { sent: number; pending: number; approved: number; rejected: number };
-  exceptions: { proxyCases: number; autoFillCases: number; dataErrors: number };
+  exceptions: { proxyCases: number; adjustCases: number; autoFillCases: number; dataErrors: number };
   pending: PendingItem[];
   actionItems: string[];
   dataErrors: DataError[];
@@ -67,7 +68,7 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
       ),
     ),
     ...pending
-      .filter((p) => p.approverRole === 'Admin')
+      .filter(waitsForAdmin)
       .map((p) => L.actionPending(p.requesterName, LABELS.common.requestType[p.request.type])),
     ...errors.map((e) => e.text),
   ];
@@ -90,6 +91,7 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
     },
     exceptions: {
       proxyCases: countDistinct(logsOfDay.filter((l) => l.source === 'ADMIN_PROXY').map((l) => l.recordId)),
+      adjustCases: countDistinct(logsOfDay.filter((l) => l.source === 'Giải trình duyệt').map((l) => l.recordId)),
       autoFillCases: countDistinct(logsOfDay.filter((l) => l.source === 'Tự điền').map((l) => l.recordId)),
       dataErrors: errors.length,
     },
@@ -183,6 +185,7 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         heading: H.exceptions,
         items: [
           { label: M.proxy, value: String(data.exceptions.proxyCases) },
+          { label: M.adjust, value: String(data.exceptions.adjustCases) },
           { label: M.autoFill, value: String(data.exceptions.autoFillCases) },
           { label: M.dataErrors, value: String(data.exceptions.dataErrors) },
         ],
