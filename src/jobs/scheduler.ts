@@ -161,9 +161,9 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await rescanner.rescan({ full: false });
         await refreshDay();
         await refreshLogwork(ctx, d, now);
-        await send(await explanationItems(ctx, d, { noLogwork: true }));
         await alertLogworkErrors(ctx, run, d);
-        await send(await plannedItems(slot));
+        // Thẻ giải trình rồi báo cáo, trong một lượt gửi: nhật ký thẻ đọc một lần cho cả slot.
+        await send([...(await explanationItems(ctx, d, { noLogwork: true })), ...(await plannedItems(slot))]);
         break;
       case 'CHAIN_1815':
         await rescanner.rescan({ full: false });
