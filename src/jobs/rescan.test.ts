@@ -152,4 +152,38 @@ describe('D3: ngày lễ đổi, quét lỗi, gắn conversation', () => {
     expect((await h.repos.botState.getConversation('aad-new'))?.personnelId).toBe('TNM040');
     expect((await h.cache.botState.getConversation('aad-new'))?.personnelId).toBe('TNM040');
   });
+
+  test('cài lại app sau lượt đọc danh sách conversation: gắn personnelId không đè conversation mới bằng bản cũ', async () => {
+    const h = createHarness({ now: vn(D, '09:00'), goLiveDate: D });
+    const entry = { aadObjectId: 'aad-new', upn: 'moi.vao@tenomad.test', personnelId: null, reference: { v: 1 } };
+    await h.repos.botState.upsertConversation({ ...entry, conversationId: 'conv-cu' });
+    await h.jobs.bootstrap();
+    const stale = await h.cache.botState.listConversations();
+    await h.cache.botState.upsertConversation({ ...entry, conversationId: 'conv-moi', reference: { v: 2 } });
+    h.repos.employees.seed([
+      {
+        personnelId: 'TNM040',
+        fullName: 'Người Mới',
+        email: 'moi.vao@tenomad.test',
+        unit: 'Ocean',
+        role: 'Member',
+        clickUpUserId: null,
+        attendanceRequired: true,
+        logworkRequired: false,
+        active: true,
+        startDate: D,
+        endDate: null,
+        unitHistory: null,
+      },
+    ]);
+    // Danh sách đọc trước lượt cài lại.
+    h.cache.botState.listConversations = () => Promise.resolve(stale);
+
+    await h.jobs.rescanLeaves();
+    expect(await h.repos.botState.getConversation('aad-new')).toMatchObject({
+      personnelId: 'TNM040',
+      conversationId: 'conv-moi',
+      reference: { v: 2 },
+    });
+  });
 });

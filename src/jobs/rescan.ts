@@ -97,12 +97,16 @@ export class Rescanner {
     for (const c of conversations) {
       const match = employees.find((e) => e.active && sameEmail(e.email, c.upn));
       if (match === undefined || match.personnelId === c.personnelId) continue;
+      // Đọc lại ngay trước khi ghi: người đó có thể vừa cài lại app (reference mới) sau lượt đọc danh sách.
+      const current = await this.ctx.botState.getConversation(c.aadObjectId);
+      const fresh = current && employees.find((e) => e.active && sameEmail(e.email, current.upn));
+      if (!current || !fresh || current.personnelId === fresh.personnelId) continue;
       await this.ctx.botState.upsertConversation({
-        aadObjectId: c.aadObjectId,
-        upn: c.upn,
-        personnelId: match.personnelId,
-        conversationId: c.conversationId,
-        reference: c.reference,
+        aadObjectId: current.aadObjectId,
+        upn: current.upn,
+        personnelId: fresh.personnelId,
+        conversationId: current.conversationId,
+        reference: current.reference,
       });
       this.ctx.logger.info('Đã gắn conversation với nhân viên theo UPN', { aadObjectId: c.aadObjectId, personnelId: match.personnelId });
     }
