@@ -29,6 +29,16 @@ export async function loadDayContext(deps: BotDeps, personnelId: string, workDat
   };
 }
 
+/** Ngữ cảnh đọc lần sau trùng lần trước thì không cần tính lại; thứ tự phần tử không quan trọng. */
+function sameContext(a: DayContext, b: DayContext): boolean {
+  const key = (c: DayContext) =>
+    JSON.stringify([c.leaves, c.holidays, c.requests].map((xs) => xs.map((x) => JSON.stringify(x)).sort()));
+  return key(a) === key(b);
+}
+
+/** Số lượt `mutate` tính lại tối đa khi nghỉ phép, ngày lễ, đơn đổi trong lúc ghi. */
+export const MAX_RECOMPUTE_PASSES = 3;
+
 export interface DayWrite {
   employee: Employee;
   workDate: LocalDate;
@@ -47,24 +57,28 @@ export async function writeDay(
 ): Promise<{ record: AttendanceRecord; changes: PunchChange[] }> {
   const ctx = await loadDayContext(deps, w.employee.personnelId, w.workDate);
   const recordId = recordIdOf(w.workDate, w.employee.personnelId);
-  // `mutate` có thể gọi `fn` nhiều lần; chỉ lần cuối là bản được ghi (B1).
-  let last: PunchChange[] = [];
-  const record = await deps.attendance.mutate(recordId, (current) => {
-    const r = w.apply(current, ctx);
-    const result = deps.rules.computeDay({
+  const compute = (record: AttendanceRecord, c: DayContext): AttendanceRecord => ({
+    ...record,
+    ...deps.rules.computeDay({
       now: w.now,
       workDate: w.workDate,
       goLiveDate: deps.config.goLiveDate,
       employee: w.employee,
-      record: r.record,
-      leaves: ctx.leaves,
-      holidays: ctx.holidays,
-      requests: ctx.requests,
+      record,
+      leaves: c.leaves,
+      holidays: c.holidays,
+      requests: c.requests,
       shifts: deps.config.shifts,
-    });
-    last = r.changes;
-    return { ...r.record, ...result };
+    }),
   });
+  // `mutate` có thể gọi `fn` nhiều lần; chỉ lần cuối là bản được ghi (B1).
+  let last: PunchChange[] = [];
+  let record = await deps.attendance.mutate(recordId, (current) => {
+    const r = w.apply(current, ctx);
+    last = r.changes;
+    return compute(r.record, ctx);
+  });
+  record = await recomputeIfStale(deps, w, recordId, record, ctx, compute);
 
   const entries = toLogEntries(last, {
     at: w.now,
@@ -88,6 +102,40 @@ export async function writeDay(
     }
   }
   return { record, changes: last };
+}
+
+/**
+ * `ctx` đọc trước khi vào hàng đợi của `mutate`: một đơn đổi trạng thái trong lúc chờ (vd Admin duyệt
+ * `LATE_GRACE`) làm cột tính toán lệch dữ liệu mới nhất (design mục 2, mục 5). Đọc lại; khác thì `mutate` lượt
+ * chỉ tính lại công, không ghi mốc, không ra log. Lỗi ở đây không làm hỏng lượt ghi mốc đã xong: chỉ ghi log
+ * service, job làm mới tính lại sau.
+ */
+async function recomputeIfStale(
+  deps: BotDeps,
+  w: DayWrite,
+  recordId: string,
+  written: AttendanceRecord,
+  ctx: DayContext,
+  compute: (record: AttendanceRecord, c: DayContext) => AttendanceRecord,
+): Promise<AttendanceRecord> {
+  let record = written;
+  let used = ctx;
+  try {
+    for (let pass = 1; ; pass++) {
+      const fresh = await loadDayContext(deps, w.employee.personnelId, w.workDate);
+      if (sameContext(fresh, used)) return record;
+      if (pass > MAX_RECOMPUTE_PASSES) {
+        deps.logger.error('Ngữ cảnh ngày vẫn đổi sau số lượt tính lại tối đa', { recordId, passes: MAX_RECOMPUTE_PASSES });
+        return record;
+      }
+      used = fresh;
+      const prev = record;
+      record = await deps.attendance.mutate(recordId, (current) => compute(current ?? prev, fresh));
+    }
+  } catch (e) {
+    deps.logger.error('Không tính lại được bản ghi theo ngữ cảnh mới', { recordId, error: String(e) });
+    return record;
+  }
 }
 
 export function toLogEntries(

@@ -3,6 +3,14 @@ import { cardKey, type CardIntent, type CardSender, type CardTarget, type SentCa
 import type { BotStateRepo } from '../shared/ports/repos.js';
 
 /**
+ * Nhật ký thẻ `REPORT` không lưu nội dung báo cáo (chốt 29/11/2026): `Payload` của `HR_Bot_State` giới hạn
+ * 60.000 ký tự, báo cáo ngày nhiều đơn chờ vượt mức đó. Jobs dựng lại báo cáo khi gửi bù nên không cần `document`.
+ */
+function loggedIntent(intent: CardIntent): CardIntent {
+  return intent.kind === 'REPORT' ? { ...intent, document: { title: intent.document.title, sections: [] } } : intent;
+}
+
+/**
  * Ghi nhật ký thẻ vào `HR_Bot_State` quanh mỗi lần gửi (B3): `Đang gửi`, rồi `Đã gửi` hoặc `Lỗi`.
  * Không chống gửi trùng; việc đó và gửi bù nằm ở `src/jobs/`.
  */
@@ -18,7 +26,7 @@ export class LoggingCardSender implements CardSender {
       workDate: intent.workDate,
       cardKind: intent.kind,
       target,
-      intent,
+      intent: loggedIntent(intent),
       conversationId: null,
       activityId: null,
       error: null,
