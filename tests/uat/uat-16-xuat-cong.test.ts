@@ -8,12 +8,14 @@
  * Plan P2 Q1: "sau vài giây" chốt là ≤ 15 giây cho 25 người × 1 tháng, đo bằng đồng hồ thật; giai đoạn A đo trên bộ nhớ và
  * đếm số request Graph trên fake-site để dự báo giai đoạn B (số đo ghi ở tests/uat/README.md).
  * Spec khác design: file chốt tự động là bản nháp (design 13 #2); cột KL và Công bị trừ tách nhau, tên và thứ tự cột chờ
- * file HR (E5). Phần 1: `rescanLeaves` thay bằng hàm rỗng vì src/jobs chưa cài; phần 2 dùng rescanLeaves thật.
+ * file HR (E5). Dùng `rescanLeaves` thật qua `createHarness`.
  */
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import { allActions } from '../../src/cards/testing.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
+import { recordIdOf } from '../../src/shared/model/attendance.js';
+import { parseLocalDate } from '../../src/shared/time.js';
 import { detailOf, readWorkbook, SHEETS, summaryOf, TeamsSim } from './support.js';
 import {
   ADMIN,
@@ -46,8 +48,6 @@ async function sampleHarness() {
     await h.repos.requests.mutate(r.requestId, () => r);
   }
   await h.repos.logs.append([PROXY_LOG]);
-  // Phần 1: src/jobs chưa cài nên thay quét lại nghỉ phép bằng hàm rỗng; phần 2 dùng rescanLeaves thật.
-  h.botDeps.rescanLeaves = () => Promise.resolve();
   return h;
 }
 
@@ -143,6 +143,36 @@ describe('UAT #16: /xuatcong 25 người × tháng 12/2026', () => {
     log.eachRow((row) => logText.push(JSON.stringify(row.values)));
     expect(logText.join('\n')).toContain('ATT-20261221-TNM303');
     for (const r of SAMPLE_REQUESTS) expect(logText.join('\n')).toContain(r.requestId);
+  });
+
+  it('HR sửa HR_Leaves và HR_Holidays ngay trước /xuatcong: rescanLeaves thật làm mới cache và bản ghi, file phản ánh đúng trong ≤ 15 giây', async () => {
+    const h = await sampleHarness();
+    // Làm nóng cache và snapshot trước khi HR sửa SharePoint.
+    await h.jobs.rescanLeaves();
+
+    // HR thêm nghỉ phép P cả ngày cho TNM302 ngày 15/12 (trước đó là Ro) và thêm ngày lễ 24/12.
+    h.repos.leaves.seed([{ personnelId: 'TNM302', date: parseLocalDate('2026-12-15'), type: 'P', half: 'Cả ngày' }]);
+    h.repos.holidays.seed([{ date: parseLocalDate('2026-12-24'), name: 'Nghỉ bổ sung' }]);
+
+    const started = performance.now();
+    const replies = await new TeamsSim(h).type(ADMIN, '/xuatcong 12/2026');
+    const elapsed = performance.now() - started;
+
+    expect(elapsed).toBeLessThanOrEqual(LIMIT_MS);
+    expect(replies[0]).toEqual({ text: 'Đang tạo bảng công tháng 12/2026…' });
+    const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
+    const cell = (pid: string, key: string) => detailOf(wb, pid, 31)[key];
+
+    // TNM302 từ Ro thành P, cộng thêm ngày lễ 24/12 nên còn 16 ngày X và 2 ngày L; bản ghi chấm công cũng được rescanLeaves cập nhật.
+    expect([cell('TNM302', '15-S'), cell('TNM302', '15-C')]).toEqual(['P', 'P']);
+    expect(summaryOf(wb, 'TNM302')).toMatchObject({ totalWork: 16, x: 16, p: 1, l: 2, ro: 0 });
+    expect((await h.repos.attendance.get(recordIdOf(parseLocalDate('2026-12-15'), 'TNM302')))?.dailyCode).toBe('P');
+
+    // Ngày lễ mới 24/12: người đang làm thành L, người đã nghỉ trước 24/12 (TNM206, endDate 18/12) vẫn là —.
+    expect([cell('TNM101', '24-S'), cell('TNM101', '24-C')]).toEqual(['L', 'L']);
+    expect([cell('TNM406', '24-S'), cell('TNM406', '24-C')]).toEqual(['L', 'L']);
+    expect([cell('TNM206', '24-S'), cell('TNM206', '24-C')]).toEqual(['—', '—']);
+    expect(summaryOf(wb, 'TNM101')).toMatchObject({ totalWork: 17, x: 17, l: 2 });
   });
 
   it('đếm request Graph của một lần /xuatcong trên SharePoint giả, cùng dữ liệu (dự báo cho giai đoạn B, README)', async () => {

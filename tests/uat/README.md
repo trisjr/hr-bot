@@ -11,37 +11,40 @@ repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấ
 
 ## 1. Trạng thái 16 kịch bản
 
-Chạy ngày 30/11/2026, `TZ=UTC pnpm test`. "Phần 2" là phần cần `createJobs` đã cài (plan P2 mục 4, bước 2).
+Chạy ngày 30/11/2026, `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 76 pass, 9 skip** (cả 9 `it.skip` đều cần môi trường thật E1a, E1b, E3/E4, E5).
 
 | UAT | Kịch bản | File | Trạng thái |
 | :---: | :--- | :--- | :--- |
-| 1 | 08:00 mọi người nhận thẻ Check-in sáng | – | Chưa viết: phần 2, cần `createJobs` |
+| 1 | 08:00 mọi người nhận thẻ Check-in sáng | `uat-01-the-check-in-0800.test.ts` | Xanh (4 test), 1 skip cần E1a |
 | 2 | Bấm Check-in 08:05: bản ghi mới, thẻ đổi | `uat-02-check-in-sang.test.ts` | Xanh (3 test), 1 skip cần E1a |
-| 3 | 12:00 Check-out sáng | – | Chưa viết: phần 2, cần `createJobs` |
-| 4 | 13:30 Check-in chiều | – | Chưa viết: phần 2, cần `createJobs` |
+| 3 | 12:00 Check-out sáng | `uat-03-check-out-sang.test.ts` | Xanh (4 test) |
+| 4 | 13:30 Check-in chiều | `uat-04-check-in-chieu.test.ts` | Xanh (3 test) |
 | 5 | 17:30 Check-out chiều có task | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test), 1 skip cần E3, E4 |
 | 6 | 17:30 Check-out chiều 0 task | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (4 test) |
 | 7 | 25 người bấm đồng thời | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed), 1 skip cần E1b |
 | 8 | Muộn < 30 phút, ân hạn, làm bù đủ | `uat-08-muon-an-han-lam-bu.test.ts` | Xanh (6 test) |
 | 9 | Muộn, Admin từ chối, trừ công theo bảng bậc | `uat-09-muon-bi-tu-choi.test.ts` | Xanh (4 test), 1 skip cần E5 |
-| 10 | Nghỉ phép: không nhận thẻ, mục Nghỉ phép | – | Chưa viết: phần 2, cần `createJobs` và cache thật |
+| 10 | Nghỉ phép: không nhận thẻ, mục Nghỉ phép | `uat-10-nghi-phep.test.ts` | Xanh (6 test) |
 | 11 | `/chamcongho` và `HR_Adjustment_Logs` | `uat-11-cham-cong-ho.test.ts` | Xanh (4 test) |
-| 12 | 18:00 báo cáo Admin | – | Chưa viết: phần 2, cần `createJobs` |
-| 13 | 18:00 báo cáo Head | – | Chưa viết: phần 2, cần `createJobs` |
-| 14 | 18:15 báo cáo CEO | – | Chưa viết: phần 2, cần `createJobs` |
-| 15 | Thứ 6: 3 báo cáo tuần | – | Chưa viết: phần 2, cần `createJobs` |
-| 16 | `/xuatcong` | `uat-16-xuat-cong.test.ts` | Xanh (5 test, phần 1: `rescanLeaves` là hàm rỗng), 2 skip cần E5, E1b. Phần 2 chạy lại với `rescanLeaves` thật |
+| 12 | 18:00 báo cáo Admin | `uat-12-bao-cao-ngay-admin.test.ts` | Xanh (14 test) |
+| 13 | 18:00 báo cáo Head | `uat-13-bao-cao-ngay-head.test.ts` | Xanh (4 test), 1 skip cần E1a |
+| 14 | 18:15 báo cáo CEO | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test), 1 skip cần E1a |
+| 15 | Thứ 6: 3 báo cáo tuần | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
+| 16 | `/xuatcong` | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 2 skip cần E5, E1b |
 
 ## 2. Test cần môi trường thật
 
-Ghi bằng `it.skip`, lý do nằm ngay trong tên test.
+Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 9 test).
 
 | UAT | Test | Lý do | Cần |
 | :---: | :--- | :--- | :--- |
+| 1 | `cần E1a: thẻ 08:00 đến Teams thật của mọi người phải chấm công...` | Gửi thẻ thật tới Teams và đối chiếu `HR_Bot_State` thật | E1a |
 | 2 | `cần E1a: thẻ chuyển xanh đúng trên client Teams thật ...` | Giao diện thẻ sau `Action.Execute` chỉ kiểm được trên client Teams | E1a |
 | 5 | `cần E3, E4: thẻ 17:30 hiện logwork đọc từ task ClickUp thật ...` | Cần token `hr-bot` và task logwork thật | E3, E4 |
 | 7 | `cần E1b: pnpm stress trên SharePoint thật của HR-Bot-Dev ...` | Cần quyền `Sites.Selected` trên `HR-Bot-Dev` | E1b |
 | 9 | `cần E5: cách gộp cột KL và Công bị trừ ...` | Cách gộp chờ file bảng công HR (design mục 12) | E5 |
+| 13 | `cần E1a: báo cáo 18:00 đến đúng chat 1-1 của từng Head trên Teams thật...` | Gửi thẻ thật và bấm duyệt 1 chạm trên client Teams | E1a |
+| 14 | `cần E1a: báo cáo 18:15 đến đúng chat CEO và kênh BOM trên Teams thật` | Gửi tới chat CEO và kênh BOM thật | E1a |
 | 16 | `cần E5: tên và thứ tự cột của 3 sheet ...` | Chờ file bảng công HR | E5 |
 | 16 | `cần E1b: /xuatcong ... trên SharePoint thật ... ≤ 15 giây ...` | Đo thời gian với Graph thật (plan Q1, giai đoạn B) | E1b |
 
@@ -106,19 +109,15 @@ chạy thêm 2 instance (mỗi instance GraphClient và hàng đợi riêng, nh�
 Dữ liệu: 25 người phải chấm công (cộng CEO và 1 người `Active = Không` thiếu `EndDate`), tháng 12/2026, `GoLiveDate` 07/12,
 434 bản ghi chấm công, 3 nghỉ phép, 2 ngày lễ, 3 đơn, 1 dòng log.
 
-- **Thời gian trên bộ nhớ** (đồng hồ thật, từ lúc gọi `routeMessage` tới lúc có link): khoảng 50–80 ms (Apple M1 Pro,
-  Node 26.11.1, 3 lần đo). Ngưỡng 15 giây. Chỉ chứng minh phần tính và ghi Excel không chậm.
-- **Số request Graph của một lần `/xuatcong` trên SharePoint giả** (cùng dữ liệu, mọi repo là repo SharePoint): **15**.
+- **Thời gian trên bộ nhớ** (đồng hồ thật, từ lúc gọi `routeMessage` qua `rescanLeaves` thật tới lúc có link): khoảng 110–150 ms (gồm `rescanLeaves` nguội và xuất Excel). Ngưỡng 15 giây. Chỉ chứng minh phần tính và ghi Excel không chậm.
+- **Số request Graph của một lần `/xuatcong` trên SharePoint giả** (cùng dữ liệu, mọi repo là repo SharePoint bọc qua `RepoCache` và `createJobs` thật, sau khi làm nóng cache như service đang chạy): **13**.
 
 | Request | Số lượng | Ghi chú |
 | :--- | :---: | :--- |
-| GET `HR_Bot_State` | 2 | nhận diện người gõ (`getConversation`), `listConversations` của dataset |
-| GET `HR_Employees` | 2 | nhận diện người gõ, dataset |
-| GET `HR_Attendance_Records` | 5 | 434 item, trang 100 item của Graph giả |
-| GET `HR_Leaves`, `HR_Holidays`, `HR_Requests`, `HR_Adjustment_Logs` | 4 | 1 trang mỗi list |
+| GET `HR_Employees`, `HR_Leaves`, `HR_Holidays`, `HR_Bot_State` | 4 | `cache.refresh()` trong `rescanLeaves` (1 request mỗi list); phần đọc của `routeMessage`, `Rescanner` và dataset lấy từ cache (0 request thêm) |
+| GET `HR_Attendance_Records` | 5 | danh sách bản ghi tháng 12/2026 đọc thẳng từ SharePoint, trang 100 item của Graph giả |
+| GET `HR_Requests`, `HR_Adjustment_Logs` | 2 | 1 trang mỗi list |
 | GET drive của `HR_Exports` | 1 | tra drive ID lần đầu |
 | PUT file vào `HR_Exports` | 1 | |
 
-Dự báo cho giai đoạn B: số trang `HR_Attendance_Records` phụ thuộc cỡ trang thật của Graph (repo xin `$top=500`, có thể ra 1
-trang); phần 2 thêm lượt quét `HR_Leaves`/`HR_Holidays` của `rescanLeaves`; cache của jobs (plan Q11) bỏ các lượt đọc
-`HR_Employees`, conversation, nghỉ phép, ngày lễ. Test chặn trên 30 request để biết khi con số tăng bất thường.
+Dự báo cho giai đoạn B: số trang `HR_Attendance_Records` phụ thuộc cỡ trang thật của Graph (repo xin `$top=500`, thường là 1 trang). Nếu HR vừa sửa `HR_Leaves`/`HR_Holidays` ngay trước `/xuatcong`, `Rescanner` đọc thêm 1 lượt `HR_Attendance_Records` + `HR_Requests` cho khoảng bị ảnh hưởng và chỉ `PATCH`/`POST` đúng các bản ghi thay đổi. Test chặn trên 30 request để biết khi con số tăng bất thường.

@@ -1,6 +1,7 @@
 // Một lần /xuatcong 12/2026 trên SharePoint giả (`fake-site`) với dữ liệu mẫu của UAT #16: mọi repo là repo SharePoint
-// thật đi qua GraphClient, nên đếm được số request Graph của lệnh (plan P2 Q1, dự báo cho giai đoạn B).
+// thật đi qua GraphClient, bọc bởi RepoCache thật và jobs (`rescanLeaves`) thật như service đang chạy (plan P2 Q1).
 import type { BotDeps } from '../../src/bot/deps.js';
+import { LoggingCardSender } from '../../src/bot/logging-card-sender.js';
 import { routeMessage } from '../../src/bot/router.js';
 import { aadOf, conversationOf, recordReplies, SHIFTS } from '../../src/bot/testing/fixtures.js';
 import { createSharePointRepos } from '../../src/data/index.js';
@@ -9,7 +10,8 @@ import { SCHEMA, type ListName } from '../../src/data/schema.js';
 import { fakeSite, SITE_ID } from '../../src/data/testing/fake-site.js';
 import { attendanceRules } from '../../src/domain/index.js';
 import { createMonthlyExporter } from '../../src/export/index.js';
-import { createReportDatasetLoader } from '../../src/reports/index.js';
+import { createJobs, createRepoCache } from '../../src/jobs/index.js';
+import { createReportBuilder, createReportDatasetLoader } from '../../src/reports/index.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
@@ -55,25 +57,56 @@ export async function xuatcongOnFakeSite() {
     });
   }
 
-  const loader = createReportDatasetLoader(sp);
-  const deps: BotDeps = {
+  const cache = createRepoCache(
+    { employees: sp.employees, leaves: sp.leaves, holidays: sp.holidays, botState: sp.botState },
     clock,
-    rules: attendanceRules,
-    logwork: new FakeLogworkSource(),
-    cards: new RecordingCardSender(clock),
-    exporter: createMonthlyExporter({ loader, rules: attendanceRules, shifts: SHIFTS, goLiveDate: GO_LIVE, store: sp.exportStore }),
-    // Phần 1: src/jobs chưa cài; phần 2 dùng rescanLeaves thật (thêm lượt đọc HR_Leaves, HR_Holidays).
-    rescanLeaves: () => Promise.resolve(),
-    logger: { info: () => {}, error: () => {} },
-    employees: sp.employees,
-    leaves: sp.leaves,
-    holidays: sp.holidays,
+  );
+  const data = {
+    employees: cache.employees,
+    leaves: cache.leaves,
+    holidays: cache.holidays,
     attendance: sp.attendance,
     requests: sp.requests,
     logs: sp.logs,
-    botState: sp.botState,
-    config: { shifts: SHIFTS, goLiveDate: GO_LIVE, reports: { adminConversationId: 'conv-admin', ceoConversationId: null } },
+    botState: cache.botState,
   };
+  const loader = createReportDatasetLoader(data);
+  const exporter = createMonthlyExporter({ loader, rules: attendanceRules, shifts: SHIFTS, goLiveDate: GO_LIVE, store: sp.exportStore });
+  const logger = { info: () => {}, error: () => {} };
+  const config: BotDeps['config'] = {
+    shifts: SHIFTS,
+    goLiveDate: GO_LIVE,
+    reports: { adminConversationId: 'conv-admin', ceoConversationId: null },
+  };
+  const cards = new LoggingCardSender(new RecordingCardSender(clock), data.botState);
+  const logwork = new FakeLogworkSource();
+  const jobs = createJobs({
+    clock,
+    rules: attendanceRules,
+    logwork,
+    cards,
+    exporter,
+    logger,
+    ...data,
+    config,
+    reports: createReportBuilder({ rules: attendanceRules, shifts: SHIFTS }),
+    loader,
+    refreshCache: () => cache.refresh(),
+  });
+  const deps: BotDeps = {
+    clock,
+    rules: attendanceRules,
+    logwork,
+    cards,
+    exporter,
+    rescanLeaves: jobs.rescanLeaves,
+    logger,
+    ...data,
+    config,
+  };
+
+  // Làm nóng cache và snapshot như service đã khởi động; không tính vào lượt gọi /xuatcong.
+  await jobs.rescanLeaves();
 
   const before = site.fake.requests.length;
   const { replies, reply } = recordReplies();
