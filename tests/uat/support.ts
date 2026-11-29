@@ -11,7 +11,8 @@ import type { Harness } from '../../src/jobs/testing/harness.js';
 import { recordIdOf, type ShiftName } from '../../src/shared/model/attendance.js';
 import type { CardIntent } from '../../src/shared/ports/card-sender.js';
 import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
-import { parseLocalDate, type LocalDate } from '../../src/shared/time.js';
+import type { ReportDocument } from '../../src/shared/ports/reports.js';
+import { localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
 
 /** Giờ bot gửi từng thẻ chấm công (design mục 8, theo `SHIFTS` của fixture). */
 const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
@@ -131,6 +132,33 @@ export class TeamsSim {
     return this.h.repos.attendance.get(recordIdOf(parseLocalDate(date), personnelId));
   }
 
+  /**
+   * Thẻ jobs đã thật sự gửi cho `personnelId` (`recorder.sent`) mà intent khớp `match`, dựng lại ở giờ hiện tại như
+   * người nhận đang thấy. Không đổi clock.
+   */
+  async sentCard(personnelId: string, match: (i: CardIntent) => boolean): Promise<Card> {
+    const sent = this.h.recorder.sent.filter(
+      (s) => s.target.kind === 'person' && s.target.personnelId === personnelId && match(s.intent),
+    );
+    if (sent.length !== 1) throw new Error(`${personnelId} có ${sent.length} thẻ khớp điều kiện, cần đúng 1`);
+    return this.cardFor(personnelId, sent[0]!.intent);
+  }
+
+  /**
+   * Nhân viên bấm thẻ chấm công jobs đã gửi hôm nay, vào giờ hiện tại của clock. Check-out chiều từ 18:00 đi qua thẻ
+   * 2 lựa chọn rồi chọn "Ghi giờ ra thực tế".
+   */
+  async pressSent(personnelId: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName): Promise<Card> {
+    const today = localDateOf(this.h.clock.now());
+    const sent = await this.sentCard(
+      personnelId,
+      (i) => (i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT') && i.kind === card && i.shift === shift && i.workDate === today,
+    );
+    const result = await this.pressCard(personnelId, sent, 'punch', { choice: 'confirm' });
+    if (findAction(result, 'punch', { choice: 'actual' })) return this.pressCard(personnelId, result, 'punch', { choice: 'actual' });
+    return result;
+  }
+
   /** Thẻ duyệt (`APPROVAL`) bot đã gửi cho `approver`, dựng lại như người duyệt đang thấy. */
   async approvalCardFor(approver: string, requestId: string): Promise<Card> {
     const sent = this.h.recorder.sent.find(
@@ -170,6 +198,58 @@ export function coloredTexts(card: Card, color: string): string[] {
 }
 
 export const d = (s: string): LocalDate => parseLocalDate(s);
+
+/** Báo cáo jobs đã gửi: kỳ, vai, người nhận (`personnelId` hoặc `conversationId`), giờ gửi và nội dung. */
+export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin' | 'Head' | 'CEO') {
+  return h.recorder.sent.flatMap((s) =>
+    s.intent.kind === 'REPORT' && s.intent.period === period && s.intent.audience.role === role
+      ? [
+          {
+            at: s.at,
+            workDate: s.intent.workDate,
+            to: s.target.kind === 'person' ? s.target.personnelId : s.target.conversationId,
+            audience: s.intent.audience,
+            document: s.intent.document,
+          },
+        ]
+      : [],
+  );
+}
+
+export function sectionOf(doc: ReportDocument, heading: string) {
+  const s = doc.sections.find((x) => x.heading === heading);
+  if (!s) throw new Error(`Báo cáo "${doc.title}" không có mục ${heading}; có: ${doc.sections.map((x) => x.heading).join(', ')}`);
+  return s;
+}
+
+/** Dòng của mục dạng danh sách. */
+export function listOf(doc: ReportDocument, heading: string): string[] {
+  const s = sectionOf(doc, heading);
+  if (s.kind !== 'list') throw new Error(`Mục ${heading} không phải danh sách`);
+  return s.items.map((i) => i.text);
+}
+
+/** Giá trị của mục dạng chỉ số, theo nhãn. */
+export function metricsOf(doc: ReportDocument, heading: string): Record<string, string> {
+  const s = sectionOf(doc, heading);
+  if (s.kind !== 'metrics') throw new Error(`Mục ${heading} không phải chỉ số`);
+  return Object.fromEntries(s.items.map((i) => [i.label, i.value]));
+}
+
+/** Toàn bộ chữ của báo cáo (tiêu đề, mục, dòng, ô bảng). */
+export function textOf(doc: ReportDocument): string {
+  return [
+    doc.title,
+    ...doc.sections.flatMap((s) => [
+      s.heading,
+      ...(s.kind === 'metrics'
+        ? s.items.flatMap((i) => [i.label, i.value])
+        : s.kind === 'list'
+          ? s.items.map((i) => i.text)
+          : [...s.columns, ...s.rows.flat()]),
+    ]),
+  ].join('\n');
+}
 
 /** Tên 3 sheet theo design mục 12. */
 export const SHEETS = ['Tong_Hop_Cong', 'Chi_Tiet_Thang', 'Nhat_Ky_Dieu_Chinh'] as const;
