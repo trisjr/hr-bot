@@ -230,7 +230,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     const conversations = await deps.botState.listConversations();
     const newest = Math.max(0, ...conversations.map((c) => c.updatedAt.getTime()));
     if (newest <= conversationWatermark) return;
-    conversationWatermark = newest;
     for (const slot of slots) {
       if (!ran.has(slot.id) || !isDue(slot, now)) continue;
       const items = [...(await plannedItems(slot)), ...(explains(slot) ? await explanationItems(ctx, slot.workDate, { noLogwork: true }) : [])];
@@ -238,6 +237,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       const failed = items.filter((i) => log.get(cardKey(i.target, i.intent))?.status === 'Lỗi');
       if (failed.length > 0) await sendOnce(ctx, { label: slot.id, workDate: slot.workDate, mode: 'tick', now }, failed);
     }
+    // Chỉ dời mốc khi xét xong: lỗi giữa chừng thì tick sau xét lại.
+    conversationWatermark = newest;
   }
 
   /**
