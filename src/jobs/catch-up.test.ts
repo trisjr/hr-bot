@@ -108,6 +108,61 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(receivers(h, 'EXPLANATION NO_LOGWORK')).toEqual(['TNM001']);
   });
 
+  test('chết từ 14:00 hôm trước tới 07:50 hôm sau: một cảnh báo liệt kê các khung đã lỡ của hôm trước, không gửi bù; khởi động lại lần nữa không báo lại', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    await runClock(h, vn(D, '14:00'));
+    const before = h.recorder.sent.length;
+
+    h.clock.set(vn('2026-12-09', '07:50'));
+    h.restart();
+    await h.jobs.bootstrap();
+    expect(alerts(h)).toHaveLength(1);
+    const alert = alerts(h)[0]!;
+    for (const slot of ['CHECK_OUT_PM:2026-12-08', 'CHAIN_1800:2026-12-08', 'CHAIN_1815:2026-12-08']) {
+      expect(alert).toContain(slot);
+    }
+    for (const slot of ['CHECK_IN_AM', 'CHECK_OUT_AM', 'CHECK_IN_PM', 'END_OF_DAY']) expect(alert).not.toContain(slot);
+    // Khung đã đóng: không gửi bù thẻ Check-out chiều hay báo cáo của hôm trước.
+    const late = h.recorder.sent.slice(before).filter((s) => s.intent.kind === 'CHECK_OUT' || s.intent.kind === 'REPORT');
+    expect(late).toEqual([]);
+
+    h.clock.set(vn('2026-12-09', '07:55'));
+    h.restart();
+    await h.jobs.bootstrap();
+    expect(alerts(h)).toHaveLength(1);
+  });
+
+  test('thẻ REPORT còn Đang gửi được gửi lại bằng báo cáo dựng từ dữ liệu hiện tại, không lấy nội dung trong nhật ký', async () => {
+    const h = createHarness({ now: vn(D, '18:05'), goLiveDate: D });
+    const target = { kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION } as const;
+    const stale: CardIntent = {
+      kind: 'REPORT',
+      workDate: D,
+      period: 'Ngày',
+      audience: { role: 'Admin' },
+      document: { title: 'Nội dung cũ trong nhật ký', sections: [] },
+    };
+    await h.repos.botState.putCard({
+      key: `CARD-${D}-REPORT-Ngày-Admin-${HARNESS_ADMIN_CONVERSATION}`,
+      workDate: D,
+      cardKind: 'REPORT',
+      status: 'Đang gửi',
+      target,
+      intent: stale,
+      conversationId: null,
+      activityId: null,
+      error: null,
+    });
+    await h.jobs.bootstrap();
+
+    const resent = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.audience.role === 'Admin');
+    expect(resent).toHaveLength(1);
+    const doc = resent[0]!.intent.kind === 'REPORT' ? resent[0]!.intent.document : null;
+    expect(doc?.title).not.toBe('Nội dung cũ trong nhật ký');
+    expect(doc?.sections.length).toBeGreaterThan(0);
+  });
+
   test('cảnh báo đã lỡ gửi vào group Admin', async () => {
     const h = createHarness({ now: vn(D, '12:10'), goLiveDate: D });
     await h.jobs.bootstrap();

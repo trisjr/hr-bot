@@ -140,8 +140,12 @@ test('buildService chạy trọn một ngày trên fake-site: thẻ đúng giờ
       '23:59 TNM002 EXPLANATION MISSING_PUNCH Chiều',
     ].sort(),
   );
+  // Nhật ký REPORT chỉ giữ tiêu đề, không giữ nội dung (chốt 29/11/2026); nội dung nằm trên thẻ đã gửi.
   const report = log.find((e) => e.intent.kind === 'REPORT' && e.intent.audience.role === 'Admin');
-  expect(report?.intent.kind === 'REPORT' && report.intent.document.sections.length).toBeGreaterThan(5);
+  expect(report?.intent.kind === 'REPORT' && report.intent.document.sections).toEqual([]);
+  expect(report?.intent.kind === 'REPORT' && report.intent.document.title).not.toBe('');
+  const adminCard = transport.sent.find((s) => s.conversationId === ADMIN_CONVERSATION);
+  expect(JSON.stringify(adminCard?.card)).toContain('Thiếu dữ liệu');
 
   const records = new Map((await fresh.attendance.listInRange(D, D)).map((r) => [r.personnelId, r]));
   expect([...records.keys()].sort()).toEqual(['TNM001', 'TNM002', 'TNM010', 'TNM020']);

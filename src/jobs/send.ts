@@ -113,14 +113,29 @@ export async function sendOnce(deps: JobDeps, run: SendRun, items: SendItem[]): 
   return result;
 }
 
+/** Số thẻ lỗi liệt kê tối đa trong một cảnh báo, và độ dài tối đa của mỗi lỗi: cảnh báo phải nằm gọn trong
+ * giới hạn `Payload` của nhật ký thẻ (60.000 ký tự) dù cả công ty lỗi cùng lúc. */
+export const ALERT_MAX_LINES = 30;
+export const ALERT_MAX_ERROR_CHARS = 200;
+
+export const clip = (s: string, max: number): string => (s.length <= max ? s : `${s.slice(0, max)}…`);
+
+/** Nội dung cảnh báo gộp lỗi gửi của một lượt chạy. */
+export function sendFailureMessage(label: string, failures: SendFailure[]): string {
+  const lines = failures
+    .slice(0, ALERT_MAX_LINES)
+    .map((f) => `- ${recipientOf(f.target)}: ${f.kind} (${clip(f.error, ALERT_MAX_ERROR_CHARS)})`);
+  const rest = failures.length - ALERT_MAX_LINES;
+  return [`Không gửi được ${failures.length} thẻ của lượt ${label}:`, ...lines, ...(rest > 0 ? [`… và ${rest} thẻ khác`] : [])].join('\n');
+}
+
 /** Gộp mọi lỗi gửi của một lượt chạy thành một cảnh báo; `alertId` có băm danh sách thẻ lỗi (Q8). */
 async function alertSendFailures(deps: JobDeps, run: SendRun, failures: SendFailure[]): Promise<void> {
-  const lines = failures.map((f) => `- ${recipientOf(f.target)}: ${f.kind} (${f.error})`);
   await sendAdminAlert(
     deps,
     run,
     `SEND-FAILED-${shortHash(failures.map((f) => f.key))}`,
-    [`Không gửi được ${failures.length} thẻ của lượt ${run.label}:`, ...lines].join('\n'),
+    sendFailureMessage(run.label, failures),
   );
 }
 

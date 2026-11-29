@@ -1,8 +1,16 @@
-// Đo rủi ro ở plan P2 mục 3 ("Kích thước nhật ký thẻ"): `CardIntent.REPORT` mang cả `document` vào `Payload`
-// của `HR_Bot_State`, giới hạn `PAYLOAD_MAX_CHARS`. Chỉ đo và ghi số liệu; vượt giới hạn thì báo lead, không sửa ở đây.
-import { expect, test } from 'vitest';
+// Rủi ro ở plan P2 mục 3 ("Kích thước nhật ký thẻ"), chốt 29/11/2026: nhật ký `CARD` của thẻ `REPORT` không giữ
+// nội dung báo cáo. Khẳng định với đúng các cỡ đã đo: báo cáo Admin do builder thật sinh ra đi qua
+// `LoggingCardSender` + `SharePointBotStateRepo` trên `fake-site` (codec thật, `PAYLOAD_MAX_CHARS`) vẫn gửi được,
+// nhật ký `Đã gửi`. Kèm cảnh báo gộp lỗi gửi của `src/jobs/send.ts` ở cỡ lỗi lớn.
+import { describe, expect, test } from 'vitest';
+import { LoggingCardSender } from '../bot/logging-card-sender.js';
 import { SHIFTS } from '../bot/testing/fixtures.js';
 import { encodeJson, PAYLOAD_MAX_CHARS } from '../data/codecs.js';
+import { createSharePointRepos } from '../data/index.js';
+import { fakeSite, SITE_ID } from '../data/testing/fake-site.js';
+import { RecordingCardSender } from '../shared/fakes/recording-card-sender.js';
+import { cardKey } from '../shared/ports/card-sender.js';
+import { ALERT_MAX_LINES, sendFailureMessage, type SendFailure } from './send.js';
 import { attendanceRules } from '../domain/index.js';
 import { createReportBuilder, dailyWindow, weeklyWindow } from '../reports/index.js';
 import { makeEmployee, makeRecord, makeRequest, punch } from '../reports/testing/fixtures.js';
@@ -121,40 +129,75 @@ function payloadChars(target: CardTarget, intent: CardIntent): number {
   }
 }
 
-function measure(s: Scenario) {
+const ADMIN_TARGET: CardTarget = { kind: 'conversation', conversationId: '19:0123456789abcdef0123456789abcdef@thread.v2' };
+
+/** Báo cáo ngày và tuần của Admin do `createReportBuilder` thật sinh ra. */
+function adminReports(s: Scenario): CardIntent[] {
   const builder = createReportBuilder({ rules: attendanceRules, shifts: SHIFTS });
   const ctx = { now: punch(FRIDAY, '18:15'), goLiveDate: GO_LIVE };
-  const target: CardTarget = { kind: 'conversation', conversationId: '19:0123456789abcdef0123456789abcdef@thread.v2' };
   const week = isoWeekOf(FRIDAY);
-  const daily = builder.daily({ role: 'Admin' }, dataset(dailyWindow(FRIDAY), s), FRIDAY, ctx);
-  const weekly = builder.weekly({ role: 'Admin' }, dataset(weeklyWindow(week), s), week, ctx, null);
   const base = { workDate: FRIDAY, audience: { role: 'Admin' } } as const;
-  return {
-    pending: 25 * s.perPerson * s.days,
-    daily: payloadChars(target, { ...base, kind: 'REPORT', period: 'Ngày', document: daily }),
-    weekly: payloadChars(target, { ...base, kind: 'REPORT', period: 'Tuần', document: weekly }),
-  };
+  return [
+    { ...base, kind: 'REPORT', period: 'Ngày', document: builder.daily({ role: 'Admin' }, dataset(dailyWindow(FRIDAY), s), FRIDAY, ctx) },
+    { ...base, kind: 'REPORT', period: 'Tuần', document: builder.weekly({ role: 'Admin' }, dataset(weeklyWindow(week), s), week, ctx, null) },
+  ];
 }
 
-const log = (label: string, m: ReturnType<typeof measure>) =>
-  console.info(`[payload] ${label}: ${m.pending} đơn chờ, ngày ${m.daily}, tuần ${m.weekly} ký tự (giới hạn ${PAYLOAD_MAX_CHARS})`);
+/** `LoggingCardSender` thật ghi nhật ký vào `SharePointBotStateRepo` thật trên `fake-site` (codec thật). */
+async function loggedSender() {
+  const site = await fakeSite();
+  const repos = await createSharePointRepos({ graph: site.graph, siteId: SITE_ID, clock: site.clock, warn: () => undefined });
+  const recorder = new RecordingCardSender(site.clock);
+  return { repos, recorder, cards: new LoggingCardSender(recorder, repos.botState) };
+}
 
-test('đo payload Admin 25 người không có đơn chờ: báo cáo ngày và tuần dưới giới hạn nhật ký thẻ', () => {
-  const m = measure({ perPerson: 0, days: 1, reasonChars: 0, installed: false });
-  log('không đơn chờ, không ai cài app', m);
-  expect(m.daily).toBeLessThanOrEqual(PAYLOAD_MAX_CHARS);
-  expect(m.weekly).toBeLessThanOrEqual(PAYLOAD_MAX_CHARS);
+const SCENARIOS: [string, Scenario][] = [
+  ['không đơn chờ, không ai cài app', { perPerson: 0, days: 1, reasonChars: 0, installed: false }],
+  ['1 đơn/người, 1 ngày (25 đơn chờ)', { perPerson: 1, days: 1, reasonChars: 60, installed: true }],
+  ['3 đơn/người, 1 ngày (75 đơn chờ)', { perPerson: 3, days: 1, reasonChars: 60, installed: true }],
+  ['5 đơn/người, 1 ngày, lý do 120 ký tự (125 đơn chờ)', { perPerson: 5, days: 1, reasonChars: 120, installed: false }],
+  ['5 đơn/người, tồn 5 ngày (625 đơn chờ)', { perPerson: 5, days: 5, reasonChars: 120, installed: false }],
+];
+
+describe('báo cáo Admin 25 người qua LoggingCardSender và HR_Bot_State trên fake-site', () => {
+  test.each(SCENARIOS)('%s: báo cáo ngày và tuần gửi được, nhật ký Đã gửi, nhật ký không giữ nội dung', async (label, s) => {
+    const { repos, recorder, cards } = await loggedSender();
+    for (const intent of adminReports(s)) {
+      if (intent.kind !== 'REPORT') throw new Error('không phải báo cáo');
+      console.info(`[payload] ${label}, báo cáo ${intent.period}: nội dung đủ ${payloadChars(ADMIN_TARGET, intent)} ký tự`);
+      await cards.send(ADMIN_TARGET, intent);
+
+      const logged = await repos.botState.getCard(cardKey(ADMIN_TARGET, intent));
+      expect(logged?.status).toBe('Đã gửi');
+      expect(logged?.intent).toEqual({ ...intent, document: { title: intent.document.title, sections: [] } });
+      // Thẻ đi tới người nhận vẫn mang đủ nội dung.
+      expect(recorder.sent.at(-1)?.intent).toEqual(intent);
+    }
+  });
+
+  test('cỡ lớn nhất (625 đơn chờ) đúng là vượt giới hạn nếu nhật ký giữ nội dung: lý do nhật ký REPORT bỏ nội dung', () => {
+    const [daily] = adminReports(SCENARIOS.at(-1)![1]);
+    expect(payloadChars(ADMIN_TARGET, daily!)).toBeGreaterThan(PAYLOAD_MAX_CHARS);
+  });
 });
 
-test('đo payload Admin 25 người theo số đơn chờ: chỉ ghi số liệu cho lead (vượt giới hạn là rủi ro đã báo, chưa sửa)', () => {
-  const rows = [
-    ['1 đơn/người, 1 ngày', measure({ perPerson: 1, days: 1, reasonChars: 60, installed: true })],
-    ['3 đơn/người, 1 ngày', measure({ perPerson: 3, days: 1, reasonChars: 60, installed: true })],
-    ['5 đơn/người, 1 ngày, lý do 120 ký tự', measure({ perPerson: 5, days: 1, reasonChars: 120, installed: false })],
-    ['5 đơn/người, tồn 5 ngày', measure({ perPerson: 5, days: 5, reasonChars: 120, installed: false })],
-  ] as const;
-  for (const [label, m] of rows) log(label, m);
-  // Số liệu tăng theo số đơn chờ: mỗi đơn nằm ở cả mục "Cần xử lý ngay" lẫn "Đơn chờ duyệt".
-  const daily = rows.map(([, m]) => m.daily);
-  expect(daily).toEqual([...daily].sort((a, b) => a - b));
+test('cảnh báo gộp lỗi gửi: 25 người × 4 thẻ lỗi, lỗi dài 2.000 ký tự, vẫn ghi được nhật ký và gửi được', async () => {
+  const { repos, cards } = await loggedSender();
+  const failures: SendFailure[] = Array.from({ length: 100 }, (_, i) => ({
+    key: `CARD-${FRIDAY}-CHECK_IN-${i}`,
+    target: { kind: 'person', personnelId: `TNM${String((i % 25) + 1).padStart(3, '0')}` },
+    kind: 'CHECK_IN',
+    error: `GraphError: ${'x'.repeat(2000)}`,
+  }));
+  const intent: CardIntent = {
+    kind: 'ADMIN_ALERT',
+    workDate: FRIDAY,
+    alertId: 'SEND-FAILED-test',
+    message: sendFailureMessage('CHAIN_1800:2026-12-11', failures),
+  };
+  expect(intent.message).toContain(`… và ${100 - ALERT_MAX_LINES} thẻ khác`);
+  expect(payloadChars(ADMIN_TARGET, intent)).toBeLessThan(10_000);
+
+  await cards.send(ADMIN_TARGET, intent);
+  expect((await repos.botState.getCard(cardKey(ADMIN_TARGET, intent)))?.status).toBe('Đã gửi');
 });
