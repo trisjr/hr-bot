@@ -8,7 +8,7 @@ import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems, type ReportPlan } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { candidateSlots, daysDueAt, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
-import { loadCardLog, recipientOf, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
+import { clip, loadCardLog, recipientOf, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
 
 export interface SchedulerOptions {
@@ -212,7 +212,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
             ctx,
             { workDate: slot.workDate, mode, now: deps.clock.now() },
             `SLOT-FAILED-${slot.id}`,
-            `Bot đã thử ${n} lần mà không chạy được ${SLOT_NAMES[slot.kind]} (${slot.id}). Lỗi cuối: ${String(e)}`,
+            `Bot đã thử ${n} lần mà không chạy được ${SLOT_NAMES[slot.kind]} (${slot.id}). Lỗi cuối: ${clip(String(e), 1000)}`,
           );
         }
       }
