@@ -1,5 +1,6 @@
 // Chỉ test dùng: tua đồng hồ của harness theo nhịp `tick`, bấm thẻ qua handler thật, đọc thẻ đã gửi.
 import { handlePunch } from '../../bot/handlers/punch.js';
+import { vn } from '../../bot/testing/fixtures.js';
 import type { CardResult } from '../../bot/deps.js';
 import type { ShiftName } from '../../shared/model/attendance.js';
 import type { CardIntent, CardTarget } from '../../shared/ports/card-sender.js';
@@ -62,6 +63,11 @@ export function cardLabel(i: CardIntent): string {
     default:
       return i.kind;
   }
+}
+
+/** Thời điểm theo giờ VN, nhận cả giây: `vnAt('2026-12-08', '07:59:50')`. */
+export function vnAt(date: string, time: string): Date {
+  return new Date(vn(date, time.slice(0, 5)).getTime() + Number(time.slice(6) || 0) * 1000);
 }
 
 /** Giờ VN `HH:MM:SS` của một thời điểm (VN không đổi giờ mùa hè). */

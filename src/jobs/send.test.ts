@@ -1,0 +1,176 @@
+// D4 (plan P2 mục 5): gửi thẻ lỗi thì Admin được báo. Kèm luật nhật ký Q5 và gửi lại sau khi cài app (Q22).
+import { describe, expect, test } from 'vitest';
+import { aadOf, vn } from '../bot/testing/fixtures.js';
+import { handleInstall } from '../bot/identity.js';
+import type { CardLogEntry, ConversationEntry } from '../shared/model/bot-state.js';
+import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
+import { parseLocalDate } from '../shared/time.js';
+import { shouldSend } from './send.js';
+import { runClock, sentCards, vnAt } from './testing/day.js';
+import { createHarness, HARNESS_ADMIN_CONVERSATION, type Harness } from './testing/harness.js';
+
+const D = parseLocalDate('2026-12-08');
+const ADMIN = { kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION } as const;
+const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
+
+const alerts = (h: Harness) =>
+  h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.intent.message] : []));
+const cardsOf = (h: Harness, p: string) => sentCards(h).filter(([, who]) => who === p).map(([t, , label]) => `${t} ${label}`);
+
+async function morning(h: Harness, until = '08:01') {
+  await h.jobs.bootstrap();
+  await runClock(h, vn(D, until));
+}
+
+describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
+  test('một người lỗi: người khác vẫn nhận thẻ, nhật ký ghi Lỗi, Admin nhận 1 cảnh báo nêu người đó', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    h.faults.failFor(person('TNM003'), 'chưa cài app');
+    await morning(h);
+
+    expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(7);
+    const log = await h.repos.botState.listCards(D);
+    expect(log.find((e) => e.target.kind === 'person' && e.target.personnelId === 'TNM003')?.status).toBe('Lỗi');
+    expect(alerts(h)).toHaveLength(1);
+    expect(alerts(h)[0]).toContain('TNM003: CHECK_IN');
+    expect(alerts(h)[0]).toContain('chưa cài app');
+  });
+
+  test('nhiều người lỗi trong một lượt: một cảnh báo gộp (Q8)', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    for (const p of ['TNM001', 'TNM003', 'TNM010']) h.faults.failFor(person(p));
+    await morning(h);
+
+    expect(alerts(h)).toHaveLength(1);
+    expect(alerts(h)[0]).toMatch(/Không gửi được 3 thẻ/);
+    for (const p of ['TNM001', 'TNM003', 'TNM010']) expect(alerts(h)[0]).toContain(`${p}: CHECK_IN`);
+  });
+
+  test('lượt sau có lỗi mới thì có cảnh báo mới (khóa cảnh báo có băm danh sách lỗi)', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    h.faults.failFor(person('TNM003'));
+    await morning(h, '12:01');
+    expect(alerts(h)).toHaveLength(2);
+    expect(alerts(h)[1]).toContain('TNM003: CHECK_OUT');
+  });
+
+  test('gửi cảnh báo cũng lỗi: chỉ ghi log, slot vẫn xong, không thử lại', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    h.faults.failFor(person('TNM003'));
+    h.faults.failFor(ADMIN, 'group Admin lỗi');
+    await morning(h, '08:10');
+
+    expect(alerts(h)).toEqual([]);
+    expect(h.logger.lines.filter((l) => l.startsWith('ERROR Không gửi được ADMIN_ALERT'))).toHaveLength(1);
+    expect(h.logger.lines.some((l) => l.includes('Slot lỗi'))).toBe(false);
+    expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(7);
+  });
+
+  test('khởi động lại: không báo lặp cùng một lỗi, không gửi lại thẻ Lỗi khi người đó chưa cài lại app', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    h.faults.failFor(person('TNM003'));
+    await morning(h);
+    h.faults.heal(person('TNM003'));
+
+    h.restart();
+    await h.jobs.bootstrap();
+    await runClock(h, vn(D, '08:30'));
+    expect(alerts(h)).toHaveLength(1);
+    expect(cardsOf(h, 'TNM003')).toEqual([]);
+  });
+});
+
+describe('Q22: thẻ Lỗi gửi lại khi người nhận cài app sau lần lỗi, chỉ trong khung còn mở', () => {
+  async function install(h: Harness) {
+    h.faults.heal(person('TNM003'));
+    await handleInstall(h.botDeps, {
+      conversationType: 'personal',
+      conversationId: 'conv-TNM003-moi',
+      aadObjectId: aadOf('TNM003'),
+      upn: 'tnm003@tenomad.test',
+      reference: {},
+    });
+  }
+
+  test('cài app lúc 09:00: thẻ Check-in sáng được gửi lại ở tick ngay sau đó, không báo Admin thêm', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    h.faults.failFor(person('TNM003'));
+    await morning(h);
+    await runClock(h, vn(D, '12:01'), [{ at: vn(D, '09:00'), run: () => install(h) }]);
+
+    expect(cardsOf(h, 'TNM003')).toEqual(['09:00:00 CHECK_IN Sáng', '12:00:00 CHECK_OUT Sáng']);
+    expect(alerts(h)).toHaveLength(1);
+  });
+
+  test('cài app lúc 12:30: Check-in sáng đã hết khung nên không gửi lại; Check-out sáng (lỗi lúc 12:00) thì gửi lại', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    h.faults.failFor(person('TNM003'));
+    await morning(h, '12:01');
+    await runClock(h, vn(D, '13:00'), [{ at: vn(D, '12:30'), run: () => install(h) }]);
+
+    expect(cardsOf(h, 'TNM003')).toEqual(['12:30:00 CHECK_OUT Sáng']);
+  });
+});
+
+describe('shouldSend (Q5, Q22)', () => {
+  const now = vn(D, '08:00');
+  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+  const entry = (status: CardLogEntry['status'], updatedAt: Date, target = person('TNM001')): CardLogEntry => ({
+    key: 'k',
+    workDate: D,
+    cardKind: 'CHECK_IN',
+    status,
+    target,
+    intent,
+    conversationId: null,
+    activityId: null,
+    error: null,
+    updatedAt,
+  });
+  const conversations = (updatedAt: Date): (() => ConversationEntry[]) => () => [
+    { aadObjectId: 'a', upn: 'u', personnelId: 'TNM001', conversationId: 'c', reference: {}, updatedAt },
+  ];
+  const tick = { mode: 'tick' as const, now };
+  const boot = { mode: 'bootstrap' as const, now };
+  const none = () => [];
+
+  test.each([
+    ['chưa có nhật ký: gửi', undefined, tick, true],
+    ['Đã gửi: bỏ qua', entry('Đã gửi', vn(D, '07:00')), boot, false],
+    ['Đang gửi mới (< 2 phút) trong tick: chưa gửi lại', entry('Đang gửi', vnAt(D, '07:58:30')), tick, false],
+    ['Đang gửi mới lúc bootstrap: gửi lại', entry('Đang gửi', vnAt(D, '07:59:30')), boot, true],
+    ['Đang gửi đã 2 phút trong tick: gửi lại', entry('Đang gửi', vn(D, '07:58')), tick, true],
+  ] as const)('%s', (_, e, run, expected) => {
+    expect(shouldSend(e, person('TNM001'), run, none)).toBe(expected);
+  });
+
+  test('Lỗi: gửi lại chỉ khi conversation được lưu sau lần lỗi; thẻ gửi vào group thì không gửi lại', () => {
+    const failed = entry('Lỗi', vn(D, '07:00'));
+    expect(shouldSend(failed, person('TNM001'), tick, conversations(vn(D, '07:30')))).toBe(true);
+    expect(shouldSend(failed, person('TNM001'), tick, conversations(vn(D, '06:30')))).toBe(false);
+    expect(shouldSend(failed, person('TNM001'), tick, none)).toBe(false);
+    expect(shouldSend(entry('Lỗi', vn(D, '07:00'), ADMIN), ADMIN, boot, conversations(vn(D, '07:30')))).toBe(false);
+  });
+});
+
+test('Đang gửi mới do lượt gửi khác để lại: slot hoãn thẻ đó, gửi lại khi đã quá 2 phút, không trùng', async () => {
+  const h = createHarness({ now: vnAt(D, '07:59:50'), goLiveDate: D });
+  const target = person('TNM001');
+  const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+  await h.repos.botState.putCard({
+    key: `CARD-${D}-CHECK_IN-Sáng-TNM001`,
+    workDate: D,
+    cardKind: 'CHECK_IN',
+    status: 'Đang gửi',
+    target,
+    intent,
+    conversationId: null,
+    activityId: null,
+    error: null,
+  });
+  // Tick theo nhịp 30 giây từ 07:59:50: 08:00:20 gửi cho người khác, 08:01:50 đủ 2 phút thì gửi TNM001.
+  await runClock(h, vn(D, '08:05'));
+
+  expect(cardsOf(h, 'TNM001')).toEqual(['08:01:50 CHECK_IN Sáng']);
+  expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(8);
+});

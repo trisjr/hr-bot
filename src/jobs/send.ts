@@ -37,6 +37,8 @@ export interface SendFailure {
 export interface SendResult {
   sent: string[];
   failures: SendFailure[];
+  /** Thẻ còn `Đang gửi` mới (lượt gửi khác có thể đang chạy): chưa gửi, lượt chạy sau xét lại (Q5). */
+  deferred: string[];
 }
 
 export const recipientOf = (t: CardTarget): string => (t.kind === 'person' ? t.personnelId : t.conversationId);
@@ -84,16 +86,20 @@ export async function loadCardLog(deps: Pick<JobDeps, 'botState'>, dates: LocalD
  * Chỉ chống trùng đúng khi `deps.cards` là `LoggingCardSender`.
  */
 export async function sendOnce(deps: JobDeps, run: SendRun, items: SendItem[]): Promise<SendResult> {
-  if (items.length === 0) return { sent: [], failures: [] };
+  const result: SendResult = { sent: [], failures: [], deferred: [] };
+  if (items.length === 0) return result;
   const log = await loadCardLog(deps, items.map((i) => i.intent.workDate));
   let conversations: ConversationEntry[] | null = null;
   const needsConversations = items.some((i) => log.get(cardKey(i.target, i.intent))?.status === 'Lỗi');
   if (needsConversations) conversations = await deps.botState.listConversations();
 
-  const result: SendResult = { sent: [], failures: [] };
   for (const item of items) {
     const key = cardKey(item.target, item.intent);
-    if (!shouldSend(log.get(key), item.target, run, () => conversations ?? [])) continue;
+    const entry = log.get(key);
+    if (!shouldSend(entry, item.target, run, () => conversations ?? [])) {
+      if (entry?.status === 'Đang gửi') result.deferred.push(key);
+      continue;
+    }
     const intent = item.prepare ? await item.prepare() : item.intent;
     try {
       await deps.cards.send(item.target, intent);

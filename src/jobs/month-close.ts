@@ -9,20 +9,21 @@ import type { JobContext, RunMode, Slot } from './types.js';
  * Xuất bảng công tháng `slot.month` rồi gửi `EXPORT_READY` vào group Admin. `workDate` của thẻ ghim bằng ngày
  * chốt. Tra nhật ký trước khi xuất: `Đã gửi` thì bỏ qua; đã có dòng nhật ký mang link (gửi dở) thì gửi lại link
  * đó, không xuất file mới. Trùng tên file thì báo Admin và không thử lại ngay. Lỗi khác ném ra để slot thử lại.
+ * Trả `false` khi thẻ còn `Đang gửi` mới (slot chạy lại sau).
  */
 export async function closeMonth(
   ctx: JobContext,
   slot: Slot,
   mode: RunMode,
   rescan: () => Promise<void>,
-): Promise<void> {
+): Promise<boolean> {
   if (slot.month === null) throw new Error(`Slot ${slot.id} thiếu tháng`);
   const month = slot.month;
   const label = monthLabel(month);
   const target: CardTarget = { kind: 'conversation', conversationId: ctx.config.reports.adminConversationId };
   const keyIntent: CardIntent = { kind: 'EXPORT_READY', workDate: slot.workDate, month: label, url: '' };
   const existing = await ctx.botState.getCard(cardKey(target, keyIntent));
-  if (existing?.status === 'Đã gửi') return;
+  if (existing?.status === 'Đã gửi') return true;
 
   let url = existing?.intent.kind === 'EXPORT_READY' && existing.intent.url !== '' ? existing.intent.url : null;
   if (url === null) {
@@ -39,10 +40,11 @@ export async function closeMonth(
         `MONTH-CLOSE-CONFLICT-${month.year}-${month.month}`,
         `Chốt công tháng ${label} lỗi: ${e.message}. Bot không thử lại; dùng /xuatcong ${label} để xuất lại.`,
       );
-      return;
+      return true;
     }
   }
-  await sendOnce(ctx, { label: slot.id, workDate: slot.workDate, mode, now: ctx.clock.now() }, [
+  const result = await sendOnce(ctx, { label: slot.id, workDate: slot.workDate, mode, now: ctx.clock.now() }, [
     { target, intent: { ...keyIntent, url } },
   ]);
+  return result.deferred.length === 0;
 }

@@ -126,12 +126,20 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     }
   }
 
-  async function runSlot(slot: Slot, mode: RunMode): Promise<void> {
+  /** Thẻ giải trình đọc từ bản ghi đã làm mới, nên không nằm trong `plannedItems`. */
+  const explains = (slot: Slot) => slot.kind === 'CHAIN_1800' || slot.kind === 'END_OF_DAY';
+
+  /**
+   * Chạy một slot. Trả `false` khi còn thẻ `Đang gửi` mới bị hoãn (Q5): slot chưa xong, `tick` sau chạy lại,
+   * và sau 2 phút thẻ đó được gửi lại. Nhờ vậy một lượt gửi bị treo không làm mất thẻ.
+   */
+  async function runSlot(slot: Slot, mode: RunMode): Promise<boolean> {
     const now = deps.clock.now();
     const d = slot.workDate;
     const run = { label: slot.id, workDate: d, mode, now };
+    let deferred = 0;
     const send = async (items: SendItem[]) => {
-      await sendOnce(ctx, run, items);
+      deferred += (await sendOnce(ctx, run, items)).deferred.length;
     };
     const refreshDay = () => refreshRecords(ctx, { from: d, to: d }, now);
     switch (slot.kind) {
@@ -139,54 +147,60 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'OT_IN':
       case 'OT_OUT':
         await refreshCacheSafe();
-        return send(await plannedItems(slot));
+        await send(await plannedItems(slot));
+        break;
       case 'CHECK_OUT_AM':
       case 'CHECK_IN_PM':
       case 'CHECK_OUT_PM':
         // Mốc vừa đóng: tạo, làm mới bản ghi trước khi gửi thẻ (p1-decisions J).
         await refreshCacheSafe();
         await refreshDay();
-        return send(await plannedItems(slot));
+        await send(await plannedItems(slot));
+        break;
       case 'CHAIN_1800':
         await rescanner.rescan({ full: false });
         await refreshDay();
         await refreshLogwork(ctx, d, now);
         await send(await explanationItems(ctx, d, { noLogwork: true }));
         await alertLogworkErrors(ctx, run, d);
-        return send(await plannedItems(slot));
+        await send(await plannedItems(slot));
+        break;
       case 'CHAIN_1815':
         await rescanner.rescan({ full: false });
-        return send(await plannedItems(slot));
+        await send(await plannedItems(slot));
+        break;
       case 'END_OF_DAY':
         await refreshCacheSafe();
         await refreshDay();
         await refreshLogwork(ctx, d, now);
-        return send(await explanationItems(ctx, d, { noLogwork: true }));
+        await send(await explanationItems(ctx, d, { noLogwork: true }));
+        break;
       case 'DEADLINE_1000': {
         const holidays = (await deps.holidays.listInRange(addDays(d, -31), addDays(d, 31))).map((h) => h.date);
         const days = daysDueAt(d, holidays, goLiveDate, deps.rules);
         if (days.length > 0) await refreshRecords(ctx, { from: days[0]!, to: days.at(-1)! }, now);
-        return;
+        break;
       }
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => rescanner.rescan({ full: false }));
     }
+    return deferred === 0;
   }
 
-  async function runDueSlots(mode: RunMode): Promise<void> {
-    const now = deps.clock.now();
-    let slots: Slot[];
+  async function loadScheduleSafe(now: Date): Promise<Slot[]> {
     try {
-      slots = await loadSchedule(now);
+      return await loadSchedule(now);
     } catch (e) {
       deps.logger.error('Không đọc được lịch slot', { error: String(e) });
-      return;
+      return [];
     }
+  }
+
+  async function runDueSlots(slots: Slot[], now: Date, mode: RunMode): Promise<void> {
     for (const slot of slots) {
       if (ran.has(slot.id) || !isDue(slot, now)) continue;
       try {
-        await withTimeout(runSlot(slot, mode), options.slotTimeoutMs, slot.id);
-        ran.add(slot.id);
+        if (await withTimeout(runSlot(slot, mode), options.slotTimeoutMs, slot.id)) ran.add(slot.id);
         attempts.delete(slot.id);
       } catch (e) {
         const n = (attempts.get(slot.id) ?? 0) + 1;
@@ -202,6 +216,27 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
           );
         }
       }
+    }
+  }
+
+  /** Mốc `updatedAt` mới nhất của conversation đã xét ở `resendAfterInstall`. */
+  let conversationWatermark = 0;
+
+  /**
+   * Q22: thẻ `Lỗi` được gửi lại khi conversation của người nhận được lưu sau lần lỗi (người cài app trễ), chỉ
+   * trong slot còn mở. Slot đã chạy xong nên phải xét riêng; chỉ xét khi có conversation mới được lưu.
+   */
+  async function resendAfterInstall(slots: Slot[], now: Date): Promise<void> {
+    const conversations = await deps.botState.listConversations();
+    const newest = Math.max(0, ...conversations.map((c) => c.updatedAt.getTime()));
+    if (newest <= conversationWatermark) return;
+    conversationWatermark = newest;
+    for (const slot of slots) {
+      if (!ran.has(slot.id) || !isDue(slot, now)) continue;
+      const items = [...(await plannedItems(slot)), ...(explains(slot) ? await explanationItems(ctx, slot.workDate, { noLogwork: true }) : [])];
+      const log = await loadCardLog(ctx, items.map((i) => i.intent.workDate));
+      const failed = items.filter((i) => log.get(cardKey(i.target, i.intent))?.status === 'Lỗi');
+      if (failed.length > 0) await sendOnce(ctx, { label: slot.id, workDate: slot.workDate, mode: 'tick', now }, failed);
     }
   }
 
@@ -249,7 +284,14 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       if (pendingTick) return pendingTick;
       pendingTick = queue
         .run(QUEUE_KEY, async () => {
-          await runDueSlots('tick');
+          const now = deps.clock.now();
+          const slots = await loadScheduleSafe(now);
+          await runDueSlots(slots, now, 'tick');
+          try {
+            await resendAfterInstall(slots, now);
+          } catch (e) {
+            deps.logger.error('Gửi lại thẻ lỗi sau khi cài app lỗi', { error: String(e) });
+          }
           await maybeRound();
         })
         .finally(() => {
@@ -266,7 +308,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
           deps.logger.error('Không kiểm được khung đã lỡ', { error: String(e) });
         }
         // Gửi bù thẻ trước, tính lại sau: thẻ không phụ thuộc bản ghi (Q13).
-        await runDueSlots('bootstrap');
+        const now = deps.clock.now();
+        await runDueSlots(await loadScheduleSafe(now), now, 'bootstrap');
         lastRoundAt = deps.clock.now();
         try {
           await rescanner.rescan({ full: true });
