@@ -2,10 +2,13 @@ import { describe, expect, test } from 'vitest';
 import type { ActionData } from '../../cards/action-data.js';
 import { allActions, allText, findAction, inputIds } from '../../cards/testing.js';
 import { requestIdOf } from '../../shared/model/request.js';
-import type { LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
+import type { AttendanceRecord } from '../../shared/model/attendance.js';
+import type { DayInput, LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
+import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
 import { cardOf, D, makeTestDeps, messageOf, newRequest, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { handleDecision } from './approval.js';
 import { handlePunch } from './punch.js';
 
 type Punch = Extract<ActionData, { verb: 'punch' }>;
@@ -30,6 +33,33 @@ const LOGWORK: DailyLogwork = {
   lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'Làm API', status: 'Done' }],
   error: null,
 };
+
+/** Lượt `mutate` đầu dừng trước hàng đợi cho tới khi `open()`; các lượt sau chạy ngay. */
+class GatedAttendanceRepo implements AttendanceRepo {
+  private used = false;
+  private enter!: () => void;
+  open!: () => void;
+  readonly reached = new Promise<void>((r) => (this.enter = r));
+  private readonly gate = new Promise<void>((r) => (this.open = r));
+  constructor(private readonly inner: AttendanceRepo) {}
+
+  get(recordId: string) {
+    return this.inner.get(recordId);
+  }
+
+  listInRange(from: Parameters<AttendanceRepo['listInRange']>[0], to: Parameters<AttendanceRepo['listInRange']>[1]) {
+    return this.inner.listInRange(from, to);
+  }
+
+  async mutate(recordId: string, fn: (current: AttendanceRecord | null) => AttendanceRecord) {
+    if (!this.used) {
+      this.used = true;
+      this.enter();
+      await this.gate;
+    }
+    return this.inner.mutate(recordId, fn);
+  }
+}
 
 describe('Check-in', () => {
   test('Check-in sáng đúng giờ: ghi In, thẻ đã check-in có nút Tan ca sớm', async () => {
@@ -361,6 +391,36 @@ describe('Check-out', () => {
       expect(await recordOf(t, 'TNM001')).toBeNull();
     });
   }
+
+  test('Admin duyệt LATE_GRACE khi Check-out chiều đã đọc đơn Chờ duyệt mà chưa ghi: cột tính toán theo đơn đã duyệt', async () => {
+    const t = makeTestDeps(at('17:50'));
+    await seedRecord(t, 'TNM001', { inMorning: at('08:20'), outMorning: at('12:00'), inAfternoon: at('13:30') });
+    const grace = await t.repos.requests.create(
+      newRequest({ type: 'LATE_GRACE', personnelId: 'TNM001', shift: 'Sáng', reason: 'Kẹt xe', approver: 'TNM020' }),
+    );
+    // Domain giả: muộn 20 phút được làm bù khi đơn đã duyệt và Out chiều từ 17:50 (design mục 7).
+    t.rules.computeDay = (i: DayInput) => {
+      const approved = i.requests.some((r) => r.type === 'LATE_GRACE' && r.status === 'Đã duyệt');
+      const madeUp = i.record?.outAfternoon != null && i.record.outAfternoon >= at('17:50');
+      return { ...t.rules.dayResult, lateMinutes: 20, shortfallMinutes: approved && madeUp ? 0 : 20, isCompensated: approved && madeUp };
+    };
+    const gated = new GatedAttendanceRepo(t.repos.attendance);
+    t.deps.attendance = gated;
+
+    const punching = handlePunch(t.deps, t.employee('TNM001'), action('CHECK_OUT', 'Chiều'));
+    await gated.reached;
+    await handleDecision(t.deps, t.employee('TNM020'), {
+      verb: 'decide',
+      requestId: grace.requestId,
+      decision: 'approve',
+      note: '',
+      from: 'approval',
+    });
+    gated.open();
+    await punching;
+
+    expect(await recordOf(t, 'TNM001')).toMatchObject({ outAfternoon: at('17:50'), shortfallMinutes: 0, isCompensated: true });
+  });
 
   test('thẻ Check-out chiều hôm qua bấm lúc 00:10: hết hạn', async () => {
     const t = makeTestDeps(at('00:10'));
