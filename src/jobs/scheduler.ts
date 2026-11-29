@@ -7,7 +7,7 @@ import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems, type ReportPlan } from './reports.js';
 import { Rescanner } from './rescan.js';
-import { candidateSlots, daysDueAt, holidayWindow, isDue, isLastWorkingDayOfWeek } from './schedule.js';
+import { candidateSlots, daysDueAt, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { loadCardLog, recipientOf, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
 
@@ -241,14 +241,26 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     conversationWatermark = newest;
   }
 
+  /** Ngày làm việc gần nhất trước `date`, trong `LOOKBACK_DAYS` ngày. */
+  function previousWorkingDay(date: LocalDate, holidays: LocalDate[]): LocalDate | null {
+    for (let back = 1; back <= LOOKBACK_DAYS; back++) {
+      const d = addDays(date, -back);
+      if (deps.rules.isWorkingDay(d, holidays)) return d;
+    }
+    return null;
+  }
+
   /**
-   * Q9: slot thẻ của hôm nay đã quá `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần.
-   * Thẻ `Lỗi` không tính: đã được báo lúc gửi lỗi (Q8). Thẻ giải trình không tính: 23:59 gửi lại mọi ca còn
-   * `Chờ giải trình` và mở tới hạn giải trình.
+   * Q9: slot thẻ, báo cáo của hôm nay và của ngày làm việc liền trước (bot chết từ chiều tới sáng hôm sau) đã quá
+   * `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần, không gửi bù. Thẻ `Lỗi` không tính:
+   * đã được báo lúc gửi lỗi (Q8). Thẻ giải trình không tính: 23:59 gửi lại mọi ca còn `Chờ giải trình` và mở
+   * tới hạn giải trình.
    */
   async function alertMissedWindows(now: Date): Promise<void> {
     const today = localDateOf(now);
-    const past = (await loadSchedule(now)).filter((s) => s.workDate === today && s.until.getTime() <= now.getTime());
+    const previous = previousWorkingDay(today, await holidaysAround(now));
+    const days = new Set<LocalDate>(previous === null ? [today] : [today, previous]);
+    const past = (await loadSchedule(now)).filter((s) => days.has(s.workDate) && s.until.getTime() <= now.getTime());
     const planned = (await Promise.all(past.map(async (slot) => (await plannedItems(slot)).map((item) => ({ slot, item }))))).flat();
     if (planned.length === 0) return;
     const log = await loadCardLog(ctx, planned.map((p) => p.item.intent.workDate));
