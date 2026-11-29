@@ -1,0 +1,124 @@
+# UAT: test nghiệm thu
+
+16 kịch bản UAT của spec gốc mục III, mỗi kịch bản một file `uat-NN-<slug>.test.ts`. Test dựng bằng `createHarness`
+(`src/jobs/testing/harness.ts`) và đi qua handler thật (`respondToAction`, `routeMessage`), domain, báo cáo, exporter thật,
+repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
+
+- `support.ts`: giả lập phía Teams (`TeamsSim`): dựng thẻ bot gửi bằng cùng hàm với `TeamsCardSender` (`renderIntent`),
+  bấm nút kèm giá trị ô nhập như Teams gửi, gõ lệnh; đọc file Excel.
+- `sample-month.ts`: dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16.
+- `xuatcong-fake-site.ts`: một lần `/xuatcong` trên SharePoint giả để đếm request Graph.
+
+## 1. Trạng thái 16 kịch bản
+
+Chạy ngày 30/11/2026, `TZ=UTC pnpm test`. "Phần 2" là phần cần `createJobs` đã cài (plan P2 mục 4, bước 2).
+
+| UAT | Kịch bản | File | Trạng thái |
+| :---: | :--- | :--- | :--- |
+| 1 | 08:00 mọi người nhận thẻ Check-in sáng | – | Chưa viết: phần 2, cần `createJobs` |
+| 2 | Bấm Check-in 08:05: bản ghi mới, thẻ đổi | `uat-02-check-in-sang.test.ts` | Xanh (3 test), 1 skip cần E1a |
+| 3 | 12:00 Check-out sáng | – | Chưa viết: phần 2, cần `createJobs` |
+| 4 | 13:30 Check-in chiều | – | Chưa viết: phần 2, cần `createJobs` |
+| 5 | 17:30 Check-out chiều có task | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test), 1 skip cần E3, E4 |
+| 6 | 17:30 Check-out chiều 0 task | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (4 test) |
+| 7 | 25 người bấm đồng thời | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed), 1 skip cần E1b |
+| 8 | Muộn < 30 phút, ân hạn, làm bù đủ | `uat-08-muon-an-han-lam-bu.test.ts` | Xanh (6 test) |
+| 9 | Muộn, Admin từ chối, trừ công theo bảng bậc | `uat-09-muon-bi-tu-choi.test.ts` | Xanh (4 test), 1 skip cần E5 |
+| 10 | Nghỉ phép: không nhận thẻ, mục Nghỉ phép | – | Chưa viết: phần 2, cần `createJobs` và cache thật |
+| 11 | `/chamcongho` và `HR_Adjustment_Logs` | `uat-11-cham-cong-ho.test.ts` | Xanh (4 test) |
+| 12 | 18:00 báo cáo Admin | – | Chưa viết: phần 2, cần `createJobs` |
+| 13 | 18:00 báo cáo Head | – | Chưa viết: phần 2, cần `createJobs` |
+| 14 | 18:15 báo cáo CEO | – | Chưa viết: phần 2, cần `createJobs` |
+| 15 | Thứ 6: 3 báo cáo tuần | – | Chưa viết: phần 2, cần `createJobs` |
+| 16 | `/xuatcong` | `uat-16-xuat-cong.test.ts` | Xanh (5 test, phần 1: `rescanLeaves` là hàm rỗng), 2 skip cần E5, E1b. Phần 2 chạy lại với `rescanLeaves` thật |
+
+## 2. Test cần môi trường thật
+
+Ghi bằng `it.skip`, lý do nằm ngay trong tên test.
+
+| UAT | Test | Lý do | Cần |
+| :---: | :--- | :--- | :--- |
+| 2 | `cần E1a: thẻ chuyển xanh đúng trên client Teams thật ...` | Giao diện thẻ sau `Action.Execute` chỉ kiểm được trên client Teams | E1a |
+| 5 | `cần E3, E4: thẻ 17:30 hiện logwork đọc từ task ClickUp thật ...` | Cần token `hr-bot` và task logwork thật | E3, E4 |
+| 7 | `cần E1b: pnpm stress trên SharePoint thật của HR-Bot-Dev ...` | Cần quyền `Sites.Selected` trên `HR-Bot-Dev` | E1b |
+| 9 | `cần E5: cách gộp cột KL và Công bị trừ ...` | Cách gộp chờ file bảng công HR (design mục 12) | E5 |
+| 16 | `cần E5: tên và thứ tự cột của 3 sheet ...` | Chờ file bảng công HR | E5 |
+| 16 | `cần E1b: /xuatcong ... trên SharePoint thật ... ≤ 15 giây ...` | Đo thời gian với Graph thật (plan Q1, giai đoạn B) | E1b |
+
+## 3. Stress test (UAT #7, DoD P2 D9)
+
+- Lõi: `scripts/stress/stress.ts` (`runStress(instances, workDate)` trả báo cáo kiểm được). Test: `scripts/stress/stress.test.ts`
+  và `uat-07-stress-25-nguoi.test.ts`, chạy trên SharePoint giả (`src/data/testing/fake-site.ts`).
+- CLI: `pnpm stress [--date YYYY-MM-DD]` (`scripts/stress/run.ts`), đọc `.env` bằng `loadConfig`, dựng `GraphClient` và repo
+  SharePoint thật. **Chưa chạy trên SharePoint thật** (cần E1b). Không có `--date` thì lấy ngày làm việc đầu tiên, từ khoảng
+  10 năm sau ngày chạy, chưa có bản ghi STRESS nào: mỗi lần chạy một ngày mới, xa dữ liệu thật.
+- Gọi thẳng handler bấm thẻ `routeAction` trong process (có nhận diện người bấm qua UPN), không qua Teams. Store: `HR_Attendance_Records`,
+  `HR_Requests`, `HR_Adjustment_Logs`, `HR_Leaves`, `HR_Holidays` là thật. Nhân viên `STRESS-01`..`STRESS-25` (Member, Head
+  `STRESS-24`, Admin `STRESS-25`) và conversation của họ chỉ nằm trong bộ nhớ, không ghi `HR_Employees`, `HR_Bot_State`. Thẻ
+  không gửi Teams, không gọi ClickUp.
+- **Script không xóa gì.** Cuối báo cáo in Title của bản ghi, mã đơn và RecordID có log đã tạo để anh quyết định xóa.
+
+### Kịch bản 1: 25 người cùng bấm
+
+25 lượt Check-in sáng cùng lúc, mỗi người một bản ghi mới, giờ bấm 08:00 + i phút (có người đúng giờ, có người muộn).
+Kiểm: đủ 25 bản ghi, mỗi bản ghi đúng một item, đúng RecordID, In sáng đúng giờ bấm, SourceAudit có `Tự bấm Teams`;
+0 dòng log điều chỉnh (tự bấm không ghi log). Trước khi chạy mà ngày đó đã có bản ghi STRESS thì báo không đạt.
+
+### Kịch bản 2: 25 lượt cùng lúc vào 1 bản ghi
+
+**Một "lượt"** là một lời gọi handler có thể ghi bản ghi `ATT-<ngày>-STRESS-01`. Bản ghi chỉ có 4 mốc và Check-in lặp lại là
+idempotent (không ghi gì), nên 25 lần bấm Check-in không chứng minh được "không mất lượt". Em chọn 25 lượt sao cho **mỗi
+lượt để lại dấu vết riêng kiểm được, và kết quả cuối không phụ thuộc thứ tự chạy**:
+
+| Lượt | Số lượt | Đường ghi | Dấu vết kiểm |
+| :--- | :---: | :--- | :--- |
+| Check-out chiều tự bấm (17:40) | 1 | `handlePunch` | Out chiều = 17:40 |
+| Head duyệt giải trình thiếu Out sáng | 1 | `handleDecision` → `writeDay` | Out sáng = 12:00; đúng 1 dòng log `Giải trình duyệt` từ trống; đơn `Đã duyệt` |
+| Admin chấm hộ "1 nhân viên" ghi đè In chiều, 23 giờ khác nhau (13:31..13:53) | 23 | `submitProxy` → `writeDay` | 23 dòng log `ADMIN_PROXY` nối thành **một chuỗi** giá trị cũ → mới |
+
+Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải trình thiếu Out sáng. Mỗi mốc chỉ do một loại lượt ghi.
+Chuỗi log chấm hộ đạt khi: 23 giá trị mới đôi một khác nhau và đúng 23 giờ đã gửi; đúng 1 dòng có giá trị cũ trống; mỗi
+giá trị cũ khác trống là giá trị mới của đúng một dòng khác; In chiều cuối là giá trị mới duy nhất không làm giá trị cũ
+của dòng nào. Hai lượt cùng đọc một bản ghi rồi cùng ghi (mất lượt) để lại hai dòng cùng giá trị cũ, nên chuỗi gãy.
+
+**Thước đo (cả 2 kịch bản)**: 0 lượt bị reject (promise của handler lỗi), 0 `notice` (handler trả message thay vì thẻ), bản ghi
+cuối đủ mốc như bảng trên, đủ dòng log (kịch bản 1: 0; kịch bản 2: 24), cột tính toán của bản ghi cuối khớp `computeDay`
+trên chính các mốc đó, SourceAudit đủ 3 nguồn.
+
+Trên SharePoint giả, `uat-07` chèn 5 lần 412 vào PATCH và 10 lần 429 vào POST, kiểm lỗi đã thật sự xảy ra. `stress.test.ts`
+chạy thêm 2 instance (mỗi instance GraphClient và hàng đợi riêng, như 2 process) cùng ghi một site, kiểm có 412 thật; và
+**đối chứng**: bỏ `If-Match` khi PATCH thì thước đo báo mất lượt ("hai lượt cùng ghi đè một giá trị").
+
+**Chỗ chưa đủ mạnh:**
+- Chưa có lượt **làm mới của jobs** (`src/jobs` chưa cài). Phần 2 nên thêm lượt tính lại không đổi mốc và kiểm cột tính toán.
+- **Tan ca sớm** và **AUTO_OUT_MORNING** (Check-in chiều khi thiếu Out sáng) không có trong 25 lượt: chúng ghi cùng mốc với lượt
+  khác (Out sáng, Out chiều) nên kết quả phụ thuộc thứ tự, không kiểm được bằng giá trị cuối. Mỗi đường tự bấm chỉ có 1 lượt và chỉ
+  kiểm bằng giá trị cuối, vì tự bấm không ghi log.
+- **Duyệt `LATE_GRACE` song song với lượt ghi mốc** không có trong kịch bản. Em đã tái hiện được một lỗi ở đường này (báo cáo
+  gửi lead, mục "Phát hiện"): `writeDay` đọc đơn trước khi vào hàng đợi, nên lượt ghi mốc chạy sau lượt duyệt có thể ghi cột
+  tính toán từ trạng thái đơn cũ. Kịch bản 2 dùng giải trình thiếu mốc, mà domain không xét trạng thái đơn này, nên không bắt được.
+- Trên SharePoint thật với **1 process**, hàng đợi trong bộ nhớ xếp tuần tự mọi lượt của một bản ghi, nên 412 chỉ xảy ra khi có
+  nơi khác cùng ghi. Đường ETag/412 chỉ được chứng minh trên SharePoint giả (2 instance, lỗi chèn vào).
+- Log điều chỉnh ghi sau `mutate`; process chết giữa hai bước thì mất dòng log (design mục 5 chấp nhận), không kiểm ở đây.
+
+## 4. `/xuatcong`: thời gian và số request Graph (plan P2 Q1)
+
+Dữ liệu: 25 người phải chấm công (cộng CEO và 1 người `Active = Không` thiếu `EndDate`), tháng 12/2026, `GoLiveDate` 07/12,
+434 bản ghi chấm công, 3 nghỉ phép, 2 ngày lễ, 3 đơn, 1 dòng log.
+
+- **Thời gian trên bộ nhớ** (đồng hồ thật, từ lúc gọi `routeMessage` tới lúc có link): khoảng 50–80 ms (Apple M1 Pro,
+  Node 26.11.1, 3 lần đo). Ngưỡng 15 giây. Chỉ chứng minh phần tính và ghi Excel không chậm.
+- **Số request Graph của một lần `/xuatcong` trên SharePoint giả** (cùng dữ liệu, mọi repo là repo SharePoint): **15**.
+
+| Request | Số lượng | Ghi chú |
+| :--- | :---: | :--- |
+| GET `HR_Bot_State` | 2 | nhận diện người gõ (`getConversation`), `listConversations` của dataset |
+| GET `HR_Employees` | 2 | nhận diện người gõ, dataset |
+| GET `HR_Attendance_Records` | 5 | 434 item, trang 100 item của Graph giả |
+| GET `HR_Leaves`, `HR_Holidays`, `HR_Requests`, `HR_Adjustment_Logs` | 4 | 1 trang mỗi list |
+| GET drive của `HR_Exports` | 1 | tra drive ID lần đầu |
+| PUT file vào `HR_Exports` | 1 | |
+
+Dự báo cho giai đoạn B: số trang `HR_Attendance_Records` phụ thuộc cỡ trang thật của Graph (repo xin `$top=500`, có thể ra 1
+trang); phần 2 thêm lượt quét `HR_Leaves`/`HR_Holidays` của `rescanLeaves`; cache của jobs (plan Q11) bỏ các lượt đọc
+`HR_Employees`, conversation, nghỉ phép, ngày lễ. Test chặn trên 30 request để biết khi con số tăng bất thường.
