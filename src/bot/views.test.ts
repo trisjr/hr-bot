@@ -52,6 +52,16 @@ describe('renderIntent', () => {
     expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
   });
 
+  test('renderIntent CHECK_OUT chiều chưa bấm: 23:58:59 còn 2 lựa chọn, 23:59:00 hết hạn', async () => {
+    const t = makeTestDeps(at('23:59'));
+    const intent: CardIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: null };
+    const before = await renderIntent(t.deps, 'TNM001', intent, new Date(at('23:58').getTime() + 59_000));
+    expect(findAction(before, 'punch', { choice: 'forgot' })).toBeDefined();
+    const after = await renderIntent(t.deps, 'TNM001', intent, at('23:59'));
+    expect(allText(after)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(findAction(after, 'punch')).toBeUndefined();
+  });
+
   test('renderIntent CHECK_IN đã bấm: thẻ đã check-in, không tạo đơn từ lời báo trước', async () => {
     const t = makeTestDeps(at('08:30'));
     t.rules.lateMinutes = () => 20;
