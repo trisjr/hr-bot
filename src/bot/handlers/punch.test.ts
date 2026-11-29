@@ -345,6 +345,23 @@ describe('Check-out', () => {
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('19:00'));
   });
 
+  test('Ghi giờ ra thực tế lúc 23:58:59: còn trong khung, ghi Out', async () => {
+    const last = new Date(at('23:58').getTime() + 59_000);
+    const t = makeTestDeps(last);
+    await press(t, last, action('CHECK_OUT', 'Chiều', 'actual'));
+    expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(last);
+  });
+
+  for (const choice of ['actual', 'forgot'] as const) {
+    test(`bấm Check-out chiều (${choice}) lúc 23:59:00: Đã hết hạn, không ghi Out`, async () => {
+      const t = makeTestDeps(at('23:59'));
+      const c = await press(t, at('23:59'), action('CHECK_OUT', 'Chiều', choice));
+      expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+      expect(allActions(c)).toHaveLength(0);
+      expect(await recordOf(t, 'TNM001')).toBeNull();
+    });
+  }
+
   test('thẻ Check-out chiều hôm qua bấm lúc 00:10: hết hạn', async () => {
     const t = makeTestDeps(at('00:10'));
     const yesterday = parseLocalDate('2026-12-06');

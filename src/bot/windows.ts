@@ -12,6 +12,13 @@ export interface Window {
 /** Sau mốc này, thẻ Check-out chiều chỉ còn 2 lựa chọn (design mục 8). */
 export const CHECKOUT_CHOICE_TIME: LocalTime = parseLocalTime('18:00');
 
+/**
+ * Thẻ Check-out chiều đóng lúc 23:59 của `workDate` (design mục 8: khung 17:30–23:59, nửa mở).
+ * Cùng mốc với `AFTERNOON_OUT_CLOSES_AT` / `punchClosesAt` trong `src/domain/shift.ts` và job 23:59.
+ */
+const AFTERNOON_CHECKOUT_CLOSES_AT: LocalTime = parseLocalTime('23:59');
+
+/** Thẻ Out OT bấm được tới 24:00 của `workDate` (design mục 7). */
 const endOfDay = (workDate: LocalDate) => instantAt(addDays(workDate, 1), parseLocalTime('00:00'));
 
 /** Khung tính theo `workDate` của thẻ, không theo ngày hôm nay. */
@@ -27,7 +34,7 @@ export function punchWindow(
     return { start: at(s.start), end: at(s.end) };
   }
   if (shift === 'Sáng') return { start: at(shifts.morning.end), end: at(shifts.afternoon.start) };
-  return { start: at(shifts.afternoon.end), end: endOfDay(workDate) };
+  return { start: at(shifts.afternoon.end), end: at(AFTERNOON_CHECKOUT_CLOSES_AT) };
 }
 
 /** In: `[otStart, otEnd)`. Out: `[otEnd, 24:00 của workDate)`. */

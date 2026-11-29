@@ -37,12 +37,14 @@ describe('khung bấm', () => {
     expect(isOpen(w, at('17:30'))).toBe(false);
   });
 
-  test('Check-out chiều: 23:59:59 mở; 00:00 ngày hôm sau đóng', () => {
+  test('Check-out chiều: 23:58:59 mở; 23:59:00 đóng (cùng mốc Out chiều 23:59 của domain)', () => {
     const w = punchWindow(D, 'CHECK_OUT', 'Chiều', SHIFTS);
     expect(isOpen(w, at('17:29'))).toBe(false);
     expect(isOpen(w, at('17:30'))).toBe(true);
-    expect(isOpen(w, new Date(at('23:59').getTime() + 59_000))).toBe(true);
-    expect(isOpen(w, vn('2026-12-08', '00:00'))).toBe(false);
+    expect(isOpen(w, new Date(at('23:58').getTime() + 59_000))).toBe(true);
+    expect(isOpen(w, at('23:59'))).toBe(false);
+    expect(isOpen(w, new Date(at('23:59').getTime() + 30_000))).toBe(false);
+    expect(w.end).toEqual(at('23:59'));
   });
 
   test('thẻ hôm qua bấm lúc 00:10 hôm nay là hết hạn', () => {
