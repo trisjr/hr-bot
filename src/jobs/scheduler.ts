@@ -1,0 +1,293 @@
+// `tick`, `bootstrap`, thử lại, hạn mỗi slot, hàng đợi chung với `rescanLeaves` (Q2, Q5–Q7, Q9, Q13).
+import { KeyedQueue } from '../shared/keyed-queue.js';
+import { cardKey } from '../shared/ports/card-sender.js';
+import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
+import { alertLogworkErrors, explanationItems, otCardItems, punchCardItems } from './cards.js';
+import { closeMonth } from './month-close.js';
+import { refreshLogwork, refreshRecords } from './refresh.js';
+import { reportItems, type ReportPlan } from './reports.js';
+import { Rescanner } from './rescan.js';
+import { candidateSlots, daysDueAt, holidayWindow, isDue, isLastWorkingDayOfWeek } from './schedule.js';
+import { loadCardLog, recipientOf, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
+import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
+
+export interface SchedulerOptions {
+  /** Nhịp `tick` của `start()`; ≤ 30 giây là cơ sở của "đúng giờ" (Q2). */
+  tickIntervalMs: number;
+  /** Hạn mỗi lần chạy slot; quá hạn tính là lỗi và không chặn slot sau (Q6). */
+  slotTimeoutMs: number;
+  /** Số lần chạy lỗi tối đa của một slot rồi dừng và báo Admin (Q6). */
+  maxAttempts: number;
+  /** Vòng quét nghỉ phép, ngày lễ (design mục 5). */
+  roundIntervalMs: number;
+}
+
+export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
+  tickIntervalMs: 30_000,
+  slotTimeoutMs: 5 * 60_000,
+  maxAttempts: 5,
+  roundIntervalMs: 5 * 60_000,
+};
+
+const QUEUE_KEY = 'jobs';
+
+const SLOT_NAMES: Record<SlotKind, string> = {
+  DEADLINE_1000: 'qua hạn giải trình 10:00',
+  CHECK_IN_AM: 'thẻ Check-in sáng',
+  CHECK_OUT_AM: 'thẻ Check-out sáng',
+  CHECK_IN_PM: 'thẻ Check-in chiều',
+  CHECK_OUT_PM: 'thẻ Check-out chiều',
+  CHAIN_1800: 'báo cáo 18:00',
+  CHAIN_1815: 'báo cáo 18:15',
+  END_OF_DAY: 'việc 23:59',
+  OT_IN: 'thẻ OT In',
+  OT_OUT: 'thẻ OT Out',
+  MONTH_CLOSE: 'chốt công tháng',
+};
+
+function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
+  // Việc quá hạn vẫn chạy tiếp ở nền (idempotent nhờ nhật ký thẻ); chặn lỗi muộn của nó thành unhandled.
+  void work.catch(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} quá hạn ${ms} ms`)), ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** `createJobs` với tham số chỉnh được cho test. */
+export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAULT_SCHEDULER_OPTIONS): Jobs {
+  const queue = new KeyedQueue();
+  /** Slot process này đã chạy xong hoặc đã bỏ sau `maxAttempts` lần lỗi. */
+  const ran = new Set<string>();
+  const attempts = new Map<string, number>();
+  let lastRoundAt: Date | null = null;
+  let pendingTick: Promise<void> | null = null;
+  let timer: ReturnType<typeof setInterval> | null = null;
+
+  const ctx: JobContext = { ...deps, rescanLeaves: () => jobs.rescanLeaves() };
+  const rescanner = new Rescanner(ctx);
+  const { goLiveDate } = deps.config;
+
+  /** Cache lỗi thì vẫn chạy tiếp trên cache cũ: thẻ đúng giờ quan trọng hơn dữ liệu mới vài phút. */
+  async function refreshCacheSafe(): Promise<void> {
+    try {
+      await deps.refreshCache();
+    } catch (e) {
+      deps.logger.error('Làm mới cache lỗi, dùng dữ liệu cũ', { error: String(e) });
+    }
+  }
+
+  async function holidaysAround(now: Date): Promise<LocalDate[]> {
+    const w = holidayWindow(now);
+    return (await deps.holidays.listInRange(w.from, w.to)).map((h) => h.date);
+  }
+
+  async function loadSchedule(now: Date): Promise<Slot[]> {
+    const holidays = await holidaysAround(now);
+    const today = localDateOf(now);
+    // Đơn OT chỉ sinh slot ở ngày không làm việc; ngày làm việc không cần đọc `HR_Requests`.
+    const requestsToday = deps.rules.isWorkingDay(today, holidays) ? [] : await deps.requests.listInRange(today, today);
+    return candidateSlots({ now, holidays, shifts: deps.config.shifts, goLiveDate, requestsToday, rules: deps.rules });
+  }
+
+  async function reportPlans(slot: Slot): Promise<ReportPlan[]> {
+    const holidays = (await deps.holidays.listInRange(slot.workDate, addDays(slot.workDate, 7))).map((h) => h.date);
+    const weekEnd = isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules);
+    if (slot.kind === 'CHAIN_1800') {
+      return [{ period: 'Ngày', role: 'Admin' }, { period: 'Ngày', role: 'Head' }, ...(weekEnd ? [{ period: 'Tuần', role: 'Head' } as const] : [])];
+    }
+    return [
+      { period: 'Ngày', role: 'CEO' },
+      ...(weekEnd ? ([{ period: 'Tuần', role: 'Admin' }, { period: 'Tuần', role: 'CEO' }] as const) : []),
+    ];
+  }
+
+  /** Thẻ của slot, tính được mà không đọc ClickUp hay dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */
+  async function plannedItems(slot: Slot): Promise<SendItem[]> {
+    const d = slot.workDate;
+    switch (slot.kind) {
+      case 'CHECK_IN_AM':
+        return punchCardItems(ctx, d, 'CHECK_IN', 'Sáng');
+      case 'CHECK_OUT_AM':
+        return punchCardItems(ctx, d, 'CHECK_OUT', 'Sáng');
+      case 'CHECK_IN_PM':
+        return punchCardItems(ctx, d, 'CHECK_IN', 'Chiều');
+      case 'CHECK_OUT_PM':
+        return punchCardItems(ctx, d, 'CHECK_OUT', 'Chiều');
+      case 'CHAIN_1800':
+      case 'CHAIN_1815':
+        return reportItems(ctx, d, await reportPlans(slot));
+      case 'OT_IN':
+      case 'OT_OUT':
+        return otCardItems(ctx, slot);
+      default:
+        return [];
+    }
+  }
+
+  async function runSlot(slot: Slot, mode: RunMode): Promise<void> {
+    const now = deps.clock.now();
+    const d = slot.workDate;
+    const run = { label: slot.id, workDate: d, mode, now };
+    const send = async (items: SendItem[]) => {
+      await sendOnce(ctx, run, items);
+    };
+    const refreshDay = () => refreshRecords(ctx, { from: d, to: d }, now);
+    switch (slot.kind) {
+      case 'CHECK_IN_AM':
+      case 'OT_IN':
+      case 'OT_OUT':
+        await refreshCacheSafe();
+        return send(await plannedItems(slot));
+      case 'CHECK_OUT_AM':
+      case 'CHECK_IN_PM':
+      case 'CHECK_OUT_PM':
+        // Mốc vừa đóng: tạo, làm mới bản ghi trước khi gửi thẻ (p1-decisions J).
+        await refreshCacheSafe();
+        await refreshDay();
+        return send(await plannedItems(slot));
+      case 'CHAIN_1800':
+        await rescanner.rescan({ full: false });
+        await refreshDay();
+        await refreshLogwork(ctx, d, now);
+        await send(await explanationItems(ctx, d, { noLogwork: true }));
+        await alertLogworkErrors(ctx, run, d);
+        return send(await plannedItems(slot));
+      case 'CHAIN_1815':
+        await rescanner.rescan({ full: false });
+        return send(await plannedItems(slot));
+      case 'END_OF_DAY':
+        await refreshCacheSafe();
+        await refreshDay();
+        await refreshLogwork(ctx, d, now);
+        return send(await explanationItems(ctx, d, { noLogwork: true }));
+      case 'DEADLINE_1000': {
+        const holidays = (await deps.holidays.listInRange(addDays(d, -31), addDays(d, 31))).map((h) => h.date);
+        const days = daysDueAt(d, holidays, goLiveDate, deps.rules);
+        if (days.length > 0) await refreshRecords(ctx, { from: days[0]!, to: days.at(-1)! }, now);
+        return;
+      }
+      case 'MONTH_CLOSE':
+        return closeMonth(ctx, slot, mode, () => rescanner.rescan({ full: false }));
+    }
+  }
+
+  async function runDueSlots(mode: RunMode): Promise<void> {
+    const now = deps.clock.now();
+    let slots: Slot[];
+    try {
+      slots = await loadSchedule(now);
+    } catch (e) {
+      deps.logger.error('Không đọc được lịch slot', { error: String(e) });
+      return;
+    }
+    for (const slot of slots) {
+      if (ran.has(slot.id) || !isDue(slot, now)) continue;
+      try {
+        await withTimeout(runSlot(slot, mode), options.slotTimeoutMs, slot.id);
+        ran.add(slot.id);
+        attempts.delete(slot.id);
+      } catch (e) {
+        const n = (attempts.get(slot.id) ?? 0) + 1;
+        attempts.set(slot.id, n);
+        deps.logger.error('Slot lỗi', { slot: slot.id, attempt: n, error: String(e) });
+        if (n >= options.maxAttempts) {
+          ran.add(slot.id);
+          await sendAdminAlert(
+            ctx,
+            { workDate: slot.workDate, mode, now: deps.clock.now() },
+            `SLOT-FAILED-${slot.id}`,
+            `Bot đã thử ${n} lần mà không chạy được ${SLOT_NAMES[slot.kind]} (${slot.id}). Lỗi cuối: ${String(e)}`,
+          );
+        }
+      }
+    }
+  }
+
+  /**
+   * Q9: slot thẻ của hôm nay đã quá `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần.
+   * Thẻ `Lỗi` không tính: đã được báo lúc gửi lỗi (Q8). Thẻ giải trình không tính: 23:59 gửi lại mọi ca còn
+   * `Chờ giải trình` và mở tới hạn giải trình.
+   */
+  async function alertMissedWindows(now: Date): Promise<void> {
+    const today = localDateOf(now);
+    const past = (await loadSchedule(now)).filter((s) => s.workDate === today && s.until.getTime() <= now.getTime());
+    const planned = (await Promise.all(past.map(async (slot) => (await plannedItems(slot)).map((item) => ({ slot, item }))))).flat();
+    if (planned.length === 0) return;
+    const log = await loadCardLog(ctx, planned.map((p) => p.item.intent.workDate));
+    const missed = planned.filter(({ item }) => {
+      const status = log.get(cardKey(item.target, item.intent))?.status;
+      return status === undefined || status === 'Đang gửi';
+    });
+    if (missed.length === 0) return;
+    const bySlot = new Map<Slot, string[]>();
+    for (const { slot, item } of missed) bySlot.set(slot, [...(bySlot.get(slot) ?? []), recipientOf(item.target)]);
+    const lines = [...bySlot].map(([slot, who]) => `- ${SLOT_NAMES[slot.kind]} (${slot.id}): ${who.join(', ')}`);
+    await sendAdminAlert(
+      ctx,
+      { workDate: today, mode: 'bootstrap', now },
+      `MISSED-${shortHash(missed.map(({ item }) => cardKey(item.target, item.intent)))}`,
+      ['Bot không chạy trong các khung sau, đã lỡ, không gửi bù được:', ...lines].join('\n'),
+    );
+  }
+
+  /** Vòng 5 phút: làm mới cache, quét nghỉ phép, ngày lễ, tính lại, gắn conversation theo UPN. */
+  async function maybeRound(): Promise<void> {
+    const now = deps.clock.now();
+    if (lastRoundAt !== null && now.getTime() - lastRoundAt.getTime() < options.roundIntervalMs) return;
+    lastRoundAt = now;
+    try {
+      await rescanner.rescan({ full: false });
+    } catch (e) {
+      deps.logger.error('Vòng quét nghỉ phép lỗi, giữ snapshot cũ', { error: String(e) });
+    }
+  }
+
+  const jobs: Jobs = {
+    tick() {
+      if (pendingTick) return pendingTick;
+      pendingTick = queue
+        .run(QUEUE_KEY, async () => {
+          await runDueSlots('tick');
+          await maybeRound();
+        })
+        .finally(() => {
+          pendingTick = null;
+        });
+      return pendingTick;
+    },
+    bootstrap() {
+      return queue.run(QUEUE_KEY, async () => {
+        await refreshCacheSafe();
+        try {
+          await alertMissedWindows(deps.clock.now());
+        } catch (e) {
+          deps.logger.error('Không kiểm được khung đã lỡ', { error: String(e) });
+        }
+        // Gửi bù thẻ trước, tính lại sau: thẻ không phụ thuộc bản ghi (Q13).
+        await runDueSlots('bootstrap');
+        lastRoundAt = deps.clock.now();
+        try {
+          await rescanner.rescan({ full: true });
+        } catch (e) {
+          lastRoundAt = null;
+          deps.logger.error('Tính lại khoảng ngày còn mở lỗi', { error: String(e) });
+        }
+      });
+    },
+    rescanLeaves: () => queue.run(QUEUE_KEY, () => rescanner.rescan({ full: false })),
+    start() {
+      if (timer !== null) return;
+      timer = setInterval(() => {
+        jobs.tick().catch((e: unknown) => deps.logger.error('tick lỗi', { error: String(e) }));
+      }, options.tickIntervalMs);
+    },
+    async stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      await queue.run(QUEUE_KEY, () => Promise.resolve());
+    },
+  };
+  return jobs;
+}

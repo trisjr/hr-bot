@@ -13,8 +13,10 @@ import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js
 import type { Employee } from '../../shared/model/employee.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
+import { createRepoCache } from '../cache.js';
 import { createJobs } from '../index.js';
 import type { JobDeps, Jobs } from '../types.js';
+import { FaultyCardSender } from './faulty-card-sender.js';
 
 export interface HarnessOptions {
   /** Giờ khởi đầu của `FakeClock`. */
@@ -32,9 +34,12 @@ export const HARNESS_ADMIN_CONVERSATION = 'conv-admin-group';
 
 /**
  * Dựng cả hệ thống trên bộ nhớ, dùng domain, báo cáo và exporter **thật**. `cards` là `LoggingCardSender`
- * bọc `recorder`, nên nhật ký thẻ (`repos.botState`) và danh sách `recorder.sent` luôn khớp nhau.
+ * bọc `faults` (bật lỗi gửi theo người nhận) bọc `recorder`, nên nhật ký thẻ (`repos.botState`) và danh sách
+ * `recorder.sent` luôn khớp nhau.
  *
- * `repos` là repo gốc: dùng `repos.leaves.seed/update/remove` để giả lập HR sửa SharePoint.
+ * `repos` là repo gốc: dùng `repos.leaves.seed/update/remove` để giả lập HR sửa SharePoint. Jobs và handler đọc
+ * `HR_Employees`, `HR_Leaves`, `HR_Holidays` và conversation qua `cache` (cache thật), nên thay đổi của HR chỉ
+ * hiện ra sau `cache.refresh()` (đầu mỗi slot, vòng 5 phút, `bootstrap`, `rescanLeaves`).
  */
 export function createHarness(options: HarnessOptions) {
   const clock = new FakeClock(options.now);
@@ -49,9 +54,14 @@ export function createHarness(options: HarnessOptions) {
       reference: { conversation: { id: conversationOf(e.personnelId) } },
     });
   }
+  const cache = createRepoCache(
+    { employees: repos.employees, leaves: repos.leaves, holidays: repos.holidays, botState: repos.botState },
+    clock,
+  );
   const exportStore = new InMemoryExportStore();
   const recorder = new RecordingCardSender(clock);
-  const cards = new LoggingCardSender(recorder, repos.botState);
+  const faults = new FaultyCardSender(recorder);
+  const cards = new LoggingCardSender(faults, repos.botState);
   const logwork = new FakeLogworkSource();
   const rules = attendanceRules;
   const shifts = options.shifts ?? SHIFTS;
@@ -70,10 +80,16 @@ export function createHarness(options: HarnessOptions) {
       ceoConversationId: options.ceoConversationId === undefined ? 'conv-ceo' : options.ceoConversationId,
     },
   };
-  const loader = createReportDatasetLoader(repos);
+  const dataRepos = {
+    ...repos,
+    employees: cache.employees,
+    leaves: cache.leaves,
+    holidays: cache.holidays,
+    botState: cache.botState,
+  };
+  const loader = createReportDatasetLoader(dataRepos);
   const exporter = createMonthlyExporter({ loader, rules, shifts, goLiveDate, store: exportStore });
 
-  // Luồng 1 thay `repos` ở đây bằng repo bọc cache thật và `refreshCache` bằng `cache.refresh`.
   const jobDeps: JobDeps = {
     clock,
     rules,
@@ -81,17 +97,17 @@ export function createHarness(options: HarnessOptions) {
     cards,
     exporter,
     logger,
-    employees: repos.employees,
-    leaves: repos.leaves,
-    holidays: repos.holidays,
-    attendance: repos.attendance,
-    requests: repos.requests,
-    logs: repos.logs,
-    botState: repos.botState,
+    employees: dataRepos.employees,
+    leaves: dataRepos.leaves,
+    holidays: dataRepos.holidays,
+    attendance: dataRepos.attendance,
+    requests: dataRepos.requests,
+    logs: dataRepos.logs,
+    botState: dataRepos.botState,
     config,
     reports: createReportBuilder({ rules, shifts }),
     loader,
-    refreshCache: () => Promise.resolve(),
+    refreshCache: () => cache.refresh(),
   };
 
   const harness = {
@@ -114,6 +130,10 @@ export function createHarness(options: HarnessOptions) {
       harness.jobs = createJobs(jobDeps);
       return harness.jobs;
     },
+    /** Cache thật bọc `repos.employees`, `leaves`, `holidays` và conversation. */
+    cache,
+    /** Bật, tắt lỗi gửi theo người nhận (nằm giữa `cards` và `recorder`). */
+    faults,
   };
   harness.botDeps = { ...jobDeps, rescanLeaves: () => harness.jobs.rescanLeaves() };
   return harness;
