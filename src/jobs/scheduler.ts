@@ -1,4 +1,4 @@
-// `tick`, `bootstrap`, thử lại, hạn mỗi slot, hàng đợi chung với `rescanLeaves` (Q2, Q5–Q7, Q9, Q13).
+// `tick`, `bootstrap`, thử lại, hạn mỗi slot, hàng đợi riêng cho `rescan` (Q2, Q5–Q7, Q9, Q13, quyết định 4A).
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { cardKey } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
@@ -30,6 +30,7 @@ export const DEFAULT_SCHEDULER_OPTIONS: SchedulerOptions = {
 };
 
 const QUEUE_KEY = 'jobs';
+const RESCAN_QUEUE_KEY = 'rescan';
 
 const SLOT_NAMES: Record<SlotKind, string> = {
   DEADLINE_1000: 'qua hạn giải trình 10:00',
@@ -67,6 +68,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
 
   const ctx: JobContext = { ...deps, rescanLeaves: () => jobs.rescanLeaves() };
   const rescanner = new Rescanner(ctx);
+  const runRescan = (full: boolean) => queue.run(RESCAN_QUEUE_KEY, () => rescanner.rescan({ full }));
   const { goLiveDate } = deps.config;
 
   /** Cache lỗi thì vẫn chạy tiếp trên cache cũ: thẻ đúng giờ quan trọng hơn dữ liệu mới vài phút. */
@@ -158,7 +160,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await send(await plannedItems(slot));
         break;
       case 'CHAIN_1800':
-        await rescanner.rescan({ full: false });
+        await runRescan(false);
         await refreshDay();
         await refreshLogwork(ctx, d, now);
         await alertLogworkErrors(ctx, run, d);
@@ -166,7 +168,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await send([...(await explanationItems(ctx, d, { noLogwork: true })), ...(await plannedItems(slot))]);
         break;
       case 'CHAIN_1815':
-        await rescanner.rescan({ full: false });
+        await runRescan(false);
         await send(await plannedItems(slot));
         break;
       case 'END_OF_DAY':
@@ -182,7 +184,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         break;
       }
       case 'MONTH_CLOSE':
-        return closeMonth(ctx, slot, mode, () => rescanner.rescan({ full: false }));
+        return closeMonth(ctx, slot, mode, () => runRescan(false));
     }
     return deferred === 0;
   }
@@ -286,7 +288,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     if (lastRoundAt !== null && now.getTime() - lastRoundAt.getTime() < options.roundIntervalMs) return;
     lastRoundAt = now;
     try {
-      await rescanner.rescan({ full: false });
+      await runRescan(false);
     } catch (e) {
       deps.logger.error('Vòng quét nghỉ phép lỗi, giữ snapshot cũ', { error: String(e) });
     }
@@ -325,14 +327,14 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await runDueSlots(await loadScheduleSafe(now), now, 'bootstrap');
         lastRoundAt = deps.clock.now();
         try {
-          await rescanner.rescan({ full: true });
+          await runRescan(true);
         } catch (e) {
           lastRoundAt = null;
           deps.logger.error('Tính lại khoảng ngày còn mở lỗi', { error: String(e) });
         }
       });
     },
-    rescanLeaves: () => queue.run(QUEUE_KEY, () => rescanner.rescan({ full: false })),
+    rescanLeaves: () => runRescan(false),
     start() {
       if (timer !== null) return;
       timer = setInterval(() => {
@@ -342,7 +344,10 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     async stop() {
       if (timer !== null) clearInterval(timer);
       timer = null;
-      await queue.run(QUEUE_KEY, () => Promise.resolve());
+      await Promise.all([
+        queue.run(QUEUE_KEY, () => Promise.resolve()),
+        queue.run(RESCAN_QUEUE_KEY, () => Promise.resolve()),
+      ]);
     },
   };
   return jobs;

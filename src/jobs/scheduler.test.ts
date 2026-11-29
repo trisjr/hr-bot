@@ -1,7 +1,8 @@
-// Q2, Q6, Q7: thử lại tối đa 5 lần, hạn mỗi slot, không chạy chồng, hàng đợi chung với `rescanLeaves`.
+// Q2, Q6, Q7, 4A: thử lại tối đa 5 lần, hạn mỗi slot, không chạy chồng, hàng đợi riêng cho `rescan`.
 import { describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
 import { recordIdOf } from '../shared/model/attendance.js';
+import type { CardSender } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
 import { createScheduler, DEFAULT_SCHEDULER_OPTIONS } from './scheduler.js';
 import { runClock } from './testing/day.js';
@@ -77,7 +78,38 @@ describe('scheduler', () => {
     expect(checkIns(h)).toBe(8);
   });
 
-  test('tick và rescanLeaves dùng chung một hàng đợi: rescanLeaves chờ tick đang chạy xong (Q7)', async () => {
+  test('rescanLeaves không bị chặn bởi tick đang chạy slot chậm (quyết định 4A)', async () => {
+    const h = createHarness({ now: vn(D, '08:00'), goLiveDate: D });
+    const events: string[] = [];
+    const gate = deferred();
+    let blocked = false;
+    const cards: CardSender = {
+      async send(target, intent) {
+        if (!blocked) {
+          blocked = true;
+          events.push('tick: đang gửi thẻ');
+          await gate.promise;
+        }
+        return h.jobDeps.cards.send(target, intent);
+      },
+      update(sent, intent) {
+        return h.jobDeps.cards.update(sent, intent);
+      },
+    };
+    const jobs = createScheduler({ ...h.jobDeps, cards });
+
+    const tick = jobs.tick();
+    await settle();
+    await jobs.rescanLeaves();
+    events.push('rescan: xong');
+    expect(events).toEqual(['tick: đang gửi thẻ', 'rescan: xong']);
+
+    gate.resolve();
+    await tick;
+    expect(checkIns(h)).toBe(8);
+  });
+
+  test('các lượt rescan đồng thời vẫn chạy tuần tự trên hàng đợi rescan (Q7)', async () => {
     const h = createHarness({ now: vn(D, '08:00'), goLiveDate: D });
     const events: string[] = [];
     const gate = deferred();
@@ -86,23 +118,22 @@ describe('scheduler', () => {
       ...h.jobDeps,
       refreshCache: async () => {
         if (calls++ === 0) {
-          events.push('tick: bắt đầu');
+          events.push('rescan1: bắt đầu');
           await gate.promise;
-          events.push('tick: làm mới xong');
+          events.push('rescan1: làm mới xong');
         }
         await h.cache.refresh();
       },
     });
 
-    const tick = jobs.tick();
-    const rescan = jobs.rescanLeaves().then(() => events.push('rescan: xong'));
+    const first = jobs.rescanLeaves().then(() => events.push('rescan1: xong'));
+    const second = jobs.rescanLeaves().then(() => events.push('rescan2: xong'));
     await settle();
-    expect(events).toEqual(['tick: bắt đầu']);
+    expect(events).toEqual(['rescan1: bắt đầu']);
 
     gate.resolve();
-    await Promise.all([tick, rescan]);
-    expect(events).toEqual(['tick: bắt đầu', 'tick: làm mới xong', 'rescan: xong']);
-    expect(checkIns(h)).toBe(8);
+    await Promise.all([first, second]);
+    expect(events).toEqual(['rescan1: bắt đầu', 'rescan1: làm mới xong', 'rescan1: xong', 'rescan2: xong']);
   });
 
   test('start chạy tick theo nhịp, stop dừng nhịp và chờ lượt đang chạy', async () => {
