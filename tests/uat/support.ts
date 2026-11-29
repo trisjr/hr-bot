@@ -204,11 +204,12 @@ export function summaryOf(workbook: ExcelJS.Workbook, personnelId: string): Reco
 }
 
 /** Ô `Chi_Tiet_Thang` của một người theo khóa `DD-S`/`DD-C`; ô trống là `null`. */
-export function detailOf(workbook: ExcelJS.Workbook, personnelId: string, daysInMonth: number): Record<string, unknown> {
+export function detailOf(workbook: ExcelJS.Workbook, personnelId: string, daysInMonth: number): Record<string, string | null> {
   const row = rowOf(sheet(workbook, 'Chi_Tiet_Thang'), personnelId);
+  const text = (v: ExcelJS.CellValue): string | null => (v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v));
   return Object.fromEntries(
     detailColumns(daysInMonth)
       .slice(3)
-      .map((c, i) => [c.key, row.getCell(i + 4).value ?? null]),
+      .map((c, i) => [c.key, text(row.getCell(i + 4).value)]),
   );
 }
