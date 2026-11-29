@@ -4,7 +4,7 @@ import { recordIdOf, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { loadDayContext } from '../day-write.js';
 import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
-import { missingSlots } from '../punches.js';
+import { isReversedShift, missingSlots } from '../punches.js';
 import { submitRequest } from '../requests.js';
 
 const SLOT_LABEL: Record<PunchSlot, string> = {
@@ -19,8 +19,10 @@ export function explanationIssue(
   requestType: 'MISSING_PUNCH' | 'NO_LOGWORK',
   shift: ShiftName | null,
   missing: PunchSlot[],
+  reversed = false,
 ): string {
   if (requestType === 'NO_LOGWORK') return 'Thiếu logwork trên ClickUp';
+  if (reversed) return `Giờ check-out sớm hơn giờ check-in ca ${shift === 'Sáng' ? 'sáng' : 'chiều'}`;
   if (missing.length === 0) return `Thiếu mốc chấm công ca ${shift === 'Sáng' ? 'sáng' : 'chiều'}`;
   return `Thiếu ${missing.map((s) => SLOT_LABEL[s]).join(', ')}`;
 }
@@ -41,6 +43,7 @@ export async function handleSubmitExplanation(
   // Không tin hạn ghi trên thẻ.
   const deadline = deps.rules.explanationDeadline(a.workDate, ctx.holidays);
   const missing = a.shift === null ? [] : missingSlots(record, a.shift);
+  const reversed = a.shift !== null && isReversedShift(record, a.shift);
   const view = (state: ExplanationView['state']) =>
     cardResult(
       renderExplanation({
@@ -49,7 +52,7 @@ export async function handleSubmitExplanation(
         requestType: a.requestType,
         shift: a.shift,
         deadline,
-        issue: explanationIssue(a.requestType, a.shift, missing),
+        issue: explanationIssue(a.requestType, a.shift, missing, reversed),
         state,
       }),
     );
@@ -57,7 +60,7 @@ export async function handleSubmitExplanation(
   if (now >= deadline) return view({ kind: 'expired' });
   const reason = a.reasonChoice.trim();
   if (reason === '') return view({ kind: 'open', hint: 'Chọn lý do trước khi gửi.' });
-  if (a.requestType === 'MISSING_PUNCH' && missing.length === 0) return view({ kind: 'resolved' });
+  if (a.requestType === 'MISSING_PUNCH' && missing.length === 0 && !reversed) return view({ kind: 'resolved' });
 
   // B7: đơn tạo lúc nhân viên bấm gửi.
   const { request } = await submitRequest(deps, {

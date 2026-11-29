@@ -86,8 +86,20 @@ export function standardTime(slot: PunchSlot, shifts: ShiftConfig): LocalTime {
   }
 }
 
+export function shiftSlots(shift: ShiftName): [PunchSlot, PunchSlot] {
+  return [...SHIFT_SLOTS[shift]];
+}
+
 export function missingSlots(record: AttendanceRecord | null, shift: ShiftName): PunchSlot[] {
   return SHIFT_SLOTS[shift].filter((slot) => record === null || record[slot] === null);
+}
+
+export function isReversedShift(record: AttendanceRecord | null, shift: ShiftName): boolean {
+  if (record === null) return false;
+  const [inSlot, outSlot] = SHIFT_SLOTS[shift];
+  const punchIn = record[inSlot];
+  const punchOut = record[outSlot];
+  return punchIn !== null && punchOut !== null && punchOut.getTime() < punchIn.getTime();
 }
 
 const withItem = <T>(list: T[], item: T): T[] => (list.includes(item) ? list : [...list, item]);

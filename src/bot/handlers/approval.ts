@@ -8,7 +8,7 @@ import { instantAt } from '../../shared/time.js';
 import { canDecide } from '../approver.js';
 import { alertAdmin, writeDay, type DayWrite } from '../day-write.js';
 import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
-import { applyPunch, emptyRecord, missingSlots, standardTime, type PunchChange } from '../punches.js';
+import { applyPunch, emptyRecord, isReversedShift, missingSlots, shiftSlots, standardTime, type PunchChange } from '../punches.js';
 import { weekRequestsOf } from './late.js';
 
 export class AlreadyDecidedError extends Error {
@@ -60,7 +60,9 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
     await write((current) => {
       let record = current;
       const changes: PunchChange[] = [];
-      for (const slot of missingSlots(current, shift)) {
+      const reversed = isReversedShift(current, shift);
+      const slots = reversed ? shiftSlots(shift) : missingSlots(current, shift);
+      for (const slot of slots) {
         const r = applyPunch({
           current: record,
           employee: requester,
@@ -68,7 +70,7 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
           slot,
           at: instantAt(request.workDate, standardTime(slot, deps.config.shifts)),
           trigger: 'explanation',
-          overwrite: false,
+          overwrite: reversed,
           shifts: deps.config.shifts,
         });
         record = r.record;
@@ -152,12 +154,14 @@ export async function handleDecision(
     }
   };
 
-  // 2. Đơn đã quyết. Đơn MISSING_PUNCH đã duyệt mà mốc còn trống thì điền nốt (lần trước lỗi giữa chừng).
+  // 2. Đơn đã quyết. Đơn MISSING_PUNCH đã duyệt mà mốc còn trống hoặc Out < In thì điền/sửa nốt (lần trước lỗi giữa chừng).
   if (request.status !== 'Chờ duyệt') {
     let ok = true;
     if (request.type === 'MISSING_PUNCH' && request.status === 'Đã duyệt' && request.shift !== null && canDecide(actor, request, employees)) {
       const record = await deps.attendance.get(recordIdOf(request.workDate, request.personnelId));
-      if (missingSlots(record, request.shift).length > 0) ok = await effects(request);
+      if (missingSlots(record, request.shift).length > 0 || isReversedShift(record, request.shift)) {
+        ok = await effects(request);
+      }
     }
     return respond(request, decidedState(request, employees, !ok), decidedMessage(request));
   }

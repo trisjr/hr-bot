@@ -100,4 +100,17 @@ describe('renderIntent', () => {
     const c = await renderIntent(t.deps, 'TNM010', { kind: 'APPROVAL', workDate: D, requestId: req.requestId }, at('19:00'));
     expect(allText(c)).toContain('Đã duyệt bởi Bùi Admin 2 lúc 18:50');
   });
+
+  test('renderIntent EXPLANATION ca Out sớm hơn In: thẻ vẫn mở với nút gửi giải trình', async () => {
+    const t = makeTestDeps(at('18:05'));
+    await seedRecord(t, 'TNM001', { inAfternoon: at('14:30'), outAfternoon: at('14:00') });
+    const c = await renderIntent(
+      t.deps,
+      'TNM001',
+      { kind: 'EXPLANATION', workDate: D, requestType: 'MISSING_PUNCH', shift: 'Chiều', deadline: vn('2026-12-08', '10:00') },
+      at('18:05'),
+    );
+    expect(allText(c)).toContain('Giờ check-out sớm hơn giờ check-in ca chiều');
+    expect(findAction(c, 'explain')).toBeDefined();
+  });
 });
