@@ -1,4 +1,5 @@
 // Tạo và làm mới bản ghi chấm công theo `computeDay` (Q12, p1-decisions B6), đặt `LogworkStatus` (Q17).
+import { MAX_RECOMPUTE_PASSES } from '../bot/day-write.js';
 import { emptyRecord } from '../bot/punches.js';
 import { formatLogworkLines, readLogwork } from '../bot/handlers/logwork.js';
 import { recordIdOf, type AttendanceRecord, type LogworkStatus } from '../shared/model/attendance.js';
@@ -62,21 +63,33 @@ export interface DayData {
   holidays: LocalDate[];
 }
 
-export async function loadDays(ctx: JobContext, from: LocalDate, to: LocalDate): Promise<DayData> {
-  const [employees, records, leaves, requests, holidays] = await Promise.all([
-    ctx.employees.list(),
-    ctx.attendance.listInRange(from, to),
+/** Nghỉ phép, đơn, ngày lễ của [`from`, `to`]: phần đầu vào của `computeDay` ngoài bản ghi. */
+async function loadContext(ctx: JobContext, from: LocalDate, to: LocalDate) {
+  const [leaves, requests, holidays] = await Promise.all([
     ctx.leaves.listInRange(from, to),
     ctx.requests.listInRange(from, to),
     ctx.holidays.listInRange(from, addDays(to, 31)),
   ]);
   return {
-    employees,
-    records: new Map(records.map((r) => [r.recordId, r])),
     leaves: groupByDay(leaves, (l) => byDay(l.personnelId, l.date)),
     requests: groupByDay(requests, (r) => byDay(r.personnelId, r.workDate)),
     holidays: holidays.map((h) => h.date).sort(),
   };
+}
+
+export async function loadDays(ctx: JobContext, from: LocalDate, to: LocalDate): Promise<DayData> {
+  const [employees, records, context] = await Promise.all([
+    ctx.employees.list(),
+    ctx.attendance.listInRange(from, to),
+    loadContext(ctx, from, to),
+  ]);
+  return { employees, records: new Map(records.map((r) => [r.recordId, r])), ...context };
+}
+
+/** Khóa so sánh ngữ cảnh của một người một ngày; thứ tự phần tử không quan trọng. */
+function contextKey(ctx: JobContext, data: DayData, e: Employee, date: LocalDate): string {
+  const i = dayInputOf(ctx, data, e, date, new Date(0))(null);
+  return JSON.stringify([i.leaves, i.requests, i.holidays].map((xs) => xs.map((x) => JSON.stringify(x)).sort()));
 }
 
 /** `DayInput` của một người một ngày; ngày lễ cắt theo [`workDate`, `workDate + 31`] (G5). */
@@ -107,6 +120,10 @@ export interface RefreshScope {
  * chỉ `mutate` bản ghi mới hoặc có trường tính toán đổi. Bản ghi chỉ tạo mới cho người phải chấm công, vào
  * ngày làm việc đã tới giờ vào ca sáng; ngày không làm việc chỉ làm mới bản ghi đã có (Q12).
  * Một bản ghi ghi lỗi không chặn bản ghi khác; cuối lượt ném lỗi gộp. Trả số bản ghi đã ghi.
+ *
+ * Cả lô ghi sau một lần đọc, nên một đơn (vd `LATE_GRACE` được duyệt) hay nghỉ phép đổi trong lúc đó có thể bị
+ * ghi đè bằng ngữ cảnh cũ. Ghi xong thì đọc lại nghỉ phép, đơn, ngày lễ của cả khoảng **một lần** và tính lại
+ * bản ghi có ngữ cảnh đổi, tối đa `MAX_RECOMPUTE_PASSES` lượt như `writeDay` (`src/bot/day-write.ts`).
  */
 export async function refreshRecords(ctx: JobContext, scope: RefreshScope, now: Date): Promise<number> {
   const today = localDateOf(now);
@@ -114,37 +131,83 @@ export async function refreshRecords(ctx: JobContext, scope: RefreshScope, now: 
   const from = scope.from < ctx.config.goLiveDate ? ctx.config.goLiveDate : scope.from;
   if (from > to) return 0;
   const data = await loadDays(ctx, from, to);
-  const tasks: (() => Promise<unknown>)[] = [];
+  const pairs: { e: Employee; date: LocalDate }[] = [];
 
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const working = ctx.rules.isWorkingDay(date, data.holidays);
     const started = now.getTime() >= instantAt(date, ctx.config.shifts.morning.start).getTime();
     for (const e of data.employees) {
       if (scope.only && !scope.only(e.personnelId, date)) continue;
-      const recordId = recordIdOf(date, e.personnelId);
-      const existing = data.records.get(recordId);
-      const input = dayInputOf(ctx, data, e, date, now);
+      const existing = data.records.get(recordIdOf(date, e.personnelId));
       if (existing === undefined) {
         if (!working || !started || !isScheduled(e, date, ctx.config.goLiveDate)) continue;
       } else {
-        const result = ctx.rules.computeDay(input(existing));
+        const result = ctx.rules.computeDay(dayInputOf(ctx, data, e, date, now)(existing));
         if (COMPUTED.every((f) => existing[f] === result[f])) continue;
       }
-      // `fn` thuần, đặt giá trị tuyệt đối, tính trên `current` mới nhất (design mục 5).
-      tasks.push(() =>
-        ctx.attendance.mutate(recordId, (current) => {
-          const base = current ?? emptyRecord(e, date);
-          return { ...base, ...ctx.rules.computeDay(input(base)) };
-        }),
-      );
+      pairs.push({ e, date });
     }
   }
 
-  const errors = await runAll(tasks, WRITE_CONCURRENCY);
-  if (errors.length > 0) {
-    throw new Error(`Làm mới ${errors.length}/${tasks.length} bản ghi lỗi, lỗi đầu: ${String(errors[0])}`);
+  // `fn` thuần, đặt giá trị tuyệt đối, tính trên `current` mới nhất (design mục 5).
+  const writeAll = async (list: typeof pairs, used: DayData) => {
+    const written: typeof pairs = [];
+    const errors = await runAll(
+      list.map((p) => async () => {
+        const input = dayInputOf(ctx, used, p.e, p.date, now);
+        await ctx.attendance.mutate(recordIdOf(p.date, p.e.personnelId), (current) => {
+          const base = current ?? emptyRecord(p.e, p.date);
+          return { ...base, ...ctx.rules.computeDay(input(base)) };
+        });
+        written.push(p);
+      }),
+      WRITE_CONCURRENCY,
+    );
+    return { written, errors };
+  };
+
+  const first = await writeAll(pairs, data);
+  await recomputeIfStale(ctx, first.written, data, { from, to }, now, writeAll);
+  if (first.errors.length > 0) {
+    throw new Error(`Làm mới ${first.errors.length}/${pairs.length} bản ghi lỗi, lỗi đầu: ${String(first.errors[0])}`);
   }
-  return tasks.length;
+  return pairs.length;
+}
+
+/**
+ * Đọc lại ngữ cảnh của cả khoảng một lần mỗi lượt (không đọc từng người); bản ghi vừa ghi mà ngữ cảnh đổi thì
+ * ghi lại. Lỗi ở đây không làm hỏng lượt ghi đã xong: chỉ ghi log, lần làm mới sau tính lại.
+ */
+async function recomputeIfStale(
+  ctx: JobContext,
+  written: { e: Employee; date: LocalDate }[],
+  data: DayData,
+  range: { from: LocalDate; to: LocalDate },
+  now: Date,
+  writeAll: (list: typeof written, used: DayData) => Promise<{ written: typeof written; errors: unknown[] }>,
+): Promise<void> {
+  let pending = written;
+  let used = data;
+  try {
+    for (let pass = 1; pending.length > 0; pass++) {
+      const fresh: DayData = { ...used, ...(await loadContext(ctx, range.from, range.to)) };
+      const stale = pending.filter((p) => contextKey(ctx, used, p.e, p.date) !== contextKey(ctx, fresh, p.e, p.date));
+      if (stale.length === 0) return;
+      if (pass > MAX_RECOMPUTE_PASSES) {
+        ctx.logger.error('Ngữ cảnh ngày vẫn đổi sau số lượt tính lại tối đa', {
+          from: range.from,
+          to: range.to,
+          records: stale.length,
+          passes: MAX_RECOMPUTE_PASSES,
+        });
+        return;
+      }
+      used = fresh;
+      pending = (await writeAll(stale, fresh)).written;
+    }
+  } catch (e) {
+    ctx.logger.error('Không tính lại được bản ghi theo ngữ cảnh mới', { from: range.from, to: range.to, error: String(e) });
+  }
 }
 
 /** Trạng thái đọc lại được (Q17): chưa có, `Không`, `Lỗi đọc`. Các trạng thái còn lại không bị đè. */

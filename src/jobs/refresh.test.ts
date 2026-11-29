@@ -107,6 +107,82 @@ describe('refreshRecords', () => {
   });
 });
 
+describe('refreshRecords: dữ liệu đổi giữa lượt đọc hàng loạt và lượt ghi', () => {
+  async function lateWithGrace(h: Harness) {
+    // Muộn 20 phút, làm bù 20 phút sau 17:30, đơn ân hạn đang chờ lúc jobs đọc hàng loạt.
+    await seed(h, 'TNM001', D, {
+      inMorning: vn(D, '08:20'),
+      outMorning: vn(D, '12:00'),
+      inAfternoon: vn(D, '13:30'),
+      outAfternoon: vn(D, '17:50'),
+    });
+    return h.repos.requests.create({
+      type: 'LATE_GRACE',
+      personnelId: 'TNM001',
+      workDate: D,
+      shift: 'Sáng',
+      reason: 'Kẹt xe',
+      note: null,
+      preNotified: true,
+      status: 'Chờ duyệt',
+      approver: 'TNM020',
+      decidedBy: null,
+      decidedAt: null,
+      submitDeadline: null,
+      otStart: null,
+      otEnd: null,
+    });
+  }
+
+  test('đơn ân hạn được duyệt sau lượt đọc, trước lượt ghi: đọc lại ngữ cảnh sau khi ghi và tính lại theo đơn mới', async () => {
+    const h = createHarness({ now: vn(D, '18:00'), goLiveDate: D });
+    const request = await lateWithGrace(h);
+    const inner = h.jobDeps.attendance;
+    let approved = false;
+    const racing: AttendanceRepo = {
+      get: (id) => inner.get(id),
+      listInRange: (from, to) => inner.listInRange(from, to),
+      async mutate(id, fn) {
+        if (!approved) {
+          approved = true;
+          await h.repos.requests.mutate(request.requestId, (r) => ({
+            ...r,
+            status: 'Đã duyệt',
+            decidedBy: 'TNM020',
+            decidedAt: vn(D, '17:59'),
+          }));
+        }
+        return inner.mutate(id, fn);
+      },
+    };
+
+    await refreshRecords(ctxOf(h, racing), { from: D, to: D, only: (p) => p === 'TNM001' }, vn(D, '18:00'));
+    expect(await h.repos.attendance.get(recordIdOf(D, 'TNM001'))).toMatchObject({
+      lateMinutes: 20,
+      shortfallMinutes: 0,
+      isCompensated: true,
+    });
+  });
+
+  test('dữ liệu đổi mãi: dừng sau số lượt tối đa và ghi log lỗi', async () => {
+    const h = createHarness({ now: vn(D, '18:00'), goLiveDate: D });
+    const request = await lateWithGrace(h);
+    const inner = h.jobDeps.attendance;
+    let n = 0;
+    const flapping: AttendanceRepo = {
+      get: (id) => inner.get(id),
+      listInRange: (from, to) => inner.listInRange(from, to),
+      async mutate(id, fn) {
+        await h.repos.requests.mutate(request.requestId, (r) => ({ ...r, note: `lần ${++n}` }));
+        return inner.mutate(id, fn);
+      },
+    };
+
+    await refreshRecords(ctxOf(h, flapping), { from: D, to: D, only: (p) => p === 'TNM001' }, vn(D, '18:00'));
+    expect(h.logger.lines.some((l) => l.startsWith('ERROR') && l.includes('vẫn đổi sau số lượt tính lại tối đa'))).toBe(true);
+  });
+});
+
 describe('refreshLogwork (Q17)', () => {
   test('đọc lại cho người có trạng thái null, Không, Lỗi đọc; giữ Có và Đã giải trình; ghi dòng logwork khi Có', async () => {
     const h = createHarness({
