@@ -28,7 +28,7 @@ Tiền đề (đã chạy ngày 29/11/2026 trên HEAD `d45d89b`, Node 26.11.1, p
 | Q4 | Chống trùng thẻ dựa vào nhật ký `CARD` (`cardKey` + `BotStateRepo.listCards(workDate)`), **chỉ đúng khi `deps.cards` là `LoggingCardSender`** (nó ghi nhật ký; `RecordingCardSender` thì không). `LoggingCardSender` bọc ngoài `TeamsCardSender`. `ran` chỉ để khỏi lặp việc trong process | Design mục 5. Mọi test của jobs và UAT dựng `LoggingCardSender(RecordingCardSender, botState)` qua `createHarness` |
 | Q5 | Xử lý theo trạng thái nhật ký: `Đã gửi` → bỏ qua; vắng → gửi; `Đang gửi` → gửi lại **chỉ ở `bootstrap` hoặc khi `updatedAt` đã quá 2 phút** (handler duyệt OT có thể đang gửi dở cùng lúc); `Lỗi` → Q22 | Design mục 5. Tránh trùng thẻ do tick chen vào lượt gửi đang chạy |
 | Q6 | Slot **đánh dấu `ran` khi chạy xong không ném lỗi**. Lỗi gửi từng thẻ không phải lỗi slot (gom và báo Admin). Lỗi hạ tầng (đọc repo, ClickUp) làm slot thử lại ở `tick` sau, tối đa 5 lần rồi dừng và báo Admin. Mỗi slot có hạn 5 phút; quá hạn tính là lỗi và không chặn slot sau (việc chạy dở idempotent nhờ nhật ký thẻ) | Một lần Graph treo không được làm mất mọi slot sau, kể cả `ADMIN_ALERT` |
-| Q7 | `tick` và `rescanLeaves` dùng **một hàng đợi chung** (`KeyedQueue`). Quét lỗi thì **giữ snapshot cũ**, không coi là rỗng; `rescanLeaves` reject để `/xuatcong` báo lỗi cho người gọi | `/xuatcong` chạy song song vòng 5 phút; snapshot rỗng giả sẽ tính lại sai cả tháng |
+| Q7 | *(Đã cập nhật 30/11/2026 theo quyết định 4A)* `tick` và `rescanLeaves` dùng **hai hàng đợi riêng** (`'jobs'` và `'rescan'`): mọi lượt `rescanner.rescan(...)` (từ `rescanLeaves`, `tick`, `bootstrap`) tuần tự trên `'rescan'`, nhưng `rescanLeaves` không bị chặn bởi các slot dài của `tick` (tối đa 5 phút). Quét lỗi thì **giữ snapshot cũ**, không coi là rỗng; `rescanLeaves` reject để `/xuatcong` báo lỗi cho người gọi | `/xuatcong` cần đảm bảo ngưỡng ≤ 15 giây (D8); snapshot vẫn được bảo vệ tuần tự mà không treo theo slot gửi thẻ/ClickUp của `tick` |
 | Q8 | Báo lỗi gửi thẻ: **một `ADMIN_ALERT` gộp cho mỗi lần chạy slot**, `alertId` có băm danh sách người lỗi | Tránh 5 người thiếu app làm 5 cảnh báo lúc 08:00; băm để lỗi mới ở lần chạy sau không bị khóa trùng `cardKey`. Khởi động lại không báo lặp cùng một lỗi |
 | Q9 | Khi `bootstrap` mà một slot thẻ của hôm nay đã **quá `until`** và nhật ký thiếu thẻ `Đã gửi` của người phải nhận (kể cả báo cáo), gửi 1 `ADMIN_ALERT` gộp "đã lỡ khung" | Tiêu chí thất bại "không nhận thẻ mà không ai biết": bot chết cả buổi sáng thì không còn gì để gửi bù, nhưng Admin phải biết |
 | Q10 | Người nhận thẻ chấm công: `Active`, `AttendanceRequired = Có`, trong `StartDate`–`EndDate`, ngày ≥ `GoLiveDate`, ngày làm việc, và bỏ ca đang nghỉ (`P`, `Ô`, `KL`; `Half` = Cả ngày, hoặc đúng ca). Thẻ Check-out gửi cho mọi người nhận ca đó, kể cả người chưa check-in hoặc được chấm hộ (design mục 8 không có điều kiện khác) | Design mục 8 + mục 7. `Active` do jobs xét vì domain không xét |
@@ -192,18 +192,39 @@ Quy ước: `tests/uat/uat-NN-<slug>.test.ts`, dựng bằng `createHarness()`. 
 
 ## 8. Kết quả DoD
 
-(Điền ở cuối giai đoạn A. Mỗi mục kèm lệnh đã chạy và output.)
+Chạy kiểm chứng toàn bộ ngày 30/11/2026 (`Node v26.11.1`, `pnpm v12.11.2`):
+- `pnpm install --frozen-lockfile` → thoát `0` (`Lockfile is up to date`)
+- `pnpm typecheck` (`tsc --noEmit`) → thoát `0`
+- `pnpm lint` (`eslint .`) → thoát `0`
+- `TZ=UTC pnpm test` (`TZ=UTC vitest run`) → thoát `0`: **131/131 file pass, 1197 pass, 9 skip** (tất cả 9 `it.skip` đều nằm trong `tests/uat/` và có lý do `cần E1a / E1b / E3, E4 / E5`).
 
 | # | Mục | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- | :--- |
-| Tiền đề | install, test, typecheck, lint | Đạt | mục 1 |
-| D1–D5, D7, D8 (A), D9 (A), D10 | – | Chưa làm | – |
-| D6, D8 (B), D9 (B) | – | Treo *(cần E1a, E1b, E3)* | – |
+| Tiền đề | install, test, typecheck, lint | Đạt | 4 lệnh trên thoát `0`; 131 file, 1197 pass, 9 skip (`TZ=UTC`) |
+| D1 | 4 kịch bản ngày, đúng giờ/người, không thiếu/trùng | Đạt *(fake)* | `src/jobs/day-scenarios.test.ts` (5 test), `src/jobs/schedule.test.ts` (15 test), `tests/uat/uat-01-the-check-in-0800.test.ts`, `uat-15-bao-cao-tuan.test.ts` |
+| D2 | UAT #10 nghỉ cả ngày/nghỉ sáng | Đạt *(fake)* | `src/jobs/recipients.test.ts` (14 test), `tests/uat/uat-10-nghi-phep.test.ts` (6 test) |
+| D3 | HR sửa `HR_Leaves`/`HR_Holidays` sau khi thẻ đã gửi | Đạt *(fake, qua cache thật)* | `src/jobs/rescan.test.ts` (8 test), `tests/uat/uat-10-nghi-phep.test.ts` |
+| D4 | Gửi thẻ lỗi báo Admin | Đạt | `src/jobs/send.test.ts` (14 test) |
+| D5 | Gửi bù sau restart | Đạt | `src/jobs/catch-up.test.ts` (9 test) |
+| D7 | Chốt công tháng | Đạt | `src/jobs/month-close.test.ts` (7 test) |
+| D8 (A) | `/xuatcong` 25 người × 1 tháng ≤ 15 s (kể cả `rescanLeaves` thật) | Đạt *(fake)* | `tests/uat/uat-16-xuat-cong.test.ts` (6 pass, 2 skip): ~110–150 ms trên bộ nhớ; **13 request Graph** trên `fake-site` (`tests/uat/xuatcong-fake-site.ts`, `tests/uat/README.md` mục 4) |
+| D9 (A) | Stress 25 người / 25 lượt cùng 1 bản ghi | Đạt *(Graph giả + 412/429)* | `scripts/stress/stress.ts`, `scripts/stress/stress.test.ts`, `tests/uat/uat-07-stress-25-nguoi.test.ts` (5 seed pass, 1 skip E1b) |
+| D10 | 16 file `tests/uat/` đủ và xanh | Đạt | `TZ=UTC pnpm vitest run tests/uat/`: **16/16 file, 76 pass, 9 skip** có lý do (`tests/uat/README.md` mục 1–2) |
+| D6 | Chạy trọn 1 ngày 08:00–23:59 trên `HR-Bot-Dev` | Treo *(cần E1a, E1b, E3)* | Chờ Giai đoạn B (mục 7) |
+| D8 (B), D9 (B) | Đo thời gian `/xuatcong` & stress trên SharePoint thật | Treo *(cần E1b)* | Chờ Giai đoạn B (mục 7) |
 
-Việc lead phải làm cuối giai đoạn A:
-- Sửa design mục 5, 8, 10, 12 cho khớp các quyết định Q2, Q4–Q6, Q8–Q9, Q11–Q22 (kèm lý do); ghi vào design mục 8 rằng Out chiều đóng 23:59.
-- Phát hiện lệch design và việc giao cho agent sở hữu module: (điền khi có)
-- Kích thước payload báo cáo 25 người xấu nhất: (điền khi đo)
+Việc lead đã hoàn tất cuối giai đoạn A:
+- **Sửa design** (`docs/superpowers/specs/2026-11-25-hr-bot-design.md`): cập nhật mục 5, 6, 7, 8, 12 cho khớp Q2, Q4–Q6, Q8–Q9, Q11–Q22, Out chiều đóng `23:59`, tách hàng đợi `'rescan'`/`'jobs'` (4A), quy tắc duyệt giải trình ca `Out < In` (1A), và quy tắc ô `—` khi ngày lễ rơi ngoài `StartDate`–`EndDate`.
+- **Phát hiện lệch design và việc đã xử lý theo module:**
+  - `teams-bot`: sửa khung Out chiều đóng lúc `23:59` thay vì `24:00` (`src/bot/windows.ts`); sửa race "ngữ cảnh cũ" trong `writeDay` (`src/bot/day-write.ts`); nhật ký thẻ `REPORT` không lưu `sections` để không vượt `PAYLOAD_MAX_CHARS` (`src/bot/logging-card-sender.ts`); mở đường giải trình & duyệt ghi đè 2 mốc về giờ chuẩn cho ca `Out < In` (`src/bot/punches.ts`, `explanation.ts`, `views.ts`, `approval.ts` — quyết định 1A).
+  - `jobs`: sửa race trong `refreshRecords` khi ngữ cảnh thay đổi giữa batch write (`src/jobs/refresh.ts`); đọc lại conversation trước khi gắn `personnelId` trong `linkConversations` (`src/jobs/rescan.ts`); bổ sung báo lỡ khung cho ngày làm việc liền trước ở `bootstrap` (`src/jobs/scheduler.ts`); tách hàng đợi `'rescan'` khỏi `'jobs'` (`src/jobs/scheduler.ts` — quyết định 4A).
+- **Kích thước payload báo cáo 25 người xấu nhất** (`src/jobs/payload-size.test.ts` qua `encodeJson` thật, giới hạn `PAYLOAD_MAX_CHARS = 60_000` ký tự):
+  - 0 đơn chờ, không ai cài app: Ngày **15.824** ký tự, Tuần **22.430** ký tự.
+  - 1 đơn/người × 1 ngày (25 đơn chờ): Ngày **21.536** ký tự, Tuần **26.248** ký tự.
+  - 3 đơn/người × 1 ngày (75 đơn chờ): Ngày **37.808** ký tự, Tuần **34.034** ký tự.
+  - 5 đơn/người × 1 ngày, lý do 120 ký tự (125 đơn chờ): Ngày **63.703** ký tự *(vượt 60.000)*, Tuần **41.846** ký tự.
+  - 5 đơn/người × tồn 5 ngày (625 đơn chờ): Ngày **255.223** ký tự *(vượt 60.000)*, Tuần **119.490** ký tự *(vượt 60.000)*.
+  - Kết luận: đã bỏ `sections` khi lưu nhật ký thẻ `REPORT` trong `LoggingCardSender` (chốt 29/11/2026); toàn bộ 5 kịch bản đều ghi được nhật ký `Đã gửi` và gửi đủ nội dung tới người nhận. Cảnh báo gộp lỗi gửi 25 người × 4 thẻ (lỗi 2.000 ký tự/thẻ) bị cắt gọn dưới **10.000** ký tự và ghi nhật ký thành công.
 
 ## 9. Câu hỏi đã chốt
 
@@ -212,5 +233,12 @@ Anh trả lời ngày 29/11/2026, cả ba theo đề xuất của em. Đã ghi v
 1. Báo cáo vào ngày không làm việc và báo cáo tuần khi Thứ 6 là ngày lễ: Q20.
 2. Thẻ `NO_LOGWORK` cho người check-out sau 18:00: Q21.
 3. Thẻ ở trạng thái `Lỗi`: Q22.
+
+Anh trả lời ngày 30/11/2026, đồng ý cả bốn đề xuất (1A–2A–3A–4A):
+
+4. **Ca `Out < In` không có đường giải trình (1A):** mở đường giải trình `MISSING_PUNCH` cho ca `Out < In`; khi duyệt, ghi đè cả 2 mốc về giờ chuẩn ca (ghi log điều chỉnh cho mỗi mốc thay đổi).
+5. **Khe race ở `linkConversations` (2A):** giữ nguyên, không thêm `mutateConversation` vào `src/shared/`.
+6. **Mốc `23:59` ở hai nơi (3A):** giữ nguyên ở từng module, không gom về `src/shared/`.
+7. **Hàng đợi `/xuatcong` và `tick` (4A):** tách hàng đợi `'rescan'` khỏi `'jobs'` trong `scheduler.ts` để `/xuatcong` không bị chặn bởi `tick`.
 
 Còn mở: không.
