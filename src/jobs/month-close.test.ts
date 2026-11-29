@@ -1,0 +1,140 @@
+// D7 (plan P2 mục 5): chốt công tháng với dữ liệu mẫu 1 tháng: file trong `HR_Exports`, Admin nhận link (Q15).
+import { describe, expect, test } from 'vitest';
+import { vn } from '../bot/testing/fixtures.js';
+import { recordIdOf } from '../shared/model/attendance.js';
+import { emptyRecord } from '../bot/punches.js';
+import { parseLocalDate, type LocalDate } from '../shared/time.js';
+import { runClock } from './testing/day.js';
+import { createHarness, HARNESS_ADMIN_CONVERSATION, type Harness } from './testing/harness.js';
+
+const d = parseLocalDate;
+const ADMIN = { kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION } as const;
+
+const files = (h: Harness) => [...h.exportStore.files.keys()];
+const exportCards = (h: Harness) =>
+  h.recorder.sent.flatMap((s) => (s.intent.kind === 'EXPORT_READY' ? [{ target: s.target, ...s.intent }] : []));
+const alerts = (h: Harness) => h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.intent.message] : []));
+
+/** Vài bản ghi có mốc giờ thật trong tháng, để file có nội dung. */
+async function seedMonth(h: Harness, days: LocalDate[]) {
+  for (const date of days) {
+    for (const e of h.people.filter((p) => p.attendanceRequired)) {
+      await h.repos.attendance.mutate(recordIdOf(date, e.personnelId), () => ({
+        ...emptyRecord(e, date),
+        inMorning: vn(date, '08:05'),
+        outMorning: vn(date, '12:00'),
+        inAfternoon: vn(date, '13:30'),
+        outAfternoon: vn(date, '17:30'),
+      }));
+    }
+  }
+}
+
+describe('D7: chốt công tháng', () => {
+  test('ngày làm việc cuối tháng là Thứ 5: 10:30 ngày 1 xuất file tháng trước, Admin nhận link, workDate ghim bằng ngày chốt', async () => {
+    const h = createHarness({ now: vn('2027-01-01', '10:25') });
+    await seedMonth(h, [d('2026-12-01'), d('2026-12-15'), d('2026-12-31')]);
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2027-01-01', '10:29'));
+    expect(files(h)).toEqual([]);
+
+    await runClock(h, vn('2027-01-01', '10:31'));
+    expect(files(h)).toEqual(['BangCong_2026-12_20270101-103000.xlsx']);
+    expect(h.exportStore.files.get(files(h)[0]!)!.byteLength).toBeGreaterThan(0);
+    expect(exportCards(h)).toEqual([
+      {
+        target: ADMIN,
+        kind: 'EXPORT_READY',
+        workDate: '2027-01-01',
+        month: '12/2026',
+        url: 'memory://HR_Exports/BangCong_2026-12_20270101-103000.xlsx',
+      },
+    ]);
+  });
+
+  test('ngày làm việc cuối tháng là Thứ 6 (30/04/2027): không chốt thứ 7 ngày 1, chốt 10:30 Thứ 2 ngày 3', async () => {
+    const h = createHarness({ now: vn('2027-05-01', '10:00') });
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2027-05-01', '11:00'));
+    expect(files(h)).toEqual([]);
+
+    h.clock.set(vn('2027-05-03', '10:25'));
+    await runClock(h, vn('2027-05-03', '10:31'));
+    expect(files(h)).toEqual(['BangCong_2027-04_20270503-103000.xlsx']);
+    expect(exportCards(h).map((c) => [c.workDate, c.month])).toEqual([['2027-05-03', '04/2027']]);
+  });
+
+  test('sau kỳ nghỉ Tết 01/02–09/02/2027: chốt tháng 1 lúc 10:30 ngày 10/02', async () => {
+    const h = createHarness({ now: vn('2027-02-01', '10:25'), goLiveDate: d('2027-01-04') });
+    h.repos.holidays.seed(
+      ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09'].map((date) => ({
+        date: d(date),
+        name: 'Tết',
+      })),
+    );
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2027-02-01', '10:35'));
+    expect(files(h)).toEqual([]);
+
+    h.clock.set(vn('2027-02-10', '10:25'));
+    await runClock(h, vn('2027-02-10', '10:31'));
+    expect(files(h)).toEqual(['BangCong_2027-01_20270210-103000.xlsx']);
+  });
+
+  test('chạy lại và khởi động lại: không gửi lần 2, không thêm file', async () => {
+    const h = createHarness({ now: vn('2027-01-01', '10:25') });
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2027-01-01', '11:00'));
+    h.restart();
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2027-01-01', '11:30'));
+    h.clock.set(vn('2027-01-04', '09:00'));
+    h.restart();
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2027-01-04', '09:10'));
+
+    expect(files(h)).toHaveLength(1);
+    expect(exportCards(h)).toHaveLength(1);
+  });
+
+  test('đã xuất file nhưng chết trước khi gửi xong (nhật ký còn Đang gửi): khởi động lại gửi lại đúng link đó, không xuất file mới', async () => {
+    const h = createHarness({ now: vn('2027-01-01', '10:40') });
+    const intent = { kind: 'EXPORT_READY', workDate: d('2027-01-01'), month: '12/2026', url: 'memory://HR_Exports/da-xuat.xlsx' } as const;
+    await h.repos.botState.putCard({
+      key: `CARD-2027-01-01-EXPORT_READY-12/2026-${HARNESS_ADMIN_CONVERSATION}`,
+      workDate: d('2027-01-01'),
+      cardKind: 'EXPORT_READY',
+      status: 'Đang gửi',
+      target: ADMIN,
+      intent,
+      conversationId: null,
+      activityId: null,
+      error: null,
+    });
+    await h.jobs.bootstrap();
+
+    expect(files(h)).toEqual([]);
+    expect(exportCards(h).map((c) => c.url)).toEqual(['memory://HR_Exports/da-xuat.xlsx']);
+  });
+
+  test('trùng tên file (ExportNameConflictError): báo Admin, không thử lại ngay, không gửi link', async () => {
+    const h = createHarness({ now: vn('2027-01-01', '10:25') });
+    h.exportStore.files.set('BangCong_2026-12_20270101-103000.xlsx', new Uint8Array([1]));
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2027-01-01', '11:30'));
+
+    expect(exportCards(h)).toEqual([]);
+    const conflict = alerts(h).filter((m) => m.includes('Chốt công tháng 12/2026'));
+    expect(conflict).toHaveLength(1);
+    expect(conflict[0]).toContain('BangCong_2026-12_20270101-103000.xlsx');
+    expect(h.logger.lines.filter((l) => l.includes('Chốt công tháng trùng tên file'))).toHaveLength(1);
+  });
+
+  test('tháng nằm trọn trước GoLiveDate không chốt (chốt 01/12/2026 với GoLiveDate 07/12/2026)', async () => {
+    const h = createHarness({ now: vn('2026-12-01', '10:25'), goLiveDate: d('2026-12-07') });
+    await h.jobs.bootstrap();
+    await runClock(h, vn('2026-12-01', '11:00'));
+    expect(files(h)).toEqual([]);
+    expect(exportCards(h)).toEqual([]);
+  });
+});
