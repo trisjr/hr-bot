@@ -11,7 +11,7 @@ import { fakeSite, SITE_ID } from '../../src/data/testing/fake-site.js';
 import { attendanceRules } from '../../src/domain/index.js';
 import { createMonthlyExporter } from '../../src/export/index.js';
 import { createJobs, createRepoCache } from '../../src/jobs/index.js';
-import { createReportBuilder, createReportDatasetLoader } from '../../src/reports/index.js';
+import { createReportDatasetLoader } from '../../src/reports/index.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
@@ -76,7 +76,8 @@ export async function xuatcongOnFakeSite() {
   const config: BotDeps['config'] = {
     shifts: SHIFTS,
     goLiveDate: GO_LIVE,
-    reports: { adminConversationId: 'conv-admin', ceoConversationId: null },
+    site: { baseUrl: 'https://hr.example.com', sessionSecret: 'uat-session-secret-0123456789abcdef' },
+    ownerEmail: 'owner@tenomad.test',
   };
   const cards = new LoggingCardSender(new RecordingCardSender(clock), data.botState);
   const logwork = new FakeLogworkSource();
@@ -89,8 +90,6 @@ export async function xuatcongOnFakeSite() {
     logger,
     ...data,
     config,
-    reports: createReportBuilder({ rules: attendanceRules, shifts: SHIFTS }),
-    loader,
     refreshCache: () => cache.refresh(),
   });
   const deps: BotDeps = {

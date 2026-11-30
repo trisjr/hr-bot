@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { CardLogEntry, ConversationEntry } from '../shared/model/bot-state.js';
 import { cardKey, type CardIntent, type CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
+import { adminTargets } from './recipients.js';
 import type { JobDeps, RunMode } from './types.js';
 
 /** `Đang gửi` mới hơn mốc này có thể là lượt gửi khác đang chạy (handler duyệt OT): không gửi lại (Q5). */
@@ -41,7 +42,7 @@ export interface SendResult {
   deferred: string[];
 }
 
-export const recipientOf = (t: CardTarget): string => (t.kind === 'person' ? t.personnelId : t.conversationId);
+export const recipientOf = (t: CardTarget): string => (t.kind === 'person' ? t.personnelId : t.email);
 
 /** Băm ngắn, ổn định theo nội dung, để khóa cảnh báo đổi khi danh sách đổi (Q8). */
 export function shortHash(parts: string[]): string {
@@ -140,17 +141,25 @@ async function alertSendFailures(deps: JobDeps, run: SendRun, failures: SendFail
 }
 
 /**
- * Gửi một `ADMIN_ALERT` vào group Admin, một lần theo nhật ký. Best-effort: gửi lỗi thì chỉ ghi log,
- * không báo tiếp (D4).
+ * Gửi một `ADMIN_ALERT` tới từng Admin `Active` và owner, mỗi người một lần theo nhật ký riêng. Best-effort:
+ * gửi lỗi thì chỉ ghi log, không báo tiếp và không chặn người nhận còn lại (D4).
  */
 export async function sendAdminAlert(deps: JobDeps, run: Pick<SendRun, 'workDate' | 'mode' | 'now'>, alertId: string, message: string): Promise<void> {
-  const target: CardTarget = { kind: 'conversation', conversationId: deps.config.reports.adminConversationId };
   const intent: CardIntent = { kind: 'ADMIN_ALERT', workDate: run.workDate, alertId, message };
+  let targets: CardTarget[];
   try {
-    const existing = await deps.botState.getCard(cardKey(target, intent));
-    if (existing?.status === 'Đã gửi') return;
-    await deps.cards.send(target, intent);
+    targets = adminTargets(await deps.employees.list(), deps.config.ownerEmail);
   } catch (e) {
     deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, error: String(e) });
+    return;
+  }
+  for (const target of targets) {
+    try {
+      const existing = await deps.botState.getCard(cardKey(target, intent));
+      if (existing?.status === 'Đã gửi') continue;
+      await deps.cards.send(target, intent);
+    } catch (e) {
+      deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, to: recipientOf(target), error: String(e) });
+    }
   }
 }

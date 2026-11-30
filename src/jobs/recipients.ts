@@ -1,10 +1,8 @@
 // Ai nhận thẻ nào (Q10, Q19, plan P2 mục 3 "Báo cáo: ai nhận"). Toàn hàm thuần.
 import type { ShiftName } from '../shared/model/attendance.js';
-import type { Config } from '../shared/config.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { CardTarget } from '../shared/ports/card-sender.js';
-import type { ReportAudience } from '../shared/ports/reports.js';
 import type { LocalDate } from '../shared/time.js';
 
 /**
@@ -44,38 +42,16 @@ export function punchCardRecipients(
     .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
 }
 
-export interface ReportRecipient {
-  target: CardTarget;
-  audience: ReportAudience;
-}
-
-const person = (e: Employee): CardTarget => ({ kind: 'person', personnelId: e.personnelId });
-
 /**
- * Người nhận báo cáo của một vai:
- * - Admin: group chat `adminConversationId`.
- * - Head: mỗi Head `Active` có `Unit`; Unit có 2 Head thì cả hai nhận, Head không có `Unit` bị bỏ (Q19).
- * - CEO: mỗi CEO `Active` (chat 1-1), thêm `ceoConversationId` nếu có.
+ * Người nhận thông báo của Admin (báo cáo, `EXPORT_READY`, `ADMIN_ALERT`): mọi Admin `Active` theo `personnelId`
+ * tăng dần, rồi owner. Owner trùng email với một Admin (không phân biệt hoa thường) thì không thêm lần nữa.
  */
-export function reportRecipients(
-  role: ReportAudience['role'],
-  employees: Employee[],
-  reports: Config['reports'],
-): ReportRecipient[] {
-  const active = employees.filter((e) => e.active).sort((a, b) => a.personnelId.localeCompare(b.personnelId));
-  switch (role) {
-    case 'Admin':
-      return [{ target: { kind: 'conversation', conversationId: reports.adminConversationId }, audience: { role } }];
-    case 'Head':
-      return active.flatMap((e) =>
-        e.role === 'Head' && e.unit !== null ? [{ target: person(e), audience: { role: 'Head' as const, unit: e.unit } }] : [],
-      );
-    case 'CEO': {
-      const out: ReportRecipient[] = active.filter((e) => e.role === 'CEO').map((e) => ({ target: person(e), audience: { role } }));
-      if (reports.ceoConversationId !== null) {
-        out.push({ target: { kind: 'conversation', conversationId: reports.ceoConversationId }, audience: { role } });
-      }
-      return out;
-    }
-  }
+export function adminTargets(employees: Employee[], ownerEmail: string): CardTarget[] {
+  const admins = employees
+    .filter((e) => e.active && e.role === 'Admin')
+    .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
+  const owner = ownerEmail.trim().toLowerCase();
+  const targets = admins.map((e): CardTarget => ({ kind: 'person', personnelId: e.personnelId }));
+  if (!admins.some((e) => e.email.trim().toLowerCase() === owner)) targets.push({ kind: 'email', email: ownerEmail });
+  return targets;
 }

@@ -26,18 +26,7 @@ describe('renderIntent', () => {
         'Thiếu logwork',
       ],
       [{ kind: 'APPROVAL', workDate: D, requestId: mp.requestId }, 'TNM010', at('18:30'), 'Giải trình thiếu mốc'],
-      [
-        {
-          kind: 'REPORT',
-          workDate: D,
-          period: 'Ngày',
-          audience: { role: 'Admin' },
-          document: { title: 'Báo cáo Admin', sections: [] },
-        },
-        null,
-        at('18:00'),
-        'Báo cáo Admin',
-      ],
+      [{ kind: 'REPORT', workDate: D, period: 'Ngày', audience: { role: 'Admin' } }, null, at('18:00'), 'Báo cáo ngày'],
       [{ kind: 'EXPORT_READY', workDate: D, month: '11/2026', url: 'https://x' }, null, at('10:00'), 'Bảng công tháng 11/2026'],
       [{ kind: 'ADMIN_ALERT', workDate: D, alertId: 'A1', message: 'Lỗi ghi log' }, null, at('10:00'), 'Lỗi ghi log'],
     ];

@@ -7,7 +7,6 @@ import { loadDayContext } from '../../src/bot/day-write.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { routeAction } from '../../src/bot/router.js';
 import { attendanceRules } from '../../src/domain/index.js';
-import type { Config } from '../../src/shared/config.js';
 import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
 import { InMemoryBotStateRepo, InMemoryEmployeeRepo } from '../../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
@@ -90,7 +89,7 @@ export interface StressStores {
 export function stressDeps(
   stores: StressStores,
   shared: { employees: InMemoryEmployeeRepo; botState: InMemoryBotStateRepo },
-  o: { clock: Clock; config: Pick<Config, 'shifts' | 'goLiveDate' | 'reports'>; logger: BotDeps['logger'] },
+  o: { clock: Clock; config: BotDeps['config']; logger: BotDeps['logger'] },
 ): BotDeps {
   return {
     clock: o.clock,

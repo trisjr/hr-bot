@@ -7,7 +7,10 @@ export interface Config {
   port: number;
   goLiveDate: LocalDate;
   shifts: ShiftConfig;
-  reports: { adminConversationId: string; ceoConversationId: string | null };
+  /** `baseUrl` không có `/` ở cuối. */
+  site: { baseUrl: string; sessionSecret: string };
+  /** Người vận hành hệ thống: nhận cùng các thông báo của Admin, không cần có trong `HR_Employees`. */
+  ownerEmail: string;
   entra: { tenantId: string; clientId: string; clientSecret: string };
   sharepoint: { siteId: string };
   clickup: { apiToken: string; teamId: string };
@@ -72,6 +75,12 @@ function parsed<T>(parse: (s: string) => T, hint: string) {
 
 const localTime = parsed(parseLocalTime, 'phải có dạng HH:MM');
 
+const siteBaseUrl = parsed((s) => {
+  const url = new URL(s);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('bad protocol');
+  return s.replace(/\/+$/, '');
+}, 'phải là URL http hoặc https hợp lệ, ví dụ https://hr.example.com');
+
 const schema = z
   .object({
     APP_ENV: z.enum(['development', 'production']),
@@ -82,8 +91,9 @@ const schema = z
     SHIFT_AFTERNOON_START: localTime,
     SHIFT_AFTERNOON_END: localTime,
     ON_TIME_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60),
-    ADMIN_REPORT_CONVERSATION_ID: required,
-    CEO_REPORT_CONVERSATION_ID: z.string().optional(),
+    SITE_BASE_URL: siteBaseUrl,
+    SESSION_SECRET: z.string().min(32, 'phải có ít nhất 32 ký tự'),
+    OWNER_EMAIL: z.email('phải là địa chỉ email hợp lệ'),
     ENTRA_TENANT_ID: required,
     ENTRA_CLIENT_ID: required,
     ENTRA_CLIENT_SECRET: required,
@@ -112,6 +122,13 @@ const schema = z
         ctx.addIssue({ code: 'custom', path: [prevName], message });
         ctx.addIssue({ code: 'custom', path: [name], message });
       }
+    }
+    if (v.APP_ENV === 'production' && typeof v.SITE_BASE_URL === 'string' && !/^https:/i.test(v.SITE_BASE_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SITE_BASE_URL'],
+        message: 'phải dùng https khi APP_ENV=production',
+      });
     }
     if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
       ctx.addIssue({
@@ -150,10 +167,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       afternoon: { start: v.SHIFT_AFTERNOON_START, end: v.SHIFT_AFTERNOON_END },
       onTimeWindowMinutes: v.ON_TIME_WINDOW_MINUTES,
     },
-    reports: {
-      adminConversationId: v.ADMIN_REPORT_CONVERSATION_ID,
-      ceoConversationId: v.CEO_REPORT_CONVERSATION_ID ?? null,
-    },
+    site: { baseUrl: v.SITE_BASE_URL, sessionSecret: v.SESSION_SECRET },
+    ownerEmail: v.OWNER_EMAIL,
     entra: {
       tenantId: v.ENTRA_TENANT_ID,
       clientId: v.ENTRA_CLIENT_ID,

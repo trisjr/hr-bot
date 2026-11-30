@@ -11,7 +11,6 @@ import type { NewHrRequest } from '../../shared/model/request.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
-import type { TeamsTransport } from '../card-sender.js';
 import type { BotDeps, BotLogger, CardResult, Reply } from '../deps.js';
 import { emptyRecord } from '../punches.js';
 import { StubRules } from './stub-rules.js';
@@ -30,7 +29,8 @@ export const SHIFTS: ShiftConfig = {
   onTimeWindowMinutes: 15,
 };
 
-export const ADMIN_CONVERSATION = 'conv-admin-group';
+/** Email owner trong test; owner không có trong `FIXTURE_EMPLOYEES`. */
+export const OWNER_EMAIL = 'owner@tenomad.test';
 
 function person(personnelId: string, fullName: string, role: Role, unit: string | null, patch: Partial<Employee> = {}) {
   return {
@@ -112,7 +112,8 @@ export function makeTestDeps(start: Date) {
     config: {
       shifts: SHIFTS,
       goLiveDate: parseLocalDate('2026-12-01'),
-      reports: { adminConversationId: ADMIN_CONVERSATION, ceoConversationId: 'conv-ceo' },
+      site: { baseUrl: 'https://hr.example.com', sessionSecret: 'test-session-secret-0123456789abcdef' },
+      ownerEmail: OWNER_EMAIL,
     },
   };
   const employee = (personnelId: string): Employee => {
@@ -158,24 +159,6 @@ export function newRequest(patch: Partial<NewHrRequest> & Pick<NewHrRequest, 'ty
     otEnd: null,
     ...patch,
   };
-}
-
-/** `TeamsTransport` giả: ghi lại lượt gửi và lượt update. */
-export class FakeTransport implements TeamsTransport {
-  readonly sent: { conversationId: string; card: Card }[] = [];
-  readonly updated: { conversationId: string; activityId: string; card: Card }[] = [];
-  failUpdate = false;
-
-  send(conversationId: string, card: Card) {
-    this.sent.push({ conversationId, card });
-    return Promise.resolve({ id: `act-${this.sent.length}` });
-  }
-
-  update(conversationId: string, activityId: string, card: Card) {
-    if (this.failUpdate) return Promise.reject(new Error('update 502'));
-    this.updated.push({ conversationId, activityId, card });
-    return Promise.resolve();
-  }
 }
 
 /** `Reply` giả ghi lại mọi câu trả lời. */

@@ -13,10 +13,11 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { HARNESS_ADMIN_CONVERSATION } from '../../src/jobs/testing/harness.js';
+import { HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
+import { buildReport } from '../../src/jobs/testing/report.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, GRACE_REQUEST, NOT_INSTALLED_NAME, OT_REQUEST, reportDay, TNM003_EXPLANATION } from './report-day.js';
-import { listOf, metricsOf, reportsSent, sectionOf } from './support.js';
+import { d, listOf, metricsOf, reportsSent, sectionOf } from './support.js';
 
 let sent: ReturnType<typeof reportsSent>;
 let doc: ReportDocument;
@@ -24,12 +25,18 @@ let doc: ReportDocument;
 beforeAll(async () => {
   const { h } = await reportDay();
   sent = reportsSent(h, 'Ngày', 'Admin').filter((r) => r.workDate === DAY2);
-  doc = sent[0]!.document;
+  // Jobs chỉ gửi link; nội dung dựng như trang báo cáo trên site, ở đúng giờ gửi.
+  h.clock.set(vn(DAY2, '18:00'));
+  doc = await buildReport(h, 'Ngày', { role: 'Admin' }, d(DAY2));
 });
 
 describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
-  it('gửi đúng 1 lần, đúng 18:00:00, vào group chat Admin trong cấu hình', () => {
-    expect(sent.map((r) => [r.to, r.at])).toEqual([[HARNESS_ADMIN_CONVERSATION, vn(DAY2, '18:00')]]);
+  it('gửi đúng 1 lần cho mỗi Admin Active và owner, đúng 18:00:00', () => {
+    expect(sent.map((r) => [r.to, r.at])).toEqual([
+      ['TNM020', vn(DAY2, '18:00')],
+      ['TNM021', vn(DAY2, '18:00')],
+      [HARNESS_OWNER_EMAIL, vn(DAY2, '18:00')],
+    ]);
   });
 
   it('1. Tổng nhân sự Active: 9 người phải chấm công (không tính CEO)', () => {

@@ -1,6 +1,6 @@
 import { renderNotice, type Card } from '../cards/common.js';
 import { renderCheckIn, renderCheckOut, renderOtPunch } from '../cards/punch-cards.js';
-import { renderAdminAlert, renderExportReady, renderReport } from '../cards/report-card.js';
+import { renderAdminAlert, renderExportReady } from '../cards/report-card.js';
 import { renderExplanation } from '../cards/request-cards.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { requestIdOf } from '../shared/model/request.js';
@@ -112,7 +112,8 @@ export async function renderIntent(deps: ViewDeps, personnelId: string | null, i
       return approvalCard(deps, request, employees, state);
     }
     case 'REPORT':
-      return renderReport(intent.period, intent.document, intent.workDate);
+      // Báo cáo dựng lại mỗi lần mở trang trên site; intent không còn mang nội dung (Task 5 bỏ nhánh này).
+      return renderNotice(intent.period === 'Ngày' ? 'Báo cáo ngày' : 'Báo cáo tuần', ['Mở trang báo cáo trên site để xem.']);
     case 'EXPORT_READY':
       return renderExportReady(intent.month, intent.url);
     case 'ADMIN_ALERT':

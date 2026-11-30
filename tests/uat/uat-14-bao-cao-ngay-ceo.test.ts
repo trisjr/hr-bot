@@ -20,26 +20,32 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
+import { buildReport } from '../../src/jobs/testing/report.js';
+import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, reportDay } from './report-day.js';
-import { metricsOf, reportsSent, textOf } from './support.js';
+import { d, metricsOf, textOf } from './support.js';
 
 let h: Harness;
-const ceo = () => reportsSent(h, 'Ngày', 'CEO').filter((r) => r.workDate === DAY2);
+let doc: ReportDocument;
 
 beforeAll(async () => {
   ({ h } = await reportDay());
+  // Design Power Automate mục 5.4, 7: CEO không nhận thông báo, tự mở trang báo cáo vai CEO. Nội dung dựng như trang
+  // đó, ở giờ 18:15 của bản tính tay.
+  h.clock.set(vn(DAY2, '18:15'));
+  doc = await buildReport(h, 'Ngày', { role: 'CEO' }, d(DAY2));
 });
 
-describe('UAT #14: 18:15 báo cáo ngày cho CEO', () => {
-  it('gửi lúc 18:15:00 tới chat 1-1 của CEO và kênh BOM trong cấu hình, không gửi lúc 18:00', () => {
-    expect(ceo().map((r) => [r.to, r.at]).sort()).toEqual([
-      ['TNM030', vn(DAY2, '18:15')],
-      ['conv-ceo', vn(DAY2, '18:15')],
-    ]);
+describe('UAT #14: báo cáo ngày vai CEO', () => {
+  it('CEO không nhận thông báo báo cáo: jobs chỉ gửi link cho Admin và owner', () => {
+    const toCeo = h.recorder.sent.filter(
+      (s) => s.intent.kind === 'REPORT' && s.target.kind === 'person' && s.target.personnelId === 'TNM030',
+    );
+    expect(toCeo).toEqual([]);
+    expect(h.recorder.sent.some((s) => s.intent.kind === 'REPORT' && s.intent.audience.role === 'CEO')).toBe(false);
   });
 
   it('đủ 7 chỉ số, số liệu tính tay theo design mục 11', () => {
-    const doc = ceo()[0]!.document;
     expect(metricsOf(doc, 'Chỉ số vận hành')).toEqual({
       'Tổng nhân sự Active': '9',
       'Attendance Rate': expect.stringContaining('(10/15 ca, 1 ca đang mở)') as string,
@@ -51,11 +57,9 @@ describe('UAT #14: 18:15 báo cáo ngày cho CEO', () => {
   });
 
   it('báo cáo CEO không có tên nhân viên', () => {
-    const text = textOf(ceo()[0]!.document);
+    const text = textOf(doc);
     for (const name of ['Nguyễn Văn A', 'Trần Thị B', 'Lê Văn C', 'Phạm Head Ocean', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Đặng Văn E']) {
       expect(text).not.toContain(name);
     }
   });
-
-  it.skip('cần E1a: báo cáo 18:15 đến đúng chat CEO và kênh BOM trên Teams thật', () => {});
 });

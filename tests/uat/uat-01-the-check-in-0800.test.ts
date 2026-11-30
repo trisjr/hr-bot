@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { findAction } from '../../src/cards/testing.js';
 import { runClock, vnAt } from '../../src/jobs/testing/day.js';
-import { createHarness, HARNESS_ADMIN_CONVERSATION } from '../../src/jobs/testing/harness.js';
+import { createHarness, HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
 import { d, TeamsSim } from './support.js';
 
 const DAY = '2026-12-07'; // Thứ 2
@@ -30,7 +30,7 @@ async function morning() {
 }
 
 const checkIns = (h: ReturnType<typeof createHarness>) => h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN');
-const who = (t: { kind: string; personnelId?: string; conversationId?: string }) => t.personnelId ?? t.conversationId;
+const who = (t: { kind: string; personnelId?: string; email?: string }) => t.personnelId ?? t.email;
 
 describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in sáng', () => {
   it('trước 08:00 chưa có thẻ; đúng 08:00:00 đủ 8 người phải chấm công nhận thẻ Check-in sáng, mỗi người 1 thẻ', async () => {
@@ -74,10 +74,14 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in
     expect(checkIns(h).map((s) => who(s.target)).sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM003'));
     expect((await h.repos.botState.getCard('CARD-2026-12-07-CHECK_IN-Sáng-TNM003'))?.status).toBe('Lỗi');
     const alerts = h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT');
-    expect(alerts).toHaveLength(1);
-    expect(alerts[0]!.target).toEqual({ kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION });
-    expect(alerts[0]!.at).toEqual(vn(DAY, '08:00'));
-    expect(alerts[0]!.intent.kind === 'ADMIN_ALERT' && alerts[0]!.intent.message).toContain('TNM003');
+    // Một cảnh báo tới từng Admin Active và owner.
+    expect(alerts.map((a) => a.target)).toEqual([
+      { kind: 'person', personnelId: 'TNM020' },
+      { kind: 'person', personnelId: 'TNM021' },
+      { kind: 'email', email: HARNESS_OWNER_EMAIL },
+    ]);
+    expect(alerts.every((a) => a.at.getTime() === vn(DAY, '08:00').getTime())).toBe(true);
+    expect(alerts.every((a) => a.intent.kind === 'ADMIN_ALERT' && a.intent.message.includes('TNM003'))).toBe(true);
   });
 
   it.skip('cần E1a: thẻ 08:00 đến Teams thật của mọi người phải chấm công, đối chiếu nhật ký CARD trong HR_Bot_State thật', () => {});

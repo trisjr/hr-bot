@@ -2,18 +2,21 @@
 // gửi lại. "Process 2" là `h.restart()`: `createJobs` mới (`ran` rỗng) trên cùng repo và nhật ký thẻ.
 import { describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
-import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
+import { cardKey, type CardIntent, type CardTarget } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
 import { runClock, sentCards, vnAt } from './testing/day.js';
-import { createHarness, HARNESS_ADMIN_CONVERSATION, type Harness } from './testing/harness.js';
+import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
 const D = parseLocalDate('2026-12-08');
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
 const checkInAm: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
 
+/** Mỗi cảnh báo đi tới mọi Admin và owner; đếm theo bản của owner để mỗi cảnh báo chỉ tính một lần. */
 const alerts = (h: Harness) =>
-  h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.intent.message] : []));
+  h.recorder.sent.flatMap((s) =>
+    s.intent.kind === 'ADMIN_ALERT' && s.target.kind === 'email' && s.target.email === HARNESS_OWNER_EMAIL ? [s.intent.message] : [],
+  );
 const receivers = (h: Harness, label: string) =>
   sentCards(h).filter(([, , l]) => l === label).map(([, who]) => who);
 
@@ -87,13 +90,14 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(alerts(h)).toHaveLength(1);
   });
 
-  test('khởi động lại lúc 20:00: báo cáo 18:00 và 18:15 vẫn gửi bù, nội dung tính lúc gửi (Q18); thẻ Check-out chiều vẫn gửi bù', async () => {
+  test('khởi động lại lúc 20:00: thông báo báo cáo 18:00 của Admin và owner vẫn gửi bù, Head và CEO không có; thẻ Check-out chiều vẫn gửi bù', async () => {
     const h = createHarness({ now: vn(D, '20:00'), goLiveDate: D });
     await h.jobs.bootstrap();
     const at = (label: string) => [...new Set(sentCards(h).filter(([, , l]) => l === label).map(([t]) => t))];
     expect(at('REPORT Ngày Admin')).toEqual(['20:00:00']);
-    expect(at('REPORT Ngày Head')).toEqual(['20:00:00']);
-    expect(at('REPORT Ngày CEO')).toEqual(['20:00:00']);
+    expect(receivers(h, 'REPORT Ngày Admin').sort()).toEqual(['TNM020', 'TNM021', HARNESS_OWNER_EMAIL].sort());
+    expect(at('REPORT Ngày Head')).toEqual([]);
+    expect(at('REPORT Ngày CEO')).toEqual([]);
     expect(at('CHECK_OUT Chiều')).toEqual(['20:00:00']);
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).not.toContain('báo cáo');
@@ -119,10 +123,11 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     await h.jobs.bootstrap();
     expect(alerts(h)).toHaveLength(1);
     const alert = alerts(h)[0]!;
-    for (const slot of ['CHECK_OUT_PM:2026-12-08', 'CHAIN_1800:2026-12-08', 'CHAIN_1815:2026-12-08']) {
+    for (const slot of ['CHECK_OUT_PM:2026-12-08', 'CHAIN_1800:2026-12-08']) {
       expect(alert).toContain(slot);
     }
-    for (const slot of ['CHECK_IN_AM', 'CHECK_OUT_AM', 'CHECK_IN_PM', 'END_OF_DAY']) expect(alert).not.toContain(slot);
+    // Thứ 3 không phải ngày làm việc cuối tuần nên 18:15 không có thông báo nào để lỡ.
+    for (const slot of ['CHAIN_1815', 'CHECK_IN_AM', 'CHECK_OUT_AM', 'CHECK_IN_PM', 'END_OF_DAY']) expect(alert).not.toContain(slot);
     // Khung đã đóng: không gửi bù thẻ Check-out chiều hay báo cáo của hôm trước.
     const late = h.recorder.sent.slice(before).filter((s) => s.intent.kind === 'CHECK_OUT' || s.intent.kind === 'REPORT');
     expect(late).toEqual([]);
@@ -133,40 +138,32 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(alerts(h)).toHaveLength(1);
   });
 
-  test('thẻ REPORT còn Đang gửi được gửi lại bằng báo cáo dựng từ dữ liệu hiện tại, không lấy nội dung trong nhật ký', async () => {
+  test('thông báo REPORT của owner còn Đang gửi được gửi lại ở bootstrap, mỗi Admin và owner đúng một lần', async () => {
     const h = createHarness({ now: vn(D, '18:05'), goLiveDate: D });
-    const target = { kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION } as const;
-    const stale: CardIntent = {
-      kind: 'REPORT',
-      workDate: D,
-      period: 'Ngày',
-      audience: { role: 'Admin' },
-      document: { title: 'Nội dung cũ trong nhật ký', sections: [] },
-    };
+    const target = { kind: 'email', email: HARNESS_OWNER_EMAIL } as const;
+    const intent: CardIntent = { kind: 'REPORT', workDate: D, period: 'Ngày', audience: { role: 'Admin' } };
     await h.repos.botState.putCard({
-      key: `CARD-${D}-REPORT-Ngày-Admin-${HARNESS_ADMIN_CONVERSATION}`,
+      key: cardKey(target, intent),
       workDate: D,
       cardKind: 'REPORT',
       status: 'Đang gửi',
       target,
-      intent: stale,
+      intent,
       conversationId: null,
       activityId: null,
       error: null,
     });
     await h.jobs.bootstrap();
 
-    const resent = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.audience.role === 'Admin');
-    expect(resent).toHaveLength(1);
-    const doc = resent[0]!.intent.kind === 'REPORT' ? resent[0]!.intent.document : null;
-    expect(doc?.title).not.toBe('Nội dung cũ trong nhật ký');
-    expect(doc?.sections.length).toBeGreaterThan(0);
+    const resent = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT');
+    expect(resent.map((s) => s.target)).toEqual([person('TNM020'), person('TNM021'), target]);
+    expect((await h.repos.botState.getCard(cardKey(target, intent)))?.status).toBe('Đã gửi');
   });
 
-  test('cảnh báo đã lỡ gửi vào group Admin', async () => {
+  test('cảnh báo đã lỡ gửi tới mọi Admin và owner', async () => {
     const h = createHarness({ now: vn(D, '12:10'), goLiveDate: D });
     await h.jobs.bootstrap();
-    const alert = h.recorder.sent.find((s) => s.intent.kind === 'ADMIN_ALERT');
-    expect(alert?.target).toEqual({ kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION });
+    const targets = h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.target] : []));
+    expect(targets).toEqual([person('TNM020'), person('TNM021'), { kind: 'email', email: HARNESS_OWNER_EMAIL }]);
   });
 });

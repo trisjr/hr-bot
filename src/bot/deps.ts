@@ -36,7 +36,7 @@ export interface BotDeps {
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
   botState: BotStateRepo;
-  config: Pick<Config, 'shifts' | 'goLiveDate' | 'reports'>;
+  config: Pick<Config, 'shifts' | 'goLiveDate' | 'site' | 'ownerEmail'>;
 }
 
 /**

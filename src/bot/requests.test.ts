@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { requestIdOf } from '../shared/model/request.js';
-import { ADMIN_CONVERSATION, D, makeTestDeps, newRequest, vn } from './testing/fixtures.js';
+import { D, makeTestDeps, newRequest, OWNER_EMAIL, vn } from './testing/fixtures.js';
 import { submitRequest, type RequestDraft } from './requests.js';
 
 const NOW = vn('2026-12-08', '09:00');
@@ -61,7 +61,8 @@ describe('submitRequest', () => {
     expect(request.approver).toBeNull();
     expect(await t.repos.requests.get(request.requestId)).not.toBeNull();
     expect(t.cards.sent).toHaveLength(1);
-    expect(t.cards.sent[0]!.target).toEqual({ kind: 'conversation', conversationId: ADMIN_CONVERSATION });
+    // Không còn Admin Active: chỉ owner nhận.
+    expect(t.cards.sent[0]!.target).toEqual({ kind: 'email', email: OWNER_EMAIL });
     expect(t.cards.sent[0]!.intent.kind).toBe('ADMIN_ALERT');
   });
 
@@ -71,7 +72,7 @@ describe('submitRequest', () => {
     const { request } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(await t.repos.requests.get(requestIdOf('MISSING_PUNCH', D, 'TNM001', 'Chiều'))).not.toBeNull();
     expect(request.approver).toBe('TNM010');
-    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT']);
+    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT']);
     expect(t.logger.lines.some((l) => l.startsWith('ERROR'))).toBe(true);
   });
 });

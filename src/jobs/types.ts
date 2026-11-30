@@ -1,5 +1,4 @@
 import type { BotDeps } from '../bot/deps.js';
-import type { ReportBuilder, ReportDatasetLoader } from '../shared/ports/reports.js';
 import type { RescanLeaves } from '../shared/ports/rescan.js';
 import type { LocalDate } from '../shared/time.js';
 
@@ -8,8 +7,6 @@ import type { LocalDate } from '../shared/time.js';
  * design mục 5). `rescanLeaves` do chính jobs cài nên không nằm ở đây.
  */
 export type JobDeps = Omit<BotDeps, 'rescanLeaves'> & {
-  reports: ReportBuilder;
-  loader: ReportDatasetLoader;
   /** Làm mới cache từ SharePoint; test không cần cache thì truyền hàm rỗng. */
   refreshCache: () => Promise<void>;
 };

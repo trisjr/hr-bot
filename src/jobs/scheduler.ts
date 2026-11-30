@@ -5,7 +5,7 @@ import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import { alertLogworkErrors, explanationItems, otCardItems, punchCardItems } from './cards.js';
 import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
-import { reportItems, type ReportPlan } from './reports.js';
+import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { candidateSlots, daysDueAt, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, recipientOf, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
@@ -93,16 +93,11 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     return candidateSlots({ now, holidays, shifts: deps.config.shifts, goLiveDate, requestsToday, rules: deps.rules });
   }
 
-  async function reportPlans(slot: Slot): Promise<ReportPlan[]> {
+  /** 18:00 báo cáo ngày; 18:15 báo cáo tuần ở ngày làm việc cuối tuần. Cả hai chỉ gửi tới Admin và owner. */
+  async function reportPlans(slot: Slot): Promise<('Ngày' | 'Tuần')[]> {
+    if (slot.kind === 'CHAIN_1800') return ['Ngày'];
     const holidays = (await deps.holidays.listInRange(slot.workDate, addDays(slot.workDate, 7))).map((h) => h.date);
-    const weekEnd = isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules);
-    if (slot.kind === 'CHAIN_1800') {
-      return [{ period: 'Ngày', role: 'Admin' }, { period: 'Ngày', role: 'Head' }, ...(weekEnd ? [{ period: 'Tuần', role: 'Head' } as const] : [])];
-    }
-    return [
-      { period: 'Ngày', role: 'CEO' },
-      ...(weekEnd ? ([{ period: 'Tuần', role: 'Admin' }, { period: 'Tuần', role: 'CEO' }] as const) : []),
-    ];
+    return isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules) ? ['Tuần'] : [];
   }
 
   /** Thẻ của slot, tính được mà không đọc ClickUp hay dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */

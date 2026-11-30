@@ -1,15 +1,14 @@
 import type { ShiftName } from '../model/attendance.js';
 import type { LocalDate } from '../time.js';
 import type { DailyLogwork } from './logwork.js';
-import type { ReportAudience, ReportDocument } from './reports.js';
+import type { ReportAudience } from './reports.js';
 
-export type CardTarget =
-  | { kind: 'person'; personnelId: string }
-  | { kind: 'conversation'; conversationId: string };
+/** `email` cho người không có trong `HR_Employees` (owner). */
+export type CardTarget = { kind: 'person'; personnelId: string } | { kind: 'email'; email: string };
 
 type WithDate<T> = T & { workDate: LocalDate };
 
-/** Ý định thẻ: nơi gọi nói gửi gì, `teams-bot` quyết dựng thẻ thế nào. */
+/** Ý định thông báo: nơi gọi nói gửi gì, `NotificationSender` quyết dựng thẻ thế nào. */
 export type CardIntent =
   | WithDate<{ kind: 'CHECK_IN'; shift: ShiftName }>
   | WithDate<{ kind: 'CHECK_OUT'; shift: ShiftName; logwork: DailyLogwork | null }>
@@ -21,25 +20,13 @@ export type CardIntent =
       deadline: Date;
     }>
   | WithDate<{ kind: 'APPROVAL'; requestId: string }>
-  | WithDate<{
-      kind: 'REPORT';
-      period: 'Ngày' | 'Tuần';
-      audience: ReportAudience;
-      document: ReportDocument;
-    }>
+  | WithDate<{ kind: 'REPORT'; period: 'Ngày' | 'Tuần'; audience: ReportAudience }>
   | WithDate<{ kind: 'EXPORT_READY'; month: string; url: string }>
   | WithDate<{ kind: 'ADMIN_ALERT'; alertId: string; message: string }>;
 
-export interface SentCard {
-  conversationId: string;
-  activityId: string;
-}
-
-/** Cài bởi `teams-bot`. */
 export interface CardSender {
-  /** Ném lỗi khi không gửi được, kể cả khi người nhận chưa có conversation reference. */
-  send(target: CardTarget, intent: CardIntent): Promise<SentCard>;
-  update(sent: SentCard, intent: CardIntent): Promise<void>;
+  /** Ném lỗi khi không gửi được, kể cả khi không tìm được email của người nhận. */
+  send(target: CardTarget, intent: CardIntent): Promise<void>;
 }
 
 function discriminator(intent: CardIntent): string[] {
@@ -64,8 +51,8 @@ function discriminator(intent: CardIntent): string[] {
   }
 }
 
-/** Khóa chống gửi trùng: `CARD-<workDate>-<kind>[-<phân biệt>]-<người nhận>`. */
+/** Khóa chống gửi trùng: `CARD-<workDate>-<kind>[-<phân biệt>]-<người nhận>`; email viết thường. */
 export function cardKey(target: CardTarget, intent: CardIntent): string {
-  const recipient = target.kind === 'person' ? target.personnelId : target.conversationId;
+  const recipient = target.kind === 'person' ? target.personnelId : target.email.toLowerCase();
   return ['CARD', intent.workDate, intent.kind, ...discriminator(intent), recipient].join('-');
 }

@@ -1,20 +1,24 @@
 // D4 (plan P2 mục 5): gửi thẻ lỗi thì Admin được báo. Kèm luật nhật ký Q5 và gửi lại sau khi cài app (Q22).
 import { describe, expect, test } from 'vitest';
 import { aadOf, vn } from '../bot/testing/fixtures.js';
-import { handleInstall } from '../bot/identity.js';
 import type { CardLogEntry, ConversationEntry } from '../shared/model/bot-state.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
 import { shouldSend } from './send.js';
 import { runClock, sentCards, vnAt } from './testing/day.js';
-import { createHarness, HARNESS_ADMIN_CONVERSATION, type Harness } from './testing/harness.js';
+import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
 const D = parseLocalDate('2026-12-08');
-const ADMIN = { kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION } as const;
+const OWNER = { kind: 'email', email: HARNESS_OWNER_EMAIL } as const;
 const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
 
+/** Mỗi cảnh báo đi tới mọi Admin và owner; đếm theo bản của owner để mỗi cảnh báo chỉ tính một lần. */
 const alerts = (h: Harness) =>
-  h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.intent.message] : []));
+  h.recorder.sent.flatMap((s) =>
+    s.intent.kind === 'ADMIN_ALERT' && s.target.kind === 'email' && s.target.email === HARNESS_OWNER_EMAIL ? [s.intent.message] : [],
+  );
+/** Người nhận của mọi bản của cảnh báo đầu tiên. */
+const alertTargets = (h: Harness) => h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.target] : []));
 const cardsOf = (h: Harness, p: string) => sentCards(h).filter(([, who]) => who === p).map(([t, , label]) => `${t} ${label}`);
 
 async function morning(h: Harness, until = '08:01') {
@@ -34,6 +38,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).toContain('TNM003: CHECK_IN');
     expect(alerts(h)[0]).toContain('chưa cài app');
+    expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021'), OWNER]);
   });
 
   test('nhiều người lỗi trong một lượt: một cảnh báo gộp (Q8)', async () => {
@@ -54,13 +59,14 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     expect(alerts(h)[1]).toContain('TNM003: CHECK_OUT');
   });
 
-  test('gửi cảnh báo cũng lỗi: chỉ ghi log, slot vẫn xong, không thử lại', async () => {
+  test('gửi cảnh báo tới owner cũng lỗi: chỉ ghi log, Admin còn lại vẫn nhận, slot vẫn xong, không thử lại', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     h.faults.failFor(person('TNM003'));
-    h.faults.failFor(ADMIN, 'group Admin lỗi');
+    h.faults.failFor(OWNER, 'owner lỗi');
     await morning(h, '08:10');
 
     expect(alerts(h)).toEqual([]);
+    expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021')]);
     expect(h.logger.lines.filter((l) => l.startsWith('ERROR Không gửi được ADMIN_ALERT'))).toHaveLength(1);
     expect(h.logger.lines.some((l) => l.includes('Slot lỗi'))).toBe(false);
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(7);
@@ -83,11 +89,11 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
 describe('Q22: thẻ Lỗi gửi lại khi người nhận cài app sau lần lỗi, chỉ trong khung còn mở', () => {
   async function install(h: Harness) {
     h.faults.heal(person('TNM003'));
-    await handleInstall(h.botDeps, {
-      conversationType: 'personal',
-      conversationId: 'conv-TNM003-moi',
+    await h.botDeps.botState.upsertConversation({
       aadObjectId: aadOf('TNM003'),
       upn: 'tnm003@tenomad.test',
+      personnelId: 'TNM003',
+      conversationId: 'conv-TNM003-moi',
       reference: {},
     });
   }
@@ -144,12 +150,12 @@ describe('shouldSend (Q5, Q22)', () => {
     expect(shouldSend(e, person('TNM001'), run, none)).toBe(expected);
   });
 
-  test('Lỗi: gửi lại chỉ khi conversation được lưu sau lần lỗi; thẻ gửi vào group thì không gửi lại', () => {
+  test('Lỗi: gửi lại chỉ khi conversation được lưu sau lần lỗi; thông báo gửi tới email (owner) thì không gửi lại', () => {
     const failed = entry('Lỗi', vn(D, '07:00'));
     expect(shouldSend(failed, person('TNM001'), tick, conversations(vn(D, '07:30')))).toBe(true);
     expect(shouldSend(failed, person('TNM001'), tick, conversations(vn(D, '06:30')))).toBe(false);
     expect(shouldSend(failed, person('TNM001'), tick, none)).toBe(false);
-    expect(shouldSend(entry('Lỗi', vn(D, '07:00'), ADMIN), ADMIN, boot, conversations(vn(D, '07:30')))).toBe(false);
+    expect(shouldSend(entry('Lỗi', vn(D, '07:00'), OWNER), OWNER, boot, conversations(vn(D, '07:30')))).toBe(false);
   });
 });
 

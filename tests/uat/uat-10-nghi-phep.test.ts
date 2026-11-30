@@ -13,6 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness, type Harness } from '../../src/jobs/testing/harness.js';
+import { buildReport } from '../../src/jobs/testing/report.js';
+import type { ReportAudience } from '../../src/shared/ports/reports.js';
 import { parseLocalTime } from '../../src/shared/time.js';
 import { d, listOf, reportsSent, TeamsSim } from './support.js';
 
@@ -49,7 +51,12 @@ const cardsOf = (h: Harness, p: string) =>
     .filter((s) => s.target.kind === 'person' && s.target.personnelId === p)
     .map((s) => (s.intent.kind === 'CHECK_IN' || s.intent.kind === 'CHECK_OUT' ? `${s.intent.kind} ${s.intent.shift}` : s.intent.kind));
 
-const adminLeaves = (h: Harness) => listOf(reportsSent(h, 'Ngày', 'Admin')[0]!.document, 'Nghỉ phép');
+/** Báo cáo ngày vai Admin dựng như trang trên site sau khi jobs đã gửi link lúc 18:00; jobs không còn gửi báo cáo Head. */
+const reportDoc = (h: Harness, audience: ReportAudience) => {
+  if (reportsSent(h, 'Ngày', 'Admin').length === 0) throw new Error('Chưa gửi link báo cáo ngày');
+  return buildReport(h, 'Ngày', audience, D);
+};
+const adminLeaves = async (h: Harness) => listOf(await reportDoc(h, { role: 'Admin' }), 'Nghỉ phép');
 
 describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép của báo cáo', () => {
   it('nghỉ P cả ngày: không nhận thẻ nào; bản ghi P; báo cáo Admin mục Nghỉ phép, báo cáo Head Ocean mục Vắng mặt', async () => {
@@ -64,9 +71,9 @@ describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép c�
       shift2Status: 'Nghỉ phép (P)',
       dailyCode: 'P',
     });
-    expect(adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (cả ngày)']);
-    const ocean = reportsSent(h, 'Ngày', 'Head').find((r) => r.to === 'TNM010')!;
-    expect(listOf(ocean.document, 'Vắng mặt')).toEqual(['Nguyễn Văn A: Nghỉ phép (P), cả ngày']);
+    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (cả ngày)']);
+    const ocean = await reportDoc(h, { role: 'Head', unit: 'Ocean' });
+    expect(listOf(ocean, 'Vắng mặt')).toEqual(['Nguyễn Văn A: Nghỉ phép (P), cả ngày']);
   });
 
   it('nghỉ ốm buổi sáng: không nhận 2 thẻ ca sáng, vẫn nhận 2 thẻ ca chiều; bản ghi 0.5X+0.5Ô', async () => {
@@ -81,7 +88,7 @@ describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép c�
       shift2Status: 'Đúng giờ',
       dailyCode: '0.5X+0.5Ô',
     });
-    expect(adminLeaves(h)).toEqual(['Trần Thị B: Nghỉ ốm (Ô) (ca sáng)']);
+    expect(await adminLeaves(h)).toEqual(['Trần Thị B: Nghỉ ốm (Ô) (ca sáng)']);
   });
 
   it('HR thêm nghỉ P cả ngày lúc 10:00, sau khi thẻ 08:00 đã gửi: bản ghi thành P, không còn thẻ nào sau đó, báo cáo 18:00 có tên', async () => {
@@ -97,7 +104,7 @@ describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép c�
     await runClock(h, vn(DAY, '18:01'));
     // Thẻ 08:00 vẫn nằm trong chat (design mục 8); không có thẻ Check-out, Check-in chiều hay giải trình.
     expect(cardsOf(h, 'TNM003')).toEqual(['CHECK_IN Sáng']);
-    expect(adminLeaves(h)).toEqual(['Lê Văn C: Nghỉ phép (P) (cả ngày)']);
+    expect(await adminLeaves(h)).toEqual(['Lê Văn C: Nghỉ phép (P) (cả ngày)']);
   });
 
   it('HR sửa nghỉ cả ngày thành nghỉ sáng lúc 12:30: 13:30 nhận thẻ Check-in chiều, bấm được; bản ghi 0.5X+0.5P', async () => {
@@ -115,7 +122,7 @@ describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép c�
       shift2Status: 'Đúng giờ',
       dailyCode: '0.5X+0.5P',
     });
-    expect(adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (ca sáng)']);
+    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (ca sáng)']);
   });
 
   it('HR đổi loại P thành KL lúc 14:00: bản ghi và báo cáo 18:00 theo KL', async () => {
@@ -130,7 +137,7 @@ describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép c�
       shift2Status: 'Nghỉ không lương (KL)',
       dailyCode: 'KL',
     });
-    expect(adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ không lương (KL) (cả ngày)']);
+    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ không lương (KL) (cả ngày)']);
   });
 
   it('HR xóa nghỉ sáng lúc 10:00: ca sáng không còn là nghỉ, thành Chờ giải trình sau 12:00, báo cáo 18:00 ở mục Thiếu dữ liệu', async () => {
@@ -143,7 +150,7 @@ describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép c�
     ]);
 
     expect(await sim.record('TNM002', DAY)).toMatchObject({ shift1Status: 'Chờ giải trình', shift2Status: 'Đúng giờ' });
-    const report = reportsSent(h, 'Ngày', 'Admin')[0]!.document;
+    const report = await reportDoc(h, { role: 'Admin' });
     expect(listOf(report, 'Nghỉ phép')).toEqual([]);
     expect(listOf(report, 'Thiếu dữ liệu').some((t) => t.startsWith('Trần Thị B: thiếu Check-in sáng'))).toBe(true);
     expect(cardsOf(h, 'TNM002')).toContain('EXPLANATION');

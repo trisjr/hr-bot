@@ -1,6 +1,4 @@
 import { parseActionData } from '../cards/action-data.js';
-import type { Card } from '../cards/common.js';
-import type { TeamsTransport } from './card-sender.js';
 import { parseCommand } from './commands/parse.js';
 import { runExport } from './commands/export.js';
 import { showLateNoticeForm, submitLateNotice } from './commands/late-notice.js';
@@ -16,8 +14,6 @@ import { handlePunch } from './handlers/punch.js';
 import { resolveActor } from './identity.js';
 
 export const UNKNOWN_USER = 'Chưa nhận ra bạn, liên hệ HR.';
-
-export const ACTION_FAILED = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
 
 export const MESSAGE_FAILED = 'Bot gặp lỗi khi xử lý lệnh, vui lòng thử lại sau ít phút.';
 
@@ -65,41 +61,6 @@ export async function routeAction(
     case 'proxy':
       return submitProxy(deps, actor, a);
   }
-}
-
-export type InvokeResponse =
-  | { statusCode: 200; type: 'application/vnd.microsoft.card.adaptive'; value: Card }
-  | { statusCode: 200; type: 'application/vnd.microsoft.activity.message'; value: string };
-
-/**
- * Trả lời `Action.Execute`. Thẻ mới chỉ hiện ở client đã bấm, nên còn update message gốc
- * để mọi client và mọi người trong group chat thấy cùng trạng thái (B16).
- * Handler ném lỗi (vd ghi SharePoint vẫn lỗi sau khi repo thử lại): ghi log, chỉ báo người bấm,
- * không đổi thẻ (design mục 8).
- */
-export async function respondToAction(
-  deps: BotDeps,
-  transport: TeamsTransport,
-  i: { aadObjectId: string; verb: string; data: unknown; conversationId: string; replyToId: string | null },
-): Promise<InvokeResponse> {
-  let result: CardResult;
-  try {
-    result = await routeAction(deps, i);
-  } catch (e) {
-    deps.logger.error('Lỗi khi xử lý lượt bấm', { aadObjectId: i.aadObjectId, verb: i.verb, error: String(e) });
-    result = notice(ACTION_FAILED);
-  }
-  if (result.kind === 'message') {
-    return { statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: result.text };
-  }
-  if (i.replyToId !== null) {
-    try {
-      await transport.update(i.conversationId, i.replyToId, result.card);
-    } catch (e) {
-      deps.logger.error('Không update được message gốc', { conversationId: i.conversationId, error: String(e) });
-    }
-  }
-  return { statusCode: 200, type: 'application/vnd.microsoft.card.adaptive', value: result.card };
 }
 
 /**

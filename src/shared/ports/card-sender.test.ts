@@ -4,7 +4,6 @@ import { cardKey, type CardTarget } from './card-sender.js';
 
 const workDate = parseLocalDate('2026-12-07');
 const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
-const emptyDoc = { title: '', sections: [] };
 
 describe('cardKey', () => {
   test('định dạng khóa', () => {
@@ -27,14 +26,12 @@ describe('cardKey', () => {
       workDate,
       period: 'Ngày',
       audience: { role: 'Head', unit: 'Ocean' },
-      document: emptyDoc,
     });
     const pixel = cardKey(target, {
       kind: 'REPORT',
       workDate,
       period: 'Ngày',
       audience: { role: 'Head', unit: 'Pixel' },
-      document: emptyDoc,
     });
     expect(ocean).not.toBe(pixel);
   });
@@ -42,5 +39,13 @@ describe('cardKey', () => {
   test('cùng intent cùng người thì cùng khóa', () => {
     const intent = { kind: 'APPROVAL', workDate, requestId: 'REQ-1' } as const;
     expect(cardKey(person('TNM001'), intent)).toBe(cardKey(person('TNM001'), { ...intent }));
+  });
+
+  test('người nhận là email thì viết thường, không phân biệt hoa thường', () => {
+    const alert = { kind: 'ADMIN_ALERT', workDate, alertId: 'A1', message: 'x' } as const;
+    expect(cardKey({ kind: 'email', email: 'Owner@Tenomad.com' }, alert)).toMatch(/-owner@tenomad\.com$/);
+    expect(cardKey({ kind: 'email', email: 'Owner@Tenomad.com' }, alert)).toBe(
+      cardKey({ kind: 'email', email: 'owner@tenomad.com' }, alert),
+    );
   });
 });

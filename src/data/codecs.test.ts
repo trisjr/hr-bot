@@ -72,10 +72,6 @@ test('json giữ nguyên mọi biến thể CardIntent', () => {
       workDate,
       period: 'Ngày',
       audience: { role: 'Head', unit: 'Ocean' },
-      document: {
-        title: 'Báo cáo',
-        sections: [{ kind: 'metrics', heading: 'Tổng', items: [{ label: 'A', value: '1' }] }],
-      },
     },
     { kind: 'EXPORT_READY', workDate, month: '2026-12', url: 'https://x/y.xlsx' },
     { kind: 'ADMIN_ALERT', workDate, alertId: 'a1', message: 'Lỗi' },

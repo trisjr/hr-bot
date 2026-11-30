@@ -1,6 +1,5 @@
-// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với Graph, Teams và ClickUp thật; test gọi trên
-// `src/data/testing/fake-site.ts` với transport giả.
-import { TeamsCardSender, type TeamsTransport } from './bot/card-sender.js';
+// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với Graph và ClickUp thật; test gọi trên
+// `src/data/testing/fake-site.ts`.
 import type { BotDeps, BotLogger } from './bot/deps.js';
 import { LoggingCardSender } from './bot/logging-card-sender.js';
 import type { ViewDeps } from './bot/views.js';
@@ -10,7 +9,8 @@ import { attendanceRules } from './domain/index.js';
 import { createMonthlyExporter } from './export/index.js';
 import { createClickUpLogworkSource } from './integrations/clickup/index.js';
 import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/index.js';
-import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
+import { NotificationSender } from './notify/notification-sender.js';
+import { createReportDatasetLoader } from './reports/index.js';
 import { clockFromConfig } from './shared/clock.js';
 import type { Config } from './shared/config.js';
 import type { Clock } from './shared/ports/clock.js';
@@ -18,7 +18,6 @@ import type { LogworkSource } from './shared/ports/logwork.js';
 
 export interface ServicePorts {
   graph: GraphClient;
-  transport: TeamsTransport;
   /** Mặc định: ClickUp thật theo `config.clickup`. */
   logwork?: LogworkSource;
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
@@ -27,10 +26,10 @@ export interface ServicePorts {
 }
 
 export interface Service {
-  /** Cho `registerHandlers`; `rescanLeaves` là của `jobs`. */
+  /** Cho handler của site; `rescanLeaves` là của `jobs`. */
   deps: BotDeps;
   jobs: Jobs;
-  /** `main.ts` chờ `cache.refresh()` đầu tiên rồi mới mở cổng bot (Q11). */
+  /** `main.ts` chờ `cache.refresh()` đầu tiên rồi mới chạy `jobs` (Q11). */
   cache: RepoCache;
   clock: Clock;
   logger: BotLogger;
@@ -43,7 +42,7 @@ export const consoleLogger: BotLogger = {
 
 /**
  * Graph → repo SharePoint → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`, conversation; G2) → domain →
- * ClickUp → báo cáo, exporter → `TeamsCardSender` bọc bởi `LoggingCardSender` → `createJobs` →
+ * ClickUp → báo cáo, exporter → `NotificationSender` bọc bởi `LoggingCardSender` → `createJobs` →
  * `BotDeps.rescanLeaves = jobs.rescanLeaves`. Site thiếu list thì reject (service không khởi động).
  */
 export async function buildService(config: Config, ports: ServicePorts): Promise<Service> {
@@ -85,18 +84,14 @@ export async function buildService(config: Config, ports: ServicePorts): Promise
     logwork,
     logger,
     ...data,
-    config: { shifts, goLiveDate, reports: config.reports },
+    config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail },
   };
-  const cards = new LoggingCardSender(new TeamsCardSender(viewDeps, ports.transport), data.botState);
+  const cards = new LoggingCardSender(
+    new NotificationSender({ employees: data.employees, notifications: repos.notifications, baseUrl: config.site.baseUrl }),
+    data.botState,
+  );
 
-  const jobs = createJobs({
-    ...viewDeps,
-    cards,
-    exporter,
-    reports: createReportBuilder({ rules, shifts }),
-    loader,
-    refreshCache: () => cache.refresh(),
-  });
+  const jobs = createJobs({ ...viewDeps, cards, exporter, refreshCache: () => cache.refresh() });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
   return { deps, jobs, cache, clock, logger };
 }

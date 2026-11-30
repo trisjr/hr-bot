@@ -1,8 +1,9 @@
-// Công cụ chung của test UAT: giả lập phía Teams (thẻ người nhận thấy, bấm nút, gõ lệnh) trên `createHarness`.
-// Mọi lượt bấm đi qua `respondToAction`, mọi lệnh gõ qua `routeMessage`: handler, domain, báo cáo, exporter thật.
+// Công cụ chung của test UAT: giả lập phía người dùng (thẻ người nhận thấy, bấm nút, gõ lệnh) trên `createHarness`.
+// Mọi lượt bấm đi qua `routeAction`, mọi lệnh gõ qua `routeMessage`: handler, domain, báo cáo, exporter thật.
 import ExcelJS from 'exceljs';
-import { respondToAction, routeMessage, type InvokeResponse } from '../../src/bot/router.js';
-import { aadOf, conversationOf, FakeTransport, recordReplies, vn } from '../../src/bot/testing/fixtures.js';
+import type { CardResult } from '../../src/bot/deps.js';
+import { routeAction, routeMessage } from '../../src/bot/router.js';
+import { aadOf, recordReplies, vn } from '../../src/bot/testing/fixtures.js';
 import { renderIntent } from '../../src/bot/views.js';
 import type { Card } from '../../src/cards/common.js';
 import { findAction } from '../../src/cards/testing.js';
@@ -21,9 +22,6 @@ const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
 };
 
 export class TeamsSim {
-  readonly transport = new FakeTransport();
-  private seq = 0;
-
   constructor(readonly h: Harness) {}
 
   /** Đặt `FakeClock` về `date time` giờ VN. */
@@ -31,7 +29,7 @@ export class TeamsSim {
     this.h.clock.set(vn(date, time));
   }
 
-  /** Thẻ người nhận thấy khi bot gửi `intent` vào giờ hiện tại của clock (cùng hàm dựng thẻ với `TeamsCardSender`). */
+  /** Thẻ người nhận thấy khi bot gửi `intent` vào giờ hiện tại của clock (`renderIntent`). */
   cardFor(personnelId: string | null, intent: CardIntent): Promise<Card> {
     return renderIntent(this.h.botDeps, personnelId, intent, this.h.clock.now());
   }
@@ -64,17 +62,11 @@ export class TeamsSim {
     verb: string,
     match: Record<string, unknown> = {},
     inputs: Record<string, string> = {},
-  ): Promise<InvokeResponse> {
+  ): Promise<CardResult> {
     const action = findAction(card, verb, match);
     if (!action) throw new Error(`Thẻ không có nút ${verb} ${JSON.stringify(match)}`);
     const data: Record<string, unknown> = { ...(action.data as Record<string, unknown>), ...inputs };
-    return respondToAction(this.h.botDeps, this.transport, {
-      aadObjectId: aadOf(personnelId),
-      verb,
-      data,
-      conversationId: conversationOf(personnelId),
-      replyToId: `msg-${++this.seq}`,
-    });
+    return routeAction(this.h.botDeps, { aadObjectId: aadOf(personnelId), verb, data });
   }
 
   /** Bấm rồi lấy thẻ mới; ném lỗi nếu bot chỉ trả message. */
@@ -173,14 +165,14 @@ export class TeamsSim {
   }
 }
 
-export function cardIn(res: InvokeResponse): Card {
-  if (res.type !== 'application/vnd.microsoft.card.adaptive') throw new Error(`Bot trả message: ${res.value}`);
-  return res.value;
+export function cardIn(res: CardResult): Card {
+  if (res.kind !== 'card') throw new Error(`Bot trả message: ${res.text}`);
+  return res.card;
 }
 
-export function messageIn(res: InvokeResponse): string {
-  if (res.type !== 'application/vnd.microsoft.activity.message') throw new Error('Bot trả thẻ, không phải message');
-  return res.value;
+export function messageIn(res: CardResult): string {
+  if (res.kind !== 'message') throw new Error('Bot trả thẻ, không phải message');
+  return res.text;
 }
 
 /** Các TextBlock có `color` (để kiểm thẻ "chuyển xanh" = `Good`). */
@@ -199,7 +191,10 @@ export function coloredTexts(card: Card, color: string): string[] {
 
 export const d = (s: string): LocalDate => parseLocalDate(s);
 
-/** Báo cáo jobs đã gửi: kỳ, vai, người nhận (`personnelId` hoặc `conversationId`), giờ gửi và nội dung. */
+/**
+ * Thông báo báo cáo jobs đã gửi: kỳ, vai, người nhận (`personnelId` hoặc email) và giờ gửi. Jobs chỉ gửi link
+ * (vai Admin, tới Admin và owner); nội dung báo cáo dựng bằng `buildReport` như trang trên site.
+ */
 export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin' | 'Head' | 'CEO') {
   return h.recorder.sent.flatMap((s) =>
     s.intent.kind === 'REPORT' && s.intent.period === period && s.intent.audience.role === role
@@ -207,9 +202,8 @@ export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin
           {
             at: s.at,
             workDate: s.intent.workDate,
-            to: s.target.kind === 'person' ? s.target.personnelId : s.target.conversationId,
+            to: s.target.kind === 'person' ? s.target.personnelId : s.target.email,
             audience: s.intent.audience,
-            document: s.intent.document,
           },
         ]
       : [],

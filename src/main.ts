@@ -1,5 +1,3 @@
-import { App } from '@microsoft/teams.apps';
-import { createTransport, registerHandlers } from './bot/app.js';
 import { createGraphClient } from './data/index.js';
 import { buildService } from './service.js';
 import { clockFromConfig } from './shared/clock.js';
@@ -19,19 +17,11 @@ function readConfig(): Config {
 
 const config = readConfig();
 const clock = clockFromConfig(config);
-const app = new App({
-  clientId: config.entra.clientId,
-  clientSecret: config.entra.clientSecret,
-  tenantId: config.entra.tenantId,
-});
-const transport = createTransport(app);
-const service = await buildService(config, { graph: createGraphClient(config, clock), transport, clock });
+const service = await buildService(config, { graph: createGraphClient(config, clock), clock });
 
-// Cache phải đầy trước lượt bấm đầu tiên (Q11): làm mới xong mới mở cổng.
+// Cache phải đầy trước slot đầu tiên (Q11). Site được gắn vào đây ở bước sau; hiện process chỉ chạy jobs.
 await service.cache.refresh();
-registerHandlers(app, service.deps, transport);
-await app.start(config.port);
-service.logger.info('Bot đã mở cổng', { port: config.port, appEnv: config.appEnv, now: clock.now().toISOString() });
+service.logger.info('Service đã khởi động', { appEnv: config.appEnv, now: clock.now().toISOString() });
 
 await service.jobs.bootstrap();
 service.jobs.start();
@@ -42,7 +32,6 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   service.logger.info('Đang dừng', { signal });
   await service.jobs.stop();
-  await app.stop();
   process.exit(0);
 }
 process.once('SIGTERM', () => void shutdown('SIGTERM'));

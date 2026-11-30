@@ -7,6 +7,7 @@ import type { ReportDocument } from '../shared/ports/reports.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { runClock, sentCards } from './testing/day.js';
 import { createHarness, type Harness } from './testing/harness.js';
+import { buildReport } from './testing/report.js';
 
 const d = parseLocalDate;
 const D = d('2026-12-08');
@@ -17,12 +18,13 @@ const statuses = async (h: Harness, personnelId: string, date: LocalDate = D) =>
   return [r?.shift1Status ?? null, r?.shift2Status ?? null];
 };
 
-function adminDaily(h: Harness): ReportDocument {
+/** Báo cáo ngày Admin sau khi jobs đã gửi link (nội dung dựng lại từ dữ liệu hiện tại, như trang trên site). */
+function adminDaily(h: Harness): Promise<ReportDocument> {
   const sent = h.recorder.sent.find(
     (s) => s.intent.kind === 'REPORT' && s.intent.period === 'Ngày' && s.intent.audience.role === 'Admin',
   );
   if (sent?.intent.kind !== 'REPORT') throw new Error('Chưa có báo cáo ngày Admin');
-  return sent.intent.document;
+  return buildReport(h, 'Ngày', { role: 'Admin' }, sent.intent.workDate);
 }
 
 const listItems = (doc: ReportDocument, heading: string) => {
@@ -43,7 +45,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
 
     await runClock(h, vn(D, '18:01'));
     expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN Sáng']);
-    expect(listItems(adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Lê Văn C'))).toBe(true);
+    expect(listItems(await adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Lê Văn C'))).toBe(true);
   });
 
   test('đổi loại nghỉ rồi xóa nghỉ: bản ghi theo dòng hiện tại của HR_Leaves', async () => {
@@ -64,7 +66,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
     expect((await statuses(h, 'TNM001'))[0]).toBe('Chờ giải trình');
   });
 
-  test('HR thêm nghỉ lúc 17:59:30, sau vòng quét cuối: chuỗi 18:00 tự quét trước khi làm báo cáo', async () => {
+  test('HR thêm nghỉ lúc 17:59:30, sau vòng quét cuối: chuỗi 18:00 tự quét trước khi gửi link báo cáo', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await h.jobs.bootstrap();
     await runClock(h, vn(D, '18:01'), [
@@ -74,7 +76,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
       },
     ]);
     expect((await statuses(h, 'TNM002'))[1]).toBe('Nghỉ không lương (KL)');
-    expect(listItems(adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Trần Thị B'))).toBe(true);
+    expect(listItems(await adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Trần Thị B'))).toBe(true);
     // Thẻ giải trình 18:00 không gửi cho ca chiều đã nghỉ.
     const explanations = sentCards(h).filter(([, who, l]) => who === 'TNM002' && l.startsWith('EXPLANATION'));
     expect(explanations.map(([, , l]) => l)).toEqual(['EXPLANATION MISSING_PUNCH Sáng']);

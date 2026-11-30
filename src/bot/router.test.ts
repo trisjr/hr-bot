@@ -3,12 +3,11 @@ import { allText } from '../cards/testing.js';
 import { requestIdOf } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { Reply } from './deps.js';
-import { ACTION_FAILED, MESSAGE_FAILED, respondToAction, routeAction, routeMessage } from './router.js';
+import { MESSAGE_FAILED, routeAction, routeMessage } from './router.js';
 import {
   aadOf,
   D,
   messageOf,
-  FakeTransport,
   makeTestDeps,
   newRequest,
   recordOf,
@@ -126,33 +125,21 @@ describe('routeAction', () => {
   });
 });
 
-describe('respondToAction', () => {
-  const invoke = (t: TestDeps, transport: FakeTransport, who: string, verb: string, data: Record<string, unknown>, replyToId: string | null = 'act-9') =>
-    respondToAction(t.deps, transport, { aadObjectId: aadOf(who), verb, data, conversationId: `conv-${who}`, replyToId });
-
-  test('respondToAction: kết quả thẻ thì update message gốc', async () => {
-    const t = makeTestDeps(at('08:05'));
-    const transport = new FakeTransport();
-    const res = await invoke(t, transport, 'TNM001', 'punch', checkIn);
-    expect(res.type).toBe('application/vnd.microsoft.card.adaptive');
-    expect(transport.updated).toHaveLength(1);
-    expect(transport.updated[0]).toMatchObject({ conversationId: 'conv-TNM001', activityId: 'act-9' });
-    expect(transport.updated[0]!.card).toEqual(res.value);
+describe('routeAction: người không có quyền', () => {
+  test('người lạ và Member bấm Duyệt trên thẻ báo cáo: bị từ chối riêng, đơn không đổi', async () => {
+    const t = makeTestDeps(at('18:30'));
+    const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
+    const data = { requestId: req.requestId, decision: 'approve', from: 'report' };
+    const stranger = await routeAction(t.deps, { aadObjectId: 'aad-nobody', verb: 'decide', data });
+    const member = await route(t, 'TNM002', 'decide', { ...data, from: 'approval' });
+    expect(messageOf(stranger)).toContain('Chưa nhận ra bạn');
+    expect(messageOf(member)).toBe('Bạn không có quyền quyết đơn này.');
+    expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
   });
 
-  test('respondToAction: update lỗi vẫn trả thẻ', async () => {
-    const t = makeTestDeps(at('08:05'));
-    const transport = new FakeTransport();
-    transport.failUpdate = true;
-    const res = await invoke(t, transport, 'TNM001', 'punch', checkIn);
-    expect(res.type).toBe('application/vnd.microsoft.card.adaptive');
-    expect(t.logger.lines.some((l) => l.includes('Không update được message gốc'))).toBe(true);
-  });
-
-  test('respondToAction: kết quả message thì không update', async () => {
+  test('Member bấm /chamcongho: kết quả message, không ghi', async () => {
     const t = makeTestDeps(at('15:00'));
-    const transport = new FakeTransport();
-    const res = await invoke(t, transport, 'TNM001', 'proxy', {
+    const res = await route(t, 'TNM001', 'proxy', {
       mode: 'one',
       personnelId: 'TNM001',
       slot: 'inMorning',
@@ -160,50 +147,8 @@ describe('respondToAction', () => {
       time: '08:00',
       reason: 'x',
     });
-    expect(res).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: 'Chỉ Admin dùng được /chamcongho.' });
-    expect(transport.updated).toEqual([]);
-  });
-
-  test('respondToAction: người lạ bấm Duyệt trên thẻ báo cáo trong group: không đổi thẻ của mọi người', async () => {
-    const t = makeTestDeps(at('18:30'));
-    const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
-    const transport = new FakeTransport();
-    const data = { requestId: req.requestId, decision: 'approve', from: 'report' };
-    const stranger = await respondToAction(t.deps, transport, {
-      aadObjectId: 'aad-nobody',
-      verb: 'decide',
-      data,
-      conversationId: '19:admins',
-      replyToId: 'act-report',
-    });
-    const member = await invoke(t, transport, 'TNM002', 'decide', { ...data, from: 'approval' });
-    expect(stranger.type).toBe('application/vnd.microsoft.activity.message');
-    expect(member).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: 'Bạn không có quyền quyết đơn này.' });
-    expect(transport.updated).toEqual([]);
-    expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
-  });
-
-  test('respondToAction: handler ném lỗi (ghi SharePoint lỗi): log, chỉ báo người bấm, không update thẻ', async () => {
-    const t = makeTestDeps(at('08:05'));
-    const inner = t.repos.attendance;
-    t.deps.attendance = {
-      get: (id) => inner.get(id),
-      listInRange: (from, to) => inner.listInRange(from, to),
-      mutate: () => Promise.reject(new Error('SharePoint 503 sau khi đã thử lại')),
-    };
-    const transport = new FakeTransport();
-    const res = await invoke(t, transport, 'TNM001', 'punch', checkIn);
-    expect(res).toEqual({ statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: ACTION_FAILED });
-    expect(transport.updated).toEqual([]);
-    expect(t.logger.lines.some((l) => l.startsWith('ERROR Lỗi khi xử lý lượt bấm') && l.includes('SharePoint 503'))).toBe(true);
+    expect(messageOf(res)).toBe('Chỉ Admin dùng được /chamcongho.');
     expect(await recordsOn(t)).toEqual([]);
-  });
-
-  test('respondToAction: không có replyToId thì không update', async () => {
-    const t = makeTestDeps(at('08:05'));
-    const transport = new FakeTransport();
-    await invoke(t, transport, 'TNM001', 'punch', checkIn, null);
-    expect(transport.updated).toEqual([]);
   });
 });
 

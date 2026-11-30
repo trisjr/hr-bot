@@ -50,7 +50,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
     expect(await h.repos.logs.listInRange(d(DAY), d(DAY))).toEqual([]);
   });
 
-  it('thẻ trả về chuyển xanh (Đã check-in lúc 08:05, màu Good), mất nút Check-in, có nút Tan ca sớm; message gốc được update', async () => {
+  it('thẻ trả về chuyển xanh (Đã check-in lúc 08:05, màu Good), mất nút Check-in, có nút Tan ca sớm', async () => {
     const { sim } = setup();
     const sent = await sim.punchCard('TNM001', DAY, 'CHECK_IN', 'Sáng');
     sim.at(DAY, '08:05');
@@ -60,9 +60,6 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
     expect(findAction(after, 'punch', { choice: 'confirm' })).toBeUndefined();
     expect(findAction(after, 'punch', { choice: 'early', card: 'CHECK_IN', shift: 'Sáng' })).toBeDefined();
     expect(allText(after)).not.toContain('muộn');
-    // Design mục 5 (B16): thẻ trong invoke chỉ hiện ở client đã bấm, nên bot update message gốc.
-    expect(sim.transport.updated).toHaveLength(1);
-    expect(sim.transport.updated[0]).toMatchObject({ conversationId: 'conv-TNM001', card: after });
   });
 
   it('bấm lại lúc 08:07 không tạo bản ghi thứ hai, giữ In sáng 08:05', async () => {

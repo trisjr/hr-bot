@@ -26,11 +26,11 @@ export interface HarnessOptions {
   shifts?: ShiftConfig;
   /** Mặc định `FIXTURE_EMPLOYEES`. Mọi người đã cài app (có conversation). */
   employees?: Omit<Employee, 'id'>[];
-  /** Mặc định `'conv-ceo'`; `null` thì báo cáo CEO chỉ gửi chat 1-1. */
-  ceoConversationId?: string | null;
+  /** Mặc định `HARNESS_OWNER_EMAIL`. */
+  ownerEmail?: string;
 }
 
-export const HARNESS_ADMIN_CONVERSATION = 'conv-admin-group';
+export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
 
 /**
  * Dựng cả hệ thống trên bộ nhớ, dùng domain, báo cáo và exporter **thật**. `cards` là `LoggingCardSender`
@@ -75,10 +75,8 @@ export function createHarness(options: HarnessOptions) {
   const config: BotDeps['config'] = {
     shifts,
     goLiveDate,
-    reports: {
-      adminConversationId: HARNESS_ADMIN_CONVERSATION,
-      ceoConversationId: options.ceoConversationId === undefined ? 'conv-ceo' : options.ceoConversationId,
-    },
+    site: { baseUrl: 'https://hr.example.com', sessionSecret: 'harness-session-secret-0123456789ab' },
+    ownerEmail: options.ownerEmail ?? HARNESS_OWNER_EMAIL,
   };
   const dataRepos = {
     ...repos,
@@ -105,8 +103,6 @@ export function createHarness(options: HarnessOptions) {
     logs: dataRepos.logs,
     botState: dataRepos.botState,
     config,
-    reports: createReportBuilder({ rules, shifts }),
-    loader,
     refreshCache: () => cache.refresh(),
   };
 
@@ -121,6 +117,9 @@ export function createHarness(options: HarnessOptions) {
     rules,
     logger,
     config,
+    /** Dựng báo cáo như trang báo cáo trên site: jobs chỉ gửi link, không dựng nội dung. */
+    loader,
+    reportBuilder: createReportBuilder({ rules, shifts }),
     jobDeps,
     jobs: createJobs(jobDeps),
     /** Handler dùng bản này; `rescanLeaves` luôn trỏ tới `harness.jobs` hiện tại. */

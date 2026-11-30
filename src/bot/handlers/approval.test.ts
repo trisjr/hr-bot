@@ -6,7 +6,7 @@ import type { NewHrRequest } from '../../shared/model/request.js';
 import type { GraceCheckInput, LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
-import { ADMIN_CONVERSATION, cardOf, D, makeTestDeps, messageOf, newRequest, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { cardOf, D, makeTestDeps, messageOf, newRequest, OWNER_EMAIL, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { handleDecision } from './approval.js';
 
 type Decide = Extract<ActionData, { verb: 'decide' }>;
@@ -109,7 +109,9 @@ describe('duyệt MISSING_PUNCH', () => {
     const first = cardOf(await decide(t, 'TNM010', requestId));
     expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
-      [{ kind: 'conversation', conversationId: ADMIN_CONVERSATION }, 'ADMIN_ALERT'],
+      [{ kind: 'person', personnelId: 'TNM020' }, 'ADMIN_ALERT'],
+      [{ kind: 'person', personnelId: 'TNM021' }, 'ADMIN_ALERT'],
+      [{ kind: 'email', email: OWNER_EMAIL }, 'ADMIN_ALERT'],
     ]);
     expect(allText(first)).toContain('bấm lại để thử');
     expect(findAction(first, 'decide', { decision: 'approve' })).toBeDefined();
