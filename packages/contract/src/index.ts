@@ -157,3 +157,22 @@ export interface ReportDto {
 export interface ApiError {
   error: string;
 }
+
+/** Một dòng của `GET /api/approvals`; `date` là ngày công của đơn. */
+export interface ApprovalListItemDto {
+  requestId: string;
+  requesterName: string;
+  type: RequestType;
+  date: LocalDateStr;
+  shift: ShiftName | null;
+}
+
+export interface ApprovalListDto {
+  items: ApprovalListItemDto[];
+}
+
+/** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */
+export interface AdminEmployeeOptionDto {
+  personnelId: string;
+  label: string;
+}

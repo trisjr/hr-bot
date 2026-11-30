@@ -12,13 +12,20 @@ export const ADMIN_ONLY = 'Chỉ Admin dùng được trang này.';
 const PROXY_PATH = '/admin/cham-ho';
 const EXPORT_PATH = '/admin/xuat-cong';
 
+const proxyLabel = (e: Employee) => `${e.personnelId} - ${e.fullName}${e.unit ? ` (${e.unit})` : ''}`;
+
+/** Người chọn được trong form chấm hộ: đang `Active`, có chấm công, sắp theo mã nhân viên. */
+export async function proxyOptions(deps: SiteDeps): Promise<{ personnelId: string; label: string }[]> {
+  return (await deps.employees.list())
+    .filter((e) => e.active && e.attendanceRequired)
+    .sort((a, b) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0))
+    .map((e) => ({ personnelId: e.personnelId, label: proxyLabel(e) }));
+}
+
 /** Form chấm hộ: gửi về `POST /action` với `verb=proxy`. */
 export async function proxyFormHtml(deps: SiteDeps): Promise<HtmlEscapedString> {
   const now = deps.clock.now();
-  const people = (await deps.employees.list())
-    .filter((e) => e.active && e.attendanceRequired)
-    .sort((a, b) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0));
-  const label = (e: Employee) => `${e.personnelId} - ${e.fullName}${e.unit ? ` (${e.unit})` : ''}`;
+  const people = await proxyOptions(deps);
   return html`<form method="post" action="/action" class="block">
     <input type="hidden" name="verb" value="proxy" />
     <input type="hidden" name="returnTo" value="${PROXY_PATH}" />
@@ -31,7 +38,7 @@ export async function proxyFormHtml(deps: SiteDeps): Promise<HtmlEscapedString> 
       <label>Nhân viên
         <select name="personnelId">
           <option value="">Bỏ trống khi chọn toàn bộ công ty</option>
-          ${people.map((e) => html`<option value="${e.personnelId}">${label(e)}</option>`)}
+          ${people.map((e) => html`<option value="${e.personnelId}">${e.label}</option>`)}
         </select>
       </label>
     </p>

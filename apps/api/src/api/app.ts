@@ -1,12 +1,22 @@
-import type { ApiError, MeDto } from '@hr-bot/contract';
+import type { AdminEmployeeOptionDto, ApiError, ApprovalListDto, MeDto, ReportDto, TodayDto, ViewDto } from '@hr-bot/contract';
 import { Hono } from 'hono';
+import { parseLocalDate, type LocalDate } from '../shared/time.js';
+import { ADMIN_ONLY, proxyOptions } from '../site/pages/admin.js';
+import { approvalDetailView, pendingWithNames } from '../site/pages/approvals.js';
+import { explanationData } from '../site/pages/explanation.js';
+import { REPORT_FORBIDDEN } from '../site/pages/reports.js';
+import { todayPage } from '../site/pages/today.js';
+import { audienceFor, loadReport } from '../site/reports.js';
 import type { AuthProvider } from '../site/auth.js';
 import type { SiteDeps } from '../site/deps.js';
 import { readSession } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
+import { toDto } from './serialize.js';
 
 const UNAUTHENTICATED = 'Chưa đăng nhập.';
 const BAD_ORIGIN = 'Yêu cầu không hợp lệ.';
+const NOT_FOUND = 'Không tìm thấy.';
+const UNRECOGNIZED = 'Chưa nhận ra bạn, liên hệ HR.';
 
 export type ApiEnv = { Variables: { viewer: Viewer } };
 
@@ -43,6 +53,82 @@ export function createApi(deps: SiteDeps, auth: AuthProvider): Hono<ApiEnv> {
       },
     };
     return c.json(me);
+  });
+
+  // Người không nhận ra (kể cả owner) không có việc cá nhân: trang trống thay vì lỗi.
+  app.get('/api/today', async (c) => {
+    const { employee } = c.get('viewer');
+    if (employee === null) return c.json({ punches: [], todo: [], pendingCount: 0 } satisfies TodayDto);
+    const page = await todayPage(deps, employee, deps.clock.now());
+    const today: TodayDto = {
+      punches: page.punches.map(toDto),
+      todo: page.todo.map(({ text, href }) => ({ text, href })),
+      pendingCount: page.pendingCount,
+    };
+    return c.json(today);
+  });
+
+  app.get('/api/explanations/:date/:type/:shift?', async (c) => {
+    const { date, type, shift } = c.req.param();
+    const data = await explanationData(deps, c.get('viewer'), { date, type, shift });
+    switch (data.kind) {
+      case 'invalid':
+        return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+      case 'unrecognized':
+        return c.json({ error: UNRECOGNIZED } satisfies ApiError, 403);
+      case 'notOpen':
+        return c.json({ kind: 'notice', title: 'Giải trình', lines: [data.text] } satisfies ViewDto);
+      case 'view':
+        return c.json(toDto(data.view));
+    }
+  });
+
+  app.get('/api/approvals', async (c) => {
+    const { employee } = c.get('viewer');
+    const pending = employee === null ? [] : await pendingWithNames(deps, employee);
+    // Chọn trường tường minh: không đưa nguyên `HrRequest` hay `Employee` ra JSON.
+    const list: ApprovalListDto = {
+      items: pending.map(({ request, requesterName }) => ({
+        requestId: request.requestId,
+        requesterName,
+        type: request.type,
+        date: request.workDate,
+        shift: request.shift,
+      })),
+    };
+    return c.json(list);
+  });
+
+  app.get('/api/approvals/:id', async (c) => {
+    const view = await approvalDetailView(deps, c.get('viewer').employee, c.req.param('id'));
+    if (view === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    return c.json(toDto(view));
+  });
+
+  app.get('/api/reports/:period/:date', async (c) => {
+    const { period, date } = c.req.param();
+    let day: LocalDate;
+    try {
+      day = parseLocalDate(date);
+    } catch {
+      return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    }
+    if (period !== 'ngay' && period !== 'tuan') return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const audience = audienceFor(c.get('viewer'));
+    if (audience === null) return c.json({ error: REPORT_FORBIDDEN } satisfies ApiError, 403);
+    const doc = await loadReport(deps, { period: period === 'ngay' ? 'Ngày' : 'Tuần', audience, date: day });
+    const report: ReportDto = doc;
+    return c.json(report);
+  });
+
+  app.use('/api/admin/*', async (c, next) => {
+    if (c.get('viewer').employee?.role !== 'Admin') return c.json({ error: ADMIN_ONLY } satisfies ApiError, 403);
+    await next();
+  });
+
+  app.get('/api/admin/employees', async (c) => {
+    const options: AdminEmployeeOptionDto[] = await proxyOptions(deps);
+    return c.json(options);
   });
 
   return app;
