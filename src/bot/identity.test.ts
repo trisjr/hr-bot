@@ -1,37 +1,33 @@
 import { describe, expect, test } from 'vitest';
-import { resolveActor } from './identity.js';
-import { aadOf, makeTestDeps, vn } from './testing/fixtures.js';
+import { employeeByUpn } from './identity.js';
+import { makeTestDeps, vn } from './testing/fixtures.js';
 
 const NOW = vn('2026-12-07', '07:00');
 
-describe('resolveActor', () => {
-  test('trả đúng Employee', async () => {
+describe('employeeByUpn', () => {
+  test('khớp Email không phân biệt hoa thường', async () => {
     const t = makeTestDeps(NOW);
-    expect((await resolveActor(t.deps, aadOf('TNM001')))?.personnelId).toBe('TNM001');
+    const email = t.employee('TNM001').email;
+    expect((await employeeByUpn(t.deps, email.toUpperCase()))?.personnelId).toBe('TNM001');
+    expect((await employeeByUpn(t.deps, ` ${email} `))?.personnelId).toBe('TNM001');
   });
 
-  test('HR đổi email trên SharePoint thì người khớp theo email mới', async () => {
+  test('HR đổi email trên SharePoint thì người khớp theo email mới, email cũ không còn khớp', async () => {
     const t = makeTestDeps(NOW);
-    await t.repos.botState.upsertConversation({
-      aadObjectId: 'aad-z',
-      upn: 'moi@tenomad.test',
-      personnelId: null,
-      conversationId: 'conv-z',
-      reference: {},
-    });
-    expect(await resolveActor(t.deps, 'aad-z')).toBeNull();
+    const old = t.employee('TNM002').email;
     t.repos.employees.update(t.employee('TNM002').id, { email: 'MOI@tenomad.test' });
-    expect((await resolveActor(t.deps, 'aad-z'))?.personnelId).toBe('TNM002');
+    expect((await employeeByUpn(t.deps, 'moi@tenomad.test'))?.personnelId).toBe('TNM002');
+    expect(await employeeByUpn(t.deps, old)).toBeNull();
   });
 
   test('người không active trả null', async () => {
     const t = makeTestDeps(NOW);
     t.repos.employees.update(t.employee('TNM001').id, { active: false });
-    expect(await resolveActor(t.deps, aadOf('TNM001'))).toBeNull();
+    expect(await employeeByUpn(t.deps, t.employee('TNM001').email)).toBeNull();
   });
 
-  test('chưa có conversation trả null', async () => {
+  test('UPN lạ trả null', async () => {
     const t = makeTestDeps(NOW);
-    expect(await resolveActor(t.deps, 'aad-unknown')).toBeNull();
+    expect(await employeeByUpn(t.deps, 'la@tenomad.test')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
-import type { CardLogEntry, ConversationEntry } from '../model/bot-state.js';
+import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
@@ -59,10 +59,6 @@ export interface AdjustmentLogRepo {
 }
 
 export interface BotStateRepo {
-  /** Khóa là `aadObjectId`. */
-  upsertConversation(entry: Omit<ConversationEntry, 'updatedAt'>): Promise<void>;
-  getConversation(aadObjectId: string): Promise<ConversationEntry | null>;
-  listConversations(): Promise<ConversationEntry[]>;
   getCard(key: string): Promise<CardLogEntry | null>;
   /** Khóa là `key`: tạo mới hoặc ghi đè. */
   putCard(entry: Omit<CardLogEntry, 'updatedAt'>): Promise<void>;

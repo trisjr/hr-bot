@@ -1,8 +1,8 @@
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
-import type { ConversationEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
+import type { NotificationEntry } from '../model/notification.js';
 import type { HrRequest } from '../model/request.js';
 import type { IsoWeek, LocalDate } from '../time.js';
 import type { WeeklyTaskCounts } from './logwork.js';
@@ -35,7 +35,7 @@ export interface ReportDataset {
   holidays: Holiday[];
   requests: HrRequest[];
   logs: AdjustmentLog[];
-  conversations: ConversationEntry[];
+  notifications: NotificationEntry[];
 }
 
 export interface ReportContext {

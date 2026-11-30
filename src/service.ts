@@ -41,7 +41,7 @@ export const consoleLogger: BotLogger = {
 };
 
 /**
- * Graph → repo SharePoint → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`, conversation; G2) → domain →
+ * Graph → repo SharePoint → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain →
  * ClickUp → báo cáo, exporter → `NotificationSender` bọc bởi `LoggingCardSender` → `createJobs` →
  * `BotDeps.rescanLeaves = jobs.rescanLeaves`. Site thiếu list thì reject (service không khởi động).
  */
@@ -76,7 +76,7 @@ export async function buildService(config: Config, ports: ServicePorts): Promise
     logs: repos.logs,
     botState: cache.botState,
   };
-  const loader = createReportDatasetLoader(data);
+  const loader = createReportDatasetLoader({ ...data, notifications: repos.notifications });
   const exporter = createMonthlyExporter({ loader, rules, shifts, goLiveDate, store: repos.exportStore });
   const viewDeps: ViewDeps = {
     clock,

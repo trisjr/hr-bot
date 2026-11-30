@@ -3,7 +3,7 @@
 import type { BotDeps } from '../../src/bot/deps.js';
 import { LoggingCardSender } from '../../src/bot/logging-card-sender.js';
 import { routeMessage } from '../../src/bot/router.js';
-import { aadOf, conversationOf, recordReplies, SHIFTS } from '../../src/bot/testing/fixtures.js';
+import { recordReplies, SHIFTS } from '../../src/bot/testing/fixtures.js';
 import { createSharePointRepos } from '../../src/data/index.js';
 import { encodeFields, fieldsFromModel } from '../../src/data/list-store.js';
 import { SCHEMA, type ListName } from '../../src/data/schema.js';
@@ -47,15 +47,6 @@ export async function xuatcongOnFakeSite() {
   );
   site.fake.seedItems('HR_Requests', SAMPLE_REQUESTS.map((r) => raw('HR_Requests', r, { Title: r.requestId })));
   await sp.logs.append([PROXY_LOG]);
-  for (const e of employees) {
-    await sp.botState.upsertConversation({
-      aadObjectId: aadOf(e.personnelId),
-      upn: e.email,
-      personnelId: e.personnelId,
-      conversationId: conversationOf(e.personnelId),
-      reference: null,
-    });
-  }
 
   const cache = createRepoCache(
     { employees: sp.employees, leaves: sp.leaves, holidays: sp.holidays, botState: sp.botState },
@@ -70,7 +61,7 @@ export async function xuatcongOnFakeSite() {
     logs: sp.logs,
     botState: cache.botState,
   };
-  const loader = createReportDatasetLoader(data);
+  const loader = createReportDatasetLoader({ ...data, notifications: sp.notifications });
   const exporter = createMonthlyExporter({ loader, rules: attendanceRules, shifts: SHIFTS, goLiveDate: GO_LIVE, store: sp.exportStore });
   const logger = { info: () => {}, error: () => {} };
   const config: BotDeps['config'] = {
@@ -109,7 +100,9 @@ export async function xuatcongOnFakeSite() {
 
   const before = site.fake.requests.length;
   const { replies, reply } = recordReplies();
-  await routeMessage(deps, { aadObjectId: aadOf(ADMIN), text: '/xuatcong 12/2026' }, reply);
+  const actor = (await deps.employees.list()).find((e) => e.personnelId === ADMIN);
+  if (actor === undefined) throw new Error(`Không có ${ADMIN} trong dữ liệu mẫu`);
+  await routeMessage(deps, { actor, text: '/xuatcong 12/2026' }, reply);
   const requests = site.fake.requests.slice(before);
 
   /** `<METHOD> <list hoặc đích>` → số request, để ghi phân loại vào README. */

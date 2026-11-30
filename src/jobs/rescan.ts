@@ -10,8 +10,6 @@ interface LeaveSnapshot {
   holidays: Map<string, Holiday>;
 }
 
-const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 /** Ngày lễ `H` đổi thì hạn giải trình của các ngày từ `H − 31` tới `H` có thể đổi (G5, Q14). */
 const HOLIDAY_REACH_DAYS = 31;
 
@@ -85,30 +83,5 @@ export class Rescanner {
       }
     }
     this.snapshot = next;
-    await this.linkConversations();
-  }
-
-  /**
-   * Gắn `personnelId` cho conversation theo UPN, cho người cài app trước khi HR nhập hoặc sửa email
-   * (p1-decisions J). Chỉ gắn khi tìm được người `Active` khớp UPN; không xóa liên kết cũ.
-   */
-  private async linkConversations(): Promise<void> {
-    const [employees, conversations] = await Promise.all([this.ctx.employees.list(), this.ctx.botState.listConversations()]);
-    for (const c of conversations) {
-      const match = employees.find((e) => e.active && sameEmail(e.email, c.upn));
-      if (match === undefined || match.personnelId === c.personnelId) continue;
-      // Đọc lại ngay trước khi ghi: người đó có thể vừa cài lại app (reference mới) sau lượt đọc danh sách.
-      const current = await this.ctx.botState.getConversation(c.aadObjectId);
-      const fresh = current && employees.find((e) => e.active && sameEmail(e.email, current.upn));
-      if (!current || !fresh || current.personnelId === fresh.personnelId) continue;
-      await this.ctx.botState.upsertConversation({
-        aadObjectId: current.aadObjectId,
-        upn: current.upn,
-        personnelId: fresh.personnelId,
-        conversationId: current.conversationId,
-        reference: current.reference,
-      });
-      this.ctx.logger.info('Đã gắn conversation với nhân viên theo UPN', { aadObjectId: c.aadObjectId, personnelId: match.personnelId });
-    }
   }
 }

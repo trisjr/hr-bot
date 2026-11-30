@@ -1,14 +1,12 @@
 import { KeyedQueue } from '../shared/keyed-queue.js';
-import type { CardLogEntry, ConversationEntry } from '../shared/model/bot-state.js';
+import type { CardLogEntry } from '../shared/model/bot-state.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
 import type { Clock } from '../shared/ports/clock.js';
 import type { BotStateRepo } from '../shared/ports/repos.js';
 import type { LocalDate } from '../shared/time.js';
 import type { ListStore, StoredItem } from './list-store.js';
 
-const conversationTitle = (aadObjectId: string) => `CONV-${aadObjectId}`;
-
-/** `HR_Bot_State`: một list cho 2 loại item, phân biệt bằng cột `Kind` (design mục 6). */
+/** `HR_Bot_State`: nhật ký thẻ (`Kind = CARD`). Cột `Kind` giữ nguyên trên SharePoint (design mục 6). */
 export class SharePointBotStateRepo implements BotStateRepo {
   private readonly queue = new KeyedQueue();
 
@@ -16,26 +14,6 @@ export class SharePointBotStateRepo implements BotStateRepo {
     private readonly store: ListStore,
     private readonly clock: Clock,
   ) {}
-
-  upsertConversation(entry: Omit<ConversationEntry, 'updatedAt'>): Promise<void> {
-    return this.put(conversationTitle(entry.aadObjectId), {
-      Kind: 'CONVERSATION',
-      AadObjectId: entry.aadObjectId,
-      UPN: entry.upn,
-      PersonnelID: entry.personnelId,
-      ConversationId: entry.conversationId,
-      Payload: entry.reference,
-    });
-  }
-
-  async getConversation(aadObjectId: string): Promise<ConversationEntry | null> {
-    const item = await this.store.findByTitle(conversationTitle(aadObjectId));
-    return item?.fields.Kind === 'CONVERSATION' ? toConversation(item) : null;
-  }
-
-  async listConversations(): Promise<ConversationEntry[]> {
-    return (await this.store.queryEq('Kind', 'CONVERSATION')).map(toConversation);
-  }
 
   async getCard(key: string): Promise<CardLogEntry | null> {
     const item = await this.store.findByTitle(key);
@@ -69,18 +47,6 @@ export class SharePointBotStateRepo implements BotStateRepo {
       });
     });
   }
-}
-
-function toConversation(item: StoredItem): ConversationEntry {
-  const f = item.fields;
-  return {
-    aadObjectId: f.AadObjectId as string,
-    upn: f.UPN as string,
-    personnelId: f.PersonnelID as string | null,
-    conversationId: f.ConversationId as string,
-    reference: f.Payload,
-    updatedAt: f.UpdatedAt as Date,
-  };
 }
 
 function toCard(item: StoredItem): CardLogEntry {

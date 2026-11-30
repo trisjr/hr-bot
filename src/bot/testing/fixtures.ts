@@ -67,25 +67,12 @@ export function fixtureEmployees(): Employee[] {
   return FIXTURE_EMPLOYEES.map((e, i) => ({ ...e, id: `EMP-${i + 1}` }));
 }
 
-/** `aadObjectId` giả của một người trong fixture; mọi người đều đã cài app. */
-export const aadOf = (personnelId: string) => `aad-${personnelId}`;
-export const conversationOf = (personnelId: string) => `conv-${personnelId}`;
-
 export type TestLogger = BotLogger & { lines: string[] };
 
 export function makeTestDeps(start: Date) {
   const clock = new FakeClock(start);
   const repos = createInMemoryRepos(clock);
   const people = repos.employees.seed(FIXTURE_EMPLOYEES);
-  for (const e of people) {
-    void repos.botState.upsertConversation({
-      aadObjectId: aadOf(e.personnelId),
-      upn: e.email,
-      personnelId: e.personnelId,
-      conversationId: conversationOf(e.personnelId),
-      reference: { conversation: { id: conversationOf(e.personnelId) } },
-    });
-  }
   const rules = new StubRules();
   const logwork = new FakeLogworkSource();
   const cards = new RecordingCardSender(clock);

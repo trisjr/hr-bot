@@ -1,6 +1,6 @@
-// Gửi thẻ theo nhật ký (Q4, Q5, Q8, Q22, design mục 5).
+// Gửi thẻ theo nhật ký (Q4, Q5, Q8, design mục 5).
 import { createHash } from 'node:crypto';
-import type { CardLogEntry, ConversationEntry } from '../shared/model/bot-state.js';
+import type { CardLogEntry } from '../shared/model/bot-state.js';
 import { cardKey, type CardIntent, type CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
 import { adminTargets } from './recipients.js';
@@ -50,28 +50,19 @@ export function shortHash(parts: string[]): string {
 }
 
 /**
- * Có gửi thẻ này không, theo nhật ký (Q5, Q22):
+ * Có gửi thẻ này không, theo nhật ký (Q5):
  * - vắng: gửi; `Đã gửi`: bỏ qua;
  * - `Đang gửi`: chỉ gửi lại ở `bootstrap` hoặc khi đã cũ hơn 2 phút;
- * - `Lỗi`: chỉ gửi lại khi conversation của người nhận được lưu sau lần lỗi (người cài app trễ).
+ * - `Lỗi`: không gửi lại (lỗi gửi đã báo Admin; flow Power Automate tự ghi lỗi vào `HR_Notifications`).
  */
-export function shouldSend(
-  entry: CardLogEntry | undefined,
-  target: CardTarget,
-  run: Pick<SendRun, 'mode' | 'now'>,
-  conversations: () => ConversationEntry[],
-): boolean {
+export function shouldSend(entry: CardLogEntry | undefined, run: Pick<SendRun, 'mode' | 'now'>): boolean {
   if (entry === undefined) return true;
   switch (entry.status) {
     case 'Đã gửi':
+    case 'Lỗi':
       return false;
     case 'Đang gửi':
       return run.mode === 'bootstrap' || run.now.getTime() - entry.updatedAt.getTime() >= SENDING_STALE_MS;
-    case 'Lỗi': {
-      if (target.kind !== 'person') return false;
-      const conv = conversations().find((c) => c.personnelId === target.personnelId);
-      return conv !== undefined && conv.updatedAt.getTime() > entry.updatedAt.getTime();
-    }
   }
 }
 
@@ -90,14 +81,11 @@ export async function sendOnce(deps: JobDeps, run: SendRun, items: SendItem[]): 
   const result: SendResult = { sent: [], failures: [], deferred: [] };
   if (items.length === 0) return result;
   const log = await loadCardLog(deps, items.map((i) => i.intent.workDate));
-  let conversations: ConversationEntry[] | null = null;
-  const needsConversations = items.some((i) => log.get(cardKey(i.target, i.intent))?.status === 'Lỗi');
-  if (needsConversations) conversations = await deps.botState.listConversations();
 
   for (const item of items) {
     const key = cardKey(item.target, item.intent);
     const entry = log.get(key);
-    if (!shouldSend(entry, item.target, run, () => conversations ?? [])) {
+    if (!shouldSend(entry, run)) {
       if (entry?.status === 'Đang gửi') result.deferred.push(key);
       continue;
     }

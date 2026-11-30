@@ -16,8 +16,7 @@ test('createHarness: gửi qua cards ghi cả recorder lẫn nhật ký CARD, kh
   expect(logged?.status).toBe('Đã gửi');
 });
 
-test('createHarness: mọi người trong fixture đã cài app, và botDeps dùng cùng repo với jobDeps', async () => {
+test('createHarness: botDeps dùng cùng repo với jobDeps', () => {
   const h = createHarness({ now: vn('2026-12-07', '07:55') });
-  expect((await h.repos.botState.listConversations()).length).toBe(h.people.length);
   expect(h.botDeps.attendance).toBe(h.jobDeps.attendance);
 });

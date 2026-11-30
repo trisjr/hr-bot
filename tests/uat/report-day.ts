@@ -12,8 +12,8 @@
 // - TNM012 (Head Pixel): không bấm gì.
 // - TNM020 (Admin): In sáng do Admin TNM021 chấm hộ 08:00 (lúc 09:00), các mốc còn lại tự bấm.
 // - TNM021 (Admin): đủ 4 mốc.
-// - TNM040 (Ocean, mới thêm vào HR_Employees, chưa cài app): mọi thẻ gửi lỗi, không bấm gì.
-// - Một người đã cài app nhưng UPN không khớp ai.
+// - TNM040 (Ocean, mới thêm vào HR_Employees): mọi thẻ gửi lỗi, không bấm gì; HR_Notifications có 1 thông báo Lỗi
+//   và 1 thông báo Chờ gửi quá 15 phút.
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
@@ -23,8 +23,8 @@ import { d, TeamsSim } from './support.js';
 
 export const DAY1 = '2026-12-07';
 export const DAY2 = '2026-12-08';
-export const NOT_INSTALLED = 'TNM040';
-export const NOT_INSTALLED_NAME = 'Đặng Văn E';
+export const UNREACHED = 'TNM040';
+export const UNREACHED_NAME = 'Đặng Văn E';
 export const OT_REQUEST = requestIdOf('OT', d(DAY2), 'TNM001', null);
 export const GRACE_REQUEST = requestIdOf('LATE_GRACE', d(DAY2), 'TNM001', 'Sáng');
 export const TNM003_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM003', 'Sáng');
@@ -36,21 +36,20 @@ export async function reportDay() {
   h.repos.employees.seed([
     {
       ...FIXTURE_EMPLOYEES[0]!,
-      personnelId: NOT_INSTALLED,
-      fullName: NOT_INSTALLED_NAME,
+      personnelId: UNREACHED,
+      fullName: UNREACHED_NAME,
       email: 'tnm040@tenomad.test',
       clickUpUserId: null,
       logworkRequired: false,
     },
   ]);
-  h.faults.failFor({ kind: 'person', personnelId: NOT_INSTALLED }, `Chưa có conversation reference của ${NOT_INSTALLED}`);
-  await h.repos.botState.upsertConversation({
-    aadObjectId: 'aad-nguoi-la',
-    upn: 'nguoi.la@tenomad.test',
-    personnelId: null,
-    conversationId: 'conv-nguoi-la',
-    reference: null,
-  });
+  h.faults.failFor({ kind: 'person', personnelId: UNREACHED }, `Không gửi được thông báo cho ${UNREACHED}`);
+  // Thông báo của TNM040 trong `HR_Notifications` (harness gửi qua `LoggingCardSender`, không qua `NotificationSender`):
+  // một cái flow ghi Lỗi, một cái còn Chờ gửi từ đầu tuần.
+  const note = { recipient: 'tnm040@tenomad.test', workDate: d(DAY2), card: {} };
+  await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-IN`, kind: 'CHECK_IN' });
+  h.repos.notifications.markFailed(`NOTI-${DAY2}-IN`, 'Teams 502');
+  await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-OUT`, kind: 'CHECK_OUT' });
   h.repos.leaves.seed([{ personnelId: 'TNM003', date: d(DAY2), type: 'P', half: 'Cả ngày' }]);
   for (const day of [DAY1, DAY2]) {
     h.logwork.setDaily('cu1', d(day), {

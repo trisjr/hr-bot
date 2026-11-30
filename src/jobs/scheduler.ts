@@ -123,9 +123,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     }
   }
 
-  /** Thẻ giải trình đọc từ bản ghi đã làm mới, nên không nằm trong `plannedItems`. */
-  const explains = (slot: Slot) => slot.kind === 'CHAIN_1800' || slot.kind === 'END_OF_DAY';
-
   /**
    * Chạy một slot. Trả `false` khi còn thẻ `Đang gửi` mới bị hoãn (Q5): slot chưa xong, `tick` sau chạy lại,
    * và sau 2 phút thẻ đó được gửi lại. Nhờ vậy một lượt gửi bị treo không làm mất thẻ.
@@ -216,28 +213,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     }
   }
 
-  /** Mốc `updatedAt` mới nhất của conversation đã xét ở `resendAfterInstall`. */
-  let conversationWatermark = 0;
-
-  /**
-   * Q22: thẻ `Lỗi` được gửi lại khi conversation của người nhận được lưu sau lần lỗi (người cài app trễ), chỉ
-   * trong slot còn mở. Slot đã chạy xong nên phải xét riêng; chỉ xét khi có conversation mới được lưu.
-   */
-  async function resendAfterInstall(slots: Slot[], now: Date): Promise<void> {
-    const conversations = await deps.botState.listConversations();
-    const newest = Math.max(0, ...conversations.map((c) => c.updatedAt.getTime()));
-    if (newest <= conversationWatermark) return;
-    for (const slot of slots) {
-      if (!ran.has(slot.id) || !isDue(slot, now)) continue;
-      const items = [...(await plannedItems(slot)), ...(explains(slot) ? await explanationItems(ctx, slot.workDate, { noLogwork: true }) : [])];
-      const log = await loadCardLog(ctx, items.map((i) => i.intent.workDate));
-      const failed = items.filter((i) => log.get(cardKey(i.target, i.intent))?.status === 'Lỗi');
-      if (failed.length > 0) await sendOnce(ctx, { label: slot.id, workDate: slot.workDate, mode: 'tick', now }, failed);
-    }
-    // Chỉ dời mốc khi xét xong: lỗi giữa chừng thì tick sau xét lại.
-    conversationWatermark = newest;
-  }
-
   /** Ngày làm việc gần nhất trước `date`, trong `LOOKBACK_DAYS` ngày. */
   function previousWorkingDay(date: LocalDate, holidays: LocalDate[]): LocalDate | null {
     for (let back = 1; back <= LOOKBACK_DAYS; back++) {
@@ -277,7 +252,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     );
   }
 
-  /** Vòng 5 phút: làm mới cache, quét nghỉ phép, ngày lễ, tính lại, gắn conversation theo UPN. */
+  /** Vòng 5 phút: làm mới cache, quét nghỉ phép, ngày lễ, tính lại. */
   async function maybeRound(): Promise<void> {
     const now = deps.clock.now();
     if (lastRoundAt !== null && now.getTime() - lastRoundAt.getTime() < options.roundIntervalMs) return;
@@ -297,11 +272,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
           const now = deps.clock.now();
           const slots = await loadScheduleSafe(now);
           await runDueSlots(slots, now, 'tick');
-          try {
-            await resendAfterInstall(slots, now);
-          } catch (e) {
-            deps.logger.error('Gửi lại thẻ lỗi sau khi cài app lỗi', { error: String(e) });
-          }
           await maybeRound();
         })
         .finally(() => {

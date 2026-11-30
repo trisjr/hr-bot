@@ -1,7 +1,7 @@
 // Lõi stress test cho UAT #7 và DoD P2 D9. Design mục 2: "mất lượt bấm khi nhiều người bấm cùng lúc" là thất bại;
 // mục 5: mọi lượt ghi một bản ghi đi qua hàng đợi theo RecordID và ETag.
 //
-// Gọi thẳng handler bấm thẻ (`routeAction`) trong process, không qua Teams. Store nào là do nơi gọi dựng `BotDeps`:
+// Gọi thẳng handler bấm thẻ (`routeAction`) trong process. Store nào là do nơi gọi dựng `BotDeps`:
 // `run.ts` dùng SharePoint thật, test dùng Graph giả (`fake-site`). Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { loadDayContext } from '../../src/bot/day-write.js';
 import type { BotDeps } from '../../src/bot/deps.js';
@@ -17,7 +17,6 @@ import { requestIdOf } from '../../src/shared/model/request.js';
 import type {
   AdjustmentLogRepo,
   AttendanceRepo,
-  BotStateRepo,
   HolidayRepo,
   LeaveRepo,
   RequestRepo,
@@ -35,9 +34,6 @@ export const SAME_RECORD_PERSON = 'STRESS-01';
 
 const pid = (i: number) => `STRESS-${String(i + 1).padStart(2, '0')}`;
 export const STRESS_IDS: string[] = Array.from({ length: STRESS_SIZE }, (_, i) => pid(i));
-
-/** `aadObjectId` giả của người stress; chỉ nằm trong `BotStateRepo` của process này. */
-export const stressAad = (personnelId: string) => `stress-aad-${personnelId}`;
 
 /**
  * 25 nhân viên giả, chỉ dùng trong repo nhân viên trong bộ nhớ (không ghi `HR_Employees` thật).
@@ -60,19 +56,6 @@ export function stressEmployees(startDate: LocalDate): Omit<Employee, 'id'>[] {
   }));
 }
 
-/** Lưu conversation để handler nhận ra người bấm qua UPN như thật (`resolveActor`). */
-export async function registerStressIdentities(botState: BotStateRepo, employees: Omit<Employee, 'id'>[]): Promise<void> {
-  for (const e of employees) {
-    await botState.upsertConversation({
-      aadObjectId: stressAad(e.personnelId),
-      upn: e.email,
-      personnelId: e.personnelId,
-      conversationId: `stress-conv-${e.personnelId}`,
-      reference: null,
-    });
-  }
-}
-
 export interface StressStores {
   attendance: AttendanceRepo;
   requests: RequestRepo;
@@ -83,8 +66,8 @@ export interface StressStores {
 
 /**
  * `BotDeps` cho stress: bản ghi, đơn, log, nghỉ phép, ngày lễ đi qua `stores` (SharePoint thật hoặc Graph giả);
- * nhân viên STRESS và conversation nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
- * bộ nhớ, không gửi Teams; logwork không gọi ClickUp (người STRESS không phải logwork).
+ * nhân viên STRESS và nhật ký thẻ nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
+ * bộ nhớ, không gửi đi đâu; logwork không gọi ClickUp (người STRESS không phải logwork).
  */
 export function stressDeps(
   stores: StressStores,
@@ -110,14 +93,11 @@ export function stressDeps(
   };
 }
 
-/** Repo nhân viên và conversation trong bộ nhớ, đã có 25 người STRESS. */
-export async function stressIdentities(clock: Clock, startDate: LocalDate) {
+/** Repo nhân viên và nhật ký thẻ trong bộ nhớ, đã có 25 người STRESS. */
+export function stressIdentities(clock: Clock, startDate: LocalDate) {
   const employees = new InMemoryEmployeeRepo();
-  const people = stressEmployees(startDate);
-  employees.seed(people);
-  const botState = new InMemoryBotStateRepo(clock);
-  await registerStressIdentities(botState, people);
-  return { employees, botState };
+  employees.seed(stressEmployees(startDate));
+  return { employees, botState: new InMemoryBotStateRepo(clock) };
 }
 
 /**
@@ -189,11 +169,14 @@ const punchData = (personnelId: string, workDate: LocalDate, card: 'CHECK_IN' | 
  * Mỗi lượt có giờ riêng: handler đọc giờ qua `deps.clock`, còn repo dùng chung.
  */
 async function burst(instances: BotDeps[], turns: Turn[]): Promise<TurnOutcome[]> {
+  const employees = await instances[0]!.employees.list();
   return Promise.all(
     turns.map(async (t, i): Promise<TurnOutcome> => {
       const deps: BotDeps = { ...instances[i % instances.length]!, clock: { now: () => t.at } };
       try {
-        const r = await routeAction(deps, { aadObjectId: stressAad(t.personnelId), verb: t.verb, data: t.data });
+        const actor = employees.find((e) => e.personnelId === t.personnelId);
+        if (actor === undefined) throw new Error(`Không có nhân viên ${t.personnelId}`);
+        const r = await routeAction(deps, { actor, verb: t.verb, data: t.data });
         return { label: t.label, status: r.kind === 'card' ? 'card' : 'notice', detail: r.kind === 'message' ? r.text : '' };
       } catch (e) {
         return { label: t.label, status: 'rejected', detail: String(e) };

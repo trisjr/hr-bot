@@ -14,9 +14,6 @@ function trackingState(inner: BotStateRepo, failOn: number[] = []) {
   const puts: Omit<CardLogEntry, 'updatedAt'>[] = [];
   const repo: BotStateRepo = {
     ...inner,
-    upsertConversation: (e) => inner.upsertConversation(e),
-    getConversation: (id) => inner.getConversation(id),
-    listConversations: () => inner.listConversations(),
     getCard: (k) => inner.getCard(k),
     listCards: (d) => inner.listCards(d),
     putCard: (e) => {

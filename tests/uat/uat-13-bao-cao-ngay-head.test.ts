@@ -17,7 +17,7 @@ import { findAction } from '../../src/cards/testing.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { buildReport } from '../../src/jobs/testing/report.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
-import { DAY2, NOT_INSTALLED_NAME, OT_REQUEST, reportDay } from './report-day.js';
+import { DAY2, OT_REQUEST, reportDay, UNREACHED_NAME } from './report-day.js';
 import { d, listOf, messageIn, metricsOf, sectionOf, textOf, type TeamsSim } from './support.js';
 
 let h: Harness;
@@ -44,7 +44,7 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     const doc = ocean;
     expect(metricsOf(doc, 'Quân số')).toEqual({ 'Thành viên': '3', 'Có mặt': '2' });
     expect(listOf(doc, 'Đi muộn').map((t) => t.split(':')[0])).toEqual(['Nguyễn Văn A']);
-    expect(listOf(doc, 'Vắng mặt')).toEqual([`${NOT_INSTALLED_NAME}: chưa có dữ liệu điểm danh`]);
+    expect(listOf(doc, 'Vắng mặt')).toEqual([`${UNREACHED_NAME}: chưa có dữ liệu điểm danh`]);
     const text = textOf(doc);
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });

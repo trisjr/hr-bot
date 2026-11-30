@@ -4,9 +4,10 @@
  * Đi muộn, Nghỉ phép, Thiếu dữ liệu, Giải trình, Ngoại lệ, Xử lý.
  * Design: mục 8 (chuỗi 18:00: quét, gửi thẻ giải trình, rồi báo cáo ngày Admin), mục 11 (mọi số đếm chỉ tính người
  * AttendanceRequired = Có; đã check-in, chưa check-out, đã check-out theo người; On-time Rate theo lượt In mọi nguồn; ca
- * đóng mà thiếu mốc ở mục thiếu dữ liệu; Ngoại lệ đếm theo RecordID trong ngày VN của At; Lỗi dữ liệu; Chưa cài bot; danh
- * sách đơn chờ có nút duyệt 1 chạm, gồm đơn chờ Admin và đơn chờ Head), mục 5 (nơi nhận Admin là group chat cấu hình).
- * Spec khác design: On-time tính theo lượt check-in, không theo người (design 13 #4); thêm "Chưa cài bot", "Lỗi dữ liệu",
+ * đóng mà thiếu mốc ở mục thiếu dữ liệu; Ngoại lệ đếm theo RecordID trong ngày VN của At; Lỗi dữ liệu; Thông báo gửi lỗi
+ * (design Power Automate mục 7); danh sách đơn chờ có nút duyệt 1 chạm, gồm đơn chờ Admin và đơn chờ Head), mục 5 (nơi nhận
+ * Admin là các Admin Active và owner).
+ * Spec khác design: On-time tính theo lượt check-in, không theo người (design 13 #4); thêm "Thông báo gửi lỗi", "Lỗi dữ liệu",
  * "Đơn chờ duyệt" (design mục 11). "Giải trình" đếm cả đơn xin ân hạn LATE_GRACE như ví dụ của spec 2.2 phần 2 ("giải
  * trình vào muộn"), theo plan P1 của reports-export; OT chỉ vào danh sách chờ duyệt.
  * Dữ liệu: tests/uat/report-day.ts.
@@ -16,7 +17,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import { HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
 import { buildReport } from '../../src/jobs/testing/report.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
-import { DAY2, GRACE_REQUEST, NOT_INSTALLED_NAME, OT_REQUEST, reportDay, TNM003_EXPLANATION } from './report-day.js';
+import { DAY2, GRACE_REQUEST, OT_REQUEST, reportDay, TNM003_EXPLANATION, UNREACHED_NAME } from './report-day.js';
 import { d, listOf, metricsOf, reportsSent, sectionOf } from './support.js';
 
 let sent: ReturnType<typeof reportsSent>;
@@ -43,8 +44,8 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(metricsOf(doc, 'Tổng nhân sự Active')).toMatchObject({ Active: '9', 'Ca đang mở': '1' });
   });
 
-  it('2. Check-in: 6 trên 8 người phải làm (người nghỉ cả ngày không tính), chưa check-in: Đỗ Head Pixel 2, người chưa cài app', () => {
-    expect(listOf(doc, 'Check-in')).toEqual(['Đã check-in: 6/8', 'Chưa check-in: Đỗ Head Pixel 2', `Chưa check-in: ${NOT_INSTALLED_NAME}`]);
+  it('2. Check-in: 6 trên 8 người phải làm (người nghỉ cả ngày không tính), chưa check-in: Đỗ Head Pixel 2, Đặng Văn E', () => {
+    expect(listOf(doc, 'Check-in')).toEqual(['Đã check-in: 6/8', 'Chưa check-in: Đỗ Head Pixel 2', `Chưa check-in: ${UNREACHED_NAME}`]);
   });
 
   // Đã check-out theo người (design mục 11): TNM001, TNM002, TNM020, TNM021 và TNM010 (ca có In đều có Out, không còn ca mở;
@@ -67,9 +68,9 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(listOf(doc, 'Nghỉ phép')).toEqual(['Lê Văn C: Nghỉ phép (P) (cả ngày)']);
   });
 
-  it('7. Thiếu dữ liệu: Phạm Head Ocean thiếu In chiều; Đỗ Head Pixel 2 và người chưa cài app không bấm gì', () => {
+  it('7. Thiếu dữ liệu: Phạm Head Ocean thiếu In chiều; Đỗ Head Pixel 2 và Đặng Văn E không bấm gì', () => {
     const missing = listOf(doc, 'Thiếu dữ liệu');
-    expect(missing.map((t) => t.split(':')[0])).toEqual(['Phạm Head Ocean', 'Đỗ Head Pixel 2', NOT_INSTALLED_NAME]);
+    expect(missing.map((t) => t.split(':')[0])).toEqual(['Phạm Head Ocean', 'Đỗ Head Pixel 2', UNREACHED_NAME]);
     expect(missing[0]).toBe('Phạm Head Ocean: thiếu Check-in chiều');
   });
 
@@ -77,31 +78,34 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(metricsOf(doc, 'Giải trình')).toEqual({ 'Đã gửi': '3', 'Chờ duyệt': '2', 'Đã duyệt': '1', 'Từ chối': '0' });
   });
 
-  it('9. Ngoại lệ: 1 chấm công hộ, 1 điều chỉnh công do giải trình duyệt, 0 tự điền, 4 lỗi dữ liệu', () => {
-    expect(Object.values(metricsOf(doc, 'Ngoại lệ'))).toEqual(['1', '1', '0', '4']);
+  it('9. Ngoại lệ: 1 chấm công hộ, 1 điều chỉnh công do giải trình duyệt, 0 tự điền, 3 lỗi dữ liệu', () => {
+    expect(Object.values(metricsOf(doc, 'Ngoại lệ'))).toEqual(['1', '1', '0', '3']);
   });
 
-  it('10. Cần xử lý ngay: 3 người thiếu dữ liệu kèm hạn 09/12 10:00, 2 đơn chờ Admin, 4 lỗi dữ liệu', () => {
+  it('10. Cần xử lý ngay: 3 người thiếu dữ liệu kèm hạn 09/12 10:00, 2 đơn chờ Admin, 3 lỗi dữ liệu', () => {
     const actions = listOf(doc, 'Cần xử lý ngay');
-    expect(actions).toHaveLength(9);
+    expect(actions).toHaveLength(8);
     expect(actions[0]).toBe('Phạm Head Ocean: thiếu Check-in chiều, hạn giải trình 09/12/2026 10:00');
     expect(actions).toContain('Nguyễn Văn A: Xin ân hạn đi muộn đang chờ Admin duyệt');
     expect(actions).toContain('Lê Văn C: Giải trình thiếu mốc đang chờ Admin duyệt');
   });
 
-  it('Lỗi dữ liệu: Out không có In, UPN không khớp, Unit 2 Head, Member không có Unit', () => {
+  it('Lỗi dữ liệu: Out không có In, Unit 2 Head, Member không có Unit', () => {
     expect(listOf(doc, 'Lỗi dữ liệu').sort()).toEqual(
       [
         'Phạm Head Ocean: có Out ca chiều mà không có In',
-        'Người đã cài app nhưng UPN không khớp ai trong HR_Employees: nguoi.la@tenomad.test',
         'Unit Pixel có 2 Head đang Active (cần đúng 1)',
         'Trần Thị B: Member hoặc Head chưa có Unit',
       ].sort(),
     );
   });
 
-  it('Chưa cài bot: người Active chưa có conversation, kèm cờ phải chấm công', () => {
-    expect(listOf(doc, 'Chưa cài bot')).toEqual([`${NOT_INSTALLED_NAME} (phải chấm công)`]);
+  it('Thông báo gửi lỗi: thông báo Lỗi kèm lỗi, và thông báo Chờ gửi quá 15 phút', () => {
+    expect(listOf(doc, 'Thông báo gửi lỗi')).toEqual([
+      'tnm040@tenomad.test: CHECK_IN (Teams 502)',
+      'tnm040@tenomad.test: CHECK_OUT (chưa gửi sau 15 phút)',
+    ]);
+    expect(doc.sections.map((s) => s.heading)).not.toContain('Chưa cài bot');
   });
 
   it('Đơn chờ duyệt: đơn chờ Admin và đơn chờ Head (Admin duyệt thay), mỗi đơn có nút duyệt 1 chạm', () => {

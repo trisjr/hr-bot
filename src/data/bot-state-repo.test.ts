@@ -34,16 +34,6 @@ test('trường Date trong intent của thẻ giữ nguyên sau khi qua SharePoi
   expect(intent.deadline).toEqual(deadline);
 });
 
-test('listConversations không trả item CARD', async () => {
-  const { repo } = await setup();
-  await repo.putCard(card);
-  await repo.upsertConversation({ aadObjectId: 'a', upn: 'a@x', personnelId: 'TNM001', conversationId: 'c', reference: {} });
-  const all = await repo.listConversations();
-  expect(all.map((c) => c.aadObjectId)).toEqual(['a']);
-  expect(await repo.getConversation(card.key)).toBeNull();
-  expect(await repo.getCard('CONV-a')).toBeNull();
-});
-
 test('updatedAt lấy từ cột UpdatedAt theo clock', async () => {
   const { site, repo } = await setup();
   await repo.putCard(card);

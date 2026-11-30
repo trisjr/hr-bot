@@ -314,7 +314,31 @@ test('adminDaily: đơn chờ Head có approvalRequestId và đơn chờ CEO kh�
   );
 });
 
-test('adminDaily: lỗi dữ liệu và chưa cài bot có trong báo cáo', () => {
+test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và Chờ gửi quá 15 phút, không còn mục Chưa cài bot', () => {
+  const dataset = matrixDataset();
+  const base = { workDate: MATRIX_DATE, card: {}, updatedAt: MATRIX_CTX.now };
+  dataset.notifications.push(
+    { ...base, key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'Lỗi', error: 'Teams 502', createdAt: MATRIX_CTX.now },
+    { ...base, key: 'k2', recipient: 'binh@example.test', kind: 'EXPLANATION', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:45:00Z') },
+    { ...base, key: 'k3', recipient: 'chi@example.test', kind: 'CHECK_OUT', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:46:00Z') },
+    { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'Đã gửi', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
+  );
+  const doc = renderAdminDaily(adminDailyData(matrixInput({ dataset }), MATRIX_DATE));
+  const section = doc.sections.find((s) => s.heading === 'Thông báo gửi lỗi');
+  expect(section?.kind === 'list' && section.items.map((i) => i.text)).toEqual([
+    'an@example.test: CHECK_IN (Teams 502)',
+    'binh@example.test: EXPLANATION (chưa gửi sau 15 phút)',
+  ]);
+  expect(doc.sections.map((s) => s.heading)).not.toContain('Chưa cài bot');
+});
+
+test('adminDaily: mục Thông báo gửi lỗi trống thì hiện "Mọi thông báo đã gửi"', () => {
+  const doc = renderAdminDaily(adminDailyData(matrixInput(), MATRIX_DATE));
+  const section = doc.sections.find((s) => s.heading === 'Thông báo gửi lỗi');
+  expect(section).toMatchObject({ kind: 'list', emptyText: 'Mọi thông báo đã gửi', items: [] });
+});
+
+test('adminDaily: lỗi dữ liệu có trong báo cáo', () => {
   const dataset = matrixDataset();
   dataset.records.push(
     makeRecord(id('giang'), '2026-12-08', { outMorning: punch('2026-12-08', '12:00') }),
@@ -322,6 +346,5 @@ test('adminDaily: lỗi dữ liệu và chưa cài bot có trong báo cáo', () 
   const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
   expect(data.dataErrors.map((e) => e.kind)).toContain('PUNCH_ORDER');
   expect(data.exceptions.dataErrors).toBe(data.dataErrors.length);
-  expect(data.notInstalled).toHaveLength(7);
   expect(data.actionItems).toEqual(expect.arrayContaining(data.dataErrors.map((e) => e.text)));
 });

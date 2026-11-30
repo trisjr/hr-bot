@@ -3,13 +3,14 @@
 import ExcelJS from 'exceljs';
 import type { CardResult } from '../../src/bot/deps.js';
 import { routeAction, routeMessage } from '../../src/bot/router.js';
-import { aadOf, recordReplies, vn } from '../../src/bot/testing/fixtures.js';
+import { recordReplies, vn } from '../../src/bot/testing/fixtures.js';
 import { renderIntent } from '../../src/bot/views.js';
 import type { Card } from '../../src/cards/common.js';
 import { findAction } from '../../src/cards/testing.js';
 import { detailColumns, SUMMARY_COLUMNS } from '../../src/export/columns.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { recordIdOf, type ShiftName } from '../../src/shared/model/attendance.js';
+import type { Employee } from '../../src/shared/model/employee.js';
 import type { CardIntent } from '../../src/shared/ports/card-sender.js';
 import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
@@ -56,7 +57,7 @@ export class TeamsSim {
    * Bấm nút `Action.Execute` có `verb` (và các trường khớp `match`) trên `card`; `inputs` là giá trị các ô nhập,
    * Teams ghép vào `data` theo `id` của ô.
    */
-  press(
+  async press(
     personnelId: string,
     card: Card,
     verb: string,
@@ -66,7 +67,15 @@ export class TeamsSim {
     const action = findAction(card, verb, match);
     if (!action) throw new Error(`Thẻ không có nút ${verb} ${JSON.stringify(match)}`);
     const data: Record<string, unknown> = { ...(action.data as Record<string, unknown>), ...inputs };
-    return routeAction(this.h.botDeps, { aadObjectId: aadOf(personnelId), verb, data });
+    return routeAction(this.h.botDeps, { actor: await this.actor(personnelId), verb, data });
+  }
+
+  /** Người bấm, đọc từ `HR_Employees` hiện tại (qua cache của harness). */
+  private async actor(personnelId: string): Promise<Employee> {
+    const employees = await this.h.botDeps.employees.list();
+    const actor = employees.find((e) => e.personnelId === personnelId);
+    if (actor === undefined) throw new Error(`Không có nhân viên ${personnelId}`);
+    return actor;
   }
 
   /** Bấm rồi lấy thẻ mới; ném lỗi nếu bot chỉ trả message. */
@@ -116,7 +125,7 @@ export class TeamsSim {
   /** Người gõ lệnh trong chat 1-1; trả mọi câu bot trả lời theo thứ tự. */
   async type(personnelId: string, text: string) {
     const { replies, reply } = recordReplies();
-    await routeMessage(this.h.botDeps, { aadObjectId: aadOf(personnelId), text }, reply);
+    await routeMessage(this.h.botDeps, { actor: await this.actor(personnelId), text }, reply);
     return replies;
   }
 

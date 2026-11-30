@@ -57,10 +57,10 @@ test('mọi truy vấn của mọi repo qua được chế độ ngưỡng nghi�
     'HR_Adjustment_Logs',
     days.map((date) => ({ Title: 'ATT', At: instantAt(date, parseLocalTime('10:00')), Source: 'Tự điền' })),
   );
-  seed('HR_Bot_State', [
-    ...days.slice(0, 25).map((date) => ({ Title: `CARD-${date}`, Kind: 'CARD', WorkDate: date, Payload: { target: null, intent: null } })),
-    ...days.slice(25).map((_, i) => ({ Title: `CONV-aad${i}`, Kind: 'CONVERSATION', AadObjectId: `aad${i}`, Payload: {} })),
-  ]);
+  seed(
+    'HR_Bot_State',
+    days.map((date) => ({ Title: `CARD-${date}`, Kind: 'CARD', WorkDate: date, Payload: { target: null, intent: null } })),
+  );
   seed('HR_Notifications', days.map((date) => ({ Title: `CARD-${date}`, Kind: 'CHECK_IN', WorkDate: date, Status: 'Chờ gửi', Card: {} })));
   for (const list of Object.keys(SCHEMA) as ListName[]) {
     if (list !== 'HR_Exports') expect(site.fake.itemsOf(list).length, list).toBeGreaterThan(THRESHOLD);
@@ -77,8 +77,6 @@ test('mọi truy vấn của mọi repo qua được chế độ ngưỡng nghi�
   expect(await repos.requests.listInRange(from, to)).toHaveLength(7);
   expect(await repos.requests.get(requestIdOf('NO_LOGWORK', from, 'TNM1', null))).not.toBeNull();
   expect(await repos.logs.listInRange(from, to)).toHaveLength(7);
-  expect(await repos.botState.listConversations()).toHaveLength(5);
-  expect(await repos.botState.getConversation('aad0')).not.toBeNull();
   expect(await repos.botState.listCards(from)).toHaveLength(1);
   expect(await repos.botState.getCard(`CARD-${from}`)).not.toBeNull();
   expect(await repos.notifications.listInRange(from, to)).toHaveLength(7);

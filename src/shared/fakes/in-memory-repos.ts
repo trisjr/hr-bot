@@ -1,7 +1,7 @@
 import { KeyedQueue } from '../keyed-queue.js';
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
-import type { CardLogEntry, ConversationEntry } from '../model/bot-state.js';
+import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
@@ -185,24 +185,9 @@ export class InMemoryAdjustmentLogRepo implements AdjustmentLogRepo {
 }
 
 export class InMemoryBotStateRepo implements BotStateRepo {
-  private readonly conversations = new Map<string, ConversationEntry>();
   private readonly cards = new Map<string, CardLogEntry>();
 
   constructor(private readonly clock: Clock) {}
-
-  upsertConversation(entry: Omit<ConversationEntry, 'updatedAt'>): Promise<void> {
-    this.conversations.set(entry.aadObjectId, { ...copy(entry), updatedAt: this.clock.now() });
-    return Promise.resolve();
-  }
-
-  getConversation(aadObjectId: string): Promise<ConversationEntry | null> {
-    const c = this.conversations.get(aadObjectId);
-    return Promise.resolve(c ? copy(c) : null);
-  }
-
-  listConversations(): Promise<ConversationEntry[]> {
-    return Promise.resolve([...this.conversations.values()].map(copy));
-  }
 
   getCard(key: string): Promise<CardLogEntry | null> {
     const c = this.cards.get(key);

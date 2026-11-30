@@ -317,13 +317,6 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       activityId: null,
       error: null,
     };
-    const conv = {
-      aadObjectId: 'aad-1',
-      upn: 'a@tenomad.com',
-      personnelId: 'TNM001',
-      conversationId: 'a:1',
-      reference: { serviceUrl: 'https://smba', conversation: { id: 'a:1' } },
-    };
 
     test('putCard cùng key ghi đè, giữ trạng thái mới nhất', async () => {
       const { botState, clock } = await make();
@@ -357,22 +350,6 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       expect(cards.map((c) => c.key)).toEqual(['CARD-2026-12-07-CHECK_IN-Sáng-TNM001']);
     });
 
-    test('upsertConversation theo aadObjectId; getConversation trả entry hoặc null', async () => {
-      const { botState } = await make();
-      await botState.upsertConversation(conv);
-      await botState.upsertConversation({ ...conv, conversationId: 'a:2', personnelId: null });
-      await botState.putCard(card);
-      const all = await botState.listConversations();
-      expect(all).toHaveLength(1);
-      expect(all[0]).toEqual({
-        ...conv,
-        conversationId: 'a:2',
-        personnelId: null,
-        updatedAt: new Date('2026-12-07T01:00:00Z'),
-      });
-      expect(await botState.getConversation('aad-1')).toEqual(all[0]);
-      expect(await botState.getConversation('aad-x')).toBeNull();
-    });
   });
 
   describe(`${label}: notifications`, () => {

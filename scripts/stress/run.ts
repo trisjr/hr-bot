@@ -1,7 +1,7 @@
 // Stress test trên SharePoint thật (UAT #7, DoD P2 D9 giai đoạn B, cần E1b). Chạy: `pnpm stress [--date YYYY-MM-DD]`.
 //
 // Ghi vào HR_Attendance_Records, HR_Requests, HR_Adjustment_Logs của site trong `SHAREPOINT_SITE_ID`. Nhân viên STRESS-01..25
-// và conversation chỉ nằm trong bộ nhớ (không ghi HR_Employees, HR_Bot_State); không gửi thẻ Teams; không gọi ClickUp.
+// và nhật ký thẻ chỉ nằm trong bộ nhớ (không ghi HR_Employees, HR_Bot_State); không gửi thẻ đi đâu; không gọi ClickUp.
 // Script KHÔNG xóa gì: cuối báo cáo in RecordID, mã đơn đã tạo để người chạy quyết định xóa.
 // Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { createGraphClient, createSharePointRepos } from '../../src/data/index.js';
@@ -30,7 +30,7 @@ async function main(): Promise<boolean> {
     clock: systemClock,
     warn: (m) => console.warn(m),
   });
-  const shared = await stressIdentities(systemClock, config.goLiveDate);
+  const shared = stressIdentities(systemClock, config.goLiveDate);
   const deps = stressDeps(repos, shared, {
     clock: systemClock,
     config,

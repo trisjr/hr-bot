@@ -68,7 +68,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in
 
   it('gửi cho một người bị lỗi: những người khác vẫn nhận, nhật ký ghi Lỗi, Admin nhận 1 cảnh báo nêu người đó lúc 08:00', async () => {
     const h = await morning();
-    h.faults.failFor({ kind: 'person', personnelId: 'TNM003' }, 'Chưa có conversation reference của TNM003');
+    h.faults.failFor({ kind: 'person', personnelId: 'TNM003' }, 'Không gửi được thông báo cho TNM003');
     await runClock(h, vnAt(DAY, '08:00:30'));
 
     expect(checkIns(h).map((s) => who(s.target)).sort()).toEqual(REQUIRED.filter((p) => p !== 'TNM003'));

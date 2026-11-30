@@ -1,12 +1,12 @@
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
+import type { CardIntent } from '../../shared/ports/card-sender.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
 import type { LocalDate } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
 
 export type DataErrorKind =
   | 'PUNCH_ORDER'
-  | 'UPN_UNMATCHED'
   | 'UNIT_HEAD_COUNT'
   | 'UNIT_MISSING'
   | 'INACTIVE_NO_END_DATE'
@@ -51,10 +51,6 @@ export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: Atten
     }
   }
 
-  for (const c of dataset.conversations) {
-    if (c.personnelId === null) errors.push({ kind: 'UPN_UNMATCHED', text: L.upnUnmatched(c.upn) });
-  }
-
   const active = dataset.employees.filter((e) => e.active);
   const units = [...new Set(active.map((e) => e.unit).filter((u): u is string => u !== null))].sort();
   for (const unit of units) {
@@ -96,22 +92,23 @@ export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: Atten
   return errors;
 }
 
-export interface NotInstalledPerson {
-  personnelId: string;
-  fullName: string;
-  attendanceRequired: boolean;
+export interface NotificationFailure {
+  recipient: string;
+  kind: CardIntent['kind'];
+  /** `null` khi thông báo vẫn `Chờ gửi` quá 15 phút, flow chưa ghi lỗi. */
+  error: string | null;
 }
 
-/** Mọi người `Active` chưa có conversation khớp `personnelId` (CEO vẫn cần conversation). */
-export function notInstalled(dataset: ReportDataset): NotInstalledPerson[] {
-  const installed = new Set(
-    dataset.conversations.map((c) => c.personnelId).filter((p): p is string => p !== null),
-  );
-  return dataset.employees
-    .filter((e) => e.active && !installed.has(e.personnelId))
-    .map((e) => ({
-      personnelId: e.personnelId,
-      fullName: e.fullName,
-      attendanceRequired: e.attendanceRequired,
-    }));
+/** Thông báo còn `Chờ gửi` từ chừng này trở đi thì coi như chưa gửi được (design Power Automate mục 7). */
+const PENDING_STALE_MS = 15 * 60_000;
+
+/** Thông báo của ngày `date` gửi lỗi, hoặc `Chờ gửi` từ 15 phút trở lên tính tới `now`. */
+export function notificationFailures(dataset: ReportDataset, date: LocalDate, now: Date): NotificationFailure[] {
+  return dataset.notifications
+    .filter(
+      (n) =>
+        n.workDate === date &&
+        (n.status === 'Lỗi' || (n.status === 'Chờ gửi' && now.getTime() - n.createdAt.getTime() >= PENDING_STALE_MS)),
+    )
+    .map((n) => ({ recipient: n.recipient, kind: n.kind, error: n.error }));
 }

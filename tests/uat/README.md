@@ -55,9 +55,9 @@ Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 9 test).
 - CLI: `pnpm stress [--date YYYY-MM-DD]` (`scripts/stress/run.ts`), đọc `.env` bằng `loadConfig`, dựng `GraphClient` và repo
   SharePoint thật. **Chưa chạy trên SharePoint thật** (cần E1b). Không có `--date` thì lấy ngày làm việc đầu tiên, từ khoảng
   10 năm sau ngày chạy, chưa có bản ghi STRESS nào: mỗi lần chạy một ngày mới, xa dữ liệu thật.
-- Gọi thẳng handler bấm thẻ `routeAction` trong process (có nhận diện người bấm qua UPN), không qua Teams. Store: `HR_Attendance_Records`,
+- Gọi thẳng handler bấm thẻ `routeAction` trong process (người bấm lấy từ danh sách nhân viên), không qua Teams. Store: `HR_Attendance_Records`,
   `HR_Requests`, `HR_Adjustment_Logs`, `HR_Leaves`, `HR_Holidays` là thật. Nhân viên `STRESS-01`..`STRESS-25` (Member, Head
-  `STRESS-24`, Admin `STRESS-25`) và conversation của họ chỉ nằm trong bộ nhớ, không ghi `HR_Employees`, `HR_Bot_State`. Thẻ
+  `STRESS-24`, Admin `STRESS-25`) và nhật ký thẻ của họ chỉ nằm trong bộ nhớ, không ghi `HR_Employees`, `HR_Bot_State`. Thẻ
   không gửi Teams, không gọi ClickUp.
 - **Script không xóa gì.** Cuối báo cáo in Title của bản ghi, mã đơn và RecordID có log đã tạo để anh quyết định xóa.
 
@@ -114,7 +114,8 @@ Dữ liệu: 25 người phải chấm công (cộng CEO và 1 người `Active 
 
 | Request | Số lượng | Ghi chú |
 | :--- | :---: | :--- |
-| GET `HR_Employees`, `HR_Leaves`, `HR_Holidays`, `HR_Bot_State` | 4 | `cache.refresh()` trong `rescanLeaves` (1 request mỗi list); phần đọc của `routeMessage`, `Rescanner` và dataset lấy từ cache (0 request thêm) |
+| GET `HR_Employees`, `HR_Leaves`, `HR_Holidays` | 3 | `cache.refresh()` trong `rescanLeaves` (1 request mỗi list); phần đọc của `routeMessage`, `Rescanner` và dataset lấy từ cache (0 request thêm) |
+| GET `HR_Notifications` | 1 | dataset báo cáo đọc `notifications.listInRange` (chỉ báo cáo ngày Admin dùng tới, nhưng loader dùng chung nên mọi lần nạp đều đọc) |
 | GET `HR_Attendance_Records` | 5 | danh sách bản ghi tháng 12/2026 đọc thẳng từ SharePoint, trang 100 item của Graph giả |
 | GET `HR_Requests`, `HR_Adjustment_Logs` | 2 | 1 trang mỗi list |
 | GET drive của `HR_Exports` | 1 | tra drive ID lần đầu |

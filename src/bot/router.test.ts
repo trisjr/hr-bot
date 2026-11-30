@@ -2,10 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { allText } from '../cards/testing.js';
 import { requestIdOf } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
-import type { Reply } from './deps.js';
+import { notice, type Reply } from './deps.js';
 import { MESSAGE_FAILED, routeAction, routeMessage } from './router.js';
 import {
-  aadOf,
   D,
   messageOf,
   makeTestDeps,
@@ -22,25 +21,19 @@ const at = (t: string) => vn('2026-12-07', t);
 const SAT = parseLocalDate('2026-12-12');
 
 const route = (t: TestDeps, who: string, verb: string, data: Record<string, unknown>) =>
-  routeAction(t.deps, { aadObjectId: aadOf(who), verb, data });
+  routeAction(t.deps, { actor: t.employee(who), verb, data });
+
+const say = (t: TestDeps, who: string, text: string, reply: Reply) =>
+  routeMessage(t.deps, { actor: t.employee(who), text }, reply);
 
 const checkIn = { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' };
 
 describe('routeAction', () => {
   test('routeAction: data của người khác thì từ chối, không ghi', async () => {
     const t = makeTestDeps(at('08:05'));
-    expect(messageOf(await route(t, 'TNM002', 'punch', checkIn))).toContain('không phải của bạn');
+    expect(await route(t, 'TNM002', 'punch', checkIn)).toEqual(notice('Thẻ này không phải của bạn.'));
     expect(await recordsOn(t)).toEqual([]);
     expect(await t.repos.attendance.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'))).toEqual([]);
-  });
-
-  test('routeAction: người chưa cài app hoặc không khớp email bị từ chối', async () => {
-    const t = makeTestDeps(at('08:05'));
-    const unknown = await routeAction(t.deps, { aadObjectId: 'aad-nobody', verb: 'punch', data: checkIn });
-    expect(messageOf(unknown)).toContain('Chưa nhận ra bạn');
-    t.repos.employees.update(t.employee('TNM001').id, { email: 'doi@tenomad.test' });
-    expect(messageOf(await route(t, 'TNM001', 'punch', checkIn))).toContain('Chưa nhận ra bạn');
-    expect(await recordsOn(t)).toEqual([]);
   });
 
   test('routeAction: data sai schema trả Thẻ không hợp lệ', async () => {
@@ -126,13 +119,11 @@ describe('routeAction', () => {
 });
 
 describe('routeAction: người không có quyền', () => {
-  test('người lạ và Member bấm Duyệt trên thẻ báo cáo: bị từ chối riêng, đơn không đổi', async () => {
+  test('Member bấm Duyệt: bị từ chối riêng, đơn không đổi', async () => {
     const t = makeTestDeps(at('18:30'));
     const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
-    const data = { requestId: req.requestId, decision: 'approve', from: 'report' };
-    const stranger = await routeAction(t.deps, { aadObjectId: 'aad-nobody', verb: 'decide', data });
-    const member = await route(t, 'TNM002', 'decide', { ...data, from: 'approval' });
-    expect(messageOf(stranger)).toContain('Chưa nhận ra bạn');
+    const data = { requestId: req.requestId, decision: 'approve', from: 'approval' };
+    const member = await route(t, 'TNM002', 'decide', data);
     expect(messageOf(member)).toBe('Bạn không có quyền quyết đơn này.');
     expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
   });
@@ -156,26 +147,19 @@ describe('routeMessage', () => {
   test('routeMessage: text lạ trả hướng dẫn; /chamcongho của Member bị từ chối', async () => {
     const t = makeTestDeps(at('10:00'));
     const { replies, reply } = recordReplies();
-    await routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: 'xin chào' }, reply);
-    await routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: '/chamcongho' }, reply);
+    await say(t, 'TNM001', 'xin chào', reply);
+    await say(t, 'TNM001', '/chamcongho', reply);
     expect(replies[0]).toMatchObject({ text: expect.stringContaining('/xuatcong') as unknown });
     expect(replies[1]).toEqual({ text: 'Chỉ Admin dùng được /chamcongho.' });
-  });
-
-  test('routeMessage: người chưa nhận ra thì trả lời liên hệ HR', async () => {
-    const t = makeTestDeps(at('10:00'));
-    const { replies, reply } = recordReplies();
-    await routeMessage(t.deps, { aadObjectId: 'aad-nobody', text: '/baomuon' }, reply);
-    expect(replies).toEqual([{ text: 'Chưa nhận ra bạn, liên hệ HR.' }]);
   });
 
   test('routeMessage: mỗi lệnh mở đúng form', async () => {
     const t = makeTestDeps(at('10:00'));
     const { replies, reply } = recordReplies();
-    await routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: '/baomuon' }, reply);
-    await routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: 'dangkyot' }, reply);
-    await routeMessage(t.deps, { aadObjectId: aadOf('TNM020'), text: '<at>HR Bot</at> /chamcongho' }, reply);
-    await routeMessage(t.deps, { aadObjectId: aadOf('TNM020'), text: '/xuatcong 11/2026' }, reply);
+    await say(t, 'TNM001', '/baomuon', reply);
+    await say(t, 'TNM001', 'dangkyot', reply);
+    await say(t, 'TNM020', '<at>HR Bot</at> /chamcongho', reply);
+    await say(t, 'TNM020', '/xuatcong 11/2026', reply);
     const titles = replies.map((r) => ('card' in r ? allText(r.card).split('\n')[0] : r.text));
     expect(titles).toEqual([
       'Báo trước đi muộn',
@@ -196,7 +180,7 @@ describe('routeMessage', () => {
       replies.push(c);
       return Promise.resolve();
     };
-    await routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: '/baomuon' }, reply);
+    await say(t, 'TNM001', '/baomuon', reply);
     expect(replies).toEqual([{ text: MESSAGE_FAILED }]);
     expect(t.logger.lines.some((l) => l.startsWith('ERROR Lỗi khi xử lý lệnh') && l.includes('Teams 502'))).toBe(true);
   });
@@ -204,7 +188,7 @@ describe('routeMessage', () => {
   test('routeMessage: gửi cả câu báo lỗi cũng lỗi: chỉ ghi log, không ném ra ngoài', async () => {
     const t = makeTestDeps(at('07:00'));
     const reply: Reply = () => Promise.reject(new Error('Teams 502'));
-    await expect(routeMessage(t.deps, { aadObjectId: aadOf('TNM001'), text: '/baomuon' }, reply)).resolves.toBeUndefined();
+    await expect(say(t, 'TNM001', '/baomuon', reply)).resolves.toBeUndefined();
     expect(t.logger.lines.filter((l) => l.startsWith('ERROR'))).toHaveLength(2);
     expect(t.logger.lines.some((l) => l.startsWith('ERROR Không gửi được câu báo lỗi lệnh'))).toBe(true);
   });

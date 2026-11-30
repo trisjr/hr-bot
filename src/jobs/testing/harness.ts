@@ -1,5 +1,5 @@
 // Chỉ test dùng. Chữ ký `createHarness` cố định: jobs, UAT và stress cùng dùng.
-import { FIXTURE_EMPLOYEES, SHIFTS, aadOf, conversationOf, type TestLogger } from '../../bot/testing/fixtures.js';
+import { FIXTURE_EMPLOYEES, SHIFTS, type TestLogger } from '../../bot/testing/fixtures.js';
 import type { BotDeps } from '../../bot/deps.js';
 import { LoggingCardSender } from '../../bot/logging-card-sender.js';
 import { attendanceRules } from '../../domain/index.js';
@@ -24,7 +24,7 @@ export interface HarnessOptions {
   /** Mặc định 2026-12-01, như `makeTestDeps` của `src/bot/testing`. */
   goLiveDate?: LocalDate;
   shifts?: ShiftConfig;
-  /** Mặc định `FIXTURE_EMPLOYEES`. Mọi người đã cài app (có conversation). */
+  /** Mặc định `FIXTURE_EMPLOYEES`. */
   employees?: Omit<Employee, 'id'>[];
   /** Mặc định `HARNESS_OWNER_EMAIL`. */
   ownerEmail?: string;
@@ -38,22 +38,13 @@ export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
  * `recorder.sent` luôn khớp nhau.
  *
  * `repos` là repo gốc: dùng `repos.leaves.seed/update/remove` để giả lập HR sửa SharePoint. Jobs và handler đọc
- * `HR_Employees`, `HR_Leaves`, `HR_Holidays` và conversation qua `cache` (cache thật), nên thay đổi của HR chỉ
+ * `HR_Employees`, `HR_Leaves`, `HR_Holidays` qua `cache` (cache thật), nên thay đổi của HR chỉ
  * hiện ra sau `cache.refresh()` (đầu mỗi slot, vòng 5 phút, `bootstrap`, `rescanLeaves`).
  */
 export function createHarness(options: HarnessOptions) {
   const clock = new FakeClock(options.now);
   const repos = createInMemoryRepos(clock);
   const people = repos.employees.seed(options.employees ?? FIXTURE_EMPLOYEES);
-  for (const e of people) {
-    void repos.botState.upsertConversation({
-      aadObjectId: aadOf(e.personnelId),
-      upn: e.email,
-      personnelId: e.personnelId,
-      conversationId: conversationOf(e.personnelId),
-      reference: { conversation: { id: conversationOf(e.personnelId) } },
-    });
-  }
   const cache = createRepoCache(
     { employees: repos.employees, leaves: repos.leaves, holidays: repos.holidays, botState: repos.botState },
     clock,
@@ -129,7 +120,7 @@ export function createHarness(options: HarnessOptions) {
       harness.jobs = createJobs(jobDeps);
       return harness.jobs;
     },
-    /** Cache thật bọc `repos.employees`, `leaves`, `holidays` và conversation. */
+    /** Cache thật bọc `repos.employees`, `leaves`, `holidays`. */
     cache,
     /** Bật, tắt lỗi gửi theo người nhận (nằm giữa `cards` và `recorder`). */
     faults,

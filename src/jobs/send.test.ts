@@ -1,7 +1,7 @@
-// D4 (plan P2 mục 5): gửi thẻ lỗi thì Admin được báo. Kèm luật nhật ký Q5 và gửi lại sau khi cài app (Q22).
+// D4 (plan P2 mục 5): gửi thẻ lỗi thì Admin được báo. Kèm luật nhật ký Q5; thẻ `Lỗi` không gửi lại.
 import { describe, expect, test } from 'vitest';
-import { aadOf, vn } from '../bot/testing/fixtures.js';
-import type { CardLogEntry, ConversationEntry } from '../shared/model/bot-state.js';
+import { vn } from '../bot/testing/fixtures.js';
+import type { CardLogEntry } from '../shared/model/bot-state.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
 import { shouldSend } from './send.js';
@@ -29,7 +29,7 @@ async function morning(h: Harness, until = '08:01') {
 describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
   test('một người lỗi: người khác vẫn nhận thẻ, nhật ký ghi Lỗi, Admin nhận 1 cảnh báo nêu người đó', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
-    h.faults.failFor(person('TNM003'), 'chưa cài app');
+    h.faults.failFor(person('TNM003'), 'không gửi được');
     await morning(h);
 
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(7);
@@ -37,7 +37,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     expect(log.find((e) => e.target.kind === 'person' && e.target.personnelId === 'TNM003')?.status).toBe('Lỗi');
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).toContain('TNM003: CHECK_IN');
-    expect(alerts(h)[0]).toContain('chưa cài app');
+    expect(alerts(h)[0]).toContain('không gửi được');
     expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021'), OWNER]);
   });
 
@@ -72,7 +72,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(7);
   });
 
-  test('khởi động lại: không báo lặp cùng một lỗi, không gửi lại thẻ Lỗi khi người đó chưa cài lại app', async () => {
+  test('khởi động lại: không báo lặp cùng một lỗi, không gửi lại thẻ Lỗi dù người đó đã nhận được lại', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     h.faults.failFor(person('TNM003'));
     await morning(h);
@@ -86,39 +86,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
   });
 });
 
-describe('Q22: thẻ Lỗi gửi lại khi người nhận cài app sau lần lỗi, chỉ trong khung còn mở', () => {
-  async function install(h: Harness) {
-    h.faults.heal(person('TNM003'));
-    await h.botDeps.botState.upsertConversation({
-      aadObjectId: aadOf('TNM003'),
-      upn: 'tnm003@tenomad.test',
-      personnelId: 'TNM003',
-      conversationId: 'conv-TNM003-moi',
-      reference: {},
-    });
-  }
-
-  test('cài app lúc 09:00: thẻ Check-in sáng được gửi lại ở tick ngay sau đó, không báo Admin thêm', async () => {
-    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
-    h.faults.failFor(person('TNM003'));
-    await morning(h);
-    await runClock(h, vn(D, '12:01'), [{ at: vn(D, '09:00'), run: () => install(h) }]);
-
-    expect(cardsOf(h, 'TNM003')).toEqual(['09:00:00 CHECK_IN Sáng', '12:00:00 CHECK_OUT Sáng']);
-    expect(alerts(h)).toHaveLength(1);
-  });
-
-  test('cài app lúc 12:30: Check-in sáng đã hết khung nên không gửi lại; Check-out sáng (lỗi lúc 12:00) thì gửi lại', async () => {
-    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
-    h.faults.failFor(person('TNM003'));
-    await morning(h, '12:01');
-    await runClock(h, vn(D, '13:00'), [{ at: vn(D, '12:30'), run: () => install(h) }]);
-
-    expect(cardsOf(h, 'TNM003')).toEqual(['12:30:00 CHECK_OUT Sáng']);
-  });
-});
-
-describe('shouldSend (Q5, Q22)', () => {
+describe('shouldSend (Q5)', () => {
   const now = vn(D, '08:00');
   const intent: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
   const entry = (status: CardLogEntry['status'], updatedAt: Date, target = person('TNM001')): CardLogEntry => ({
@@ -133,12 +101,8 @@ describe('shouldSend (Q5, Q22)', () => {
     error: null,
     updatedAt,
   });
-  const conversations = (updatedAt: Date): (() => ConversationEntry[]) => () => [
-    { aadObjectId: 'a', upn: 'u', personnelId: 'TNM001', conversationId: 'c', reference: {}, updatedAt },
-  ];
   const tick = { mode: 'tick' as const, now };
   const boot = { mode: 'bootstrap' as const, now };
-  const none = () => [];
 
   test.each([
     ['chưa có nhật ký: gửi', undefined, tick, true],
@@ -147,15 +111,14 @@ describe('shouldSend (Q5, Q22)', () => {
     ['Đang gửi mới lúc bootstrap: gửi lại', entry('Đang gửi', vnAt(D, '07:59:30')), boot, true],
     ['Đang gửi đã 2 phút trong tick: gửi lại', entry('Đang gửi', vn(D, '07:58')), tick, true],
   ] as const)('%s', (_, e, run, expected) => {
-    expect(shouldSend(e, person('TNM001'), run, none)).toBe(expected);
+    expect(shouldSend(e, run)).toBe(expected);
   });
 
-  test('Lỗi: gửi lại chỉ khi conversation được lưu sau lần lỗi; thông báo gửi tới email (owner) thì không gửi lại', () => {
-    const failed = entry('Lỗi', vn(D, '07:00'));
-    expect(shouldSend(failed, person('TNM001'), tick, conversations(vn(D, '07:30')))).toBe(true);
-    expect(shouldSend(failed, person('TNM001'), tick, conversations(vn(D, '06:30')))).toBe(false);
-    expect(shouldSend(failed, person('TNM001'), tick, none)).toBe(false);
-    expect(shouldSend(entry('Lỗi', vn(D, '07:00'), OWNER), OWNER, boot, conversations(vn(D, '07:30')))).toBe(false);
+  test('Lỗi: không bao giờ gửi lại, cả tick lẫn bootstrap, cả khi lỗi đã cũ', () => {
+    expect(shouldSend(entry('Lỗi', vn(D, '07:00')), tick)).toBe(false);
+    expect(shouldSend(entry('Lỗi', vn(D, '07:00')), boot)).toBe(false);
+    expect(shouldSend(entry('Lỗi', vn(D, '07:59')), tick)).toBe(false);
+    expect(shouldSend(entry('Lỗi', vn(D, '07:00'), OWNER), boot)).toBe(false);
   });
 });
 
