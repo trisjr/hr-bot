@@ -176,6 +176,11 @@ export async function handleDecision(
     }
   };
 
+  // 1b. Người không có quyền quyết và không phải người nộp thì không được xem chi tiết đơn, dù đơn đã quyết hay chưa.
+  if (!canDecide(actor, request, employees) && actor.personnelId !== request.personnelId) {
+    return notice('Bạn không có quyền quyết đơn này.');
+  }
+
   // 2. Đơn đã quyết. Đơn MISSING_PUNCH đã duyệt mà mốc còn trống hoặc Out < In thì điền/sửa nốt (lần trước lỗi giữa chừng).
   if (request.status !== 'Chờ duyệt') {
     let ok = true;

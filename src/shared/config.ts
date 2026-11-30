@@ -78,8 +78,9 @@ const localTime = parsed(parseLocalTime, 'phải có dạng HH:MM');
 const siteBaseUrl = parsed((s) => {
   const url = new URL(s);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('bad protocol');
-  return s.replace(/\/+$/, '');
-}, 'phải là URL http hoặc https hợp lệ, ví dụ https://hr.example.com');
+  if (!/^\/*$/.test(url.pathname) || url.search !== '' || url.hash !== '') throw new Error('not root');
+  return url.origin;
+}, 'phải là URL http hoặc https gốc (không path, query, hash), ví dụ https://hr.example.com');
 
 const schema = z
   .object({

@@ -7,7 +7,7 @@ export interface Employee {
   id: string;
   personnelId: string;
   fullName: string;
-  /** UPN, dùng để nhận ra người dùng Teams (so không phân biệt hoa thường). */
+  /** UPN, dùng để nhận ra người đăng nhập site (so không phân biệt hoa thường). */
   email: string;
   /** Admin và CEO có thể không thuộc Unit nào. */
   unit: string | null;

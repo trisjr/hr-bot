@@ -1,10 +1,12 @@
+import { html } from 'hono/html';
 import { expect, test } from 'vitest';
-import { D, makeTestDeps, OWNER_EMAIL, recordsOn, vn } from '../bot/testing/fixtures.js';
+import { D, fixtureEmployees, makeTestDeps, OWNER_EMAIL, recordsOn, vn } from '../bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createSite } from './app.js';
-import type { AuthProvider } from './auth.js';
-import { safeReturnTo } from './layout.js';
+import { upnFromClaims, type AuthProvider } from './auth.js';
+import { layout, safeReturnTo } from './layout.js';
 import type { SiteDeps } from './deps.js';
+import { cookieOptions } from './session.js';
 import { postForm, sessionCookie, testAuth, TEST_ORIGIN } from './testing.js';
 
 const NOW = vn('2026-12-07', '09:00');
@@ -227,4 +229,40 @@ test('nav theo vai và tên người xem được escape', async () => {
   const text = await xss.text();
   expect(text).not.toContain('<script>x');
   expect(text).toContain('&lt;script&gt;');
+});
+
+test('upnFromClaims chỉ tin preferred_username, bỏ qua email; thiếu thì dùng sub và thành người lạ', async () => {
+  expect(upnFromClaims({ preferred_username: 'a@tenomad.test', email: 'b@tenomad.test' })).toBe('a@tenomad.test');
+  const upn = upnFromClaims({ email: 'tnm001@tenomad.test', sub: 'abc-123' });
+  expect(upn).toBe('abc-123');
+  const { deps, app } = setup(testAuth(upn));
+  const res = await app.request('/', { headers: { Cookie: await sessionCookie(deps, upn) } });
+  expect(await res.text()).toContain('Chưa nhận ra bạn, liên hệ HR.');
+  expect(() => upnFromClaims({ email: 'x@y.z' })).toThrow();
+});
+
+test('cookie Secure theo scheme không phân biệt hoa thường', () => {
+  expect(cookieOptions({ baseUrl: 'HTTPS://Hr.Example.com', sessionSecret: 's' }, 1).secure).toBe(true);
+  expect(cookieOptions({ baseUrl: 'http://localhost:3978', sessionSecret: 's' }, 1).secure).toBe(false);
+});
+
+test('Head không có Unit: nav không có link Báo cáo (trang báo cáo sẽ 403)', async () => {
+  const head = fixtureEmployees().find((e) => e.personnelId === 'TNM010')!;
+  const viewer = (unit: string | null) => ({ upn: head.email, employee: { ...head, unit }, isOwner: false });
+  expect(String(await layout(viewer(null), 'Hôm nay', html`<p>x</p>`))).not.toContain('/bao-cao');
+  expect(String(await layout(viewer('Ocean'), 'Hôm nay', html`<p>x</p>`))).toContain('href="/bao-cao"');
+});
+
+test('POST /action với verb ngoài giai đoạn 1 (lateNotice, otRequest) bị từ chối, không tạo đơn', async () => {
+  const { t, deps, app } = setup();
+  const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');
+  const forms: Record<string, string>[] = [
+    { verb: 'lateNotice', workDate: D, shift: 'Sáng', reason: 'Kẹt xe' },
+    { verb: 'otRequest', workDate: D, start: '18:00', end: '20:00', reason: 'Làm thêm' },
+  ];
+  for (const form of forms) {
+    const res = await postForm(app, '/action', form, cookie);
+    expect(await res.text()).toContain('Thẻ không hợp lệ hoặc không còn dùng được.');
+  }
+  expect(await t.repos.requests.listInRange(D, D)).toEqual([]);
 });

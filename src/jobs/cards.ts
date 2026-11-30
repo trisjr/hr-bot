@@ -1,5 +1,4 @@
 // Danh sách thẻ của từng slot: Check-in, Check-out, OT, giải trình (design mục 8, 10, Q10, Q16, Q17, G4).
-import { readLogwork } from '../bot/handlers/logwork.js';
 import { recordIdOf, type AttendanceRecord, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
@@ -12,8 +11,7 @@ import type { JobContext, Slot } from './types.js';
 const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
 
 /**
- * Thẻ Check-in, Check-out của ca `shift` cho người nhận theo Q10. Thẻ Check-out chiều đọc logwork ngay trước
- * khi gửi (`null` khi người đó không phải logwork hoặc không có ClickUp user).
+ * Thẻ Check-in, Check-out của ca `shift` cho người nhận theo Q10. Thẻ không mang logwork nên không đọc ClickUp.
  */
 export async function punchCardItems(
   ctx: JobContext,
@@ -26,8 +24,7 @@ export async function punchCardItems(
     const target = person(e.personnelId);
     if (card === 'CHECK_IN') return { target, intent: { kind: 'CHECK_IN', workDate: date, shift } };
     const intent: CardIntent = { kind: 'CHECK_OUT', workDate: date, shift, logwork: null };
-    if (shift === 'Sáng') return { target, intent };
-    return { target, intent, prepare: async () => ({ ...intent, logwork: await readLogwork(ctx, e, date) }) };
+    return { target, intent };
   });
 }
 

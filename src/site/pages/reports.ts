@@ -30,6 +30,6 @@ export async function reportPage(
         <a href="${link(-step)}">← ${word} trước</a> ·
         <a href="${link(step)}">${word} sau →</a>
       </p>
-      ${renderReport(doc)}`,
+      ${renderReport(doc, { approvalLinks: viewer.employee !== null })}`,
   };
 }

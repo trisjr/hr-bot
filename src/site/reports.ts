@@ -29,13 +29,16 @@ export async function loadReport(
   const week = isoWeekOf(r.date);
   const w = weeklyWindow(week);
   const dataset = await deps.loader.load(w.from, w.to);
-  const ids = [...new Set(dataset.employees.flatMap((e) => (e.clickUpUserId === null ? [] : [e.clickUpUserId])))];
-  let counts: WeeklyTaskCounts | null;
-  try {
-    counts = await deps.logwork.getWeeklyTaskCounts(ids, week);
-  } catch (e) {
-    deps.logger.error('Không đếm được task ClickUp cho báo cáo tuần', { week, error: String(e) });
-    counts = null;
+  // Báo cáo vai Admin không dùng số task ClickUp, nên không gọi ClickUp.
+  let counts: WeeklyTaskCounts | null = {};
+  if (r.audience.role !== 'Admin') {
+    const ids = [...new Set(dataset.employees.flatMap((e) => (e.clickUpUserId === null ? [] : [e.clickUpUserId])))];
+    try {
+      counts = await deps.logwork.getWeeklyTaskCounts(ids, week);
+    } catch (e) {
+      deps.logger.error('Không đếm được task ClickUp cho báo cáo tuần', { week, error: String(e) });
+      counts = null;
+    }
   }
   return deps.reports.weekly(r.audience, dataset, week, ctx, counts);
 }

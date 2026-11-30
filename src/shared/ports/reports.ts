@@ -7,7 +7,7 @@ import type { HrRequest } from '../model/request.js';
 import type { IsoWeek, LocalDate } from '../time.js';
 import type { WeeklyTaskCounts } from './logwork.js';
 
-/** Cấu trúc chung của mọi báo cáo; `teams-bot` dựng thẻ từ cấu trúc này. */
+/** Cấu trúc chung của mọi báo cáo; trang báo cáo trên site dựng từ cấu trúc này. */
 export interface ReportDocument {
   title: string;
   sections: ReportSection[];

@@ -38,7 +38,7 @@ function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee
   });
 }
 
-/** `/chamcongho` (design mục 9, C13). */
+/** Chấm hộ, trang `/admin/cham-ho` (design mục 9, C13). */
 export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Promise<ActionResult> {
   const now = deps.clock.now();
   if (actor.role !== 'Admin') return refuse(ADMIN_ONLY);

@@ -9,6 +9,11 @@ import type { Viewer } from '../viewer.js';
 const UNKNOWN_VIEWER = 'Chưa nhận ra bạn, liên hệ HR.';
 const ACTION_FAILED = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
 
+const UNKNOWN_ACTION = 'Thẻ không hợp lệ hoặc không còn dùng được.';
+
+/** Các verb mà trang giai đoạn 1 thật sự gửi lên; handler bot của verb khác (`lateNotice`, `otRequest`, `otPunch`) vẫn còn nhưng site không nhận. */
+const PHASE1_VERBS = new Set(['punch', 'lateReason', 'recheckLogwork', 'explain', 'decide', 'proxy']);
+
 const VERB_TITLES: Record<string, string> = { proxy: 'Chấm hộ', decide: 'Duyệt đơn', explain: 'Giải trình' };
 
 /** Tiêu đề trang kết quả theo `verb`; các lượt chấm công và còn lại là "Hôm nay". */
@@ -25,6 +30,7 @@ export async function actionPage(
   const returnTo = safeReturnTo(typeof body.returnTo === 'string' ? body.returnTo : undefined);
   const back = html`<p><a href="${returnTo}">← Quay lại</a></p>`;
   if (viewer.employee === null) return html`<p>${UNKNOWN_VIEWER}</p>${back}`;
+  if (typeof body.verb !== 'string' || !PHASE1_VERBS.has(body.verb)) return html`<p>${UNKNOWN_ACTION}</p>${back}`;
   const data: Record<string, string> = {};
   for (const [key, value] of Object.entries(body)) if (typeof value === 'string') data[key] = value;
   try {

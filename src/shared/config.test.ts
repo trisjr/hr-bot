@@ -51,6 +51,17 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...valid, SITE_BASE_URL: 'https://hr.example.com//' }).site.baseUrl).toBe('https://hr.example.com');
   });
 
+  test('SITE_BASE_URL chuẩn hoá về origin (scheme và host viết thường)', () => {
+    expect(loadConfig({ ...valid, SITE_BASE_URL: 'HTTPS://Hr.Example.com' }).site.baseUrl).toBe('https://hr.example.com');
+  });
+
+  test.each(['https://hr.example.com/app', 'https://hr.example.com/?x=1', 'https://hr.example.com/#top', 'https://hr.example.com?x=1'])(
+    'SITE_BASE_URL có path, query hoặc hash bị từ chối: %s',
+    (value) => {
+      expect(errorOf({ ...valid, SITE_BASE_URL: value }).variables).toEqual(['SITE_BASE_URL']);
+    },
+  );
+
   test.each(['hr.example.com', 'ftp://hr.example.com', 'not a url'])('SITE_BASE_URL không phải URL http(s) bị từ chối: %s', (value) => {
     expect(errorOf({ ...valid, SITE_BASE_URL: value }).variables).toEqual(['SITE_BASE_URL']);
   });

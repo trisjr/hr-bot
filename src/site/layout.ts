@@ -1,5 +1,6 @@
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
+import { audienceFor } from './reports.js';
 import type { Viewer } from './viewer.js';
 
 /** Chỉ nhận path nội bộ: bắt đầu bằng "/" và không phải "//" (tránh redirect sang site khác). */
@@ -22,9 +23,7 @@ function navLinks(viewer: Viewer): { href: string; label: string }[] {
   if (role === 'Admin') {
     links.push({ href: '/admin/cham-ho', label: 'Chấm hộ' }, { href: '/admin/xuat-cong', label: 'Xuất công' });
   }
-  if (role === 'Admin' || role === 'Head' || role === 'CEO' || viewer.isOwner) {
-    links.push({ href: '/bao-cao', label: 'Báo cáo' });
-  }
+  if (audienceFor(viewer) !== null) links.push({ href: '/bao-cao', label: 'Báo cáo' });
   return links;
 }
 

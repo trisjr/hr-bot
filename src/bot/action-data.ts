@@ -65,7 +65,7 @@ const localDate = parsed(parseLocalDate);
 const localTime = parsed(parseLocalTime);
 const shift = z.enum(['Sáng', 'Chiều']);
 const id = z.string().min(1);
-/** Ô nhập bỏ trống thì Teams có thể không gửi khóa đó. */
+/** Ô nhập bỏ trống thì form trên site có thể không gửi khóa đó. */
 const input = z.string().default('');
 const optionalShift = z.preprocess((v) => (v === '' || v === undefined ? null : v), shift.nullable());
 const optionalId = z.preprocess((v) => (v === '' || v === undefined ? null : v), id.nullable());

@@ -2,7 +2,12 @@ import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import type { ReportDocument, ReportSection } from '../../shared/ports/reports.js';
 
-function renderSection(s: ReportSection): HtmlEscapedString | Promise<HtmlEscapedString> {
+/** `approvalLinks` false: bỏ link "Xem đơn" (người xem không phải nhân viên thì không mở được trang đơn). */
+export interface ReportRenderOptions {
+  approvalLinks: boolean;
+}
+
+function renderSection(s: ReportSection, opts: ReportRenderOptions): HtmlEscapedString | Promise<HtmlEscapedString> {
   switch (s.kind) {
     case 'metrics':
       return html`<section class="block">
@@ -21,7 +26,7 @@ function renderSection(s: ReportSection): HtmlEscapedString | Promise<HtmlEscape
           : html`<ul>
               ${s.items.map(
                 (i) =>
-                  html`<li>${i.text}${i.approvalRequestId === null
+                  html`<li>${i.text}${i.approvalRequestId === null || !opts.approvalLinks
                     ? ''
                     : html` <a href="${`/duyet/${encodeURIComponent(i.approvalRequestId)}`}">Xem đơn</a>`}</li>`,
               )}
@@ -41,6 +46,9 @@ function renderSection(s: ReportSection): HtmlEscapedString | Promise<HtmlEscape
 }
 
 /** Các section của báo cáo; tiêu đề trang do `layout` in. */
-export function renderReport(doc: ReportDocument): HtmlEscapedString {
-  return html`${doc.sections.map(renderSection)}` as HtmlEscapedString;
+export function renderReport(
+  doc: ReportDocument,
+  opts: ReportRenderOptions,
+): HtmlEscapedString | Promise<HtmlEscapedString> {
+  return html`${doc.sections.map((s) => renderSection(s, opts))}`;
 }

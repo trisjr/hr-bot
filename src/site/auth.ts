@@ -3,7 +3,7 @@ import type { Config } from '../shared/config.js';
 
 export interface AuthProvider {
   begin(redirectUri: string): Promise<{ url: string; pending: string }>;
-  /** Kiểm state, nonce, PKCE; trả `preferred_username` (rơi về claim `upn`, rồi `email`). Ném lỗi khi không hợp lệ. */
+  /** Kiểm state, nonce, PKCE; trả `preferred_username` (không có thì `sub`, để thành người lạ). Ném lỗi khi không hợp lệ. */
   complete(callbackUrl: URL, pending: string, redirectUri: string): Promise<string>;
 }
 
@@ -54,12 +54,19 @@ export function createEntraAuth(entra: Config['entra']): AuthProvider {
         { pkceCodeVerifier: pending.codeVerifier, expectedState: pending.state, expectedNonce: pending.nonce, idTokenExpected: true },
         { redirect_uri: redirectUri },
       );
-      const claims = tokens.claims();
-      for (const key of ['preferred_username', 'upn', 'email']) {
-        const value = claims?.[key];
-        if (typeof value === 'string' && value !== '') return value;
-      }
-      throw new Error('id_token không có preferred_username, upn hay email');
+      return upnFromClaims(tokens.claims());
     },
   };
+}
+
+/**
+ * Định danh đăng nhập chỉ lấy từ `preferred_username`; `email` có thể chưa xác minh hoặc đổi được nên không dùng.
+ * Thiếu claim thì trả `sub` (không khớp nhân viên nào) để đi theo đường "chưa nhận ra bạn".
+ */
+export function upnFromClaims(claims: Record<string, unknown> | undefined): string {
+  for (const key of ['preferred_username', 'sub']) {
+    const value = claims?.[key];
+    if (typeof value === 'string' && value !== '') return value;
+  }
+  throw new Error('id_token không có preferred_username hay sub');
 }

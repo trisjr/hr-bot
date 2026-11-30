@@ -212,6 +212,24 @@ describe('/duyet', () => {
     expect(logs.some((l) => l.source === 'Giải trình duyệt')).toBe(true);
   });
 
+  test('Member POST decide đơn đã quyết của đồng nghiệp: chỉ nhận thông báo từ chối, không lộ chi tiết đơn', async () => {
+    const { h, post } = setup('09:00');
+    const decided = await h.repos.requests.create({
+      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: D, shift: 'Sáng', reason: 'Lý do riêng tư XYZ', note: 'Ghi chú kín ABC',
+      preNotified: false, status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00'),
+      submitDeadline: null, otStart: null, otEnd: null,
+    });
+    const res = await post(
+      { verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '', returnTo: '/duyet' },
+      'tnm003@tenomad.test',
+    );
+    const text = await res.text();
+    expect(text).toContain('Bạn không có quyền quyết đơn này.');
+    expect(text).not.toContain('Lý do riêng tư XYZ');
+    expect(text).not.toContain('Ghi chú kín ABC');
+    expect(text).not.toContain('Nguyễn Văn A');
+  });
+
   test('tuần đã dùng ân hạn: nút Duyệt disabled, POST approve bị từ chối, đơn vẫn Chờ duyệt', async () => {
     const { h, get, post } = setup('09:00');
     const make = (workDate: string, status: 'Đã duyệt' | 'Chờ duyệt') =>

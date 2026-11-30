@@ -90,6 +90,14 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(alerts(h)).toHaveLength(1);
   });
 
+  test('slot CHECK_OUT_PM gửi thẻ Check-out chiều mà không gọi ClickUp', async () => {
+    const h = createHarness({ now: vn(D, '17:25'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    await runClock(h, vn(D, '17:40'));
+    expect(receivers(h, 'CHECK_OUT Chiều')).toEqual(REQUIRED);
+    expect(h.logwork.calls).toEqual([]);
+  });
+
   test('khởi động lại lúc 20:00: thông báo báo cáo 18:00 của Admin và owner vẫn gửi bù, Head và CEO không có; thẻ Check-out chiều vẫn gửi bù', async () => {
     const h = createHarness({ now: vn(D, '20:00'), goLiveDate: D });
     await h.jobs.bootstrap();

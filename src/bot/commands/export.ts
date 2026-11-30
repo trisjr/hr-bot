@@ -4,7 +4,7 @@ import { localDateOf } from '../../shared/time.js';
 import { notice, type BotDeps } from '../deps.js';
 import { viewResult, type ActionResult } from '../view.js';
 
-/** Hai lượt `/xuatcong` cùng tháng chạy lần lượt (design mục 9). */
+/** Hai lượt xuất công cùng tháng chạy lần lượt (design mục 9). */
 const exportQueue = new KeyedQueue();
 
 const pad = (n: number) => String(n).padStart(2, '0');

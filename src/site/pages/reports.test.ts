@@ -87,6 +87,18 @@ describe('báo cáo ngày', () => {
     expect(await res.text()).toContain(LABELS.adminDaily.headings.notifications);
   });
 
+  test('owner (không có trong HR_Employees) không thấy link /duyet/<id> chết; Admin vẫn thấy', async () => {
+    const { h, get } = setup();
+    const pending = await h.repos.requests.create({
+      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: D, shift: 'Sáng', reason: 'x', note: null, preNotified: false,
+      status: 'Chờ duyệt', approver: 'TNM010', decidedBy: null, decidedAt: null, submitDeadline: null, otStart: null, otEnd: null,
+    });
+    const link = `href="/duyet/${encodeURIComponent(pending.requestId)}"`;
+    expect(await (await get(`/bao-cao/ngay/${DAY}`, ADMIN)).text()).toContain(link);
+    const owner = await (await get(`/bao-cao/ngay/${DAY}`, OWNER_EMAIL)).text();
+    expect(owner).not.toContain('/duyet/');
+  });
+
   test('ngày sai định dạng hoặc không tồn tại thì 404', async () => {
     const { get } = setup();
     for (const path of ['/bao-cao/ngay/hom-nay', '/bao-cao/ngay/2026-13-40', '/bao-cao/tuan/2026-12-7']) {
@@ -125,6 +137,20 @@ describe('báo cáo tuần', () => {
     const text = await res.text();
     expect(text).toContain('href="/bao-cao/tuan/2026-11-30"');
     expect(text).toContain('href="/bao-cao/tuan/2026-12-14"');
+  });
+
+  test('Admin và owner: không gọi ClickUp, không có thông báo lỗi ClickUp', async () => {
+    const { h, get } = setup();
+    h.logwork.getWeeklyTaskCounts = () => Promise.reject(new Error('ClickUp 500'));
+    for (const upn of [ADMIN, OWNER_EMAIL]) {
+      const res = await get(`/bao-cao/tuan/${DAY}`, upn);
+      expect(res.status).toBe(200);
+      expect(await res.text()).not.toContain('không đọc được ClickUp');
+    }
+    expect(h.logger.lines.some((l) => l.includes('Không đếm được task ClickUp'))).toBe(false);
+    const { h: h2, get: get2 } = setup();
+    await get2(`/bao-cao/tuan/${DAY}`);
+    expect(h2.logwork.calls).toEqual([]);
   });
 
   test('FakeLogworkSource ném lỗi: báo cáo CEO ghi không đọc được ClickUp và ghi log', async () => {

@@ -20,7 +20,7 @@ export const cookieOptions = (site: Config['site'], maxAge: number) => ({
   sameSite: 'Lax' as const,
   path: '/',
   maxAge,
-  secure: site.baseUrl.startsWith('https:'),
+  secure: new URL(site.baseUrl).protocol === 'https:',
 });
 
 export async function startSession<E extends Env, P extends string, I extends Input>(c: Context<E, P, I>, site: Config['site'], clock: Clock, upn: string): Promise<void> {

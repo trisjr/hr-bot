@@ -42,7 +42,7 @@ function diff(prev: LeaveSnapshot, next: LeaveSnapshot) {
 
 /**
  * Snapshot chỉ nằm trong bộ nhớ. Lần quét đầu (hoặc `full`) tính lại toàn bộ khoảng ngày còn mở. Quét hoặc tính
- * lại lỗi thì giữ snapshot cũ và reject, để lần sau so lại từ snapshot cũ và nơi gọi (`/xuatcong`) biết lỗi (Q7).
+ * lại lỗi thì giữ snapshot cũ và reject, để lần sau so lại từ snapshot cũ và nơi gọi (trang xuất công) biết lỗi (Q7).
  */
 export class Rescanner {
   private snapshot: LeaveSnapshot | null = null;

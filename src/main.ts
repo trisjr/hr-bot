@@ -33,13 +33,21 @@ service.logger.info('Service đã khởi động', { appEnv: config.appEnv, now:
 await service.jobs.bootstrap();
 service.jobs.start();
 
+const SERVER_CLOSE_TIMEOUT_MS = 10_000;
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   service.logger.info('Đang dừng', { signal });
+  // Ngừng nhận request trước (chờ tối đa 10 giây cho request đang chạy), rồi mới dừng job.
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, SERVER_CLOSE_TIMEOUT_MS);
+    server.close(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
   await service.jobs.stop();
-  server.close();
   process.exit(0);
 }
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
