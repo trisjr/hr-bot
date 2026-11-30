@@ -32,6 +32,13 @@ function setup(at: string, date = DAY, employees = FIXTURE_EMPLOYEES) {
   return { h, deps, app, get, post, employee, seed, recordOf };
 }
 
+/** Khối `<section>` có tiêu đề `title`. */
+function section(text: string, title: string): string {
+  const start = text.indexOf(`<h2>${title}</h2>`);
+  if (start < 0) throw new Error(`Không có khối ${title}`);
+  return text.slice(start, text.indexOf('</section>', start));
+}
+
 const punch = (card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều', choice: string, date = DAY) => ({
   verb: 'punch',
   personnelId: 'TNM001',
@@ -43,13 +50,20 @@ const punch = (card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều', choic
 });
 
 describe('GET /', () => {
-  test('08:05 có nút Check-in ca sáng; GET không ghi dữ liệu', async () => {
+  test('08:05 chỉ Check-in sáng có nút; khung chưa mở chỉ hiện giờ mở; GET không ghi dữ liệu', async () => {
     const { get, recordOf } = setup('08:05');
     const text = await (await get()).text();
-    expect(text).toContain('Check-in sáng');
-    expect(text).toContain('name="choice" value="confirm"');
-    expect(text).toContain('name="verb" value="punch"');
-    expect(text).toContain('name="returnTo" value="/"');
+    const checkIn = section(text, 'Check-in sáng');
+    expect(checkIn).toContain('name="choice" value="confirm"');
+    expect(checkIn).toContain('name="verb" value="punch"');
+    expect(checkIn).toContain('name="returnTo" value="/"');
+    expect(text.match(/name="choice" value="confirm"/g)).toHaveLength(1);
+    const checkOut = section(text, 'Check-out sáng');
+    expect(checkOut).toContain('Mở lúc 12:00');
+    expect(checkOut).not.toContain('<form');
+    expect(section(text, 'Check-in chiều')).toContain('Mở lúc 13:30');
+    expect(section(text, 'Check-out chiều')).toContain('Mở lúc 17:30');
+    expect(section(text, 'Check-out chiều')).not.toContain('<form');
     expect(await recordOf('TNM001')).toBeNull();
   });
 
@@ -122,11 +136,11 @@ describe('POST /action', () => {
 
   test('mở trang 11:59, bấm 12:01: hết hạn và không ghi mốc In', async () => {
     const { h, get, post, recordOf } = setup('11:59');
-    expect(await (await get()).text()).toContain('name="choice" value="confirm"');
+    expect(section(await (await get()).text(), 'Check-in sáng')).toContain('name="choice" value="confirm"');
     h.clock.set(vn(DAY, '12:01'));
     const text = await (await post(punch('CHECK_IN', 'Sáng', 'confirm'))).text();
     expect(text).toContain(EXPIRED_TEXT);
-    expect((await recordOf('TNM001'))?.inMorning ?? null).toBeNull();
+    expect(await recordOf('TNM001')).toBeNull();
   });
 
   test('hai POST song song lúc 08:05: một bản ghi, cả hai 200 và có Đã check-in', async () => {

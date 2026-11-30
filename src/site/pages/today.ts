@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
-import { CHECKOUT_CHOICE_TIME } from '../../bot/windows.js';
+import { CHECKOUT_CHOICE_TIME, punchWindow } from '../../bot/windows.js';
 import type { View } from '../../bot/view.js';
 import { viewOfIntent } from '../../bot/views.js';
 import { pendingExplanations } from '../../jobs/cards.js';
@@ -74,6 +74,22 @@ export async function todayPage(
   return { punches, todo, pendingCount: pending.length };
 }
 
+/** Khung chưa mở thì chỉ hiện tiêu đề và giờ mở, không có nút (spec mục 6.2); `viewOfIntent` coi mọi lúc trước `end` là `open`. */
+function renderPunch(deps: SiteDeps, v: View, now: Date): HtmlEscapedString | Promise<HtmlEscapedString> {
+  if ((v.kind === 'checkIn' || v.kind === 'checkOut') && v.view.state.kind === 'open') {
+    const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
+    const { start } = punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
+    if (now < start) {
+      const title = `${card === 'CHECK_IN' ? 'Check-in' : 'Check-out'} ${v.view.shift.toLowerCase()}`;
+      return html`<section class="block">
+        <h2>${title}</h2>
+        <p class="subtle">Mở lúc ${formatTime(start)}</p>
+      </section>`;
+    }
+  }
+  return renderView(v, '/');
+}
+
 /** Nội dung trang Hôm nay của người xem; người không nhận ra thấy lời nhắn liên hệ HR (owner thấy link báo cáo). */
 export async function todayHtml(deps: SiteDeps, viewer: Viewer): Promise<HtmlEscapedString> {
   const now = deps.clock.now();
@@ -86,7 +102,7 @@ export async function todayHtml(deps: SiteDeps, viewer: Viewer): Promise<HtmlEsc
   }
   const page = await todayPage(deps, viewer.employee, now);
   return html`${page.pendingCount > 0 ? html`<p><a href="/duyet">Duyệt đơn (${page.pendingCount})</a></p>` : ''}
-    ${page.punches.length === 0 ? html`<p>${NO_SHIFT}</p>` : page.punches.map((v) => renderView(v, '/'))}
+    ${page.punches.length === 0 ? html`<p>${NO_SHIFT}</p>` : page.punches.map((v) => renderPunch(deps, v, now))}
     ${page.todo.length > 0
       ? html`<section class="block">
           <h2>Việc cần làm</h2>
