@@ -6,17 +6,17 @@
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { allText, inputIds } from '../../src/cards/testing.js';
 import { runClock, vnAt } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { coloredTexts, d, TeamsSim } from './support.js';
+import type { View } from '../../src/bot/view.js';
+import { checkInOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 
 async function untilNoon() {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: d(DAY) });
-  const sim = new TeamsSim(h);
+  const sim = new SiteSim(h);
   await h.jobs.bootstrap();
   await runClock(h, vn(DAY, '12:10'), [
     ...['TNM001', 'TNM002'].flatMap((p) => [
@@ -40,13 +40,13 @@ describe('UAT #4: 13:30 thẻ Check-in chiều, bấm ghi In chiều', () => {
     expect(pmCards(h).every((s) => s.at.getTime() === vn(DAY, '13:30').getTime())).toBe(true);
   });
 
-  it('bấm lúc 13:40: ghi In chiều 13:40, đúng giờ, thẻ chuyển xanh; ngày vẫn 0.5X vì ca chiều còn mở', async () => {
+  it('bấm lúc 13:40: ghi In chiều 13:40, đúng giờ, màn chuyển sang đã check-in; ngày vẫn 0.5X vì ca chiều còn mở', async () => {
     const { h, sim } = await untilNoon();
-    let after: Awaited<ReturnType<TeamsSim['pressSent']>> | null = null;
+    let after: View | null = null;
     await runClock(h, vn(DAY, '13:45'), [
       { at: vn(DAY, '13:40'), run: async () => (after = await sim.pressSent('TNM001', 'CHECK_IN', 'Chiều')) },
     ]);
-    expect(coloredTexts(after!, 'Good')).toEqual(['Đã check-in lúc 13:40']);
+    expect(checkInOf(after!).state).toMatchObject({ kind: 'done', inAt: vn(DAY, '13:40'), late: { kind: 'none' } });
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       inAfternoon: vn(DAY, '13:40'),
       lateMinutes: 0,
@@ -57,14 +57,13 @@ describe('UAT #4: 13:30 thẻ Check-in chiều, bấm ghi In chiều', () => {
     });
   });
 
-  it('bấm lúc 13:46: ghi In chiều 13:46, muộn 16 phút tính từ 13:30, thẻ hỏi lý do', async () => {
+  it('bấm lúc 13:46: ghi In chiều 13:46, muộn 16 phút tính từ 13:30, màn hỏi lý do', async () => {
     const { h, sim } = await untilNoon();
-    let after: Awaited<ReturnType<TeamsSim['pressSent']>> | null = null;
+    let after: View | null = null;
     await runClock(h, vn(DAY, '13:50'), [
       { at: vn(DAY, '13:46'), run: async () => (after = await sim.pressSent('TNM002', 'CHECK_IN', 'Chiều')) },
     ]);
-    expect(allText(after!)).toContain('Bạn vào muộn 16 phút');
-    expect(inputIds(after!)).toEqual(['reason']);
+    expect(checkInOf(after!).state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 16 } });
     expect(await sim.record('TNM002', DAY)).toMatchObject({ inAfternoon: vn(DAY, '13:46'), lateMinutes: 16 });
   });
 });

@@ -1,15 +1,8 @@
 import type { ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LocalDate, LocalTime } from '../shared/time.js';
-import type { PunchSlot } from './action-data.js';
+import { SLOT_LABELS } from '../bot/labels.js';
 import { card, execute, text, type Card } from './common.js';
-
-export const SLOT_LABELS: Record<PunchSlot, string> = {
-  inMorning: 'In sáng',
-  outMorning: 'Out sáng',
-  inAfternoon: 'In chiều',
-  outAfternoon: 'Out chiều',
-};
 
 const shiftChoices = [
   { title: 'Sáng', value: 'Sáng' },

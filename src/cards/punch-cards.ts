@@ -1,43 +1,7 @@
+import type { CheckInView, CheckOutView, LatePrompt, OtPunchView } from '../bot/view.js';
 import type { ShiftName } from '../shared/model/attendance.js';
-import type { DailyLogwork } from '../shared/ports/logwork.js';
-import type { LocalDate } from '../shared/time.js';
-import { card, execute, formatDate, formatTime, renderExpired, text, type Card, type CardAction, type CardElement } from './common.js';
-
-export type LatePrompt =
-  | { kind: 'none' }
-  | { kind: 'askReason'; lateMinutes: number }
-  | { kind: 'ineligible'; lateMinutes: number; why: 'TOO_LATE' | 'WEEK_USED' }
-  | { kind: 'graceRequested'; lateMinutes: number; preNotified: boolean }
-  | { kind: 'reasonSkipped'; lateMinutes: number };
-
-export interface CheckInView {
-  personnelId: string;
-  workDate: LocalDate;
-  shift: ShiftName;
-  state:
-    | { kind: 'open' }
-    /** `outAt`: chỉ Out tan ca sớm (trước khi khung Check-in đóng). */
-    | { kind: 'expired'; inAt: Date | null; outAt: Date | null }
-    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; canLeaveEarly: boolean };
-}
-
-export interface CheckOutView {
-  personnelId: string;
-  workDate: LocalDate;
-  shift: ShiftName;
-  logwork: DailyLogwork | null;
-  state: { kind: 'open' } | { kind: 'choices' } | { kind: 'expired'; outAt: Date | null } | { kind: 'done'; outAt: Date };
-}
-
-export interface OtPunchView {
-  personnelId: string;
-  requestId: string;
-  workDate: LocalDate;
-  punch: 'In' | 'Out';
-  otStart: Date;
-  otEnd: Date;
-  state: { kind: 'open' } | { kind: 'expired'; at: Date | null } | { kind: 'done'; at: Date };
-}
+import { formatDate, formatTime } from '../shared/format.js';
+import { card, execute, renderExpired, text, type Card, type CardAction, type CardElement } from './common.js';
 
 const shiftLabel = (shift: ShiftName) => (shift === 'Sáng' ? 'sáng' : 'chiều');
 

@@ -1,7 +1,7 @@
 // Chỉ test dùng: tua đồng hồ của harness theo nhịp `tick`, bấm thẻ qua handler thật, đọc thẻ đã gửi.
 import { handlePunch } from '../../bot/handlers/punch.js';
 import { vn } from '../../bot/testing/fixtures.js';
-import type { CardResult } from '../../bot/deps.js';
+import type { ActionResult } from '../../bot/view.js';
 import type { ShiftName } from '../../shared/model/attendance.js';
 import type { CardIntent, CardTarget } from '../../shared/ports/card-sender.js';
 import { localDateOf } from '../../shared/time.js';
@@ -39,7 +39,7 @@ export async function punch(
   card: 'CHECK_IN' | 'CHECK_OUT',
   shift: ShiftName,
   choice: 'confirm' | 'early' | 'forgot' | 'actual' = 'confirm',
-): Promise<CardResult> {
+): Promise<ActionResult> {
   const actor = (await h.botDeps.employees.list()).find((e) => e.personnelId === personnelId);
   if (!actor) throw new Error(`Không có ${personnelId}`);
   const workDate = localDateOf(h.clock.now());

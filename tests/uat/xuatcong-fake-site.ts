@@ -1,9 +1,9 @@
-// Một lần /xuatcong 12/2026 trên SharePoint giả (`fake-site`) với dữ liệu mẫu của UAT #16: mọi repo là repo SharePoint
+// Một lần xuất công 12/2026 trên SharePoint giả (`fake-site`) với dữ liệu mẫu của UAT #16: mọi repo là repo SharePoint
 // thật đi qua GraphClient, bọc bởi RepoCache thật và jobs (`rescanLeaves`) thật như service đang chạy (plan P2 Q1).
+import { exportMonth } from '../../src/bot/commands/export.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { LoggingCardSender } from '../../src/bot/logging-card-sender.js';
-import { routeMessage } from '../../src/bot/router.js';
-import { recordReplies, SHIFTS } from '../../src/bot/testing/fixtures.js';
+import { SHIFTS } from '../../src/bot/testing/fixtures.js';
 import { createSharePointRepos } from '../../src/data/index.js';
 import { encodeFields, fieldsFromModel } from '../../src/data/list-store.js';
 import { SCHEMA, type ListName } from '../../src/data/schema.js';
@@ -99,10 +99,9 @@ export async function xuatcongOnFakeSite() {
   await jobs.rescanLeaves();
 
   const before = site.fake.requests.length;
-  const { replies, reply } = recordReplies();
   const actor = (await deps.employees.list()).find((e) => e.personnelId === ADMIN);
   if (actor === undefined) throw new Error(`Không có ${ADMIN} trong dữ liệu mẫu`);
-  await routeMessage(deps, { actor, text: '/xuatcong 12/2026' }, reply);
+  const result = await exportMonth(deps, actor, '12/2026');
   const requests = site.fake.requests.slice(before);
 
   /** `<METHOD> <list hoặc đích>` → số request, để ghi phân loại vào README. */
@@ -114,5 +113,5 @@ export async function xuatcongOnFakeSite() {
     const key = `${r.method} ${target}`;
     breakdown[key] = (breakdown[key] ?? 0) + 1;
   }
-  return { site, replies, requests, breakdown, records };
+  return { site, result, requests, breakdown, records };
 }

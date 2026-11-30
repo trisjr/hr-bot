@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { allText } from '../../cards/testing.js';
 import type { RequestStatus } from '../../shared/model/request.js';
 import { parseLocalDate } from '../../shared/time.js';
-import { cardOf, makeTestDeps, messageOf, newRequest, recordOf, vn, type TestDeps } from '../testing/fixtures.js';
+import { makeTestDeps, messageOf, newRequest, recordOf, vn, type TestDeps } from '../testing/fixtures.js';
+import { expectView } from '../testing/views.js';
 import { handleOtPunch } from './ot-punch.js';
 
 const SAT = parseLocalDate('2026-12-12');
@@ -30,9 +30,9 @@ const press = (t: TestDeps, requestId: string, punch: 'In' | 'Out') =>
 describe('handleOtPunch', () => {
   test('OT In trong khung: ghi inMorning', async () => {
     const { t, requestId } = await setup('09:05');
-    const c = cardOf(await press(t, requestId, 'In'));
+    const v = expectView(await press(t, requestId, 'In'), 'otPunch').view;
     expect((await recordOf(t, 'TNM001', SAT))?.inMorning).toEqual(at('09:05'));
-    expect(allText(c)).toContain('Đã ghi lúc 09:05');
+    expect(v.state).toEqual({ kind: 'done', at: at('09:05') });
   });
 
   test('OT Out: ghi outAfternoon', async () => {
@@ -45,8 +45,8 @@ describe('handleOtPunch', () => {
 
   test('OT ngoài khung: hết hạn', async () => {
     const { t, requestId } = await setup('12:00');
-    const c = cardOf(await press(t, requestId, 'In'));
-    expect(allText(c)).toContain('Đã hết hạn');
+    const v = expectView(await press(t, requestId, 'In'), 'otPunch').view;
+    expect(v.state).toEqual({ kind: 'expired', at: null });
     expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
   });
 
@@ -54,9 +54,8 @@ describe('handleOtPunch', () => {
     const { t, requestId } = await setup('09:05');
     await press(t, requestId, 'In');
     t.clock.set(at('12:00'));
-    const c = cardOf(await press(t, requestId, 'In'));
-    expect(allText(c)).toContain('Đã hết hạn');
-    expect(allText(c)).toContain('Đã ghi lúc 09:05');
+    const v = expectView(await press(t, requestId, 'In'), 'otPunch').view;
+    expect(v.state).toEqual({ kind: 'expired', at: at('09:05') });
   });
 
   test('OT đơn chưa duyệt: từ chối', async () => {

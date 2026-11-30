@@ -1,7 +1,8 @@
 import type { ITableCell, ITableRow } from '@microsoft/teams.cards';
 import type { ReportDocument, ReportSection } from '../shared/ports/reports.js';
 import type { LocalDate } from '../shared/time.js';
-import { card, execute, formatDate, text, type Card, type CardElement } from './common.js';
+import { formatDate } from '../shared/format.js';
+import { card, execute, text, type Card, type CardElement } from './common.js';
 
 const cell = (value: string, bold = false): ITableCell => ({
   type: 'TableCell',

@@ -1,30 +1,20 @@
-import type { ActionData } from '../../cards/action-data.js';
-import { formatDate, formatTime, renderNotice } from '../../cards/common.js';
-import { renderProxyForm, SLOT_LABELS } from '../../cards/forms.js';
 import type { Employee } from '../../shared/model/employee.js';
-import { addDays, instantAt, localDateOf, parseLocalTime, type LocalDate } from '../../shared/time.js';
+import { formatDate } from '../../shared/format.js';
+import { addDays, instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
+import type { ActionData } from '../action-data.js';
 import { writeDay } from '../day-write.js';
-import { cardResult, type BotDeps, type CardResult, type Reply } from '../deps.js';
+import type { BotDeps } from '../deps.js';
+import { SLOT_LABELS } from '../labels.js';
 import { applyPunch, shiftOf } from '../punches.js';
+import { viewResult, type ActionResult } from '../view.js';
 
 type Proxy = Extract<ActionData, { verb: 'proxy' }>;
 
 const ADMIN_ONLY = 'Chỉ Admin dùng được /chamcongho.';
-const refuse = (text: string): CardResult => ({ kind: 'message', text });
+const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 const inScope = (e: Employee, date: LocalDate) =>
   e.active && e.attendanceRequired && e.startDate <= date && (e.endDate === null || e.endDate >= date);
-
-export async function showProxyForm(deps: BotDeps, actor: Employee, reply: Reply): Promise<void> {
-  if (actor.role !== 'Admin') return reply({ text: ADMIN_ONLY });
-  const now = deps.clock.now();
-  const employees = (await deps.employees.list())
-    .filter((e) => e.active && e.attendanceRequired)
-    .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
-  return reply({
-    card: renderProxyForm({ employees, workDate: localDateOf(now), time: parseLocalTime(formatTime(now)) }),
-  });
-}
 
 function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee, now: Date, overwrite: boolean) {
   const at = instantAt(a.workDate, a.time);
@@ -49,7 +39,7 @@ function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee
 }
 
 /** `/chamcongho` (design mục 9, C13). */
-export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Promise<CardResult> {
+export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Promise<ActionResult> {
   const now = deps.clock.now();
   if (actor.role !== 'Admin') return refuse(ADMIN_ONLY);
   if (a.reason.trim() === '') return refuse('Lý do là bắt buộc.');
@@ -61,13 +51,15 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
     const employee = employees.find((e) => e.personnelId === a.personnelId);
     if (!employee) return refuse('Chọn một nhân viên.');
     const { changes } = await proxyWrite(deps, actor, a, employee, now, true);
-    return cardResult(
-      renderNotice('Chấm công hộ', [
+    return viewResult({
+      kind: 'notice',
+      title: 'Chấm công hộ',
+      lines: [
         changes.length > 0
           ? `Đã ghi ${what} cho ${employee.fullName} (${employee.personnelId}).`
           : `${employee.fullName} đã có đúng mốc ${what}, không đổi gì.`,
-      ]),
-    );
+      ],
+    });
   }
 
   const holidays = (await deps.holidays.listInRange(a.workDate, addDays(a.workDate, 31))).map((h) => h.date);
@@ -104,5 +96,5 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
     const names = failed.map((e) => `${e.fullName} (${e.personnelId})`).join(', ');
     lines.push(`Lỗi, chưa ghi được: ${failed.length} người: ${names}. Chạy lại lệnh để ghi bù cho những người này.`);
   }
-  return cardResult(renderNotice('Chấm công hộ toàn công ty', lines));
+  return viewResult({ kind: 'notice', title: 'Chấm công hộ toàn công ty', lines });
 }

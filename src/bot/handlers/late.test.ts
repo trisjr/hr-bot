@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { allActions, allText, findAction, inputIds } from '../../cards/testing.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import type { GraceCheckInput } from '../../shared/ports/attendance-rules.js';
 import { addDays, parseLocalDate } from '../../shared/time.js';
-import { cardOf, D, makeTestDeps, messageOf, newRequest, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { D, makeTestDeps, messageOf, newRequest, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { expectView } from '../testing/views.js';
 import { decideLatePrompt, handleLateReason } from './late.js';
 
 const at = (t: string) => vn('2026-12-07', t);
@@ -110,7 +110,7 @@ describe('handleLateReason', () => {
 
   test('gửi lý do: tạo LATE_GRACE, gửi thẻ duyệt cho Admin', async () => {
     const t = await checkedIn('08:25');
-    const c = cardOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')));
+    const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')), 'checkIn').view;
     expect(await t.repos.requests.get(GRACE_ID)).toMatchObject({
       reason: 'kẹt xe',
       preNotified: false,
@@ -120,26 +120,27 @@ describe('handleLateReason', () => {
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
       [{ kind: 'person', personnelId: 'TNM020' }, 'APPROVAL'],
     ]);
-    expect(allText(c)).toContain('Đã gửi lý do');
-    expect(inputIds(c)).toEqual([]);
-    expect(findAction(c, 'punch', { choice: 'early' })).toBeDefined();
+    expect(v.state).toEqual({
+      kind: 'done',
+      inAt: at('08:20'),
+      late: { kind: 'graceRequested', lateMinutes: 20, preNotified: false },
+      outAt: null,
+      canLeaveEarly: true,
+    });
   });
 
   test('lý do để trống: không tạo đơn', async () => {
     const t = await checkedIn('08:25');
-    const c = cardOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('   ')));
+    const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('   ')), 'checkIn').view;
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
     expect(t.cards.sent).toEqual([]);
-    expect(allText(c)).toContain('Không có lý do');
+    expect(v.state).toMatchObject({ kind: 'done', late: { kind: 'reasonSkipped', lateMinutes: 20 } });
   });
 
   test('gửi lý do sau 12:00: hết hạn, vẫn giữ giờ In đã ghi, không còn ô nhập và nút', async () => {
     const t = await checkedIn('12:00');
-    const c = cardOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')));
-    expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
-    expect(allText(c)).toContain('Đã check-in lúc 08:20');
-    expect(allActions(c)).toHaveLength(0);
-    expect(inputIds(c)).toEqual([]);
+    const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')), 'checkIn').view;
+    expect(v.state).toEqual({ kind: 'expired', inAt: at('08:20'), outAt: null });
     expect(await t.repos.requests.get(GRACE_ID)).toBeNull();
   });
 

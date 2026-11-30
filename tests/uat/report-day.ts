@@ -19,7 +19,7 @@ import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import { requestIdOf } from '../../src/shared/model/request.js';
 import { parseLocalTime } from '../../src/shared/time.js';
-import { d, TeamsSim } from './support.js';
+import { d, SiteSim } from './support.js';
 
 export const DAY1 = '2026-12-07';
 export const DAY2 = '2026-12-08';
@@ -32,7 +32,7 @@ export const TNM010_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM010'
 
 export async function reportDay() {
   const h = createHarness({ now: vn(DAY1, '07:55'), goLiveDate: d(DAY1) });
-  const sim = new TeamsSim(h);
+  const sim = new SiteSim(h);
   h.repos.employees.seed([
     {
       ...FIXTURE_EMPLOYEES[0]!,
@@ -70,11 +70,20 @@ export async function reportDay() {
   ];
   const explain = (time: string, p: string, shift: 'Sáng' | 'Chiều') =>
     at(DAY2, time, async () => {
-      const card = await sim.sentCard(
+      const shown = await sim.sentView(
         p,
         (i) => i.kind === 'EXPLANATION' && i.workDate === DAY1 && i.requestType === 'MISSING_PUNCH' && i.shift === shift,
       );
-      return sim.pressCard(p, card, 'explain', {}, { reasonChoice: 'Quên bấm', note: '' });
+      if (shown.kind !== 'explanation') throw new Error(`Màn ${shown.kind}, cần màn giải trình`);
+      const v = shown.view;
+      return sim.press(p, 'explain', {
+        personnelId: v.personnelId,
+        workDate: v.workDate,
+        requestType: v.requestType,
+        shift: v.shift,
+        reasonChoice: 'Quên bấm',
+        note: '',
+      });
     });
 
   const day1: ClockEvent[] = [
@@ -86,7 +95,7 @@ export async function reportDay() {
   const day2: ClockEvent[] = [
     at(DAY2, '08:20', async () => {
       const late = await sim.pressSent('TNM001', 'CHECK_IN', 'Sáng');
-      return sim.pressCard('TNM001', late, 'lateReason', {}, { reason: 'Kẹt xe' });
+      return sim.pressLateReason('TNM001', late, 'Kẹt xe');
     }),
     press(DAY2, '12:01', 'TNM001', 'CHECK_OUT', 'Sáng'),
     press(DAY2, '13:32', 'TNM001', 'CHECK_IN', 'Chiều'),
@@ -95,26 +104,23 @@ export async function reportDay() {
     ...full(DAY2, 'TNM021'),
     explain('09:00', 'TNM003', 'Sáng'),
     explain('09:05', 'TNM010', 'Chiều'),
-    at(DAY2, '09:30', async () => sim.pressCard('TNM020', await sim.approvalCardFor('TNM020', TNM010_EXPLANATION), 'decide', { decision: 'approve' })),
-    at(DAY2, '09:00', async () => {
-      const replies = await sim.type('TNM021', '/chamcongho');
-      const form = replies.at(-1);
-      if (!form || !('card' in form)) throw new Error('Không có mẫu /chamcongho');
-      return sim.pressCard('TNM021', form.card, 'proxy', {}, {
+    at(DAY2, '09:30', async () => {
+      await sim.approvalViewFor('TNM020', TNM010_EXPLANATION);
+      return sim.pressDecision('TNM020', TNM010_EXPLANATION, 'approve');
+    }),
+    at(DAY2, '09:00', () =>
+      sim.press('TNM021', 'proxy', {
         mode: 'one',
         personnelId: 'TNM020',
         slot: 'inMorning',
         workDate: DAY2,
         time: '08:00',
         reason: 'Quên điện thoại, Admin xác nhận',
-      });
-    }),
-    at(DAY2, '10:00', async () => {
-      const replies = await sim.type('TNM001', '/dangkyot');
-      const form = replies.at(-1);
-      if (!form || !('card' in form)) throw new Error('Không có mẫu /dangkyot');
-      return sim.pressCard('TNM001', form.card, 'otRequest', {}, { workDate: DAY2, start: '18:30', end: '20:00', reason: 'Hỗ trợ release' });
-    }),
+      }),
+    ),
+    at(DAY2, '10:00', () =>
+      sim.press('TNM001', 'otRequest', { workDate: DAY2, start: '18:30', end: '20:00', reason: 'Hỗ trợ release' }),
+    ),
     press(DAY2, '08:05', 'TNM010', 'CHECK_IN', 'Sáng'),
     press(DAY2, '12:01', 'TNM010', 'CHECK_OUT', 'Sáng'),
     press(DAY2, '17:40', 'TNM010', 'CHECK_OUT', 'Chiều'),

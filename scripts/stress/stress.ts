@@ -125,7 +125,7 @@ interface Turn {
 
 export interface TurnOutcome {
   label: string;
-  status: 'card' | 'notice' | 'rejected';
+  status: 'view' | 'notice' | 'rejected';
   detail: string;
 }
 
@@ -177,7 +177,7 @@ async function burst(instances: BotDeps[], turns: Turn[]): Promise<TurnOutcome[]
         const actor = employees.find((e) => e.personnelId === t.personnelId);
         if (actor === undefined) throw new Error(`Không có nhân viên ${t.personnelId}`);
         const r = await routeAction(deps, { actor, verb: t.verb, data: t.data });
-        return { label: t.label, status: r.kind === 'card' ? 'card' : 'notice', detail: r.kind === 'message' ? r.text : '' };
+        return { label: t.label, status: r.kind === 'view' ? 'view' : 'notice', detail: r.kind === 'message' ? r.text : '' };
       } catch (e) {
         return { label: t.label, status: 'rejected', detail: String(e) };
       }
@@ -274,7 +274,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
   );
   const pendingRequest = await deps.requests.get(requestId);
   const prepared = await deps.attendance.get(recordId);
-  if (setup.some((o) => o.status !== 'card') || pendingRequest?.status !== 'Chờ duyệt' || prepared?.inMorning == null) {
+  if (setup.some((o) => o.status !== 'view') || pendingRequest?.status !== 'Chờ duyệt' || prepared?.inMorning == null) {
     problems.push(`Chuẩn bị không xong: ${JSON.stringify(setup)}; đơn ${pendingRequest?.status ?? 'không có'}`);
     return report('25 lượt vào 1 bản ghi', [], problems, { actual: 0, expected: 0 });
   }

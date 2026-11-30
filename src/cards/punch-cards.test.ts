@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import type { CheckInView, CheckOutView, LatePrompt } from '../bot/view.js';
 import type { DailyLogwork } from '../shared/ports/logwork.js';
 import { instantAt, parseLocalDate, parseLocalTime } from '../shared/time.js';
-import { renderCheckIn, renderCheckOut, renderOtPunch, type CheckInView, type CheckOutView, type LatePrompt } from './punch-cards.js';
+import { renderCheckIn, renderCheckOut, renderOtPunch } from './punch-cards.js';
 import { allActions, allText, findAction, inputIds } from './testing.js';
 
 const D = parseLocalDate('2026-12-07');

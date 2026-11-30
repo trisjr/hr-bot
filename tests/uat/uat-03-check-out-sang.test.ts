@@ -9,17 +9,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { allText, allActions } from '../../src/cards/testing.js';
 import { runClock, vnAt } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { coloredTexts, d, TeamsSim } from './support.js';
+import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 
 async function morning() {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: d(DAY) });
-  const sim = new TeamsSim(h);
+  const sim = new SiteSim(h);
   await h.jobs.bootstrap();
   await runClock(h, vn(DAY, '08:10'), [{ at: vn(DAY, '08:02'), run: () => sim.pressSent('TNM001', 'CHECK_IN', 'Sáng') }]);
   return { h, sim };
@@ -36,7 +35,7 @@ describe('UAT #3: 12:00 thẻ Check-out sáng, bấm ghi Out sáng', () => {
     expect(outs().every((s) => s.at.getTime() === vn(DAY, '12:00').getTime())).toBe(true);
   });
 
-  it('bấm xác nhận lúc 12:03: ghi Out sáng 12:03, ca sáng Đúng giờ, ngày tạm 0.5X; thẻ hiện đã check-out', async () => {
+  it('bấm xác nhận lúc 12:03: ghi Out sáng 12:03, ca sáng Đúng giờ, ngày tạm 0.5X; màn hiện đã check-out', async () => {
     const { h, sim } = await morning();
     await runClock(h, vn(DAY, '12:05'), [{ at: vn(DAY, '12:03'), run: () => sim.pressSent('TNM001', 'CHECK_OUT', 'Sáng') }]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
@@ -46,18 +45,17 @@ describe('UAT #3: 12:00 thẻ Check-out sáng, bấm ghi Out sáng', () => {
       shift2Status: null,
       dailyCode: '0.5X',
     });
-    const card = await sim.sentCard('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
-    expect(coloredTexts(card, 'Good')).toEqual(['Đã check-out lúc 12:03']);
-    expect(allActions(card)).toEqual([]);
+    const view = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
+    expect(checkOutOf(view).state).toEqual({ kind: 'done', outAt: vn(DAY, '12:03') });
   });
 
-  it('bấm lúc 13:30 (khung 12:00–13:30 đã đóng): thẻ Đã hết hạn, không ghi Out sáng', async () => {
+  it('bấm lúc 13:30 (khung 12:00–13:30 đã đóng): màn Đã hết hạn, không ghi Out sáng', async () => {
     const { h, sim } = await morning();
     await runClock(h, vn(DAY, '13:29'));
-    const card = await sim.sentCard('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
+    const shown = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
     sim.at(DAY, '13:30');
-    const after = await sim.pressCard('TNM001', card, 'punch', { choice: 'confirm' });
-    expect(allText(after)).toContain('Đã hết hạn, vui lòng giải trình');
+    const after = checkOutOf(await sim.pressPunch('TNM001', shown, 'confirm'));
+    expect(after.state).toEqual({ kind: 'expired', outAt: null });
     expect((await sim.record('TNM001', DAY))?.outMorning).toBeNull();
   });
 

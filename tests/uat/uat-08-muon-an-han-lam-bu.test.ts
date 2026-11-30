@@ -11,10 +11,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { allText, findAction, inputIds } from '../../src/cards/testing.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import { requestIdOf } from '../../src/shared/model/request.js';
-import { coloredTexts, d, TeamsSim } from './support.js';
+import { checkInOf, d, SiteSim } from './support.js';
+import { expectView } from '../../src/bot/testing/views.js';
 
 const MON = '2026-12-07';
 const TUE = '2026-12-08';
@@ -23,28 +23,27 @@ const GRACE = requestIdOf('LATE_GRACE', d(MON), 'TNM001', 'Sáng');
 /** TNM001 vào 08:20 (muộn 20 phút), gửi lý do, rồi Out sáng 12:00 và In chiều `inAfternoon`. */
 async function lateWithReason(inAfternoon = '13:30') {
   const h = createHarness({ now: vn(MON, '07:55') });
-  const sim = new TeamsSim(h);
+  const sim = new SiteSim(h);
   const lateCard = await sim.punch('TNM001', MON, 'CHECK_IN', 'Sáng', '08:20');
   sim.at(MON, '08:21');
-  const afterReason = await sim.pressCard('TNM001', lateCard, 'lateReason', {}, { reason: 'Kẹt xe trên cầu Sài Gòn' });
+  const afterReason = await sim.pressLateReason('TNM001', lateCard, 'Kẹt xe trên cầu Sài Gòn');
   await sim.punch('TNM001', MON, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', MON, 'CHECK_IN', 'Chiều', inAfternoon);
   return { h, sim, lateCard, afterReason };
 }
 
-async function adminApproves(sim: TeamsSim, time: string) {
+async function adminApproves(sim: SiteSim, time: string) {
   sim.at(MON, time);
-  const card = await sim.approvalCardFor('TNM020', GRACE);
-  return sim.pressCard('TNM020', card, 'decide', { decision: 'approve' });
+  await sim.approvalViewFor('TNM020', GRACE);
+  return sim.pressDecision('TNM020', GRACE, 'approve');
 }
 
 describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, làm bù đủ', () => {
-  it('In 08:20: thẻ ghi In trước rồi hỏi lý do; gửi lý do tạo đơn LATE_GRACE chờ Admin TNM020 và gửi thẻ duyệt cho Admin', async () => {
+  it('In 08:20: màn ghi In trước rồi hỏi lý do; gửi lý do tạo đơn LATE_GRACE chờ Admin TNM020 và gửi thông báo duyệt cho Admin', async () => {
     const { h, sim, lateCard, afterReason } = await lateWithReason();
-    expect(allText(lateCard)).toContain('Bạn vào muộn 20 phút');
-    expect(inputIds(lateCard)).toEqual(['reason']);
+    expect(checkInOf(lateCard).state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 20 } });
     expect((await sim.record('TNM001', MON))?.inMorning).toEqual(vn(MON, '08:20'));
-    expect(allText(afterReason)).toContain('Đã gửi lý do cho Admin duyệt ân hạn');
+    expect(checkInOf(afterReason).state).toMatchObject({ kind: 'done', late: { kind: 'graceRequested', lateMinutes: 20, preNotified: false } });
 
     expect(await h.repos.requests.get(GRACE)).toMatchObject({
       type: 'LATE_GRACE',
@@ -61,8 +60,13 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
   it('Admin duyệt lúc 14:00, Out chiều 17:50 (làm bù 20 phút sau 17:30): X, muộn 20, thiếu hụt 0, IsCompensated = Yes', async () => {
     const { h, sim } = await lateWithReason();
     const decided = await adminApproves(sim, '14:00');
-    expect(allText(decided)).toContain('Đã duyệt bởi Hoàng Admin 1 lúc 14:00');
-    expect(findAction(decided, 'decide')).toBeUndefined();
+    expect(expectView(decided, 'approval').view.state).toEqual({
+      kind: 'decided',
+      status: 'Đã duyệt',
+      decidedByName: 'Hoàng Admin 1',
+      decidedAt: vn(MON, '14:00'),
+      retry: false,
+    });
 
     await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
     expect(await sim.record('TNM001', MON)).toMatchObject({
@@ -94,28 +98,29 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
 
   it('ví dụ design mục 7: sáng muộn 20 có ân hạn, chiều In 13:46 (muộn 16, không ân hạn vì tuần đã dùng), Out 17:50: lũy kế 16', async () => {
     const h = createHarness({ now: vn(MON, '07:55') });
-    const sim = new TeamsSim(h);
+    const sim = new SiteSim(h);
     const lateCard = await sim.punch('TNM001', MON, 'CHECK_IN', 'Sáng', '08:20');
     sim.at(MON, '08:21');
-    await sim.pressCard('TNM001', lateCard, 'lateReason', {}, { reason: 'Kẹt xe' });
+    await sim.pressLateReason('TNM001', lateCard, 'Kẹt xe');
     await sim.punch('TNM001', MON, 'CHECK_OUT', 'Sáng', '12:00');
     const pm = await sim.punch('TNM001', MON, 'CHECK_IN', 'Chiều', '13:46');
-    expect(allText(pm)).toContain('Tuần này bạn đã dùng ân hạn nên không xin thêm được.');
+    expect(checkInOf(pm).state).toMatchObject({ kind: 'done', late: { kind: 'ineligible', lateMinutes: 16, why: 'WEEK_USED' } });
     await adminApproves(sim, '14:00');
     await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
     expect(await sim.record('TNM001', MON)).toMatchObject({ lateMinutes: 36, shortfallMinutes: 16, dailyCode: 'X' });
   });
 
-  it('ân hạn 1 lần/tuần: Thứ 3 vào 08:18 không còn ô lý do, thẻ nói đã dùng ân hạn, cả 18 phút vào lũy kế', async () => {
+  it('ân hạn 1 lần/tuần: Thứ 3 vào 08:18 không còn ô lý do, màn nói đã dùng ân hạn, cả 18 phút vào lũy kế', async () => {
     const { sim } = await lateWithReason();
     await adminApproves(sim, '14:00');
     await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');
 
     const tue = await sim.punch('TNM001', TUE, 'CHECK_IN', 'Sáng', '08:18');
-    expect(allText(tue)).toContain('Bạn vào muộn 18 phút. Tuần này bạn đã dùng ân hạn nên không xin thêm được.');
-    expect(inputIds(tue)).toEqual([]);
-    expect(findAction(tue, 'lateReason')).toBeUndefined();
-    expect(coloredTexts(tue, 'Good')).toEqual(['Đã check-in lúc 08:18']);
+    expect(checkInOf(tue).state).toMatchObject({
+      kind: 'done',
+      inAt: vn(TUE, '08:18'),
+      late: { kind: 'ineligible', lateMinutes: 18, why: 'WEEK_USED' },
+    });
     await sim.punch('TNM001', TUE, 'CHECK_OUT', 'Sáng', '12:00');
     await sim.punch('TNM001', TUE, 'CHECK_IN', 'Chiều', '13:30');
     await sim.punch('TNM001', TUE, 'CHECK_OUT', 'Chiều', '17:50');

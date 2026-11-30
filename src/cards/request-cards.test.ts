@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
+import type { ApprovalView, ExplanationView } from '../bot/view.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { instantAt, parseLocalDate, parseLocalTime } from '../shared/time.js';
 import type { Card } from './common.js';
-import { renderApproval, renderExplanation, type ApprovalView, type ExplanationView } from './request-cards.js';
+import { renderApproval, renderExplanation } from './request-cards.js';
 import { allActions, allText, findAction, inputIds } from './testing.js';
 
 const D = parseLocalDate('2026-12-07');

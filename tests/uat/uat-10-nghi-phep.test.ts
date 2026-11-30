@@ -16,7 +16,7 @@ import { createHarness, type Harness } from '../../src/jobs/testing/harness.js';
 import { buildReport } from '../../src/jobs/testing/report.js';
 import type { ReportAudience } from '../../src/shared/ports/reports.js';
 import { parseLocalTime } from '../../src/shared/time.js';
-import { d, listOf, reportsSent, TeamsSim } from './support.js';
+import { d, listOf, reportsSent, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const D = d(DAY);
@@ -29,11 +29,11 @@ function setup() {
     lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Việc chiều', status: 'Done' }],
     error: null,
   });
-  return { h, sim: new TeamsSim(h) };
+  return { h, sim: new SiteSim(h) };
 }
 
 /** Cả 4 mốc, bấm trên thẻ jobs đã gửi. */
-const fullDay = (sim: TeamsSim, who: string[]): ClockEvent[] =>
+const fullDay = (sim: SiteSim, who: string[]): ClockEvent[] =>
   who.flatMap((p) => [
     { at: vn(DAY, '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'Sáng') },
     { at: vn(DAY, '12:01'), run: () => sim.pressSent(p, 'CHECK_OUT', 'Sáng') },
@@ -41,7 +41,7 @@ const fullDay = (sim: TeamsSim, who: string[]): ClockEvent[] =>
     { at: vn(DAY, '17:35'), run: () => sim.pressSent(p, 'CHECK_OUT', 'Chiều') },
   ]);
 
-const afternoon = (sim: TeamsSim, p: string): ClockEvent[] => [
+const afternoon = (sim: SiteSim, p: string): ClockEvent[] => [
   { at: vn(DAY, '13:32'), run: () => sim.pressSent(p, 'CHECK_IN', 'Chiều') },
   { at: vn(DAY, '17:35'), run: () => sim.pressSent(p, 'CHECK_OUT', 'Chiều') },
 ];

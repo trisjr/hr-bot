@@ -1,15 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { parseLocalDate } from '../shared/time.js';
-import { card, execute, formatDate, formatDateTime, formatTime, renderExpired, text } from './common.js';
+import { card, execute, renderExpired, text } from './common.js';
 import { allActions, allText, findAction } from './testing.js';
 
 describe('nền thẻ', () => {
-  test('formatTime và formatDate theo giờ VN', () => {
-    expect(formatTime(new Date('2026-12-07T01:05:00Z'))).toBe('08:05');
-    expect(formatDate(parseLocalDate('2026-12-07'))).toBe('07/12/2026');
-    expect(formatDateTime(new Date('2026-12-07T17:30:00Z'))).toBe('08/12/2026 00:30');
-  });
-
   test('thẻ có version 1.5 và type AdaptiveCard', () => {
     const c = card('Tiêu đề', [text('a')]);
     expect(c.version).toBe('1.5');

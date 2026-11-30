@@ -1,51 +1,8 @@
 import type { IFact } from '@microsoft/teams.cards';
-import type { AttendanceRecord, ShiftName } from '../shared/model/attendance.js';
-import type { Employee } from '../shared/model/employee.js';
-import type { HrRequest, RequestStatus, RequestType } from '../shared/model/request.js';
-import type { LocalDate } from '../shared/time.js';
-import {
-  card,
-  execute,
-  formatDate,
-  formatDateTime,
-  formatTime,
-  text,
-  type Card,
-  type CardAction,
-  type CardElement,
-} from './common.js';
-
-export const EXPLANATION_REASONS: Record<'MISSING_PUNCH' | 'NO_LOGWORK', string[]> = {
-  MISSING_PUNCH: ['Quên bấm', 'Lỗi mạng hoặc thiết bị', 'Làm việc bên ngoài', 'Khác'],
-  NO_LOGWORK: ['Quên cập nhật ClickUp', 'Việc không có task', 'Khác'],
-};
-
-export interface ExplanationView {
-  personnelId: string;
-  workDate: LocalDate;
-  requestType: 'MISSING_PUNCH' | 'NO_LOGWORK';
-  shift: ShiftName | null;
-  deadline: Date;
-  issue: string;
-  state:
-    | { kind: 'open'; hint?: string }
-    | { kind: 'expired' }
-    | { kind: 'resolved' }
-    | { kind: 'submitted'; status: RequestStatus };
-}
-
-export type ApprovalPunches = Pick<AttendanceRecord, 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>;
-
-export interface ApprovalView {
-  request: HrRequest;
-  requester: Pick<Employee, 'personnelId' | 'fullName' | 'unit'>;
-  punches: ApprovalPunches | null;
-  state:
-    | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null }
-    /** `retry`: đơn đã duyệt nhưng chưa cập nhật được bản ghi; bấm lại để thử. */
-    | { kind: 'decided'; status: RequestStatus; decidedByName: string; decidedAt: Date; retry?: boolean }
-    | { kind: 'forbidden' };
-}
+import { EXPLANATION_REASONS, REQUEST_TITLE } from '../bot/labels.js';
+import type { ApprovalView, ExplanationView } from '../bot/view.js';
+import { formatDate, formatDateTime, formatTime } from '../shared/format.js';
+import { card, execute, text, type Card, type CardAction, type CardElement } from './common.js';
 
 const facts = (items: [string, string][]): CardElement => ({
   type: 'FactSet',
@@ -96,14 +53,6 @@ export function renderExplanation(v: ExplanationView): Card {
       ]);
   }
 }
-
-export const REQUEST_TITLE: Record<RequestType, string> = {
-  LATE_GRACE: 'Đơn xin ân hạn đi muộn',
-  MISSING_PUNCH: 'Giải trình thiếu mốc chấm công',
-  NO_LOGWORK: 'Giải trình thiếu logwork',
-  OT: 'Đơn đăng ký OT',
-  LATE_NOTICE: 'Báo trước đi muộn',
-};
 
 const timeOrDash = (d: Date | null) => (d === null ? '—' : formatTime(d));
 

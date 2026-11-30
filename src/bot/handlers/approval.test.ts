@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import type { ActionData } from '../../cards/action-data.js';
-import { allText, findAction } from '../../cards/testing.js';
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import type { GraceCheckInput, LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
-import { cardOf, D, makeTestDeps, messageOf, newRequest, OWNER_EMAIL, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import type { ActionData } from '../action-data.js';
+import { D, makeTestDeps, messageOf, newRequest, OWNER_EMAIL, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { expectView } from '../testing/views.js';
 import { handleDecision } from './approval.js';
 
 type Decide = Extract<ActionData, { verb: 'decide' }>;
@@ -30,6 +30,11 @@ function decide(t: TestDeps, actorId: string, requestId: string, patch: Partial<
     from: 'approval',
     ...patch,
   });
+}
+
+/** Bấm quyết đơn từ màn duyệt và lấy view duyệt trả về. */
+async function decideView(t: TestDeps, actorId: string, requestId: string, patch: Partial<Decide> = {}) {
+  return expectView(await decide(t, actorId, requestId, patch), 'approval').view;
 }
 
 const logs = (t: TestDeps) => t.repos.logs.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'));
@@ -57,7 +62,7 @@ describe('duyệt MISSING_PUNCH', () => {
   test('duyệt MISSING_PUNCH thiếu 1 mốc: 1 dòng', async () => {
     const { t, requestId } = await setup();
     await seedRecord(t, 'TNM001', { inAfternoon: at('13:30') });
-    const c = cardOf(await decide(t, 'TNM010', requestId));
+    const v = await decideView(t, 'TNM010', requestId);
     const r = await recordOf(t, 'TNM001');
     expect(r?.outAfternoon).toEqual(at('17:30'));
     expect(r?.sourceAudit).toContain('Giải trình duyệt');
@@ -73,7 +78,7 @@ describe('duyệt MISSING_PUNCH', () => {
       reason: 'Quên bấm',
     });
     expect(await t.repos.requests.get(requestId)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM010', decidedAt: NOW });
-    expect(allText(c)).toContain('Đã duyệt bởi Phạm Head Ocean lúc 09:00');
+    expect(v.state).toEqual({ kind: 'decided', status: 'Đã duyệt', decidedByName: 'Phạm Head Ocean', decidedAt: NOW, retry: false });
   });
 
   test('duyệt MISSING_PUNCH thiếu 2 mốc: 2 dòng', async () => {
@@ -106,20 +111,19 @@ describe('duyệt MISSING_PUNCH', () => {
     const { t, requestId } = await setup();
     await seedRecord(t, 'TNM001', { inAfternoon: at('13:30') });
     t.deps.attendance = new FailOnceAttendanceRepo(t.repos.attendance);
-    const first = cardOf(await decide(t, 'TNM010', requestId));
+    const first = await decideView(t, 'TNM010', requestId);
     expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
       [{ kind: 'person', personnelId: 'TNM020' }, 'ADMIN_ALERT'],
       [{ kind: 'person', personnelId: 'TNM021' }, 'ADMIN_ALERT'],
       [{ kind: 'email', email: OWNER_EMAIL }, 'ADMIN_ALERT'],
     ]);
-    expect(allText(first)).toContain('bấm lại để thử');
-    expect(findAction(first, 'decide', { decision: 'approve' })).toBeDefined();
+    expect(first.state).toMatchObject({ kind: 'decided', retry: true });
 
-    const second = cardOf(await decide(t, 'TNM010', requestId));
+    const second = await decideView(t, 'TNM010', requestId);
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('17:30'));
     expect(await logs(t)).toHaveLength(1);
-    expect(allText(second)).not.toContain('bấm lại để thử');
+    expect(second.state).toMatchObject({ kind: 'decided', retry: false });
 
     await decide(t, 'TNM010', requestId);
     expect(await logs(t)).toHaveLength(1);
@@ -145,23 +149,25 @@ describe('duyệt MISSING_PUNCH', () => {
     expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
   });
 
-  test('đơn đã quyết: thẻ đã duyệt bởi …', async () => {
+  test('đơn đã quyết: view đã duyệt bởi …', async () => {
     const { t, requestId } = await setup();
     await decide(t, 'TNM010', requestId, { decision: 'reject' });
-    const c = cardOf(await decide(t, 'TNM020', requestId));
-    expect(allText(c)).toContain('Đã từ chối bởi Phạm Head Ocean');
+    const v = await decideView(t, 'TNM020', requestId);
+    expect(v.state).toMatchObject({ kind: 'decided', status: 'Từ chối', decidedByName: 'Phạm Head Ocean' });
     expect((await t.repos.requests.get(requestId))?.decidedBy).toBe('TNM010');
   });
 
   test('2 Admin bấm Duyệt cùng lúc: đơn quyết 1 lần, mốc điền 1 lần, log không trùng', async () => {
     const { t, requestId } = await setup();
     await seedRecord(t, 'TNM001', { inAfternoon: at('13:30') });
-    const results = (await Promise.all([decide(t, 'TNM020', requestId), decide(t, 'TNM021', requestId)])).map(cardOf);
+    const results = (await Promise.all([decide(t, 'TNM020', requestId), decide(t, 'TNM021', requestId)])).map(
+      (r) => expectView(r, 'approval').view,
+    );
     const req = await t.repos.requests.get(requestId);
     expect(['TNM020', 'TNM021']).toContain(req?.decidedBy);
     expect(await logs(t)).toHaveLength(1);
     const name = req?.decidedBy === 'TNM020' ? 'Hoàng Admin 1' : 'Bùi Admin 2';
-    for (const c of results) expect(allText(c)).toContain(`Đã duyệt bởi ${name}`);
+    for (const v of results) expect(v.state).toMatchObject({ kind: 'decided', status: 'Đã duyệt', decidedByName: name });
   });
 
   test('duyệt từ thẻ báo cáo: trả message, đơn đã duyệt', async () => {
@@ -193,12 +199,11 @@ describe('duyệt MISSING_PUNCH', () => {
     const { t, requestId } = await setup();
     await seedRecord(t, 'TNM001', { inAfternoon: at('14:30'), outAfternoon: at('14:00') });
     t.deps.attendance = new FailOnceAttendanceRepo(t.repos.attendance);
-    const first = cardOf(await decide(t, 'TNM010', requestId));
-    expect(allText(first)).toContain('bấm lại để thử');
-    expect(findAction(first, 'decide', { decision: 'approve' })).toBeDefined();
+    const first = await decideView(t, 'TNM010', requestId);
+    expect(first.state).toMatchObject({ kind: 'decided', retry: true });
 
-    const second = cardOf(await decide(t, 'TNM010', requestId));
-    expect(allText(second)).not.toContain('bấm lại để thử');
+    const second = await decideView(t, 'TNM010', requestId);
+    expect(second.state).toMatchObject({ kind: 'decided', retry: false });
     expect(await recordOf(t, 'TNM001')).toMatchObject({ inAfternoon: at('13:30'), outAfternoon: at('17:30') });
     expect(await logs(t)).toHaveLength(2);
   });
@@ -241,11 +246,9 @@ describe('duyệt LATE_GRACE', () => {
   test('duyệt LATE_GRACE khi tuần đã dùng: chặn, đơn vẫn Chờ duyệt', async () => {
     const { t, requestId } = await setup(grace);
     t.rules.graceEligible = () => false;
-    const c = cardOf(await decide(t, 'TNM020', requestId));
+    const v = await decideView(t, 'TNM020', requestId);
     expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
-    expect(allText(c)).toContain('đã dùng ân hạn');
-    expect(findAction(c, 'decide', { decision: 'approve' })).toBeUndefined();
-    expect(findAction(c, 'decide', { decision: 'reject' })).toBeDefined();
+    expect(v.state).toEqual({ kind: 'pending', approveBlocked: 'WEEK_USED' });
   });
 
   test('từ chối LATE_GRACE trong tình huống đó vẫn được', async () => {

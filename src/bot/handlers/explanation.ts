@@ -1,11 +1,11 @@
-import type { ActionData, PunchSlot } from '../../cards/action-data.js';
-import { renderExplanation, type ExplanationView } from '../../cards/request-cards.js';
 import { recordIdOf, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
+import type { ActionData, PunchSlot } from '../action-data.js';
 import { loadDayContext } from '../day-write.js';
-import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
+import { notice, type BotDeps } from '../deps.js';
 import { isReversedShift, missingSlots } from '../punches.js';
 import { submitRequest } from '../requests.js';
+import { viewResult, type ActionResult, type ExplanationView } from '../view.js';
 
 const SLOT_LABEL: Record<PunchSlot, string> = {
   inMorning: 'Check-in sáng',
@@ -31,7 +31,7 @@ export async function handleSubmitExplanation(
   deps: BotDeps,
   actor: Employee,
   a: Extract<ActionData, { verb: 'explain' }>,
-): Promise<CardResult> {
+): Promise<ActionResult> {
   const now = deps.clock.now();
   if (a.requestType === 'MISSING_PUNCH' && a.shift === null) {
     return notice('Thẻ không hợp lệ: giải trình thiếu mốc phải có ca.');
@@ -45,8 +45,9 @@ export async function handleSubmitExplanation(
   const missing = a.shift === null ? [] : missingSlots(record, a.shift);
   const reversed = a.shift !== null && isReversedShift(record, a.shift);
   const view = (state: ExplanationView['state']) =>
-    cardResult(
-      renderExplanation({
+    viewResult({
+      kind: 'explanation',
+      view: {
         personnelId: actor.personnelId,
         workDate: a.workDate,
         requestType: a.requestType,
@@ -54,8 +55,8 @@ export async function handleSubmitExplanation(
         deadline,
         issue: explanationIssue(a.requestType, a.shift, missing, reversed),
         state,
-      }),
-    );
+      },
+    });
 
   if (now >= deadline) return view({ kind: 'expired' });
   const reason = a.reasonChoice.trim();

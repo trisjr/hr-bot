@@ -9,10 +9,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
-import { findAction } from '../../src/cards/testing.js';
 import { runClock, vnAt } from '../../src/jobs/testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
-import { d, TeamsSim } from './support.js';
+import { checkInOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07'; // Thứ 2
 /** Người phải chấm công của fixture; CEO TNM030 không phải. */
@@ -55,12 +54,12 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in
     expect(log.every((c) => c.status === 'Đã gửi')).toBe(true);
   });
 
-  it('thẻ người nhận thấy có nút Check-in; chạy tiếp tới 11:59 không gửi thẻ Check-in sáng lần hai', async () => {
+  it('màn người nhận thấy cho bấm Check-in; chạy tiếp tới 11:59 không gửi thông báo Check-in sáng lần hai', async () => {
     const h = await morning();
-    const sim = new TeamsSim(h);
+    const sim = new SiteSim(h);
     await runClock(h, vnAt(DAY, '08:00:30'));
-    const card = await sim.sentCard('TNM001', (i) => i.kind === 'CHECK_IN');
-    expect(findAction(card, 'punch', { card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm', personnelId: 'TNM001' })).toBeDefined();
+    const view = checkInOf(await sim.sentView('TNM001', (i) => i.kind === 'CHECK_IN'));
+    expect(view).toEqual({ personnelId: 'TNM001', workDate: DAY, shift: 'Sáng', state: { kind: 'open' } });
 
     await runClock(h, vn(DAY, '11:59'));
     expect(checkIns(h)).toHaveLength(REQUIRED.length);

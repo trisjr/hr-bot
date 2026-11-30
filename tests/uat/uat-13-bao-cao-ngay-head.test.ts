@@ -12,16 +12,14 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { renderReport } from '../../src/cards/report-card.js';
-import { findAction } from '../../src/cards/testing.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { buildReport } from '../../src/jobs/testing/report.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, OT_REQUEST, reportDay, UNREACHED_NAME } from './report-day.js';
-import { d, listOf, messageIn, metricsOf, sectionOf, textOf, type TeamsSim } from './support.js';
+import { d, listOf, messageIn, metricsOf, sectionOf, type SiteSim, textOf } from './support.js';
 
 let h: Harness;
-let sim: TeamsSim;
+let sim: SiteSim;
 let ocean: ReportDocument;
 let pixel: ReportDocument;
 
@@ -60,18 +58,15 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     expect(listOf(pixel, 'Đơn chờ bạn duyệt')).toEqual([]);
   });
 
-  it('bấm Duyệt 1 chạm trên thẻ báo cáo: Head khác Unit bị từ chối riêng; Head Ocean duyệt thì đơn thành Đã duyệt', async () => {
+  it('bấm Duyệt 1 chạm trên trang báo cáo: Head khác Unit bị từ chối riêng; Head Ocean duyệt thì đơn thành Đã duyệt', async () => {
     sim.at(DAY2, '18:30');
-    const card = renderReport('Ngày', ocean, d(DAY2));
-    expect(findAction(card, 'decide', { requestId: OT_REQUEST, decision: 'approve', from: 'report' })).toBeDefined();
-    expect(findAction(card, 'decide', { requestId: OT_REQUEST, decision: 'reject', from: 'report' })).toBeDefined();
-
-    expect(messageIn(await sim.press('TNM011', card, 'decide', { requestId: OT_REQUEST, decision: 'approve' }))).toBe(
+    // Nút Duyệt và Từ chối của trang báo cáo gắn với `approvalRequestId` của dòng (đã kiểm ở test trên).
+    expect(messageIn(await sim.pressDecision('TNM011', OT_REQUEST, 'approve', { from: 'report' }))).toBe(
       'Bạn không có quyền quyết đơn này.',
     );
     expect((await h.repos.requests.get(OT_REQUEST))?.status).toBe('Chờ duyệt');
 
-    const reply = messageIn(await sim.press('TNM010', card, 'decide', { requestId: OT_REQUEST, decision: 'approve' }));
+    const reply = messageIn(await sim.pressDecision('TNM010', OT_REQUEST, 'approve', { from: 'report' }));
     expect(reply).toContain('Đã duyệt');
     expect(await h.repos.requests.get(OT_REQUEST)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM010', decidedAt: vn(DAY2, '18:30') });
   });

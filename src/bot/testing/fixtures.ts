@@ -4,15 +4,15 @@ import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import { RecordingMonthlyExporter } from '../../shared/fakes/recording-monthly-exporter.js';
-import type { Card } from '../../cards/common.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
-import type { BotDeps, BotLogger, CardResult, Reply } from '../deps.js';
+import type { BotDeps, BotLogger } from '../deps.js';
 import { emptyRecord } from '../punches.js';
+import type { ActionResult } from '../view.js';
 import { StubRules } from './stub-rules.js';
 
 /** Thời điểm theo giờ VN: `vn('2026-12-07', '08:05')`. */
@@ -148,26 +148,10 @@ export function newRequest(patch: Partial<NewHrRequest> & Pick<NewHrRequest, 'ty
   };
 }
 
-/** `Reply` giả ghi lại mọi câu trả lời. */
-export function recordReplies() {
-  const replies: Parameters<Reply>[0][] = [];
-  const reply: Reply = (c) => {
-    replies.push(c);
-    return Promise.resolve();
-  };
-  return { replies, reply };
-}
-
-/** Dòng thông báo trong `CardResult`; ném lỗi nếu kết quả là thẻ. */
-export function messageOf(result: CardResult): string {
-  if (result.kind !== 'message') throw new Error('Kết quả là thẻ, không phải message');
+/** Dòng thông báo trong `ActionResult`; ném lỗi nếu kết quả là view. */
+export function messageOf(result: ActionResult): string {
+  if (result.kind !== 'message') throw new Error('Kết quả là view, không phải message');
   return result.text;
-}
-
-/** Thẻ trong `CardResult`; ném lỗi nếu kết quả là message. */
-export function cardOf(result: CardResult): Card {
-  if (result.kind !== 'card') throw new Error(`Kết quả là message: ${result.text}`);
-  return result.card;
 }
 
 /**

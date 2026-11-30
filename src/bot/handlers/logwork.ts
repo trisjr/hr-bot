@@ -1,10 +1,10 @@
-import type { ActionData } from '../../cards/action-data.js';
-import { renderCheckOut } from '../../cards/punch-cards.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
 import { instantAt, type LocalDate } from '../../shared/time.js';
-import { cardResult, type BotDeps, type CardResult } from '../deps.js';
+import type { ActionData } from '../action-data.js';
+import type { BotDeps } from '../deps.js';
+import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { CHECKOUT_CHOICE_TIME, isOpen, punchWindow } from '../windows.js';
 
 /**
@@ -34,18 +34,20 @@ export async function handleRecheckLogwork(
   deps: BotDeps,
   actor: Employee,
   a: Extract<ActionData, { verb: 'recheckLogwork' }>,
-): Promise<CardResult> {
+): Promise<ActionResult> {
   const now = deps.clock.now();
-  const view = { personnelId: actor.personnelId, workDate: a.workDate, shift: 'Chiều' as const };
+  const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: 'Chiều' as const };
+  const checkOut = (view: Pick<CheckOutView, 'logwork' | 'state'>) =>
+    viewResult({ kind: 'checkOut', view: { ...base, ...view } });
   const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const outAt = record?.outAfternoon ?? null;
   if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', 'Chiều', deps.config.shifts), now)) {
-    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'expired', outAt } }));
+    return checkOut({ logwork: null, state: { kind: 'expired', outAt } });
   }
   const state = outAt !== null ? { kind: 'done' as const, outAt } : null;
   if (now >= instantAt(a.workDate, CHECKOUT_CHOICE_TIME)) {
-    return cardResult(renderCheckOut({ ...view, logwork: null, state: state ?? { kind: 'choices' } }));
+    return checkOut({ logwork: null, state: state ?? { kind: 'choices' } });
   }
   const daily = await readLogwork(deps, actor, a.workDate);
-  return cardResult(renderCheckOut({ ...view, logwork: daily, state: state ?? { kind: 'open' } }));
+  return checkOut({ logwork: daily, state: state ?? { kind: 'open' } });
 }

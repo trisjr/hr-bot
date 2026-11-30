@@ -9,34 +9,33 @@
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { allText, findAction } from '../../src/cards/testing.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import { parseLocalTime } from '../../src/shared/time.js';
-import { d, TeamsSim } from './support.js';
+import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 
 async function afternoonCard() {
   const h = createHarness({ now: vn(DAY, '07:55') });
-  const sim = new TeamsSim(h);
+  const sim = new SiteSim(h);
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
   sim.at(DAY, '17:30');
   const read = await h.logwork.getDailyLogwork('cu1', d(DAY)); // FakeLogworkSource mặc định: 'Không'
-  const sent = await sim.punchCard('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
+  const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
   return { h, sim, sent };
 }
 
-describe('UAT #6: thẻ Check-out chiều 17:30 khi không có task ClickUp', () => {
-  it('thẻ hiện cảnh báo chưa có logwork và nút Kiểm tra lại; nút Xác nhận check-out vẫn còn (không chặn)', async () => {
+describe('UAT #6: màn Check-out chiều 17:30 khi không có task ClickUp', () => {
+  it('màn mang trạng thái chưa có logwork (hiện cảnh báo và Kiểm tra lại); vẫn cho Xác nhận check-out (không chặn)', async () => {
     const { sent } = await afternoonCard();
-    expect(allText(sent)).toContain('[CẢNH BÁO] Hôm nay hệ thống chưa ghi nhận logwork của bạn trên ClickUp');
-    expect(findAction(sent, 'recheckLogwork', { personnelId: 'TNM001', workDate: DAY })).toBeDefined();
-    expect(findAction(sent, 'punch', { choice: 'confirm', card: 'CHECK_OUT', shift: 'Chiều' })).toBeDefined();
+    const view = checkOutOf(sent);
+    expect(view.logwork).toEqual({ status: 'Không', lines: [], error: null });
+    expect(view.state).toEqual({ kind: 'open' });
   });
 
-  it('cập nhật ClickUp rồi bấm Kiểm tra lại lúc 17:40: thẻ hiện dòng logwork mới, hết cảnh báo, chưa ghi Out', async () => {
+  it('cập nhật ClickUp rồi bấm Kiểm tra lại lúc 17:40: màn hiện dòng logwork mới, hết cảnh báo, chưa ghi Out', async () => {
     const { h, sim, sent } = await afternoonCard();
     h.logwork.setDaily('cu1', d(DAY), {
       status: 'Có',
@@ -44,18 +43,18 @@ describe('UAT #6: thẻ Check-out chiều 17:30 khi không có task ClickUp', ()
       error: null,
     });
     sim.at(DAY, '17:40');
-    const after = await sim.pressCard('TNM001', sent, 'recheckLogwork');
+    const shown = checkOutOf(sent);
+    const after = checkOutOf(await sim.pressView('TNM001', 'recheckLogwork', { personnelId: shown.personnelId, workDate: shown.workDate }));
 
-    expect(allText(after)).toContain('[16:30] HR Bot — Cập nhật tiến độ (Done)');
-    expect(allText(after)).not.toContain('CẢNH BÁO');
-    expect(findAction(after, 'punch', { choice: 'confirm', card: 'CHECK_OUT', shift: 'Chiều' })).toBeDefined();
+    expect(after.logwork).toMatchObject({ status: 'Có', lines: [{ time: '16:30', category: 'HR Bot', content: 'Cập nhật tiến độ', status: 'Done' }] });
+    expect(after.state).toEqual({ kind: 'open' });
     expect((await sim.record('TNM001', DAY))?.outAfternoon).toBeNull();
   });
 
   it('không cập nhật mà vẫn xác nhận lúc 17:45: ghi Out, LogworkStatus Không, công vẫn X', async () => {
     const { sim, sent } = await afternoonCard();
     sim.at(DAY, '17:45');
-    await sim.pressCard('TNM001', sent, 'punch', { choice: 'confirm' });
+    await sim.pressPunch('TNM001', sent, 'confirm');
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:45'),
       logworkStatus: 'Không',
@@ -64,16 +63,16 @@ describe('UAT #6: thẻ Check-out chiều 17:30 khi không có task ClickUp', ()
     });
   });
 
-  it('ClickUp lỗi: thẻ nói bot chưa đọc được (không phải vi phạm), check-out ghi LogworkStatus Lỗi đọc, không phải Không', async () => {
+  it('ClickUp lỗi: màn mang trạng thái Lỗi đọc (bot chưa đọc được, không phải vi phạm), check-out ghi LogworkStatus Lỗi đọc, không phải Không', async () => {
     const { h, sim } = await afternoonCard();
     h.logwork.setDaily('cu1', d(DAY), { status: 'Lỗi đọc', lines: [], error: 'ClickUp 500' });
     sim.at(DAY, '17:30');
     const read = await h.logwork.getDailyLogwork('cu1', d(DAY));
-    const sent = await sim.punchCard('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
-    expect(allText(sent)).toContain('Bot chưa đọc được logwork trên ClickUp. Việc này không tính là vi phạm của bạn.');
+    const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
+    expect(checkOutOf(sent).logwork?.status).toBe('Lỗi đọc');
 
     sim.at(DAY, '17:45');
-    await sim.pressCard('TNM001', sent, 'punch', { choice: 'confirm' });
+    await sim.pressPunch('TNM001', sent, 'confirm');
     expect(await sim.record('TNM001', DAY)).toMatchObject({ logworkStatus: 'Lỗi đọc', dailyCode: 'X' });
   });
 });

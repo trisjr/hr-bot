@@ -9,11 +9,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { allText, findAction } from '../../src/cards/testing.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
 import { parseLocalTime } from '../../src/shared/time.js';
-import { coloredTexts, d, TeamsSim } from './support.js';
+import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const LOGWORK: DailyLogwork = {
@@ -27,7 +26,7 @@ const LOGWORK: DailyLogwork = {
 
 async function morningAndAfternoonIn() {
   const h = createHarness({ now: vn(DAY, '07:55') });
-  const sim = new TeamsSim(h);
+  const sim = new SiteSim(h);
   h.logwork.setDaily('cu1', d(DAY), LOGWORK);
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
@@ -35,28 +34,25 @@ async function morningAndAfternoonIn() {
   // Jobs đọc ClickUp lúc 17:30 rồi gửi thẻ kèm kết quả.
   sim.at(DAY, '17:30');
   const read = await h.logwork.getDailyLogwork('cu1', d(DAY));
-  const sent = await sim.punchCard('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
+  const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
   return { h, sim, sent };
 }
 
-describe('UAT #5: thẻ Check-out chiều 17:30 khi có task ClickUp', () => {
-  it('thẻ 17:30 hiện các dòng logwork hôm nay và nút Xác nhận check-out, không có cảnh báo', async () => {
+describe('UAT #5: màn Check-out chiều 17:30 khi có task ClickUp', () => {
+  it('màn 17:30 mang các dòng logwork hôm nay, cho bấm Xác nhận check-out, không có cảnh báo', async () => {
     const { sent } = await morningAndAfternoonIn();
-    const text = allText(sent);
-    expect(text).toContain('Logwork hôm nay:');
-    expect(text).toContain('[09:00] HR Bot — Viết test UAT (Done)');
-    expect(text).toContain('[14:00] HR Bot — Soát design (In Progress)');
-    expect(text).not.toContain('CẢNH BÁO');
-    expect(findAction(sent, 'punch', { choice: 'confirm', card: 'CHECK_OUT', shift: 'Chiều' })).toBeDefined();
-    expect(findAction(sent, 'recheckLogwork')).toBeUndefined();
+    const view = checkOutOf(sent);
+    expect(view.state).toEqual({ kind: 'open' });
+    expect(view.logwork).toEqual(LOGWORK);
+    expect(view.logwork?.status).toBe('Có');
   });
 
   it('bấm xác nhận lúc 17:35: ghi Out chiều, ngày đủ 1.0 công (X), LogworkStatus Có, ClickUpTasks lưu các dòng logwork', async () => {
     const { h, sim, sent } = await morningAndAfternoonIn();
     sim.at(DAY, '17:35');
-    const after = await sim.pressCard('TNM001', sent, 'punch', { choice: 'confirm' });
+    const after = await sim.pressPunch('TNM001', sent, 'confirm');
 
-    expect(coloredTexts(after, 'Good')).toEqual(['Đã check-out lúc 17:35']);
+    expect(checkOutOf(after).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:35') });
     const r = await sim.record('TNM001', DAY);
     expect(r).toMatchObject({
       inMorning: vn(DAY, '08:00'),

@@ -1,12 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { ActionData } from '../../cards/action-data.js';
-import { allText, findAction, inputIds } from '../../cards/testing.js';
-import { renderLateNoticeForm } from '../../cards/forms.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import { addDays, parseLocalDate } from '../../shared/time.js';
-import type { Reply } from '../deps.js';
+import type { ActionData } from '../action-data.js';
 import { D, makeTestDeps, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
-import { showLateNoticeForm, submitLateNotice } from './late-notice.js';
+import { expectView } from '../testing/views.js';
+import { submitLateNotice } from './late-notice.js';
 
 type LateNotice = Extract<ActionData, { verb: 'lateNotice' }>;
 const TOMORROW = addDays(D, 1);
@@ -24,7 +22,7 @@ describe('/baomuon', () => {
   test('/baomuon: lưu LATE_NOTICE Đã ghi nhận, Approver trống, không gửi thẻ duyệt', async () => {
     const t = makeTestDeps(vn('2026-12-07', '20:00'));
     const result = await submit(t, notice());
-    expect(result.kind).toBe('card');
+    expect(result.kind).toBe('view');
     const req = await t.repos.requests.get(requestIdOf('LATE_NOTICE', TOMORROW, 'TNM001', 'Sáng'));
     expect(req).toMatchObject({ status: 'Đã ghi nhận', approver: null, shift: 'Sáng', reason: 'đi khám' });
     expect(t.cards.sent).toEqual([]);
@@ -33,11 +31,10 @@ describe('/baomuon', () => {
   test('/baomuon gửi lại cho cùng ca: giữ đơn cũ, trả lời nói đã báo trước và hiện lý do đã lưu', async () => {
     const t = makeTestDeps(vn('2026-12-07', '20:00'));
     const first = await submit(t, notice({ reason: 'đi khám' }));
-    expect(first.kind === 'card' && allText(first.card)).toContain('Lý do: đi khám');
+    expect(expectView(first, 'notice').lines).toContain('Lý do: đi khám');
 
-    const again = await submit(t, notice({ reason: 'kẹt xe' }));
-    expect(again.kind).toBe('card');
-    const text = again.kind === 'card' ? allText(again.card) : '';
+    const again = expectView(await submit(t, notice({ reason: 'kẹt xe' })), 'notice');
+    const text = [again.title, ...again.lines].join('\n');
     expect(text).toContain('Bạn đã báo trước cho ca sáng ngày 08/12/2026 rồi');
     expect(text).toContain('Lý do đã lưu: đi khám');
     expect(text).not.toContain('kẹt xe');
@@ -63,15 +60,8 @@ describe('/baomuon', () => {
   test('/baomuon của CEO (AttendanceRequired = Không): từ chối', async () => {
     const t = makeTestDeps(vn('2026-12-07', '20:00'));
     const result = await submit(t, notice(), 'TNM030');
-    expect(result.kind).toBe('message');
+    expect(result).toMatchObject({ kind: 'message', text: expect.stringContaining('không thuộc diện chấm công') as unknown });
     expect(await t.repos.requests.listInRange(TOMORROW, TOMORROW)).toEqual([]);
-    const replies: unknown[] = [];
-    const reply: Reply = (c) => {
-      replies.push(c);
-      return Promise.resolve();
-    };
-    await showLateNoticeForm(t.deps, t.employee('TNM030'), reply);
-    expect(replies).toEqual([{ text: expect.stringContaining('không thuộc diện chấm công') as unknown }]);
   });
 
   test('/baomuon thiếu lý do hoặc ngày đã qua: từ chối', async () => {
@@ -79,19 +69,5 @@ describe('/baomuon', () => {
     expect((await submit(t, notice({ reason: '  ' }))).kind).toBe('message');
     expect((await submit(t, notice({ workDate: parseLocalDate('2026-12-06') }))).kind).toBe('message');
     expect(await t.repos.requests.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'))).toEqual([]);
-  });
-
-  test('form /baomuon có đủ ô workDate, shift, reason', async () => {
-    const c = renderLateNoticeForm({ workDate: D, shift: 'Sáng' });
-    expect(inputIds(c)).toEqual(['workDate', 'shift', 'reason']);
-    expect(findAction(c, 'lateNotice')).toBeDefined();
-    const t = makeTestDeps(vn('2026-12-07', '07:00'));
-    const replies: Parameters<Reply>[0][] = [];
-    await showLateNoticeForm(t.deps, t.employee('TNM001'), (c2) => {
-      replies.push(c2);
-      return Promise.resolve();
-    });
-    const first = replies[0]!;
-    expect('card' in first && allText(first.card)).toContain('Báo trước đi muộn');
   });
 });

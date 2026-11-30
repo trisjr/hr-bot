@@ -1,11 +1,11 @@
 # UAT: test nghiệm thu
 
 16 kịch bản UAT của spec gốc mục III, mỗi kịch bản một file `uat-NN-<slug>.test.ts`. Test dựng bằng `createHarness`
-(`src/jobs/testing/harness.ts`) và đi qua handler thật (`respondToAction`, `routeMessage`), domain, báo cáo, exporter thật,
+(`src/jobs/testing/harness.ts`) và đi qua handler thật (`routeAction`, `exportMonth`), domain, báo cáo, exporter thật,
 repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
 
-- `support.ts`: giả lập phía Teams (`TeamsSim`): dựng thẻ bot gửi bằng cùng hàm với `TeamsCardSender` (`renderIntent`),
-  bấm nút kèm giá trị ô nhập như Teams gửi, gõ lệnh; đọc file Excel.
+- `support.ts`: giả lập phía người dùng site (`SiteSim`): dựng màn người nhận thấy bằng `viewOfIntent`, bấm nút
+  với `data` như site gửi lên `routeAction`, xuất công qua `exportMonth`; đọc file Excel.
 - `sample-month.ts`: dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16.
 - `xuatcong-fake-site.ts`: một lần `/xuatcong` trên SharePoint giả để đếm request Graph.
 
@@ -109,12 +109,12 @@ chạy thêm 2 instance (mỗi instance GraphClient và hàng đợi riêng, nh�
 Dữ liệu: 25 người phải chấm công (cộng CEO và 1 người `Active = Không` thiếu `EndDate`), tháng 12/2026, `GoLiveDate` 07/12,
 434 bản ghi chấm công, 3 nghỉ phép, 2 ngày lễ, 3 đơn, 1 dòng log.
 
-- **Thời gian trên bộ nhớ** (đồng hồ thật, từ lúc gọi `routeMessage` qua `rescanLeaves` thật tới lúc có link): khoảng 110–150 ms (gồm `rescanLeaves` nguội và xuất Excel). Ngưỡng 15 giây. Chỉ chứng minh phần tính và ghi Excel không chậm.
+- **Thời gian trên bộ nhớ** (đồng hồ thật, từ lúc gọi `exportMonth` qua `rescanLeaves` thật tới lúc có link): khoảng 110–150 ms (gồm `rescanLeaves` nguội và xuất Excel). Ngưỡng 15 giây. Chỉ chứng minh phần tính và ghi Excel không chậm.
 - **Số request Graph của một lần `/xuatcong` trên SharePoint giả** (cùng dữ liệu, mọi repo là repo SharePoint bọc qua `RepoCache` và `createJobs` thật, sau khi làm nóng cache như service đang chạy): **13**.
 
 | Request | Số lượng | Ghi chú |
 | :--- | :---: | :--- |
-| GET `HR_Employees`, `HR_Leaves`, `HR_Holidays` | 3 | `cache.refresh()` trong `rescanLeaves` (1 request mỗi list); phần đọc của `routeMessage`, `Rescanner` và dataset lấy từ cache (0 request thêm) |
+| GET `HR_Employees`, `HR_Leaves`, `HR_Holidays` | 3 | `cache.refresh()` trong `rescanLeaves` (1 request mỗi list); phần đọc của `exportMonth`, `Rescanner` và dataset lấy từ cache (0 request thêm) |
 | GET `HR_Notifications` | 1 | dataset báo cáo đọc `notifications.listInRange` (chỉ báo cáo ngày Admin dùng tới, nhưng loader dùng chung nên mọi lần nạp đều đọc) |
 | GET `HR_Attendance_Records` | 5 | danh sách bản ghi tháng 12/2026 đọc thẳng từ SharePoint, trang 100 item của Graph giả |
 | GET `HR_Requests`, `HR_Adjustment_Logs` | 2 | 1 trang mỗi list |

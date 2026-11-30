@@ -1,13 +1,12 @@
-import { TZDate } from '@date-fns/tz';
 import type { IAdaptiveCard, IExecuteAction, ITextBlock } from '@microsoft/teams.cards';
-import { BUSINESS_TZ, type LocalDate } from '../shared/time.js';
-import type { ActionSeed } from './action-data.js';
+import type { ActionSeed } from '../bot/action-data.js';
+import { EXPIRED_TEXT } from '../bot/labels.js';
+import { formatDate } from '../shared/format.js';
+import type { LocalDate } from '../shared/time.js';
 
 export type Card = IAdaptiveCard;
 export type CardElement = IAdaptiveCard['body'][number];
 export type CardAction = NonNullable<IAdaptiveCard['actions']>[number];
-
-const pad = (n: number) => String(n).padStart(2, '0');
 
 export function text(value: string, opts: Omit<ITextBlock, 'type' | 'text'> = {}): ITextBlock {
   return { type: 'TextBlock', text: value, wrap: true, ...opts };
@@ -37,29 +36,9 @@ export function execute(
   return action;
 }
 
-/** `HH:MM` theo giờ VN. */
-export function formatTime(instant: Date): string {
-  const z = new TZDate(instant.getTime(), BUSINESS_TZ);
-  return `${pad(z.getHours())}:${pad(z.getMinutes())}`;
-}
-
-/** `DD/MM/YYYY`. */
-export function formatDate(date: LocalDate): string {
-  const [y, m, d] = date.split('-');
-  return `${d}/${m}/${y}`;
-}
-
-/** `DD/MM/YYYY HH:MM` theo giờ VN. */
-export function formatDateTime(instant: Date): string {
-  const z = new TZDate(instant.getTime(), BUSINESS_TZ);
-  return `${pad(z.getDate())}/${pad(z.getMonth() + 1)}/${z.getFullYear()} ${formatTime(instant)}`;
-}
-
 export function renderNotice(title: string, lines: string[]): Card {
   return card(title, lines.map((l) => text(l)));
 }
-
-export const EXPIRED_TEXT = 'Đã hết hạn, vui lòng giải trình';
 
 /** Thẻ hết hạn: bỏ mọi nút, giữ các mốc đã ghi (`marks`) để người bấm không mất thông tin. */
 export function renderExpired(title: string, workDate: LocalDate, marks: string[] = []): Card {
