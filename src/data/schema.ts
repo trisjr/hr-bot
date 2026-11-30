@@ -224,7 +224,8 @@ export const SCHEMA: Record<ListName, ListSpec> = {
     title: keyTitle('key'),
     columns: [
       { name: 'Recipient', field: 'recipient', type: 'text' },
-      { name: 'Kind', field: 'kind', type: 'choice', choices: CARD_KINDS },
+      // Text theo design Power Automate mục 5.2; repo kiểm giá trị thuộc `CARD_KINDS` khi đọc.
+      { name: 'Kind', field: 'kind', type: 'text' },
       { name: 'WorkDate', field: 'workDate', type: 'dateOnly', indexed: true },
       { name: 'Card', field: 'card', type: 'json' },
       { name: 'Status', field: 'status', type: 'choice', choices: NOTIFICATION_STATUSES },

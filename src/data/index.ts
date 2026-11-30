@@ -59,7 +59,7 @@ export async function createSharePointRepos(d: SharePointDeps): Promise<SharePoi
     requests: new SharePointRequestRepo(store('HR_Requests'), d.clock),
     logs: new SharePointAdjustmentLogRepo(store('HR_Adjustment_Logs'), d.clock),
     botState: new SharePointBotStateRepo(store('HR_Bot_State'), d.clock),
-    notifications: new SharePointNotificationRepo(store('HR_Notifications'), d.clock),
+    notifications: new SharePointNotificationRepo(store('HR_Notifications'), d.clock, d.warn),
     exportStore: new SharePointExportStore(d.graph, d.siteId, ids.HR_Exports),
   };
 }

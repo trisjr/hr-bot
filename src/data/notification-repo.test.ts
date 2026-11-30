@@ -14,7 +14,9 @@ const n: NewNotification = {
 
 async function setup() {
   const site = await fakeSite();
-  return { site, repo: new SharePointNotificationRepo(site.store('HR_Notifications'), site.clock) };
+  const warnings: string[] = [];
+  const make = () => new SharePointNotificationRepo(site.store('HR_Notifications'), site.clock, (m) => warnings.push(m));
+  return { site, warnings, make, repo: make() };
 }
 
 test('item lưu trên SharePoint là thứ flow đọc: Card là chuỗi JSON, Status Chờ gửi', async () => {
@@ -34,9 +36,9 @@ test('item lưu trên SharePoint là thứ flow đọc: Card là chuỗi JSON, S
 });
 
 test('hai instance enqueue cùng key song song chỉ tạo một item', async () => {
-  const { site } = await setup();
-  const a = new SharePointNotificationRepo(site.store('HR_Notifications'), site.clock);
-  const b = new SharePointNotificationRepo(site.store('HR_Notifications'), site.clock);
+  const { site, make } = await setup();
+  const a = make();
+  const b = make();
   await Promise.all([a.enqueue(n), b.enqueue({ ...n, card: {} })]);
   expect(site.fake.itemsOf('HR_Notifications')).toHaveLength(1);
 });
@@ -48,4 +50,15 @@ test('flow ghi Lỗi thì đọc lại được status và error', async () => {
   site.fake.editItem('HR_Notifications', raw!.id as string, { Status: 'Lỗi', Error: 'Recipient not found' });
   const [got] = await repo.listInRange(n.workDate, n.workDate);
   expect(got).toMatchObject({ status: 'Lỗi', error: 'Recipient not found' });
+});
+
+test('Kind là Text: giá trị ngoài CARD_KINDS thì bỏ item và cảnh báo', async () => {
+  const { site, warnings, repo } = await setup();
+  await repo.enqueue(n);
+  await repo.enqueue({ ...n, key: 'CARD-sai-kind' });
+  const bad = site.fake.itemsOf('HR_Notifications').find((i) => i.Title === 'CARD-sai-kind')!;
+  site.fake.editItem('HR_Notifications', bad.id as string, { Kind: 'Duyệt đơn' });
+  const got = await repo.listInRange(n.workDate, n.workDate);
+  expect(got.map((e) => e.key)).toEqual([n.key]);
+  expect(warnings).toEqual([`HR_Notifications item ${bad.id as string} bị bỏ qua: kind: Duyệt đơn không hợp lệ`]);
 });

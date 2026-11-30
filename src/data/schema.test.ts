@@ -135,6 +135,7 @@ test('index và unique khớp design mục 6', () => {
   expect(SCHEMA.HR_Notifications.title).toMatchObject({ unique: true, indexed: true });
   expect(SCHEMA.HR_Notifications.columns.find((c) => c.name === 'WorkDate')).toMatchObject({ indexed: true });
   expect(SCHEMA.HR_Notifications.columns.find((c) => c.name === 'Card')!.type).toBe('json');
+  expect(SCHEMA.HR_Notifications.columns.find((c) => c.name === 'Kind')!.type).toBe('text');
   for (const name of ['HR_Leaves', 'HR_Holidays', 'HR_Adjustment_Logs'] as const) {
     expect(unique(name), name).toEqual([]);
   }

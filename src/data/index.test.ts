@@ -61,7 +61,7 @@ test('mọi truy vấn của mọi repo qua được chế độ ngưỡng nghi�
     ...days.slice(0, 25).map((date) => ({ Title: `CARD-${date}`, Kind: 'CARD', WorkDate: date, Payload: { target: null, intent: null } })),
     ...days.slice(25).map((_, i) => ({ Title: `CONV-aad${i}`, Kind: 'CONVERSATION', AadObjectId: `aad${i}`, Payload: {} })),
   ]);
-  seed('HR_Notifications', days.map((date) => ({ Title: `CARD-${date}`, WorkDate: date, Status: 'Chờ gửi', Card: {} })));
+  seed('HR_Notifications', days.map((date) => ({ Title: `CARD-${date}`, Kind: 'CHECK_IN', WorkDate: date, Status: 'Chờ gửi', Card: {} })));
   for (const list of Object.keys(SCHEMA) as ListName[]) {
     if (list !== 'HR_Exports') expect(site.fake.itemsOf(list).length, list).toBeGreaterThan(THRESHOLD);
   }
