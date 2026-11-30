@@ -10,11 +10,12 @@ import { createMonthlyExporter } from './export/index.js';
 import { createClickUpLogworkSource } from './integrations/clickup/index.js';
 import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/index.js';
 import { NotificationSender } from './notify/notification-sender.js';
-import { createReportDatasetLoader } from './reports/index.js';
+import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { clockFromConfig } from './shared/clock.js';
 import type { Config } from './shared/config.js';
 import type { Clock } from './shared/ports/clock.js';
 import type { LogworkSource } from './shared/ports/logwork.js';
+import type { SiteDeps } from './site/deps.js';
 
 export interface ServicePorts {
   graph: GraphClient;
@@ -28,6 +29,8 @@ export interface ServicePorts {
 export interface Service {
   /** Cho handler của site; `rescanLeaves` là của `jobs`. */
   deps: BotDeps;
+  /** `deps` kèm bộ dựng báo cáo, cho `createSite`. */
+  siteDeps: SiteDeps;
   jobs: Jobs;
   /** `main.ts` chờ `cache.refresh()` đầu tiên rồi mới chạy `jobs` (Q11). */
   cache: RepoCache;
@@ -93,5 +96,7 @@ export async function buildService(config: Config, ports: ServicePorts): Promise
 
   const jobs = createJobs({ ...viewDeps, cards, exporter, refreshCache: () => cache.refresh() });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
-  return { deps, jobs, cache, clock, logger };
+  const reports = createReportBuilder({ rules, shifts });
+  const siteDeps: SiteDeps = { ...deps, reports, loader };
+  return { deps, siteDeps, jobs, cache, clock, logger };
 }
