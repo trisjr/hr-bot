@@ -48,6 +48,12 @@ export async function layout(
           nav a { color: #0b5cad; }
           button { font: inherit; padding: 0.6rem 1rem; min-height: 2.75rem; }
           h1 { font-size: 1.25rem; }
+          h2 { font-size: 1.05rem; margin: 0 0 0.25rem; }
+          .block { background: #fff; border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+          .subtle { color: #666; margin: 0.25rem 0; }
+          .good { color: #1b7a3a; font-weight: 600; }
+          .warn { color: #a15c00; }
+          textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-bottom: 0.5rem; }
         </style>
       </head>
       <body>

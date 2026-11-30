@@ -1,0 +1,24 @@
+import { html } from 'hono/html';
+import type { HtmlEscapedString } from 'hono/utils/html';
+import type { View } from '../../bot/view.js';
+import { renderCheckIn, renderCheckOut } from './punch.js';
+
+/** Dựng HTML cho một `View`; `returnTo` là trang form gửi tiếp sẽ quay về. Task 8–9 bổ sung các kind còn lại. */
+export function renderView(view: View, returnTo: string): HtmlEscapedString | Promise<HtmlEscapedString> {
+  switch (view.kind) {
+    case 'checkIn':
+      return renderCheckIn(view.view, returnTo);
+    case 'checkOut':
+      return renderCheckOut(view.view, returnTo);
+    case 'notice':
+      return html`<section class="block">
+        <h2>${view.title}</h2>
+        ${view.lines.map((line) => html`<p>${line}</p>`)}
+      </section>`;
+    case 'otPunch':
+    case 'explanation':
+    case 'approval':
+    case 'exportReady':
+      return html`<p>Màn này chưa có trên site.</p>`;
+  }
+}

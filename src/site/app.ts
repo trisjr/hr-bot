@@ -3,7 +3,8 @@ import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import type { AuthProvider } from './auth.js';
 import type { SiteDeps } from './deps.js';
 import { layout, safeReturnTo } from './layout.js';
-import { homePage } from './pages/home.js';
+import { actionPage } from './pages/action.js';
+import { todayHtml } from './pages/today.js';
 import { cookieOptions, endSession, OIDC_COOKIE, OIDC_SECONDS, readSession, startSession } from './session.js';
 import { resolveViewer, type Viewer } from './viewer.js';
 
@@ -78,7 +79,13 @@ export function createSite(deps: SiteDeps, auth: AuthProvider): Hono<{ Variables
 
   app.get('/', async (c) => {
     const viewer = c.get('viewer');
-    return c.html(await layout(viewer, 'Hôm nay', homePage(deps, viewer)));
+    return c.html(await layout(viewer, 'Hôm nay', todayHtml(deps, viewer)));
+  });
+
+  app.post('/action', async (c) => {
+    const viewer = c.get('viewer');
+    const body = await c.req.parseBody();
+    return c.html(await layout(viewer, 'Hôm nay', actionPage(deps, viewer, body)));
   });
 
   return app;

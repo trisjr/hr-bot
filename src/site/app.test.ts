@@ -1,7 +1,5 @@
 import { expect, test } from 'vitest';
-import { emptyRecord } from '../bot/punches.js';
 import { D, makeTestDeps, OWNER_EMAIL, recordsOn, vn } from '../bot/testing/fixtures.js';
-import { recordIdOf } from '../shared/model/attendance.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createSite } from './app.js';
 import type { AuthProvider } from './auth.js';
@@ -20,13 +18,23 @@ function setup(auth: AuthProvider = testAuth('tnm001@tenomad.test')) {
     loader: createReportDatasetLoader(repos),
   };
   const app = createSite(siteDeps, auth);
-  // Route ghi giả, đăng ký sau middleware: chứng minh handler không chạy khi bị chặn.
-  app.post('/action', async (c) => {
-    await t.repos.attendance.mutate(recordIdOf(D, 'TNM001'), () => emptyRecord(t.employee('TNM001'), D));
-    return c.text('ok');
-  });
   return { t, deps: siteDeps, app };
 }
+
+/** Lượt bấm Check-in ca sáng hợp lệ của TNM001: nếu handler chạy thì sinh ra một bản ghi. */
+const PUNCH = {
+  verb: 'punch',
+  personnelId: 'TNM001',
+  workDate: D,
+  card: 'CHECK_IN',
+  shift: 'Sáng',
+  choice: 'confirm',
+};
+const punchInit = (headers: Record<string, string>) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+  body: new URLSearchParams(PUNCH).toString(),
+});
 
 const cookiesOf = (res: Response) => res.headers.getSetCookie();
 const cookieNamed = (res: Response, name: string) => cookiesOf(res).find((c) => c.startsWith(`${name}=`));
@@ -70,7 +78,7 @@ test('luồng login: callback đặt hr_session, xóa hr_oidc, về returnTo, r�
 
   const home = await app.request('/', { headers: { Cookie: pairOf(session) } });
   expect(home.status).toBe(200);
-  expect(await home.text()).toContain('Xin chào Nguyễn Văn A');
+  expect(await home.text()).toContain('Check-in sáng');
 });
 
 test('returnTo=//evil.com bị đổi thành /', async () => {
@@ -152,9 +160,9 @@ test('phiên quá 12 giờ theo FakeClock thì phải đăng nhập lại', asyn
 test('POST thiếu Origin hoặc Origin lạ: 403 và handler không chạy', async () => {
   const { t, deps, app } = setup();
   const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');
-  const missing = await app.request('/action', { method: 'POST', headers: { Cookie: cookie } });
+  const missing = await app.request('/action', punchInit({ Cookie: cookie }));
   expect(missing.status).toBe(403);
-  const evil = await app.request('/action', { method: 'POST', headers: { Cookie: cookie, Origin: 'https://evil.com' } });
+  const evil = await app.request('/action', punchInit({ Cookie: cookie, Origin: 'https://evil.com' }));
   expect(evil.status).toBe(403);
   expect(await evil.text()).toBe('Yêu cầu không hợp lệ.');
   expect(await recordsOn(t)).toEqual([]);
@@ -162,21 +170,18 @@ test('POST thiếu Origin hoặc Origin lạ: 403 và handler không chạy', as
 
 test('POST có Origin đúng và phiên hợp lệ thì chạy handler', async () => {
   const { t, deps, app } = setup();
-  const res = await postForm(app, '/action', {}, await sessionCookie(deps, 'tnm001@tenomad.test'));
+  const res = await postForm(app, '/action', PUNCH, await sessionCookie(deps, 'tnm001@tenomad.test'));
   expect(res.status).toBe(200);
   expect(await recordsOn(t)).toHaveLength(1);
 });
 
 test('POST không có phiên: 302 sang login theo path của Referer, handler không chạy', async () => {
   const { t, app } = setup();
-  const res = await app.request('/action', {
-    method: 'POST',
-    headers: { Origin: TEST_ORIGIN, Referer: `${TEST_ORIGIN}/duyet?a=1` },
-  });
+  const res = await app.request('/action', punchInit({ Origin: TEST_ORIGIN, Referer: `${TEST_ORIGIN}/duyet?a=1` }));
   expect(res.status).toBe(302);
   expect(res.headers.get('Location')).toBe('/auth/login?returnTo=%2Fduyet%3Fa%3D1');
   expect(await recordsOn(t)).toEqual([]);
-  const noReferer = await postForm(app, '/action', {});
+  const noReferer = await postForm(app, '/action', PUNCH);
   expect(noReferer.headers.get('Location')).toBe('/auth/login?returnTo=%2F');
 });
 
