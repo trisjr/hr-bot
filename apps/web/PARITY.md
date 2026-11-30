@@ -1,0 +1,84 @@
+# Bảng đối chiếu chức năng SSR và FE
+
+Nguồn: spec `docs/superpowers/specs/2026-11-30-power-automate-site-design.md` mục 6.1 và 6.2, kiểm lại với `apps/api/src/site/render/{punch,request,report,view}.ts` và `apps/api/src/site/pages/*.ts`.
+Task 8 chỉ được xóa SSR khi mọi dòng đã tích. Chữ hiển thị giữ y nguyên bản SSR (nguồn chữ ghi ở cột đầu khi cần). Tên trang/component là tên dự kiến, test là tên dự kiến (`file › kịch bản`).
+
+| Chức năng | Trang / component FE (dự kiến) | Test phủ | Xong |
+| :--- | :--- | :--- | :---: |
+| **6.1 Hôm nay** | | | |
+| Khối chấm công của 2 ca: Check-in và Check-out từng ca (`punches` của `/api/today`) | `pages/Today.tsx` + `components/ViewCard.tsx` | `Today.test.tsx › hiển thị khối chấm công theo thứ tự` | [ ] |
+| Nút của khung đang mở (Check-in, Xác nhận check-out) | `ViewCard.tsx` (checkIn/checkOut `open`) dùng `Button size="punch"` | `Today.test.tsx › khung đang mở có nút Check-in` | [ ] |
+| Khung chưa mở (`opensAt` khác null): tiêu đề và "Mở lúc HH:MM", không nút | `Today.tsx` (tách khung chưa mở trước khi dựng `ViewCard`) | `Today.test.tsx › khung chưa mở hiện "Mở lúc 12:00" và không có nút` | [ ] |
+| Không có ca: "Hôm nay bạn không có ca chấm công." | `Today.tsx` | `Today.test.tsx › không có khối nào thì hiện không có ca` | [ ] |
+| Logwork hôm nay trên Check-out chiều: danh sách `[giờ] nhóm — nội dung (trạng thái)` | `ViewCard.tsx` (khối logwork) | `ViewCard.test.tsx › check-out chiều hiện logwork` | [ ] |
+| Việc cần làm: danh sách link giải trình còn hạn (`todo`) | `Today.tsx` (`Card` "Việc cần làm") | `Today.test.tsx › việc cần làm là link tới giải trình` | [ ] |
+| Link "Duyệt đơn (n)" khi có đơn chờ mình duyệt (`pendingCount > 0`) | `Today.tsx` | `Today.test.tsx › pendingCount > 0 hiện link Duyệt đơn` | [ ] |
+| Người không nhận ra (`employee: null`, không owner): "Chưa nhận ra bạn, liên hệ HR." | `Today.tsx` (dùng chung với Giải trình, Duyệt) | `Today.test.tsx › employee null hiện lời nhắn liên hệ HR` | [ ] |
+| Owner không có employee: link "Báo cáo hôm nay" tới `/bao-cao/ngay/<hôm nay>` | `Today.tsx` | `Today.test.tsx › owner thấy link báo cáo` | [ ] |
+| Trạng thái đang tải, lỗi (có Thử lại) của trang | `Today.tsx` dùng `LoadingState`, `ErrorState` | `Today.test.tsx › lỗi tải hiện Thử lại` | [ ] |
+| **6.1 Giải trình** (`/giai-trinh/<ngày>/<loại>[/<ca>]`) | | | |
+| Dữ kiện: Ngày, Vấn đề, Hạn chót (ngày giờ) | `pages/Explanation.tsx` + `ViewCard.tsx` (explanation) | `Explanation.test.tsx › hiện ngày, vấn đề, hạn chót` | [ ] |
+| Form: Lý do (select, bắt buộc, danh sách theo `MISSING_PUNCH`/`NO_LOGWORK`), Ghi chú chi tiết (tối đa 1000), nút "Gửi giải trình" | `ViewCard.tsx` (explanation `open`) dùng `Field`, `NativeSelect`, `Textarea` | `Explanation.test.tsx › gửi form gọi POST /api/actions đúng body` | [ ] |
+| Gợi ý `hint` của trạng thái open | `ViewCard.tsx` | `ViewCard.test.tsx › hint hiện cảnh báo` | [ ] |
+| Đã gửi: "Đã gửi giải trình. Trạng thái: <trạng thái>." không còn form | `ViewCard.tsx` (`submitted`) | `Explanation.test.tsx › đơn đã nộp hiện trạng thái, không còn nút` | [ ] |
+| Quá hạn: "Đã quá hạn nộp giải trình." | `ViewCard.tsx` (`expired`) | `ViewCard.test.tsx › giải trình quá hạn` | [ ] |
+| Đã bổ sung mốc: "Mốc giờ đã được bổ sung, không cần giải trình nữa." | `ViewCard.tsx` (`resolved`) | `ViewCard.test.tsx › giải trình đã bổ sung` | [ ] |
+| Chưa tới 18:00 ngày đó: hiện chữ `notOpen` của API | `Explanation.tsx` | `Explanation.test.tsx › chưa mở hiện text của API` | [ ] |
+| Tham số sai: 404; chưa nhận ra: lời nhắn liên hệ HR | `Explanation.tsx` + `NotFound` | `Explanation.test.tsx › tham số sai vào 404` | [ ] |
+| **6.1 Duyệt** (`/duyet`, `/duyet/<mã đơn>`) | | | |
+| Danh sách đơn chờ: Người nộp, Loại đơn, Ngày, Ca (— nếu không có), link Xem | `pages/Approvals.tsx` dùng `DataTable stack` | `Approvals.test.tsx › liệt kê đơn chờ kèm link Xem` | [ ] |
+| Danh sách trống: "Không có đơn chờ bạn duyệt." | `Approvals.tsx` dùng `EmptyState` | `Approvals.test.tsx › không có đơn hiện lời nhắn` | [ ] |
+| Admin thấy thêm mọi đơn chờ để duyệt thay (server lọc, FE hiện đúng danh sách nhận được) | `Approvals.tsx` | `Approvals.test.tsx › hiện đúng các đơn API trả` | [ ] |
+| Chi tiết đơn: Người nộp (mã, Unit), Ngày, Ca, Giờ OT, Lý do (— nếu trống), "Báo trước: Có" | `pages/ApprovalDetail.tsx` + `ViewCard.tsx` (approval) | `ApprovalDetail.test.tsx › hiện tóm tắt đơn` | [ ] |
+| Chi tiết: Ghi chú, In/Out sáng, In/Out chiều (— nếu thiếu), "Chưa có bản ghi chấm công", OTStart/OTEnd | `ViewCard.tsx` | `ApprovalDetail.test.tsx › hiện các mốc và OT` | [ ] |
+| Nút Duyệt; Từ chối kèm ghi chú (tối đa 500, không bắt buộc) | `ViewCard.tsx` (approval `pending`) dùng `Dialog` cho ghi chú từ chối | `ApprovalDetail.test.tsx › từ chối gửi decision=reject kèm note` | [ ] |
+| Chặn Duyệt `LATE_GRACE` khi tuần đã dùng ân hạn: nút Duyệt disabled, cảnh báo, Từ chối vẫn bấm được | `ViewCard.tsx` (`approveBlocked: 'WEEK_USED'`) | `ApprovalDetail.test.tsx › WEEK_USED khóa nút Duyệt` | [ ] |
+| Đã quyết: "Đã duyệt/Đã từ chối bởi <tên> lúc HH:MM", không còn nút | `ViewCard.tsx` (`decided`) | `ApprovalDetail.test.tsx › đơn decided hiện trạng thái, không còn nút` | [ ] |
+| Ghi bản ghi lỗi (`retry`): "Chưa cập nhật được bản ghi, bấm lại để thử." và nút "Thử cập nhật lại" | `ViewCard.tsx` (`decided.retry`) | `ApprovalDetail.test.tsx › retry hiện nút thử lại` | [ ] |
+| Người nộp xem đơn còn chờ: "Bạn không có quyền quyết đơn này." không nút | `ViewCard.tsx` (`forbidden`) | `ApprovalDetail.test.tsx › forbidden không có nút` | [ ] |
+| Đơn không có hoặc không phải người duyệt/nộp: 404 | `ApprovalDetail.tsx` + `NotFound` | `ApprovalDetail.test.tsx › 404` | [ ] |
+| **6.1 Chấm hộ** (`/admin/cham-ho`) | | | |
+| Phạm vi: "1 nhân viên (ghi đè mốc đã có)" hoặc "Toàn bộ công ty (chỉ điền mốc còn trống)" | `pages/AdminProxy.tsx` dùng `RadioGroup`, `ChoiceRow` | `AdminProxy.test.tsx › chọn phạm vi toàn công ty gửi mode=all` | [ ] |
+| Nhân viên (select "mã - tên (Unit)", bỏ trống khi toàn công ty), Mốc (4 mốc `SLOT_LABELS`) | `AdminProxy.tsx` dùng `NativeSelect` | `AdminProxy.test.tsx › chấm hộ 1 người gửi đúng body` | [ ] |
+| Ngày (mặc định hôm nay), Giờ ghi nhận (mặc định bây giờ), Lý do bắt buộc tối đa 500 | `AdminProxy.tsx` dùng `Field`, `Input`, `Textarea` | `AdminProxy.test.tsx › lý do bắt buộc` | [ ] |
+| Kết quả hiện ngay trên trang (message hoặc view), không tải lại | `AdminProxy.tsx` | `AdminProxy.test.tsx › hiện message trả về` | [ ] |
+| Không phải Admin: "Chỉ Admin dùng được trang này." (403) | `Forbidden` dùng chung | `AdminProxy.test.tsx › không phải Admin hiện 403` | [ ] |
+| **6.1 Xuất công** (`/admin/xuat-cong`) | | | |
+| Chọn tháng `MM/YYYY` (mặc định tháng hiện tại), nút "Xuất công" | `pages/AdminExport.tsx` | `AdminExport.test.tsx › gửi tháng đã nhập` | [ ] |
+| "Đang tạo…" rồi link "Mở file bảng công tháng <MM/YYYY>" | `AdminExport.tsx` + `ViewCard.tsx` (exportReady) | `AdminExport.test.tsx › hiện link file khi xong` | [ ] |
+| Lỗi: hiện message; hai lượt cùng tháng chạy lần lượt (server) | `AdminExport.tsx` | `AdminExport.test.tsx › lỗi hiện message` | [ ] |
+| Không phải Admin: 403 | `Forbidden` | `AdminExport.test.tsx › không phải Admin hiện 403` | [ ] |
+| **6.1 Báo cáo** (`/bao-cao/ngay/<ngày>`, `/bao-cao/tuan/<tuần>`) | | | |
+| Tiêu đề báo cáo và các section `metrics` (bảng nhãn/giá trị), `list`, `table` | `pages/Report.tsx` dùng `Card`, `DataTable` | `Report.test.tsx › dựng đủ ba loại section` | [ ] |
+| Section `list` rỗng hiện `emptyText` | `Report.tsx` | `Report.test.tsx › list rỗng hiện emptyText` | [ ] |
+| Báo cáo theo vai: Admin/owner vai Admin, Head theo Unit mình, CEO vai CEO (server theo `audienceFor`) | `Report.tsx` | `Report.test.tsx › hiện báo cáo API trả` | [ ] |
+| Không có vai báo cáo: "Bạn không có quyền xem báo cáo." (403) | `Report.tsx` + `Forbidden` | `Report.test.tsx › 403 hiện không có quyền` | [ ] |
+| Điều hướng "← ngày/tuần trước" và "ngày/tuần sau →" (ngày ±1, tuần ±7) | `Report.tsx` (`PageHeader actions`) | `Report.test.tsx › điều hướng trước sau đổi đường dẫn` | [ ] |
+| `/bao-cao` chuyển về báo cáo ngày hôm nay (giờ VN) | `pages.tsx` `ReportRedirect` | `App.test.tsx › /bao-cao redirect` (đã có từ Task 6) | [ ] |
+| Link "Xem đơn" từ mục đơn chờ của báo cáo (chỉ khi người xem có `employee`; owner không có thì ẩn) | `Report.tsx` | `Report.test.tsx › Xem đơn ẩn với owner` | [ ] |
+| Sai ngày/tuần trong URL: 404; đang tải, lỗi có Thử lại | `Report.tsx` + `NotFound`, `LoadingState`, `ErrorState` | `Report.test.tsx › lỗi tải hiện Thử lại` | [ ] |
+| **Khung chung và điều hướng** | | | |
+| Tên người xem (UPN nếu không có employee), nút Đăng xuất (form POST `/auth/logout`) | `components/ui/app-shell.tsx` | `app-shell.test.tsx` (đã có ở 7a) | [ ] |
+| Điều hướng theo vai: Hôm nay; Duyệt đơn (Head/Admin/CEO); Chấm hộ, Xuất công (Admin); Báo cáo (owner, Admin, CEO, Head có Unit) | `app-shell.tsx` | `app-shell.test.tsx` (đã có ở 7a) | [ ] |
+| Trang 403 `Forbidden` và 404 `NotFound` dùng chung mọi route | `pages/Forbidden.tsx`, `pages/NotFound.tsx` | `App.test.tsx › route lạ vào NotFound` | [ ] |
+| **6.2 Chấm công** | | | |
+| Check-in mở: "Bấm để ghi giờ vào ca.", nút Check-in; ngày của thao tác lấy từ `view.workDate`, không phải hôm nay | `ViewCard.tsx` (checkIn `open`) | `ViewCard.test.tsx › bấm Check-in gọi POST /api/actions với workDate của view` | [ ] |
+| Check-in xong: "Đã check-in lúc HH:MM" (`inAt: null` không hiện "Invalid Date") | `ViewCard.tsx` (checkIn `done`) | `ViewCard.test.tsx › inAt null không hiện Invalid Date` | [ ] |
+| Hỏi lý do muộn (`askReason`): "Bạn vào muộn N phút. Nhập lý do để gửi Admin xin ân hạn (có thể để trống).", ô "Lý do đi muộn" (tối đa 500), nút "Gửi lý do" | `ViewCard.tsx` (`late.askReason`) | `ViewCard.test.tsx › hỏi lý do muộn gửi verb=lateReason` | [ ] |
+| Muộn không đủ điều kiện ân hạn: `TOO_LATE` (từ 30 phút), `WEEK_USED` (tuần đã dùng) | `ViewCard.tsx` (`late.ineligible`) | `ViewCard.test.tsx › late ineligible hai lý do` | [ ] |
+| Đã gửi xin ân hạn: có báo trước hoặc đã gửi lý do; không lý do thì "Không có lý do nên không gửi đơn xin ân hạn." | `ViewCard.tsx` (`graceRequested`, `reasonSkipped`) | `ViewCard.test.tsx › late graceRequested và reasonSkipped` | [ ] |
+| Tan ca sớm: nút khi `canLeaveEarly`; xong thì "Đã tan ca sớm lúc HH:MM" | `ViewCard.tsx` (checkIn `done`) | `ViewCard.test.tsx › tan ca sớm` | [ ] |
+| Check-out mở: nút "Xác nhận check-out" | `ViewCard.tsx` (checkOut `open`) | `ViewCard.test.tsx › xác nhận check-out gửi choice=confirm` | [ ] |
+| Sau 18:00 hai lựa chọn: "Đã qua 18:00. Chọn một trong hai lựa chọn:" với "Quên bấm" và "Ghi giờ ra thực tế"; không hiện logwork ở màn này | `ViewCard.tsx` (checkOut `choices`) | `ViewCard.test.tsx › sau 18:00 hai lựa chọn, không logwork` | [ ] |
+| Check-out xong: "Đã check-out lúc HH:MM", logwork chiều vẫn hiện | `ViewCard.tsx` (checkOut `done`) | `ViewCard.test.tsx › check-out xong` | [ ] |
+| Ghi giờ ra thực tế / Quên bấm gửi đúng `choice` (`actual`, `forgot`) | `ViewCard.tsx` | `ViewCard.test.tsx › Ghi giờ ra thực tế gửi choice=actual` | [ ] |
+| Logwork chiều chưa đọc (`logwork: null`): nút "Kiểm tra logwork" (verb `recheckLogwork`) | `ViewCard.tsx` | `ViewCard.test.tsx › logwork null hiện Kiểm tra logwork` | [ ] |
+| Logwork `Không`: "[CẢNH BÁO] Hôm nay hệ thống chưa ghi nhận logwork của bạn trên ClickUp. Vui lòng cập nhật task rồi bấm Kiểm tra lại." + nút "Kiểm tra lại" | `ViewCard.tsx` | `ViewCard.test.tsx › logwork không có hiện cảnh báo và Kiểm tra lại` | [ ] |
+| Logwork `Lỗi đọc`: "Bot chưa đọc được logwork trên ClickUp. Việc này không tính là vi phạm của bạn." + nút "Kiểm tra lại" | `ViewCard.tsx` | `ViewCard.test.tsx › logwork lỗi đọc` | [ ] |
+| Thông báo hết hạn: "Đã hết hạn, vui lòng giải trình", bỏ mọi nút, giữ các mốc đã ghi ("Đã check-in lúc", "Đã tan ca sớm lúc", "Đã check-out lúc") | `ViewCard.tsx` (`expired` của checkIn/checkOut) | `ViewCard.test.tsx › hết hạn giữ mốc đã ghi, không nút` | [ ] |
+| Bấm khi khung vừa đóng: server từ chối, thẻ thay bằng trạng thái hết hạn kèm các mốc đã ghi | `ViewCard.tsx` (`onResult` thay view) | `Today.test.tsx › bấm khi khung vừa đóng hiện hết hạn` | [ ] |
+| Gửi form: `POST /api/actions`, thay card bằng `view` mới hoặc hiện `message`, không tải lại trang; nút khóa lúc đang gửi | `ViewCard.tsx`, `useAction` hook | `Today.test.tsx › bấm Check-in gọi POST /api/actions đúng body và hiện view trả về` | [ ] |
+| Lỗi khi gửi: hiện câu báo lỗi của API (ví dụ "Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.") | `ViewCard.tsx` (`Alert`) | `ViewCard.test.tsx › lỗi gửi hiện alert` | [ ] |
+| View `notice`: tiêu đề và các dòng | `ViewCard.tsx` | `ViewCard.test.tsx › notice` | [ ] |
+| View `exportReady`: link "Mở file bảng công tháng <tháng>" | `ViewCard.tsx` | `AdminExport.test.tsx › hiện link file khi xong` | [ ] |
+| View `otPunch`: "Màn này chưa có trên site." (OT là giai đoạn 2) | `ViewCard.tsx` | `ViewCard.test.tsx › otPunch chưa có giao diện` | [ ] |

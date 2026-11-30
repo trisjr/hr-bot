@@ -1,11 +1,12 @@
 import { Navigate, useParams } from 'react-router';
+import { PageHeader } from '@/components/ui/page-header';
 
 /** Trang giữ chỗ: nội dung thật làm ở các task sau. */
 function Placeholder({ title }: { title: string }) {
   const params = useParams();
   return (
     <section>
-      <h1>{title}</h1>
+      <PageHeader title={title} />
       {Object.keys(params).length > 0 && <pre>{JSON.stringify(params)}</pre>}
     </section>
   );

@@ -1,4 +1,5 @@
-import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'react-router';
+import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router';
+import { AppShell } from '@/components/ui/app-shell';
 import {
   ApprovalPage,
   ApprovalsPage,
@@ -11,25 +12,7 @@ import {
   TodayPage,
   WeekReportPage,
 } from './pages';
-import { SessionProvider, useMe } from './session';
-
-/** Khung chung: tên người xem, nút Đăng xuất (form POST `/auth/logout`, server redirect về login), nội dung route. */
-export function AppShell() {
-  const me = useMe();
-  return (
-    <>
-      <header>
-        <span>{me.employee?.fullName ?? me.upn}</span>
-        <form method="post" action="/auth/logout">
-          <button type="submit">Đăng xuất</button>
-        </form>
-      </header>
-      <main>
-        <Outlet />
-      </main>
-    </>
-  );
-}
+import { SessionProvider } from './session';
 
 export const routes: RouteObject[] = [
   {

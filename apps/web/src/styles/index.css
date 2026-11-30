@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/bricolage-grotesque/wdth.css';
+@import '@fontsource-variable/hanken-grotesk/index.css';
+@import './tokens.css';
+@import './base.css';
+
+/* Dark chỉ theo hệ điều hành; các lớp `dark:` của shadcn dùng media query này. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
