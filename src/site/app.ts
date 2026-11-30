@@ -49,9 +49,10 @@ export function createSite(deps: SiteDeps, auth: AuthProvider): Hono<{ Variables
       const incoming = new URL(c.req.url);
       const callbackUrl = new URL(incoming.pathname + incoming.search, site.baseUrl);
       const upn = await auth.complete(callbackUrl, pending, redirectUri);
+      const target = safeReturnTo(returnTo);
       await startSession(c, site, deps.clock, upn);
       deleteCookie(c, OIDC_COOKIE, { path: '/' });
-      return c.redirect(safeReturnTo(returnTo), 302);
+      return c.redirect(target, 302);
     } catch (e) {
       deps.logger.error('Đăng nhập thất bại', { message: e instanceof Error ? e.message : String(e) });
       return c.text(LOGIN_FAILED, 400);
@@ -65,12 +66,12 @@ export function createSite(deps: SiteDeps, auth: AuthProvider): Hono<{ Variables
   });
 
   app.use('*', async (c, next) => {
+    if (c.req.method === 'POST' && c.req.header('Origin') !== origin) return c.text(BAD_REQUEST, 403);
     const upn = await readSession(c, site, deps.clock);
     if (upn === null) {
       const returnTo = c.req.method === 'POST' ? pathOf(c.req.header('Referer')) : pathOf(c.req.url);
       return c.redirect(loginUrl(returnTo), 302);
     }
-    if (c.req.method === 'POST' && c.req.header('Origin') !== origin) return c.text(BAD_REQUEST, 403);
     c.set('viewer', await resolveViewer(deps, upn));
     await next();
   });

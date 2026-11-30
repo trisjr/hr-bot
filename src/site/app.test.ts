@@ -5,6 +5,7 @@ import { recordIdOf } from '../shared/model/attendance.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createSite } from './app.js';
 import type { AuthProvider } from './auth.js';
+import { safeReturnTo } from './layout.js';
 import type { SiteDeps } from './deps.js';
 import { postForm, sessionCookie, testAuth, TEST_ORIGIN } from './testing.js';
 
@@ -77,6 +78,39 @@ test('returnTo=//evil.com bị đổi thành /', async () => {
   const res = await login(app, '//evil.com');
   expect(res.status).toBe(302);
   expect(res.headers.get('Location')).toBe('/');
+});
+
+test.each(['/\t/evil.com', '/\t\\evil.com', '/\\evil.com', 'https://evil.com', '/a\nb', '/a\rb'])(
+  'returnTo %j bị đổi thành / và callback vẫn thành công',
+  async (returnTo) => {
+    expect(safeReturnTo(returnTo)).toBe('/');
+    const { app } = setup();
+    const res = await login(app, returnTo);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('/');
+    expect(cookieNamed(res, 'hr_session')).toBeDefined();
+  },
+);
+
+test('safeReturnTo giữ path nội bộ có query', () => {
+  expect(safeReturnTo('/duyet/R-1?a=b')).toBe('/duyet/R-1?a=b');
+});
+
+test('POST không có phiên và Origin sai hoặc thiếu: 403, không phải 302', async () => {
+  const { app } = setup();
+  expect((await app.request('/action', { method: 'POST' })).status).toBe(403);
+  expect((await app.request('/action', { method: 'POST', headers: { Origin: 'https://evil.com' } })).status).toBe(403);
+});
+
+test('UPN lạ được ghi log, nhân viên và owner thì không', async () => {
+  const { t, deps, app } = setup();
+  await app.request('/', { headers: { Cookie: await sessionCookie(deps, 'la@tenomad.test') } });
+  expect(t.logger.lines.filter((l) => l.includes('UPN không khớp nhân viên'))).toEqual([
+    'INFO UPN không khớp nhân viên {"upn":"la@tenomad.test"}',
+  ]);
+  await app.request('/', { headers: { Cookie: await sessionCookie(deps, 'tnm001@tenomad.test') } });
+  await app.request('/', { headers: { Cookie: await sessionCookie(deps, OWNER_EMAIL) } });
+  expect(t.logger.lines.filter((l) => l.includes('UPN không khớp'))).toHaveLength(1);
 });
 
 test('auth.complete ném lỗi: 400 và không đặt hr_session', async () => {

@@ -10,9 +10,8 @@ export interface Viewer {
 }
 
 export async function resolveViewer(deps: SiteDeps, upn: string): Promise<Viewer> {
-  return {
-    upn,
-    employee: await employeeByUpn(deps, upn),
-    isOwner: upn.trim().toLowerCase() === deps.config.ownerEmail.trim().toLowerCase(),
-  };
+  const employee = await employeeByUpn(deps, upn);
+  const isOwner = upn.trim().toLowerCase() === deps.config.ownerEmail.trim().toLowerCase();
+  if (employee === null && !isOwner) deps.logger.info('UPN không khớp nhân viên', { upn });
+  return { upn, employee, isOwner };
 }
