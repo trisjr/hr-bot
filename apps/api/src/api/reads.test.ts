@@ -82,8 +82,8 @@ describe('GET /api/today', () => {
     const res = await get('/api/today');
     expect(res.status).toBe(200);
     const today = (await res.json()) as TodayDto;
-    expect(today.punches.map((p) => p.kind)).toEqual(['checkIn', 'checkOut', 'checkIn', 'checkOut']);
-    const first = today.punches[0]!;
+    expect(today.punches.map((p) => p.view.kind)).toEqual(['checkIn', 'checkOut', 'checkIn', 'checkOut']);
+    const first = today.punches[0]!.view;
     expect(first.kind === 'checkIn' && first.view).toMatchObject({
       personnelId: 'TNM001',
       workDate: DAY,
@@ -92,6 +92,30 @@ describe('GET /api/today', () => {
     });
     expect(today.todo).toEqual([]);
     expect(today.pendingCount).toBe(0);
+  });
+
+  test('opensAt: khung chưa mở có giờ mở, khung đang mở thì null', async () => {
+    const opens = async (at: string) => {
+      const { get } = setup(at);
+      const today = (await (await get('/api/today')).json()) as TodayDto;
+      return today.punches.map((p) => p.opensAt);
+    };
+    // 07:50: Check-in sáng chưa mở (08:00); các khung còn lại cũng chưa mở.
+    expect(await opens('07:50')).toEqual([
+      vn(DAY, '08:00').toISOString(),
+      vn(DAY, '12:00').toISOString(),
+      vn(DAY, '13:30').toISOString(),
+      vn(DAY, '17:30').toISOString(),
+    ]);
+    // 08:05: Check-in sáng đã mở -> null; các khung sau vẫn chưa mở.
+    expect(await opens('08:05')).toEqual([
+      null,
+      vn(DAY, '12:00').toISOString(),
+      vn(DAY, '13:30').toISOString(),
+      vn(DAY, '17:30').toISOString(),
+    ]);
+    // 09:00: như 08:05.
+    expect((await opens('09:00'))[0]).toBeNull();
   });
 
   test('Head có đơn chờ: pendingCount 1; Member không thấy đơn đó', async () => {

@@ -131,8 +131,17 @@ export type ViewDto =
 /** Bản JSON của `ActionResult`. */
 export type ActionResultDto = { kind: 'view'; view: ViewDto } | { kind: 'message'; text: string };
 
+/**
+ * Một khối chấm công hôm nay. `opensAt` khác null khi khung check-in/check-out chưa mở:
+ * hiện tiêu đề và giờ mở, không có nút (spec 6.2). `view.state` vẫn là `open` trong trường hợp này.
+ */
+export interface TodayPunchDto {
+  view: ViewDto;
+  opensAt: IsoDateTime | null;
+}
+
 export interface TodayDto {
-  punches: ViewDto[];
+  punches: TodayPunchDto[];
   todo: { text: string; href: string }[];
   pendingCount: number;
 }

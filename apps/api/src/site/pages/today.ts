@@ -74,18 +74,26 @@ export async function todayPage(
   return { punches, todo, pendingCount: pending.length };
 }
 
-/** Khung chưa mở thì chỉ hiện tiêu đề và giờ mở, không có nút (spec mục 6.2); `viewOfIntent` coi mọi lúc trước `end` là `open`. */
+/**
+ * Giờ mở của khối chấm công chưa mở, `null` nếu khối không phải check-in/check-out `open` hoặc đã tới giờ.
+ * `viewOfIntent` coi mọi lúc trước `end` là `open`, nên khung chưa mở phải tách ra ở đây (spec mục 6.2).
+ */
+export function punchOpensAt(deps: SiteDeps, v: View, now: Date): Date | null {
+  if ((v.kind !== 'checkIn' && v.kind !== 'checkOut') || v.view.state.kind !== 'open') return null;
+  const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
+  const { start } = punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
+  return now < start ? start : null;
+}
+
+/** Khung chưa mở thì chỉ hiện tiêu đề và giờ mở, không có nút (spec mục 6.2). */
 function renderPunch(deps: SiteDeps, v: View, now: Date): HtmlEscapedString | Promise<HtmlEscapedString> {
-  if ((v.kind === 'checkIn' || v.kind === 'checkOut') && v.view.state.kind === 'open') {
-    const card = v.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT';
-    const { start } = punchWindow(v.view.workDate, card, v.view.shift, deps.config.shifts);
-    if (now < start) {
-      const title = `${card === 'CHECK_IN' ? 'Check-in' : 'Check-out'} ${v.view.shift.toLowerCase()}`;
-      return html`<section class="block">
-        <h2>${title}</h2>
-        <p class="subtle">Mở lúc ${formatTime(start)}</p>
-      </section>`;
-    }
+  const start = punchOpensAt(deps, v, now);
+  if (start !== null && (v.kind === 'checkIn' || v.kind === 'checkOut')) {
+    const title = `${v.kind === 'checkIn' ? 'Check-in' : 'Check-out'} ${v.view.shift.toLowerCase()}`;
+    return html`<section class="block">
+      <h2>${title}</h2>
+      <p class="subtle">Mở lúc ${formatTime(start)}</p>
+    </section>`;
   }
   return renderView(v, '/');
 }

@@ -5,7 +5,7 @@ import { ADMIN_ONLY, proxyOptions } from '../site/pages/admin.js';
 import { approvalDetailView, pendingWithNames } from '../site/pages/approvals.js';
 import { explanationData } from '../site/pages/explanation.js';
 import { REPORT_FORBIDDEN } from '../site/pages/reports.js';
-import { todayPage } from '../site/pages/today.js';
+import { punchOpensAt, todayPage } from '../site/pages/today.js';
 import { audienceFor, loadReport } from '../site/reports.js';
 import type { AuthProvider } from '../site/auth.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -59,9 +59,10 @@ export function createApi(deps: SiteDeps, auth: AuthProvider): Hono<ApiEnv> {
   app.get('/api/today', async (c) => {
     const { employee } = c.get('viewer');
     if (employee === null) return c.json({ punches: [], todo: [], pendingCount: 0 } satisfies TodayDto);
-    const page = await todayPage(deps, employee, deps.clock.now());
+    const now = deps.clock.now();
+    const page = await todayPage(deps, employee, now);
     const today: TodayDto = {
-      punches: page.punches.map(toDto),
+      punches: page.punches.map((v) => ({ view: toDto(v), opensAt: punchOpensAt(deps, v, now)?.toISOString() ?? null })),
       todo: page.todo.map(({ text, href }) => ({ text, href })),
       pendingCount: page.pendingCount,
     };

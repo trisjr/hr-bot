@@ -153,11 +153,14 @@ describe('contract DTO types', () => {
 
   it('TodayDto', () => {
     const today: TodayDto = {
-      punches: [{ kind: 'notice', title: 't', lines: [] }],
+      punches: [
+        { view: { kind: 'notice', title: 't', lines: [] }, opensAt: null },
+        { view: { kind: 'notice', title: 't', lines: [] }, opensAt: ISO },
+      ],
       todo: [{ text: 'x', href: '/y' }],
       pendingCount: 2,
     };
-    expectTypeOf(today.punches).toEqualTypeOf<ViewDto[]>();
+    expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt: string | null }[]>();
     expectTypeOf(today.todo).toEqualTypeOf<{ text: string; href: string }[]>();
     expectTypeOf(today.pendingCount).toEqualTypeOf<number>();
   });
