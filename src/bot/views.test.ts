@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { parseLocalDate } from '../shared/time.js';
 import { D, makeTestDeps, newRequest, seedRecord, vn } from './testing/fixtures.js';
 import { expectView } from './testing/views.js';
-import type { View } from './view.js';
 import { viewOfIntent, type ViewIntent } from './views.js';
 
 const at = (t: string) => vn('2026-12-07', t);
@@ -15,20 +14,49 @@ describe('viewOfIntent', () => {
       newRequest({ type: 'OT', personnelId: 'TNM001', workDate: sat, status: 'Đã duyệt', otStart: vn('2026-12-12', '09:00'), otEnd: vn('2026-12-12', '12:00') }),
     );
     const mp = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
-    const cases: [ViewIntent, string, Date, View['kind']][] = [
-      [{ kind: 'CHECK_IN', workDate: D, shift: 'Sáng' }, 'TNM001', at('08:00'), 'checkIn'],
-      [{ kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: { status: 'Không', lines: [], error: null } }, 'TNM001', at('17:30'), 'checkOut'],
-      [{ kind: 'OT_PUNCH', workDate: sat, punch: 'In', requestId: ot.requestId }, 'TNM001', vn('2026-12-12', '09:00'), 'otPunch'],
+    const cases: [ViewIntent, string, Date, object][] = [
+      [
+        { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' },
+        'TNM001',
+        at('08:00'),
+        { kind: 'checkIn', view: { personnelId: 'TNM001', workDate: D, shift: 'Sáng', state: { kind: 'open' } } },
+      ],
+      [
+        { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: { status: 'Không', lines: [], error: null } },
+        'TNM001',
+        at('17:30'),
+        { kind: 'checkOut', view: { shift: 'Chiều', logwork: { status: 'Không' }, state: { kind: 'open' } } },
+      ],
+      [
+        { kind: 'OT_PUNCH', workDate: sat, punch: 'In', requestId: ot.requestId },
+        'TNM001',
+        vn('2026-12-12', '09:00'),
+        {
+          kind: 'otPunch',
+          view: { punch: 'In', otStart: vn('2026-12-12', '09:00'), otEnd: vn('2026-12-12', '12:00'), state: { kind: 'open' } },
+        },
+      ],
       [
         { kind: 'EXPLANATION', workDate: D, requestType: 'NO_LOGWORK', shift: null, deadline: vn('2026-12-08', '10:00') },
         'TNM002',
         at('18:00'),
-        'explanation',
+        {
+          kind: 'explanation',
+          view: { requestType: 'NO_LOGWORK', issue: 'Thiếu logwork trên ClickUp', state: { kind: 'open' } },
+        },
       ],
-      [{ kind: 'APPROVAL', workDate: D, requestId: mp.requestId }, 'TNM010', at('18:30'), 'approval'],
+      [
+        { kind: 'APPROVAL', workDate: D, requestId: mp.requestId },
+        'TNM010',
+        at('18:30'),
+        {
+          kind: 'approval',
+          view: { request: { type: 'MISSING_PUNCH', shift: 'Chiều' }, requester: { personnelId: 'TNM001' }, state: { kind: 'pending' } },
+        },
+      ],
     ];
-    for (const [intent, pid, now, kind] of cases) {
-      expect((await viewOfIntent(t.deps, pid, intent, now)).kind, intent.kind).toBe(kind);
+    for (const [intent, pid, now, expected] of cases) {
+      expect(await viewOfIntent(t.deps, pid, intent, now), intent.kind).toMatchObject(expected);
     }
   });
 
