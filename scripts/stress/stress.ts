@@ -155,13 +155,19 @@ export interface StressReport {
 const at = (date: LocalDate, time: string, plusMinutes = 0) =>
   new Date(instantAt(date, parseLocalTime(time)).getTime() + plusMinutes * 60_000);
 
-const punchData = (personnelId: string, workDate: LocalDate, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') => ({
+const punchData = (
+  personnelId: string,
+  workDate: LocalDate,
+  card: 'CHECK_IN' | 'CHECK_OUT',
+  shift: 'Sáng' | 'Chiều',
+  choice: 'confirm' | 'actual' = 'confirm',
+) => ({
   verb: 'punch',
   personnelId,
   workDate,
   card,
   shift,
-  choice: 'confirm',
+  choice,
 });
 
 /**
@@ -246,7 +252,8 @@ export const PROXY_TURNS = STRESS_SIZE - 2;
 
 /**
  * Kịch bản 2: 25 lượt cùng lúc vào bản ghi của STRESS-01. Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải
- * trình thiếu Out sáng. Lượt: Check-out chiều tự bấm (Out chiều), Head duyệt giải trình (điền Out sáng 12:00), và 23 lượt
+ * trình thiếu Out sáng (18:00). Cả 25 lượt chạy lúc 18:05, sau khi giải trình đã nộp. Lượt: Check-out chiều tự bấm
+ * (`actual`, Out chiều = 18:05), Head duyệt giải trình (điền Out sáng 12:00), và 23 lượt
  * Admin chấm hộ "1 nhân viên" ghi đè In chiều với 23 giờ khác nhau. Mỗi mốc chỉ do một loại lượt ghi, nên kết quả cuối
  * không phụ thuộc thứ tự; 23 dòng log chấm hộ phải nối thành một chuỗi giá trị cũ → mới duy nhất (không ai ghi đè mất ai).
  */
@@ -282,7 +289,8 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     problems.push(`${recordId} đã có mốc khác ngoài In sáng trước khi chạy; chọn ngày khác`);
   }
 
-  const burstAt = at(workDate, '17:40');
+  // Sau 18:00 giải trình đã nộp và Check-out chiều chọn `actual` (lúc này `confirm` chỉ hiện lựa chọn, không ghi).
+  const burstAt = at(workDate, '18:05');
   const proxyTimes = Array.from({ length: PROXY_TURNS }, (_, k) => at(workDate, '13:31', k));
   const pad = (n: number) => String(n).padStart(2, '0');
   const hhmm = (k: number) => {
@@ -290,7 +298,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
   };
   const turns: Turn[] = [
-    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều') },
+    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều', 'actual') },
     {
       label: 'Head duyệt giải trình',
       personnelId: STRESS_HEAD,
@@ -319,7 +327,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
   } else {
     if (!sameTime(final.inMorning, prepared.inMorning)) problems.push(`${recordId}: In sáng bị đổi`);
     if (!sameTime(final.outMorning, at(workDate, '12:00'))) problems.push(`${recordId}: Out sáng ${String(final.outMorning?.toISOString())}, kỳ vọng 12:00 do duyệt giải trình`);
-    if (!sameTime(final.outAfternoon, burstAt)) problems.push(`${recordId}: Out chiều ${String(final.outAfternoon?.toISOString())}, kỳ vọng 17:40 do tự bấm`);
+    if (!sameTime(final.outAfternoon, burstAt)) problems.push(`${recordId}: Out chiều ${String(final.outAfternoon?.toISOString())}, kỳ vọng ${burstAt.toISOString()} do tự bấm`);
     for (const s of ['Tự bấm Teams', 'Giải trình duyệt', 'ADMIN_PROXY'] as const) {
       if (!final.sourceAudit.includes(s)) problems.push(`${recordId}: SourceAudit thiếu ${s}`);
     }

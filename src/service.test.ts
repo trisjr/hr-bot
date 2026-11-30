@@ -40,7 +40,7 @@ const PEOPLE = [
   { PersonnelID: 'TNM030', FullName: 'Ngô CEO', Role: 'CEO', AttendanceRequired: false, LogworkRequired: false },
 ];
 
-test('buildService chạy trọn một ngày trên fake-site: thông báo đúng giờ, nhật ký CARD, HR_Notifications và bản ghi chấm công đọc lại được qua codec thật', async () => {
+async function siteWithPeople() {
   const site = await fakeSite();
   site.clock.set(vn(D, '07:50'));
   site.fake.seedItems(
@@ -56,6 +56,32 @@ test('buildService chạy trọn một ngày trên fake-site: thông báo đúng
       }),
     ),
   );
+  return site;
+}
+
+test('slot CHECK_IN_AM: HR_Notifications có đúng một item cho mỗi người nhận, Recipient là email của họ', async () => {
+  const site = await siteWithPeople();
+  const service = await buildService(config, {
+    graph: site.graph,
+    logwork: new FakeLogworkSource(),
+    clock: site.clock,
+    logger: { info: () => undefined, error: () => undefined },
+  });
+  await service.cache.refresh();
+  await service.jobs.bootstrap();
+  site.clock.set(vn(D, '08:00'));
+  await service.jobs.tick();
+
+  const fresh = await createSharePointRepos({ graph: site.graph, siteId: SITE_ID, clock: site.clock, warn: () => undefined });
+  const items = (await fresh.notifications.listInRange(D, D)).filter((i) => i.kind === 'CHECK_IN');
+  expect(items.map((i) => i.recipient).sort()).toEqual(
+    ['tnm001@tenomad.test', 'tnm002@tenomad.test', 'tnm010@tenomad.test', 'tnm020@tenomad.test'],
+  );
+  expect(items.every((i) => i.status === 'Chờ gửi')).toBe(true);
+});
+
+test('buildService chạy trọn một ngày trên fake-site: thông báo đúng giờ, nhật ký CARD, HR_Notifications và bản ghi chấm công đọc lại được qua codec thật', async () => {
+  const site = await siteWithPeople();
   const logwork = new FakeLogworkSource();
   logwork.setDaily('101', D, {
     status: 'Có',

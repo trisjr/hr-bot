@@ -1,8 +1,9 @@
 /**
- * UAT #1. Spec gốc mục III: "Đúng 08:00 sáng gửi nhắc ca sáng → 100% nhân sự nhận thẻ Check-in sáng trên Teams."
+ * UAT #1. Spec gốc mục III: "Đúng 08:00 sáng gửi nhắc ca sáng → 100% nhân sự nhận thông báo Check-in sáng trên Teams."
+ * Sau khi chuyển sang site: thông báo là item HR_Notifications dẫn tới trang Check-in sáng (trang Hôm nay), người nhận bấm trên site.
  * Design: mục 8 (Thứ 2–Thứ 6, chỉ người AttendanceRequired = Có, bỏ ngày lễ và ca đang nghỉ), mục 6 (người ngoài
  * StartDate–EndDate không tính), mục 5 (nhật ký CARD trong HR_Bot_State, khóa CARD-<ngày>-<loại>-<phân biệt>-<người nhận>),
- * mục 2 (có người không nhận được thẻ mà không ai biết là thất bại). Plan P2 Q2 (nhịp tick 30 giây), Q8 (ADMIN_ALERT gộp),
+ * mục 2 (có người không nhận được thông báo mà không ai biết là thất bại). Plan P2 Q2 (nhịp tick 30 giây), Q8 (ADMIN_ALERT gộp),
  * Q10 (người nhận).
  * Spec khác design: "100% nhân sự" hiểu là 100% người phải chấm công đang trong phạm vi; CEO (AttendanceRequired = Không),
  * người đã nghỉ việc và người chưa tới StartDate không nhận (design mục 6). Nghỉ phép: UAT #10.
@@ -31,8 +32,8 @@ async function morning() {
 const checkIns = (h: ReturnType<typeof createHarness>) => h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN');
 const who = (t: { kind: string; personnelId?: string; email?: string }) => t.personnelId ?? t.email;
 
-describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in sáng', () => {
-  it('trước 08:00 chưa có thẻ; đúng 08:00:00 đủ 8 người phải chấm công nhận thẻ Check-in sáng, mỗi người 1 thẻ', async () => {
+describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo trang Check-in sáng', () => {
+  it('trước 08:00 chưa có thông báo; đúng 08:00:00 đủ 8 người phải chấm công nhận thông báo Check-in sáng, mỗi người 1 thông báo', async () => {
     const h = await morning();
     await runClock(h, vnAt(DAY, '07:59:30'));
     expect(checkIns(h)).toEqual([]);
@@ -42,11 +43,11 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in
     expect(sent.map((s) => who(s.target)).sort()).toEqual(REQUIRED);
     expect(sent.every((s) => s.at.getTime() === vn(DAY, '08:00').getTime())).toBe(true);
     expect(sent.every((s) => s.intent.kind === 'CHECK_IN' && s.intent.shift === 'Sáng' && s.intent.workDate === DAY)).toBe(true);
-    // CEO, người đã nghỉ việc, người chưa vào làm: không có thẻ.
+    // CEO, người đã nghỉ việc, người chưa vào làm: không có thông báo.
     for (const p of ['TNM030', 'TNM050', 'TNM051']) expect(sent.some((s) => who(s.target) === p)).toBe(false);
   });
 
-  it('nhật ký CARD trong HR_Bot_State khớp thẻ đã gửi: đủ 8 khóa CARD-2026-12-07-CHECK_IN-Sáng-<người>, trạng thái Đã gửi', async () => {
+  it('nhật ký CARD trong HR_Bot_State khớp thông báo đã gửi: đủ 8 khóa CARD-2026-12-07-CHECK_IN-Sáng-<người>, trạng thái Đã gửi', async () => {
     const h = await morning();
     await runClock(h, vnAt(DAY, '08:00:30'));
     const log = (await h.repos.botState.listCards(d(DAY))).filter((c) => c.cardKind === 'CHECK_IN');
@@ -54,7 +55,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in
     expect(log.every((c) => c.status === 'Đã gửi')).toBe(true);
   });
 
-  it('màn người nhận thấy cho bấm Check-in; chạy tiếp tới 11:59 không gửi thông báo Check-in sáng lần hai', async () => {
+  it('trang người nhận thấy cho bấm Check-in; chạy tiếp tới 11:59 không gửi thông báo Check-in sáng lần hai', async () => {
     const h = await morning();
     const sim = new SiteSim(h);
     await runClock(h, vnAt(DAY, '08:00:30'));
@@ -83,5 +84,5 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thẻ Check-in
     expect(alerts.every((a) => a.intent.kind === 'ADMIN_ALERT' && a.intent.message.includes('TNM003'))).toBe(true);
   });
 
-  it.skip('cần E1a: thẻ 08:00 đến Teams thật của mọi người phải chấm công, đối chiếu nhật ký CARD trong HR_Bot_State thật', () => {});
+  it.skip('cần E1a: thông báo 08:00 đến Teams thật của mọi người phải chấm công, link mở đúng trang Hôm nay, đối chiếu nhật ký CARD trong HR_Bot_State thật', () => {});
 });

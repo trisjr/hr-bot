@@ -71,5 +71,5 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
     expect(records.map((r) => r.inMorning)).toEqual([vn(DAY, '08:05')]);
   });
 
-  it.skip('cần E1a: thẻ chuyển xanh đúng trên client Teams thật (desktop và mobile) sau khi bấm, bản ghi hiện trên HR_Attendance_Records thật', () => {});
+  it.skip('cần E1a: trang chuyển trạng thái đúng trên điện thoại và desktop (đăng nhập Entra thật) sau khi bấm, bản ghi hiện trên HR_Attendance_Records thật', () => {});
 });

@@ -5,46 +5,45 @@
 repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
 
 - `support.ts`: giả lập phía người dùng site (`SiteSim`): dựng màn người nhận thấy bằng `viewOfIntent`, bấm nút
-  với `data` như site gửi lên `routeAction`, xuất công qua `exportMonth`; đọc file Excel.
+  với `data` như site gửi lên `POST /action` (`routeAction`), xuất công qua `exportMonth`; đọc file Excel.
 - `sample-month.ts`: dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16.
 - `xuatcong-fake-site.ts`: một lần `/xuatcong` trên SharePoint giả để đếm request Graph.
 
 ## 1. Trạng thái 16 kịch bản
 
-Chạy ngày 30/11/2026, `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 76 pass, 9 skip** (cả 9 `it.skip` đều cần môi trường thật E1a, E1b, E3/E4, E5).
+Chạy ngày 30/11/2026, `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 77 pass, 7 skip** (cả 7 `it.skip` đều cần môi trường thật E1a, E1b, E3/E4, E5).
 
 | UAT | Kịch bản | File | Trạng thái |
 | :---: | :--- | :--- | :--- |
-| 1 | 08:00 mọi người nhận thẻ Check-in sáng | `uat-01-the-check-in-0800.test.ts` | Xanh (4 test), 1 skip cần E1a |
-| 2 | Bấm Check-in 08:05: bản ghi mới, thẻ đổi | `uat-02-check-in-sang.test.ts` | Xanh (3 test), 1 skip cần E1a |
+| 1 | 08:00 mọi người nhận thông báo, link tới trang Check-in sáng | `uat-01-trang-check-in-0800.test.ts` | Xanh (4 test), 1 skip cần E1a |
+| 2 | Bấm Check-in 08:05 trên site: bản ghi mới, trang đổi trạng thái | `uat-02-check-in-sang.test.ts` | Xanh (3 test), 1 skip cần E1a |
 | 3 | 12:00 Check-out sáng | `uat-03-check-out-sang.test.ts` | Xanh (4 test) |
 | 4 | 13:30 Check-in chiều | `uat-04-check-in-chieu.test.ts` | Xanh (3 test) |
 | 5 | 17:30 Check-out chiều có task | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test), 1 skip cần E3, E4 |
 | 6 | 17:30 Check-out chiều 0 task | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (4 test) |
-| 7 | 25 người bấm đồng thời | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed), 1 skip cần E1b |
+| 7 | 25 người bấm đồng thời | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed + 1 test 25 `POST /action` qua site), 1 skip cần E1b |
 | 8 | Muộn < 30 phút, ân hạn, làm bù đủ | `uat-08-muon-an-han-lam-bu.test.ts` | Xanh (6 test) |
 | 9 | Muộn, Admin từ chối, trừ công theo bảng bậc | `uat-09-muon-bi-tu-choi.test.ts` | Xanh (4 test), 1 skip cần E5 |
-| 10 | Nghỉ phép: không nhận thẻ, mục Nghỉ phép | `uat-10-nghi-phep.test.ts` | Xanh (6 test) |
+| 10 | Nghỉ phép: không nhận thông báo, mục Nghỉ phép | `uat-10-nghi-phep.test.ts` | Xanh (6 test) |
 | 11 | `/chamcongho` và `HR_Adjustment_Logs` | `uat-11-cham-cong-ho.test.ts` | Xanh (4 test) |
 | 12 | 18:00 báo cáo Admin | `uat-12-bao-cao-ngay-admin.test.ts` | Xanh (14 test) |
-| 13 | 18:00 báo cáo Head | `uat-13-bao-cao-ngay-head.test.ts` | Xanh (4 test), 1 skip cần E1a |
-| 14 | 18:15 báo cáo CEO | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test), 1 skip cần E1a |
+| 13 | 18:00 báo cáo Head | `uat-13-bao-cao-ngay-head.test.ts` | Xanh (4 test) |
+| 14 | 18:15 báo cáo CEO | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test) |
 | 15 | Thứ 6: 3 báo cáo tuần | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
 | 16 | `/xuatcong` | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 2 skip cần E5, E1b |
 
 ## 2. Test cần môi trường thật
 
-Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 9 test).
+Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 7 test). Phần kiểm tay trên `HR-Bot-Dev` và VPS (Power Automate gửi
+thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra thật) ghi ở mục "Kết quả DoD" của plan.
 
 | UAT | Test | Lý do | Cần |
 | :---: | :--- | :--- | :--- |
-| 1 | `cần E1a: thẻ 08:00 đến Teams thật của mọi người phải chấm công...` | Gửi thẻ thật tới Teams và đối chiếu `HR_Bot_State` thật | E1a |
-| 2 | `cần E1a: thẻ chuyển xanh đúng trên client Teams thật ...` | Giao diện thẻ sau `Action.Execute` chỉ kiểm được trên client Teams | E1a |
-| 5 | `cần E3, E4: thẻ 17:30 hiện logwork đọc từ task ClickUp thật ...` | Cần token `hr-bot` và task logwork thật | E3, E4 |
+| 1 | `cần E1a: thông báo 08:00 đến Teams thật của mọi người phải chấm công...` | Flow Power Automate gửi thông báo thật từ `HR_Notifications` và đối chiếu `HR_Bot_State` thật | E1a |
+| 2 | `cần E1a: trang chuyển trạng thái đúng trên điện thoại và desktop ...` | Giao diện trang sau khi bấm chỉ kiểm được trên trình duyệt thật, đăng nhập Entra thật | E1a |
+| 5 | `cần E3, E4: trang 17:30 hiện logwork đọc từ task ClickUp thật ...` | Cần token `hr-bot` và task logwork thật | E3, E4 |
 | 7 | `cần E1b: pnpm stress trên SharePoint thật của HR-Bot-Dev ...` | Cần quyền `Sites.Selected` trên `HR-Bot-Dev` | E1b |
 | 9 | `cần E5: cách gộp cột KL và Công bị trừ ...` | Cách gộp chờ file bảng công HR (design mục 12) | E5 |
-| 13 | `cần E1a: báo cáo 18:00 đến đúng chat 1-1 của từng Head trên Teams thật...` | Gửi thẻ thật và bấm duyệt 1 chạm trên client Teams | E1a |
-| 14 | `cần E1a: báo cáo 18:15 đến đúng chat CEO và kênh BOM trên Teams thật` | Gửi tới chat CEO và kênh BOM thật | E1a |
 | 16 | `cần E5: tên và thứ tự cột của 3 sheet ...` | Chờ file bảng công HR | E5 |
 | 16 | `cần E1b: /xuatcong ... trên SharePoint thật ... ≤ 15 giây ...` | Đo thời gian với Graph thật (plan Q1, giai đoạn B) | E1b |
 
@@ -55,10 +54,12 @@ Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 9 test).
 - CLI: `pnpm stress [--date YYYY-MM-DD]` (`scripts/stress/run.ts`), đọc `.env` bằng `loadConfig`, dựng `GraphClient` và repo
   SharePoint thật. **Chưa chạy trên SharePoint thật** (cần E1b). Không có `--date` thì lấy ngày làm việc đầu tiên, từ khoảng
   10 năm sau ngày chạy, chưa có bản ghi STRESS nào: mỗi lần chạy một ngày mới, xa dữ liệu thật.
-- Gọi thẳng handler bấm thẻ `routeAction` trong process (người bấm lấy từ danh sách nhân viên), không qua Teams. Store: `HR_Attendance_Records`,
+- `scripts/stress` gọi thẳng handler `routeAction` (đích của `POST /action`) trong process, người bấm lấy từ danh sách nhân viên,
+  không qua HTTP. Phần HTTP có test riêng ở `uat-07`: 25 `POST /action` `punch confirm` song song qua `createSite(...).request`
+  (phiên và header `Origin` như trình duyệt) cho đúng 25 bản ghi, không lượt nào lỗi. Store: `HR_Attendance_Records`,
   `HR_Requests`, `HR_Adjustment_Logs`, `HR_Leaves`, `HR_Holidays` là thật. Nhân viên `STRESS-01`..`STRESS-25` (Member, Head
-  `STRESS-24`, Admin `STRESS-25`) và nhật ký thẻ của họ chỉ nằm trong bộ nhớ, không ghi `HR_Employees`, `HR_Bot_State`. Thẻ
-  không gửi Teams, không gọi ClickUp.
+  `STRESS-24`, Admin `STRESS-25`) và nhật ký thông báo của họ chỉ nằm trong bộ nhớ, không ghi `HR_Employees`, `HR_Bot_State`.
+  Không gửi thông báo, không gọi ClickUp.
 - **Script không xóa gì.** Cuối báo cáo in Title của bản ghi, mã đơn và RecordID có log đã tạo để anh quyết định xóa.
 
 ### Kịch bản 1: 25 người cùng bấm
@@ -75,16 +76,17 @@ lượt để lại dấu vết riêng kiểm được, và kết quả cuối k
 
 | Lượt | Số lượt | Đường ghi | Dấu vết kiểm |
 | :--- | :---: | :--- | :--- |
-| Check-out chiều tự bấm (17:40) | 1 | `handlePunch` | Out chiều = 17:40 |
+| Check-out chiều tự bấm (`actual`, 18:05) | 1 | `handlePunch` | Out chiều = 18:05 |
 | Head duyệt giải trình thiếu Out sáng | 1 | `handleDecision` → `writeDay` | Out sáng = 12:00; đúng 1 dòng log `Giải trình duyệt` từ trống; đơn `Đã duyệt` |
 | Admin chấm hộ "1 nhân viên" ghi đè In chiều, 23 giờ khác nhau (13:31..13:53) | 23 | `submitProxy` → `writeDay` | 23 dòng log `ADMIN_PROXY` nối thành **một chuỗi** giá trị cũ → mới |
 
-Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải trình thiếu Out sáng. Mỗi mốc chỉ do một loại lượt ghi.
+Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải trình thiếu Out sáng (18:00, giờ giải trình mở). Cả 25 lượt
+chạy lúc 18:05, sau khi giải trình đã nộp; sau 18:00 `confirm` chỉ hiện lựa chọn, nên Check-out chiều dùng `actual`. Mỗi mốc chỉ do một loại lượt ghi.
 Chuỗi log chấm hộ đạt khi: 23 giá trị mới đôi một khác nhau và đúng 23 giờ đã gửi; đúng 1 dòng có giá trị cũ trống; mỗi
 giá trị cũ khác trống là giá trị mới của đúng một dòng khác; In chiều cuối là giá trị mới duy nhất không làm giá trị cũ
 của dòng nào. Hai lượt cùng đọc một bản ghi rồi cùng ghi (mất lượt) để lại hai dòng cùng giá trị cũ, nên chuỗi gãy.
 
-**Thước đo (cả 2 kịch bản)**: 0 lượt bị reject (promise của handler lỗi), 0 `notice` (handler trả message thay vì thẻ), bản ghi
+**Thước đo (cả 2 kịch bản)**: 0 lượt bị reject (promise của handler lỗi), 0 `notice` (handler trả message thay vì trang), bản ghi
 cuối đủ mốc như bảng trên, đủ dòng log (kịch bản 1: 0; kịch bản 2: 24), cột tính toán của bản ghi cuối khớp `computeDay`
 trên chính các mốc đó, SourceAudit đủ 3 nguồn.
 

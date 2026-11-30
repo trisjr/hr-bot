@@ -74,5 +74,5 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có task ClickUp', () => {
     expect(reads.every((c) => c.args[0] === 'cu1' && c.args[1] === DAY)).toBe(true);
   });
 
-  it.skip('cần E3, E4: thẻ 17:30 hiện logwork đọc từ task ClickUp thật của người test (token hr-bot, task logwork tuần)', () => {});
+  it.skip('cần E3, E4: trang 17:30 hiện logwork đọc từ task ClickUp thật của người test (token hr-bot, task logwork tuần)', () => {});
 });
