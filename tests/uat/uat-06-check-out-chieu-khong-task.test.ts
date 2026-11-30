@@ -1,11 +1,11 @@
 /**
  * UAT #6. Spec gốc mục III: "Đúng 17:30 gửi thẻ Check-out chiều (0 task) → Thẻ hiển thị cảnh báo yêu cầu cập nhật tiến độ
  * trước khi xác nhận."
- * Design: mục 10 (không có dòng logwork thì thẻ hiện cảnh báo và nút [Kiểm tra lại], bấm thì đọc lại; không chặn
+ * Design: mục 10 (không có dòng logwork thì trang hiện cảnh báo và nút [Kiểm tra lại], bấm thì đọc lại; không chặn
  * check-out; check-out mà vẫn không có thì LogworkStatus = Không; không đọc được khác với không có), mục 7 (logwork
  * không bao giờ đổi công), mục 8 (danh sách logwork chỉ hiện trước 18:00).
  * Spec khác design: ô "nhập mã task" thay bằng nút [Kiểm tra lại] (design 13 #7); "trước khi xác nhận" không có nghĩa là
- * chặn: nút xác nhận vẫn còn (design mục 10). Thẻ giải trình NO_LOGWORK lúc 18:00 do jobs gửi, thuộc phần 2.
+ * chặn: nút xác nhận vẫn còn (design mục 10). Thông báo giải trình NO_LOGWORK lúc 18:00 do jobs gửi, thuộc phần 2.
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';

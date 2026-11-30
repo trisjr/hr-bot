@@ -2,7 +2,7 @@
  * UAT #12. Spec gốc mục III: "18:00 gửi Daily Report cho Admin → Thẻ kiểm soát gửi đúng Kênh Admin (đủ 10 nhóm chỉ số
  * chấm công, ngoại lệ & ca cần xử lý)." 10 nhóm theo spec mục 2.2 phần 1: Tổng nhân sự, Check-in, Check-out, Đúng giờ,
  * Đi muộn, Nghỉ phép, Thiếu dữ liệu, Giải trình, Ngoại lệ, Xử lý.
- * Design: mục 8 (chuỗi 18:00: quét, gửi thẻ giải trình, rồi báo cáo ngày Admin), mục 11 (mọi số đếm chỉ tính người
+ * Design: mục 8 (chuỗi 18:00: quét, gửi thông báo giải trình, rồi báo cáo ngày Admin), mục 11 (mọi số đếm chỉ tính người
  * AttendanceRequired = Có; đã check-in, chưa check-out, đã check-out theo người; On-time Rate theo lượt In mọi nguồn; ca
  * đóng mà thiếu mốc ở mục thiếu dữ liệu; Ngoại lệ đếm theo RecordID trong ngày VN của At; Lỗi dữ liệu; Thông báo gửi lỗi
  * (design Power Automate mục 7); danh sách đơn chờ có nút duyệt 1 chạm, gồm đơn chờ Admin và đơn chờ Head), mục 5 (nơi nhận

@@ -1,6 +1,6 @@
 /**
  * UAT #4. Spec gốc mục III: "Đúng 13:30 gửi thẻ Check-in chiều → Bấm ghi nhận bắt đầu ca chiều trên SharePoint."
- * Design: mục 8 (thẻ Check-in chiều 13:30, bấm được 13:30–17:30, mốc đúng giờ 13:45; muộn thì thẻ ghi In trước rồi hỏi lý
+ * Design: mục 8 (trang Check-in chiều 13:30, bấm được 13:30–17:30, mốc đúng giờ 13:45; muộn thì trang ghi In trước rồi hỏi lý
  * do), mục 7 (muộn tính từ đầu ca, làm tròn xuống theo phút). Plan P2 Q10.
  * Spec khác design: không.
  */
@@ -30,8 +30,8 @@ async function untilNoon() {
 const pmCards = (h: ReturnType<typeof createHarness>) =>
   h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN' && s.intent.shift === 'Chiều');
 
-describe('UAT #4: 13:30 thẻ Check-in chiều, bấm ghi In chiều', () => {
-  it('đúng 13:30:00 mọi người phải chấm công nhận thẻ Check-in chiều, trước đó thì chưa', async () => {
+describe('UAT #4: 13:30 trang Check-in chiều, bấm ghi In chiều', () => {
+  it('đúng 13:30:00 mọi người phải chấm công nhận thông báo Check-in chiều, trước đó thì chưa', async () => {
     const { h } = await untilNoon();
     await runClock(h, vnAt(DAY, '13:29:30'));
     expect(pmCards(h)).toEqual([]);

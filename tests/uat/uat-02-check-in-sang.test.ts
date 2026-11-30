@@ -1,10 +1,10 @@
 /**
  * UAT #2. Spec gốc mục III: "Bấm Check-in sáng lúc 08:05 → Thẻ chuyển xanh; tạo bản ghi mới trong SharePoint List
  * HR_Attendance_Records."
- * Design: mục 8 (thẻ Check-in sáng gửi 08:00, bấm được 08:00–12:00), mục 7 (In trong 08:00–08:15 là đúng giờ),
- * mục 5 (Action.Execute trả thẻ mới và update message gốc cho mọi client), mục 6 (RecordID, SourceAudit, log điều chỉnh).
+ * Design: mục 8 (thông báo Check-in sáng gửi 08:00, bấm được 08:00–12:00), mục 7 (In trong 08:00–08:15 là đúng giờ),
+ * mục 5 (POST trên site trả trang mới), mục 6 (RecordID, SourceAudit, log điều chỉnh).
  * Spec khác design: SourceAudit là multi-choice (design 13 #10). "Chuyển xanh" kiểm bằng dòng "Đã check-in lúc 08:05"
- * màu Good và thẻ không còn nút Check-in; giao diện trên client Teams thật cần E1a.
+ * màu Good và trang không còn nút Check-in; giao diện trên trình duyệt thật cần E1a.
  */
 import { describe, expect, it } from 'vitest';
 import { createHarness } from '../../src/jobs/testing/harness.js';

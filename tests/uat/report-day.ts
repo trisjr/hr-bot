@@ -1,5 +1,5 @@
 // Kịch bản 2 ngày dùng chung cho UAT #12, #13, #14: báo cáo ngày 08/12/2026 (Thứ 3) có đủ các tình huống của spec gốc
-// mục 2.2. Ngày 07/12 chỉ để có thẻ giải trình mà nhân viên nộp trong ngày 08/12. Mọi lượt bấm đi qua thẻ jobs đã gửi
+// mục 2.2. Ngày 07/12 chỉ để có thông báo giải trình mà nhân viên nộp trong ngày 08/12. Mọi lượt bấm đi qua trang jobs đã thông báo
 // và handler thật; nghỉ phép, nhân viên đọc qua cache thật.
 //
 // Ngày 08/12 (fixture + TNM040):
@@ -12,7 +12,7 @@
 // - TNM012 (Head Pixel): không bấm gì.
 // - TNM020 (Admin): In sáng do Admin TNM021 chấm hộ 08:00 (lúc 09:00), các mốc còn lại tự bấm.
 // - TNM021 (Admin): đủ 4 mốc.
-// - TNM040 (Ocean, mới thêm vào HR_Employees): mọi thẻ gửi lỗi, không bấm gì; HR_Notifications có 1 thông báo Lỗi
+// - TNM040 (Ocean, mới thêm vào HR_Employees): mọi thông báo gửi lỗi, không bấm gì; HR_Notifications có 1 thông báo Lỗi
 //   và 1 thông báo Chờ gửi quá 15 phút.
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';

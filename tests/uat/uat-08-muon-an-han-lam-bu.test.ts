@@ -3,7 +3,7 @@
  * làm bù đủ 8 tiếng; cờ IsCompensated = Yes."
  * Design: mục 7 (ân hạn: muộn dưới 30 phút, lần đầu trong tuần Thứ 2–CN, có lý do, Admin duyệt; làm bù đo bằng phút làm
  * sau giờ kết thúc ca cuối, chỉ bù phần muộn được ân hạn; đơn chờ duyệt tạm tính như không ân hạn, duyệt lúc nào cũng tính
- * lại), mục 8 (thẻ hỏi lý do sau khi đã ghi In), mục 9 (LATE_GRACE do Admin duyệt; Admin = Admin Active có PersonnelID nhỏ
+ * lại), mục 8 (trang hỏi lý do sau khi đã ghi In), mục 9 (LATE_GRACE do Admin duyệt; Admin = Admin Active có PersonnelID nhỏ
  * nhất).
  * Spec khác design: "làm bù đủ 8 tiếng" đổi thành "làm bù đủ số phút muộn sau ca cuối" (design 13 #15, roadmap: "làm bù đủ
  * 20 phút sau ca cuối"); ân hạn mang nghĩa "được làm bù" (design 13 #8); đơn đi muộn do Admin duyệt, không phải Head

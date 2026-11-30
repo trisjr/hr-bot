@@ -1,9 +1,9 @@
 /**
  * UAT #3. Spec gốc mục III: "Đúng 12:00 gửi thẻ Check-out sáng → Bấm xác nhận → Ghi nhận giờ Out sáng trên SharePoint
  * (0.5 công)."
- * Design: mục 8 (thẻ Check-out sáng 12:00, bấm được 12:00–13:30; quên bấm mà vẫn Check-in chiều thì tự điền Out sáng
- * 12:00, cờ AUTO_OUT_MORNING, log nguồn Tự điền, người thực hiện BOT; bấm ngoài khung thì thẻ hết hạn), mục 7 (ca có đủ In,
- * Out là ca hợp lệ, 0.5 công; ca còn lại đang mở thì DailyCode ghi 0.5X), mục 6 (log điều chỉnh). Plan P2 Q10 (thẻ
+ * Design: mục 8 (trang Check-out sáng 12:00, bấm được 12:00–13:30; quên bấm mà vẫn Check-in chiều thì tự điền Out sáng
+ * 12:00, cờ AUTO_OUT_MORNING, log nguồn Tự điền, người thực hiện BOT; bấm ngoài khung thì trang báo hết hạn), mục 7 (ca có đủ In,
+ * Out là ca hợp lệ, 0.5 công; ca còn lại đang mở thì DailyCode ghi 0.5X), mục 6 (log điều chỉnh). Plan P2 Q10 (thông báo
  * Check-out gửi cho mọi người nhận ca đó, kể cả người chưa check-in).
  * Spec khác design: không.
  */
@@ -24,8 +24,8 @@ async function morning() {
   return { h, sim };
 }
 
-describe('UAT #3: 12:00 thẻ Check-out sáng, bấm ghi Out sáng', () => {
-  it('đúng 12:00:00 mọi người phải chấm công nhận thẻ Check-out sáng (kể cả người chưa check-in), trước đó thì chưa', async () => {
+describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
+  it('đúng 12:00:00 mọi người phải chấm công nhận thông báo Check-out sáng (kể cả người chưa check-in), trước đó thì chưa', async () => {
     const { h } = await morning();
     const outs = () => h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_OUT' && s.intent.shift === 'Sáng');
     await runClock(h, vnAt(DAY, '11:59:30'));

@@ -17,20 +17,20 @@ Chạy ngày 30/11/2026, `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 77 pass
 | :---: | :--- | :--- | :--- |
 | 1 | 08:00 mọi người nhận thông báo, link tới trang Check-in sáng | `uat-01-trang-check-in-0800.test.ts` | Xanh (4 test), 1 skip cần E1a |
 | 2 | Bấm Check-in 08:05 trên site: bản ghi mới, trang đổi trạng thái | `uat-02-check-in-sang.test.ts` | Xanh (3 test), 1 skip cần E1a |
-| 3 | 12:00 Check-out sáng | `uat-03-check-out-sang.test.ts` | Xanh (4 test) |
-| 4 | 13:30 Check-in chiều | `uat-04-check-in-chieu.test.ts` | Xanh (3 test) |
-| 5 | 17:30 Check-out chiều có task | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test), 1 skip cần E3, E4 |
-| 6 | 17:30 Check-out chiều 0 task | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (4 test) |
-| 7 | 25 người bấm đồng thời | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed + 1 test 25 `POST /action` qua site), 1 skip cần E1b |
-| 8 | Muộn < 30 phút, ân hạn, làm bù đủ | `uat-08-muon-an-han-lam-bu.test.ts` | Xanh (6 test) |
-| 9 | Muộn, Admin từ chối, trừ công theo bảng bậc | `uat-09-muon-bi-tu-choi.test.ts` | Xanh (4 test), 1 skip cần E5 |
-| 10 | Nghỉ phép: không nhận thông báo, mục Nghỉ phép | `uat-10-nghi-phep.test.ts` | Xanh (6 test) |
-| 11 | `/chamcongho` và `HR_Adjustment_Logs` | `uat-11-cham-cong-ho.test.ts` | Xanh (4 test) |
-| 12 | 18:00 báo cáo Admin | `uat-12-bao-cao-ngay-admin.test.ts` | Xanh (14 test) |
-| 13 | 18:00 báo cáo Head | `uat-13-bao-cao-ngay-head.test.ts` | Xanh (4 test) |
-| 14 | 18:15 báo cáo CEO | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test) |
-| 15 | Thứ 6: 3 báo cáo tuần | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
-| 16 | `/xuatcong` | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 2 skip cần E5, E1b |
+| 3 | 12:00 Check-out sáng: bấm trên site, ghi Out sáng | `uat-03-check-out-sang.test.ts` | Xanh (4 test) |
+| 4 | 13:30 Check-in chiều: bấm trên site, ghi In chiều | `uat-04-check-in-chieu.test.ts` | Xanh (3 test) |
+| 5 | 17:30 Check-out chiều trên site, trang hiện logwork | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test), 1 skip cần E3, E4 |
+| 6 | 17:30 Check-out chiều trên site, 0 logwork: cảnh báo kèm `[Kiểm tra lại]` | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (4 test) |
+| 7 | 25 `POST` chấm công đồng thời qua HTTP | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed + 1 test 25 `POST /action` qua site), 1 skip cần E1b |
+| 8 | Muộn < 30 phút: lý do lúc check-in trên site, Admin duyệt trên site; ân hạn, làm bù đủ | `uat-08-muon-an-han-lam-bu.test.ts` | Xanh (6 test) |
+| 9 | Muộn: Admin từ chối trên site, trừ công theo bảng bậc | `uat-09-muon-bi-tu-choi.test.ts` | Xanh (4 test), 1 skip cần E5 |
+| 10 | Nghỉ phép (`HR_Leaves`, như cũ): không nhận thông báo, mục Nghỉ phép | `uat-10-nghi-phep.test.ts` | Xanh (6 test) |
+| 11 | Trang chấm hộ và `HR_Adjustment_Logs` | `uat-11-cham-cong-ho.test.ts` | Xanh (4 test) |
+| 12 | 18:00 trang báo cáo ngày vai Admin; link đến Admin và owner | `uat-12-bao-cao-ngay-admin.test.ts` | Xanh (14 test) |
+| 13 | 18:00 trang báo cáo ngày vai Head kèm link duyệt đơn chờ; không gửi link | `uat-13-bao-cao-ngay-head.test.ts` | Xanh (4 test) |
+| 14 | 18:15 trang báo cáo ngày vai CEO; không gửi link | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test) |
+| 15 | Thứ 6: 3 trang báo cáo tuần; link vai Admin đến Admin và owner | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
+| 16 | Trang xuất công | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 2 skip cần E5, E1b |
 
 ## 2. Test cần môi trường thật
 

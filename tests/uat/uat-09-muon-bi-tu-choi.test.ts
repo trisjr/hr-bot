@@ -71,7 +71,7 @@ describe('UAT #9: muộn bị Admin từ chối ân hạn, thời gian muộn tr
     });
   });
 
-  it('không báo trước, để trống lý do: không tạo đơn, không có thẻ duyệt cho Admin, cả 25 phút vào lũy kế', async () => {
+  it('không báo trước, để trống lý do: không tạo đơn, không có đơn chờ duyệt cho Admin, cả 25 phút vào lũy kế', async () => {
     const { h, sim } = setup();
     const { afterReason } = await lateDay(sim, MON, '08:25', '');
     expect(checkInOf(afterReason).state).toMatchObject({ kind: 'done', late: { kind: 'reasonSkipped', lateMinutes: 25 } });

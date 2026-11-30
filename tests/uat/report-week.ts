@@ -1,5 +1,5 @@
 // Tuần 07–11/12/2026 (W50, tuần đầu sau GoLiveDate 07/12) cho UAT #15: cả 8 người phải chấm công bấm đủ 4 mốc mỗi
-// ngày qua thẻ jobs đã gửi; Nguyễn Văn A (Ocean) muộn không lý do Thứ 3 (20 phút) và Thứ 5 (25 phút). ClickUp tuần:
+// ngày qua trang jobs đã thông báo; Nguyễn Văn A (Ocean) muộn không lý do Thứ 3 (20 phút) và Thứ 5 (25 phút). ClickUp tuần:
 // Nguyễn Văn A có 3 task Done, 1 task In Progress.
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';

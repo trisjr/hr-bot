@@ -1,10 +1,10 @@
 /**
  * UAT #5. Spec gốc mục III: "Đúng 17:30 gửi thẻ Check-out chiều (Có task) → Thẻ hiển thị task ClickUp hôm nay → Bấm xác
  * nhận hoàn thành 1.0 công."
- * Design: mục 8 (thẻ Check-out chiều 17:30, hiện logwork hôm nay trước 18:00), mục 10 (đọc logwork theo ngày, đặt
+ * Design: mục 8 (trang Check-out chiều 17:30, hiện logwork hôm nay trước 18:00), mục 10 (đọc logwork theo ngày, đặt
  * LogworkStatus lúc Check-out chiều, cột ClickUpTasks), mục 7 (đủ 2 ca hợp lệ là X).
- * Spec khác design: mã task dạng "#TNM-101" được thay bằng các dòng logwork (design 13 #7). Thẻ 17:30 do jobs gửi
- * (phần 2); ở đây dựng thẻ từ đúng `CardIntent` jobs sẽ gửi, kèm kết quả đọc ClickUp lúc 17:30.
+ * Spec khác design: mã task dạng "#TNM-101" được thay bằng các dòng logwork (design 13 #7). Thông báo 17:30 do jobs gửi
+ * (phần 2); ở đây dựng trang từ đúng `CardIntent` jobs sẽ gửi, kèm kết quả đọc ClickUp lúc 17:30.
  * Phần cần môi trường thật: logwork đọc từ task ClickUp thật (E3 token, E4 task mẫu).
  */
 import { describe, expect, it } from 'vitest';
@@ -31,7 +31,7 @@ async function morningAndAfternoonIn() {
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
-  // Jobs đọc ClickUp lúc 17:30 rồi gửi thẻ kèm kết quả.
+  // Jobs đọc ClickUp lúc 17:30 rồi gửi thông báo kèm kết quả.
   sim.at(DAY, '17:30');
   const read = await h.logwork.getDailyLogwork('cu1', d(DAY));
   const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
