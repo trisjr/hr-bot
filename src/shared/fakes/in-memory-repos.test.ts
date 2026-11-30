@@ -344,23 +344,4 @@ describe('bot state', () => {
     expect(await repos.botState.getCard(card.key)).toEqual(cards[0]);
     expect(await repos.botState.getCard('CARD-khong-co')).toBeNull();
   });
-
-  test('upsertConversation theo aadObjectId', async () => {
-    const conv = {
-      aadObjectId: 'aad-1',
-      upn: 'a@tenomad.com',
-      personnelId: 'TNM001',
-      conversationId: 'a:1',
-      reference: { serviceUrl: 'https://smba' },
-    };
-    await repos.botState.upsertConversation(conv);
-    clock.advance(1_000);
-    await repos.botState.upsertConversation({ ...conv, conversationId: 'a:2', personnelId: null });
-    const all = await repos.botState.listConversations();
-    expect(all).toEqual([
-      { ...conv, conversationId: 'a:2', personnelId: null, updatedAt: new Date('2026-12-07T01:00:01.000Z') },
-    ]);
-    expect(await repos.botState.getConversation('aad-1')).toEqual(all[0]);
-    expect(await repos.botState.getConversation('aad-x')).toBeNull();
-  });
 });

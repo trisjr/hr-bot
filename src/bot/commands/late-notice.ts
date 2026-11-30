@@ -1,23 +1,15 @@
-import type { ActionData } from '../../cards/action-data.js';
-import { formatDate, renderNotice } from '../../cards/common.js';
-import { renderLateNoticeForm } from '../../cards/forms.js';
+import { formatDate } from '../../shared/format.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { requestIdOf } from '../../shared/model/request.js';
-import { instantAt, localDateOf } from '../../shared/time.js';
-import { cardResult, type BotDeps, type CardResult, type Reply } from '../deps.js';
+import { localDateOf } from '../../shared/time.js';
+import type { ActionData } from '../action-data.js';
+import type { BotDeps } from '../deps.js';
 import { slotOf } from '../punches.js';
+import { viewResult, type ActionResult } from '../view.js';
 
 const NOT_REQUIRED = 'Bạn không thuộc diện chấm công nên không cần lệnh này.';
-const refuse = (text: string): CardResult => ({ kind: 'message', text });
-
-export async function showLateNoticeForm(deps: BotDeps, actor: Employee, reply: Reply): Promise<void> {
-  if (!actor.attendanceRequired) return reply({ text: NOT_REQUIRED });
-  const now = deps.clock.now();
-  const today = localDateOf(now);
-  const shift = now < instantAt(today, deps.config.shifts.morning.end) ? 'Sáng' : 'Chiều';
-  return reply({ card: renderLateNoticeForm({ workDate: today, shift }) });
-}
+const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 /**
  * `/baomuon`: lưu `LATE_NOTICE` `Đã ghi nhận`, không cần duyệt (design mục 9).
@@ -27,7 +19,7 @@ export async function submitLateNotice(
   deps: BotDeps,
   actor: Employee,
   a: Extract<ActionData, { verb: 'lateNotice' }>,
-): Promise<CardResult> {
+): Promise<ActionResult> {
   const now = deps.clock.now();
   if (!actor.attendanceRequired) return refuse(NOT_REQUIRED);
   const reason = a.reason.trim();
@@ -54,12 +46,12 @@ export async function submitLateNotice(
     otEnd: null,
   });
   const what = `ca ${a.shift.toLowerCase()} ngày ${formatDate(a.workDate)}`;
-  return cardResult(
-    existing === null
-      ? renderNotice('Báo trước đi muộn', [`Đã ghi nhận: ${what}.`, `Lý do: ${stored.reason}`])
-      : renderNotice('Báo trước đi muộn', [
-          `Bạn đã báo trước cho ${what} rồi, bot giữ lời báo trước đó.`,
-          `Lý do đã lưu: ${stored.reason}`,
-        ]),
-  );
+  return viewResult({
+    kind: 'notice',
+    title: 'Báo trước đi muộn',
+    lines:
+      existing === null
+        ? [`Đã ghi nhận: ${what}.`, `Lý do: ${stored.reason}`]
+        : [`Bạn đã báo trước cho ${what} rồi, bot giữ lời báo trước đó.`, `Lý do đã lưu: ${stored.reason}`],
+  });
 }

@@ -20,7 +20,7 @@ export async function fakeStressWorld(
   } = {},
 ) {
   const site = await fakeSite(o);
-  const shared = await stressIdentities(site.clock, parseLocalDate('2026-01-01'));
+  const shared = stressIdentities(site.clock, parseLocalDate('2026-01-01'));
   const lines: string[] = [];
   const logger: BotDeps['logger'] = {
     info: (msg, meta) => lines.push(`INFO ${msg} ${JSON.stringify(meta ?? {})}`),
@@ -41,7 +41,8 @@ export async function fakeStressWorld(
         config: {
           shifts: SHIFTS,
           goLiveDate: parseLocalDate('2026-12-07'),
-          reports: { adminConversationId: 'stress-admin', ceoConversationId: null },
+          site: { baseUrl: 'https://stress.example.com', sessionSecret: 'stress-session-secret-0123456789abcd' },
+          ownerEmail: 'owner@tenomad.test',
         },
       });
     }),

@@ -1,10 +1,9 @@
-// Một ngày làm việc đầy đủ qua `buildService` trên SharePoint giả (`fake-site`), Teams giả, ClickUp giả: lộ lỗi nối
-// dây (cache bọc sai repo, payload, `Title` unique) ngay ở giai đoạn A. Đọc lại nhật ký `CARD` và
+// Một ngày làm việc đầy đủ qua `buildService` trên SharePoint giả (`fake-site`), ClickUp giả: lộ lỗi nối
+// dây (cache bọc sai repo, payload, `Title` unique) ngay ở giai đoạn A. Đọc lại nhật ký `CARD`, `HR_Notifications` và
 // `HR_Attendance_Records` qua repo và codec thật.
 import { expect, test } from 'vitest';
 import { handlePunch } from './bot/handlers/punch.js';
-import { handleInstall } from './bot/identity.js';
-import { FakeTransport, SHIFTS, vn } from './bot/testing/fixtures.js';
+import { SHIFTS, vn } from './bot/testing/fixtures.js';
 import { createSharePointRepos } from './data/index.js';
 import { encodeFields } from './data/list-store.js';
 import { SCHEMA } from './data/schema.js';
@@ -17,14 +16,16 @@ import { parseLocalDate, parseLocalTime } from './shared/time.js';
 import { cardLabel, recipient, vnClock } from './jobs/testing/day.js';
 
 const D = parseLocalDate('2026-12-08');
-const ADMIN_CONVERSATION = '19:admin@thread.v2';
+const OWNER = 'owner@tenomad.com';
+const BASE_URL = 'https://hr.example.com';
 
 const config: Config = {
   appEnv: 'development',
   port: 3978,
   goLiveDate: D,
   shifts: SHIFTS,
-  reports: { adminConversationId: ADMIN_CONVERSATION, ceoConversationId: null },
+  site: { baseUrl: BASE_URL, sessionSecret: 'service-test-session-secret-0123456789' },
+  ownerEmail: OWNER,
   entra: { tenantId: 't', clientId: 'c', clientSecret: 's' },
   sharepoint: { siteId: SITE_ID },
   clickup: { apiToken: 'unused', teamId: 'unused' },
@@ -39,7 +40,7 @@ const PEOPLE = [
   { PersonnelID: 'TNM030', FullName: 'Ngô CEO', Role: 'CEO', AttendanceRequired: false, LogworkRequired: false },
 ];
 
-test('buildService chạy trọn một ngày trên fake-site: thẻ đúng giờ, nhật ký CARD và bản ghi chấm công đọc lại được qua codec thật', async () => {
+async function siteWithPeople() {
   const site = await fakeSite();
   site.clock.set(vn(D, '07:50'));
   site.fake.seedItems(
@@ -55,7 +56,32 @@ test('buildService chạy trọn một ngày trên fake-site: thẻ đúng giờ
       }),
     ),
   );
-  const transport = new FakeTransport();
+  return site;
+}
+
+test('slot CHECK_IN_AM: HR_Notifications có đúng một item cho mỗi người nhận, Recipient là email của họ', async () => {
+  const site = await siteWithPeople();
+  const service = await buildService(config, {
+    graph: site.graph,
+    logwork: new FakeLogworkSource(),
+    clock: site.clock,
+    logger: { info: () => undefined, error: () => undefined },
+  });
+  await service.cache.refresh();
+  await service.jobs.bootstrap();
+  site.clock.set(vn(D, '08:00'));
+  await service.jobs.tick();
+
+  const fresh = await createSharePointRepos({ graph: site.graph, siteId: SITE_ID, clock: site.clock, warn: () => undefined });
+  const items = (await fresh.notifications.listInRange(D, D)).filter((i) => i.kind === 'CHECK_IN');
+  expect(items.map((i) => i.recipient).sort()).toEqual(
+    ['tnm001@tenomad.test', 'tnm002@tenomad.test', 'tnm010@tenomad.test', 'tnm020@tenomad.test'],
+  );
+  expect(items.every((i) => i.status === 'Chờ gửi')).toBe(true);
+});
+
+test('buildService chạy trọn một ngày trên fake-site: thông báo đúng giờ, nhật ký CARD, HR_Notifications và bản ghi chấm công đọc lại được qua codec thật', async () => {
+  const site = await siteWithPeople();
   const logwork = new FakeLogworkSource();
   logwork.setDaily('101', D, {
     status: 'Có',
@@ -65,22 +91,12 @@ test('buildService chạy trọn một ngày trên fake-site: thẻ đúng giờ
   const errors: string[] = [];
   const service = await buildService(config, {
     graph: site.graph,
-    transport,
     logwork,
     clock: site.clock,
     logger: { info: () => undefined, error: (msg, meta) => errors.push(`${msg} ${JSON.stringify(meta)}`) },
   });
 
   await service.cache.refresh();
-  for (const p of PEOPLE) {
-    await handleInstall(service.deps, {
-      conversationType: 'personal',
-      conversationId: `conv-${p.PersonnelID}`,
-      aadObjectId: `aad-${p.PersonnelID}`,
-      upn: `${p.PersonnelID.toLowerCase()}@tenomad.test`,
-      reference: { conversation: { id: `conv-${p.PersonnelID}` } },
-    });
-  }
 
   const employees = await service.deps.employees.list();
   const press = (pid: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') => async () => {
@@ -110,18 +126,25 @@ test('buildService chạy trọn một ngày trên fake-site: thẻ đúng giờ
   }
 
   expect(errors).toEqual([]);
-  // Thẻ tới đúng conversation đã lưu lúc cài app.
-  const byConversation = (id: string) => transport.sent.filter((s) => s.conversationId === id).length;
-  expect(byConversation('conv-TNM001')).toBe(4);
-  expect(byConversation('conv-TNM002')).toBe(5);
-  expect(byConversation('conv-TNM010')).toBe(5);
-  expect(byConversation('conv-TNM030')).toBe(1);
-  expect(byConversation(ADMIN_CONVERSATION)).toBe(1);
-
   // Đọc lại bằng repo mới trên cùng site: dữ liệu đi qua codec thật của SharePoint.
   const fresh = await createSharePointRepos({ graph: site.graph, siteId: SITE_ID, clock: site.clock, warn: () => undefined });
+
+  // Mỗi thông báo là một item `HR_Notifications` gửi tới email của người nhận; CEO và Head không nhận báo cáo.
+  const items = await fresh.notifications.listInRange(D, D);
+  const byRecipient = (email: string) => items.filter((i) => i.recipient === email).length;
+  expect(byRecipient('tnm001@tenomad.test')).toBe(4);
+  expect(byRecipient('tnm002@tenomad.test')).toBe(5);
+  expect(byRecipient('tnm010@tenomad.test')).toBe(4);
+  expect(byRecipient('tnm020@tenomad.test')).toBe(5);
+  expect(byRecipient('tnm030@tenomad.test')).toBe(0);
+  expect(byRecipient(OWNER)).toBe(1);
+  expect(items.every((i) => i.status === 'Chờ gửi')).toBe(true);
+  const ownerReport = items.find((i) => i.recipient === OWNER);
+  expect(ownerReport).toMatchObject({ kind: 'REPORT', key: `CARD-${D}-REPORT-Ngày-Admin-${OWNER}` });
+  expect(JSON.stringify(ownerReport?.card)).toContain(`${BASE_URL}/bao-cao/ngay/${D}`);
+
   const log = await fresh.botState.listCards(D);
-  expect(log.every((e) => e.status === 'Đã gửi' && e.activityId !== null)).toBe(true);
+  expect(log.every((e) => e.status === 'Đã gửi')).toBe(true);
   expect(
     log
       .map((e) => `${vnClock(e.updatedAt).slice(0, 5)} ${recipient(e.target)} ${cardLabel(e.intent)}`)
@@ -134,18 +157,11 @@ test('buildService chạy trọn một ngày trên fake-site: thẻ đúng giờ
         `13:30 ${p} CHECK_IN Chiều`,
         `17:30 ${p} CHECK_OUT Chiều`,
       ]),
-      `18:00 ${ADMIN_CONVERSATION} REPORT Ngày Admin`,
-      '18:00 TNM010 REPORT Ngày Head',
-      '18:15 TNM030 REPORT Ngày CEO',
+      '18:00 TNM020 REPORT Ngày Admin',
+      `18:00 ${OWNER} REPORT Ngày Admin`,
       '23:59 TNM002 EXPLANATION MISSING_PUNCH Chiều',
     ].sort(),
   );
-  // Nhật ký REPORT chỉ giữ tiêu đề, không giữ nội dung (chốt 29/11/2026); nội dung nằm trên thẻ đã gửi.
-  const report = log.find((e) => e.intent.kind === 'REPORT' && e.intent.audience.role === 'Admin');
-  expect(report?.intent.kind === 'REPORT' && report.intent.document.sections).toEqual([]);
-  expect(report?.intent.kind === 'REPORT' && report.intent.document.title).not.toBe('');
-  const adminCard = transport.sent.find((s) => s.conversationId === ADMIN_CONVERSATION);
-  expect(JSON.stringify(adminCard?.card)).toContain('Thiếu dữ liệu');
 
   const records = new Map((await fresh.attendance.listInRange(D, D)).map((r) => [r.personnelId, r]));
   expect([...records.keys()].sort()).toEqual(['TNM001', 'TNM002', 'TNM010', 'TNM020']);

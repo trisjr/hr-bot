@@ -1,26 +1,15 @@
-import { expect, test } from 'vitest';
-import type { ConversationEntry } from '../../shared/model/bot-state.js';
-import { parseLocalDate as d } from '../../shared/time.js';
+import { describe, expect, test } from 'vitest';
+import type { NotificationEntry } from '../../shared/model/notification.js';
+import { instantAt, parseLocalDate as d, parseLocalTime } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
 import { makeDataset, makeEmployee, makeRecord, PEOPLE, punch, world } from '../testing/fixtures.js';
 import { scriptedRules } from '../testing/scripted-rules.js';
-import { dataErrors, notInstalled } from './data-errors.js';
+import { dataErrors, notificationFailures } from './data-errors.js';
 
 const L = LABELS.dataErrors;
 const rules = scriptedRules();
 const DAY = d('2026-12-08');
 const an = PEOPLE.an;
-
-function conversation(personnelId: string | null, upn = 'x@example.test'): ConversationEntry {
-  return {
-    aadObjectId: `aad-${upn}`,
-    upn,
-    personnelId,
-    conversationId: 'conv',
-    reference: {},
-    updatedAt: new Date('2026-12-01T00:00:00Z'),
-  };
-}
 
 test('dataErrors: dữ liệu sạch không có lỗi', () => {
   expect(dataErrors(world(), DAY, rules)).toEqual([]);
@@ -72,14 +61,6 @@ test('dataErrors: chỉ xét bản ghi của đúng ngày báo cáo', () => {
   expect(dataErrors(ds, DAY, rules)).toEqual([]);
 });
 
-test('dataErrors: UPN không khớp (personnelId null)', () => {
-  const ds = world();
-  ds.conversations = [conversation(null, 'la@example.test'), conversation(an.personnelId)];
-  expect(dataErrors(ds, DAY, rules)).toEqual([
-    { kind: 'UPN_UNMATCHED', text: L.upnUnmatched('la@example.test') },
-  ]);
-});
-
 test('dataErrors: Unit có 0 Head và Unit có 2 Head', () => {
   const ds = world();
   ds.employees.push(makeEmployee({ personnelId: 'TNM810', unit: 'Pixel', role: 'Member' }));
@@ -119,23 +100,44 @@ test('dataErrors: hai dòng nghỉ trùng ca', () => {
   ]);
 });
 
-test('notInstalled: gồm CEO, kèm cờ attendanceRequired', () => {
-  const ds = world();
-  ds.conversations = [conversation(an.personnelId)];
-  const missing = notInstalled(ds);
-  const ceo = missing.find((p) => p.personnelId === PEOPLE.hoa.personnelId);
-  expect(ceo).toEqual({ personnelId: PEOPLE.hoa.personnelId, fullName: PEOPLE.hoa.fullName, attendanceRequired: false });
-  expect(missing.find((p) => p.personnelId === PEOPLE.binh.personnelId)?.attendanceRequired).toBe(true);
-});
-
-test('notInstalled: người có conversation không có trong danh sách, người không Active cũng không', () => {
-  const ds = makeDataset({
-    employees: [
-      makeEmployee({ personnelId: 'TNM820' }),
-      makeEmployee({ personnelId: 'TNM821' }),
-      makeEmployee({ personnelId: 'TNM822', active: false, endDate: d('2026-11-30') }),
-    ],
-    conversations: [conversation('TNM820')],
+describe('notificationFailures (ngày D, now = D 18:00)', () => {
+  const now = instantAt(DAY, parseLocalTime('18:00'));
+  const entry = (patch: Partial<NotificationEntry>): NotificationEntry => ({
+    key: 'k',
+    recipient: 'an@example.test',
+    kind: 'CHECK_IN',
+    workDate: DAY,
+    card: {},
+    status: 'Chờ gửi',
+    error: null,
+    createdAt: now,
+    updatedAt: now,
+    ...patch,
   });
-  expect(notInstalled(ds).map((p) => p.personnelId)).toEqual(['TNM821']);
+  const failures = (...notifications: NotificationEntry[]) => notificationFailures(makeDataset({ notifications }), DAY, now);
+  const createdAt = (time: string) => instantAt(DAY, parseLocalTime(time));
+
+  test('Lỗi của ngày D có trong danh sách, kèm lỗi', () => {
+    expect(failures(entry({ status: 'Lỗi', error: 'Teams 502' }))).toEqual([
+      { recipient: 'an@example.test', kind: 'CHECK_IN', error: 'Teams 502' },
+    ]);
+  });
+
+  test('Chờ gửi tạo lúc 17:45 (đúng 15 phút) có, error là null', () => {
+    expect(failures(entry({ createdAt: createdAt('17:45') }))).toEqual([
+      { recipient: 'an@example.test', kind: 'CHECK_IN', error: null },
+    ]);
+  });
+
+  test('Chờ gửi tạo lúc 17:46 chưa tới 15 phút thì không có', () => {
+    expect(failures(entry({ createdAt: createdAt('17:46') }))).toEqual([]);
+  });
+
+  test('Đã gửi không có, dù tạo từ lâu', () => {
+    expect(failures(entry({ status: 'Đã gửi', createdAt: createdAt('08:00') }))).toEqual([]);
+  });
+
+  test('Lỗi của ngày khác không có', () => {
+    expect(failures(entry({ status: 'Lỗi', error: 'x', workDate: d('2026-12-07') }))).toEqual([]);
+  });
 });

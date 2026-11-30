@@ -1,19 +1,18 @@
 /**
  * UAT #5. Spec gốc mục III: "Đúng 17:30 gửi thẻ Check-out chiều (Có task) → Thẻ hiển thị task ClickUp hôm nay → Bấm xác
  * nhận hoàn thành 1.0 công."
- * Design: mục 8 (thẻ Check-out chiều 17:30, hiện logwork hôm nay trước 18:00), mục 10 (đọc logwork theo ngày, đặt
+ * Design: mục 8 (trang Check-out chiều 17:30, hiện logwork hôm nay trước 18:00), mục 10 (đọc logwork theo ngày, đặt
  * LogworkStatus lúc Check-out chiều, cột ClickUpTasks), mục 7 (đủ 2 ca hợp lệ là X).
- * Spec khác design: mã task dạng "#TNM-101" được thay bằng các dòng logwork (design 13 #7). Thẻ 17:30 do jobs gửi
- * (phần 2); ở đây dựng thẻ từ đúng `CardIntent` jobs sẽ gửi, kèm kết quả đọc ClickUp lúc 17:30.
+ * Spec khác design: mã task dạng "#TNM-101" được thay bằng các dòng logwork (design 13 #7). Thông báo 17:30 do jobs gửi
+ * (phần 2); ở đây dựng trang từ đúng `CardIntent` jobs sẽ gửi, kèm kết quả đọc ClickUp lúc 17:30.
  * Phần cần môi trường thật: logwork đọc từ task ClickUp thật (E3 token, E4 task mẫu).
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { allText, findAction } from '../../src/cards/testing.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
 import { parseLocalTime } from '../../src/shared/time.js';
-import { coloredTexts, d, TeamsSim } from './support.js';
+import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const LOGWORK: DailyLogwork = {
@@ -27,36 +26,33 @@ const LOGWORK: DailyLogwork = {
 
 async function morningAndAfternoonIn() {
   const h = createHarness({ now: vn(DAY, '07:55') });
-  const sim = new TeamsSim(h);
+  const sim = new SiteSim(h);
   h.logwork.setDaily('cu1', d(DAY), LOGWORK);
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
-  // Jobs đọc ClickUp lúc 17:30 rồi gửi thẻ kèm kết quả.
+  // Jobs đọc ClickUp lúc 17:30 rồi gửi thông báo kèm kết quả.
   sim.at(DAY, '17:30');
   const read = await h.logwork.getDailyLogwork('cu1', d(DAY));
-  const sent = await sim.punchCard('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
+  const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
   return { h, sim, sent };
 }
 
-describe('UAT #5: thẻ Check-out chiều 17:30 khi có task ClickUp', () => {
-  it('thẻ 17:30 hiện các dòng logwork hôm nay và nút Xác nhận check-out, không có cảnh báo', async () => {
+describe('UAT #5: màn Check-out chiều 17:30 khi có task ClickUp', () => {
+  it('màn 17:30 mang các dòng logwork hôm nay, cho bấm Xác nhận check-out, không có cảnh báo', async () => {
     const { sent } = await morningAndAfternoonIn();
-    const text = allText(sent);
-    expect(text).toContain('Logwork hôm nay:');
-    expect(text).toContain('[09:00] HR Bot — Viết test UAT (Done)');
-    expect(text).toContain('[14:00] HR Bot — Soát design (In Progress)');
-    expect(text).not.toContain('CẢNH BÁO');
-    expect(findAction(sent, 'punch', { choice: 'confirm', card: 'CHECK_OUT', shift: 'Chiều' })).toBeDefined();
-    expect(findAction(sent, 'recheckLogwork')).toBeUndefined();
+    const view = checkOutOf(sent);
+    expect(view.state).toEqual({ kind: 'open' });
+    expect(view.logwork).toEqual(LOGWORK);
+    expect(view.logwork?.status).toBe('Có');
   });
 
   it('bấm xác nhận lúc 17:35: ghi Out chiều, ngày đủ 1.0 công (X), LogworkStatus Có, ClickUpTasks lưu các dòng logwork', async () => {
     const { h, sim, sent } = await morningAndAfternoonIn();
     sim.at(DAY, '17:35');
-    const after = await sim.pressCard('TNM001', sent, 'punch', { choice: 'confirm' });
+    const after = await sim.pressPunch('TNM001', sent, 'confirm');
 
-    expect(coloredTexts(after, 'Good')).toEqual(['Đã check-out lúc 17:35']);
+    expect(checkOutOf(after).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:35') });
     const r = await sim.record('TNM001', DAY);
     expect(r).toMatchObject({
       inMorning: vn(DAY, '08:00'),
@@ -78,5 +74,5 @@ describe('UAT #5: thẻ Check-out chiều 17:30 khi có task ClickUp', () => {
     expect(reads.every((c) => c.args[0] === 'cu1' && c.args[1] === DAY)).toBe(true);
   });
 
-  it.skip('cần E3, E4: thẻ 17:30 hiện logwork đọc từ task ClickUp thật của người test (token hr-bot, task logwork tuần)', () => {});
+  it.skip('cần E3, E4: trang 17:30 hiện logwork đọc từ task ClickUp thật của người test (token hr-bot, task logwork tuần)', () => {});
 });

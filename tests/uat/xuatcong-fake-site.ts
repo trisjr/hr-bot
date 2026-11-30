@@ -1,9 +1,9 @@
-// Một lần /xuatcong 12/2026 trên SharePoint giả (`fake-site`) với dữ liệu mẫu của UAT #16: mọi repo là repo SharePoint
+// Một lần xuất công 12/2026 trên SharePoint giả (`fake-site`) với dữ liệu mẫu của UAT #16: mọi repo là repo SharePoint
 // thật đi qua GraphClient, bọc bởi RepoCache thật và jobs (`rescanLeaves`) thật như service đang chạy (plan P2 Q1).
+import { exportMonth } from '../../src/bot/commands/export.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { LoggingCardSender } from '../../src/bot/logging-card-sender.js';
-import { routeMessage } from '../../src/bot/router.js';
-import { aadOf, conversationOf, recordReplies, SHIFTS } from '../../src/bot/testing/fixtures.js';
+import { SHIFTS } from '../../src/bot/testing/fixtures.js';
 import { createSharePointRepos } from '../../src/data/index.js';
 import { encodeFields, fieldsFromModel } from '../../src/data/list-store.js';
 import { SCHEMA, type ListName } from '../../src/data/schema.js';
@@ -11,7 +11,7 @@ import { fakeSite, SITE_ID } from '../../src/data/testing/fake-site.js';
 import { attendanceRules } from '../../src/domain/index.js';
 import { createMonthlyExporter } from '../../src/export/index.js';
 import { createJobs, createRepoCache } from '../../src/jobs/index.js';
-import { createReportBuilder, createReportDatasetLoader } from '../../src/reports/index.js';
+import { createReportDatasetLoader } from '../../src/reports/index.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
@@ -47,15 +47,6 @@ export async function xuatcongOnFakeSite() {
   );
   site.fake.seedItems('HR_Requests', SAMPLE_REQUESTS.map((r) => raw('HR_Requests', r, { Title: r.requestId })));
   await sp.logs.append([PROXY_LOG]);
-  for (const e of employees) {
-    await sp.botState.upsertConversation({
-      aadObjectId: aadOf(e.personnelId),
-      upn: e.email,
-      personnelId: e.personnelId,
-      conversationId: conversationOf(e.personnelId),
-      reference: null,
-    });
-  }
 
   const cache = createRepoCache(
     { employees: sp.employees, leaves: sp.leaves, holidays: sp.holidays, botState: sp.botState },
@@ -70,13 +61,14 @@ export async function xuatcongOnFakeSite() {
     logs: sp.logs,
     botState: cache.botState,
   };
-  const loader = createReportDatasetLoader(data);
+  const loader = createReportDatasetLoader({ ...data, notifications: sp.notifications });
   const exporter = createMonthlyExporter({ loader, rules: attendanceRules, shifts: SHIFTS, goLiveDate: GO_LIVE, store: sp.exportStore });
   const logger = { info: () => {}, error: () => {} };
   const config: BotDeps['config'] = {
     shifts: SHIFTS,
     goLiveDate: GO_LIVE,
-    reports: { adminConversationId: 'conv-admin', ceoConversationId: null },
+    site: { baseUrl: 'https://hr.example.com', sessionSecret: 'uat-session-secret-0123456789abcdef' },
+    ownerEmail: 'owner@tenomad.test',
   };
   const cards = new LoggingCardSender(new RecordingCardSender(clock), data.botState);
   const logwork = new FakeLogworkSource();
@@ -89,8 +81,6 @@ export async function xuatcongOnFakeSite() {
     logger,
     ...data,
     config,
-    reports: createReportBuilder({ rules: attendanceRules, shifts: SHIFTS }),
-    loader,
     refreshCache: () => cache.refresh(),
   });
   const deps: BotDeps = {
@@ -109,8 +99,9 @@ export async function xuatcongOnFakeSite() {
   await jobs.rescanLeaves();
 
   const before = site.fake.requests.length;
-  const { replies, reply } = recordReplies();
-  await routeMessage(deps, { aadObjectId: aadOf(ADMIN), text: '/xuatcong 12/2026' }, reply);
+  const actor = (await deps.employees.list()).find((e) => e.personnelId === ADMIN);
+  if (actor === undefined) throw new Error(`Không có ${ADMIN} trong dữ liệu mẫu`);
+  const result = await exportMonth(deps, actor, '12/2026');
   const requests = site.fake.requests.slice(before);
 
   /** `<METHOD> <list hoặc đích>` → số request, để ghi phân loại vào README. */
@@ -122,5 +113,5 @@ export async function xuatcongOnFakeSite() {
     const key = `${r.method} ${target}`;
     breakdown[key] = (breakdown[key] ?? 0) + 1;
   }
-  return { site, replies, requests, breakdown, records };
+  return { site, result, requests, breakdown, records };
 }

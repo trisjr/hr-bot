@@ -12,11 +12,11 @@
  */
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
-import { allActions } from '../../src/cards/testing.js';
+import { expectView } from '../../src/bot/testing/views.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import { recordIdOf } from '../../src/shared/model/attendance.js';
 import { parseLocalDate } from '../../src/shared/time.js';
-import { detailOf, readWorkbook, SHEETS, summaryOf, TeamsSim } from './support.js';
+import { detailOf, readWorkbook, SHEETS, SiteSim, summaryOf } from './support.js';
 import {
   ADMIN,
   EXPORT_AT,
@@ -51,27 +51,24 @@ async function sampleHarness() {
   return h;
 }
 
-describe('UAT #16: /xuatcong 25 người × tháng 12/2026', () => {
-  it('Admin nhận "Đang tạo…" rồi link file trong ≤ 15 giây (đồng hồ thật); file lưu trong HR_Exports đúng tên', async () => {
+describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
+  it('Admin nhận link file trong ≤ 15 giây (đồng hồ thật); file lưu trong HR_Exports đúng tên', async () => {
     const h = await sampleHarness();
     expect(IN_SCOPE).toHaveLength(25);
-    const sim = new TeamsSim(h);
+    const sim = new SiteSim(h);
 
     const started = performance.now();
-    const replies = await sim.type(ADMIN, '/xuatcong 12/2026');
+    const result = await sim.exportMonth(ADMIN, '12/2026');
     const elapsed = performance.now() - started;
 
     expect(elapsed).toBeLessThanOrEqual(LIMIT_MS);
-    expect(replies[0]).toEqual({ text: 'Đang tạo bảng công tháng 12/2026…' });
-    const last = replies.at(-1)!;
-    if (!('card' in last)) throw new Error(`Không nhận được link: ${JSON.stringify(last)}`);
-    expect(allActions(last.card)).toEqual([{ type: 'Action.OpenUrl', title: 'Mở file', url: `memory://HR_Exports/${FILE}` }]);
+    expect(expectView(result, 'exportReady')).toEqual({ kind: 'exportReady', month: '12/2026', url: `memory://HR_Exports/${FILE}` });
     expect([...h.exportStore.files.keys()]).toEqual([FILE]);
   });
 
   it('file đủ 3 sheet; Chi_Tiet_Thang có đúng 25 người, mỗi ô 1 mã, ngày 01–06 (trước GoLiveDate) là —, cuối tuần trống', async () => {
     const h = await sampleHarness();
-    await new TeamsSim(h).type(ADMIN, '/xuatcong 12/2026');
+    await new SiteSim(h).exportMonth(ADMIN, '12/2026');
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
 
     expect(wb.worksheets.map((w) => w.name)).toEqual([...SHEETS]);
@@ -95,7 +92,7 @@ describe('UAT #16: /xuatcong 25 người × tháng 12/2026', () => {
 
   it('ô của từng tình huống: lễ L, P, Ô nửa ngày, KL, Ro, Chờ (ân hạn chờ duyệt, thiếu Out còn hạn), vào/nghỉ giữa tháng là —', async () => {
     const h = await sampleHarness();
-    await new TeamsSim(h).type(ADMIN, '/xuatcong 12/2026');
+    await new SiteSim(h).exportMonth(ADMIN, '12/2026');
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
     const cell = (pid: string, key: string) => detailOf(wb, pid, 31)[key];
 
@@ -113,7 +110,7 @@ describe('UAT #16: /xuatcong 25 người × tháng 12/2026', () => {
 
   it('Tong_Hop_Cong: số công theo mã, Chờ không tính X, phút thiếu hụt, OT tách cuối tuần và ngày thường; khối Ca chờ xử lý', async () => {
     const h = await sampleHarness();
-    await new TeamsSim(h).type(ADMIN, '/xuatcong 12/2026');
+    await new SiteSim(h).exportMonth(ADMIN, '12/2026');
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
     // 18 ngày làm việc từ 07/12 tới 31/12, trừ ngày lễ 25/12.
     expect(summaryOf(wb, 'TNM101')).toMatchObject({ totalWork: 18, x: 18, l: 1, p: 0, ro: 0, shortfallMinutes: 0 });
@@ -155,11 +152,11 @@ describe('UAT #16: /xuatcong 25 người × tháng 12/2026', () => {
     h.repos.holidays.seed([{ date: parseLocalDate('2026-12-24'), name: 'Nghỉ bổ sung' }]);
 
     const started = performance.now();
-    const replies = await new TeamsSim(h).type(ADMIN, '/xuatcong 12/2026');
+    const result = await new SiteSim(h).exportMonth(ADMIN, '12/2026');
     const elapsed = performance.now() - started;
 
     expect(elapsed).toBeLessThanOrEqual(LIMIT_MS);
-    expect(replies[0]).toEqual({ text: 'Đang tạo bảng công tháng 12/2026…' });
+    expect(result.kind).toBe('view');
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
     const cell = (pid: string, key: string) => detailOf(wb, pid, 31)[key];
 
@@ -176,10 +173,9 @@ describe('UAT #16: /xuatcong 25 người × tháng 12/2026', () => {
   });
 
   it('đếm request Graph của một lần /xuatcong trên SharePoint giả, cùng dữ liệu (dự báo cho giai đoạn B, README)', async () => {
-    const { site, replies, requests, records } = await xuatcongOnFakeSite();
+    const { site, result, requests, records } = await xuatcongOnFakeSite();
 
-    const last = replies.at(-1)!;
-    if (!('card' in last)) throw new Error(`Không nhận được link: ${JSON.stringify(last)}`);
+    expect(expectView(result, 'exportReady').month).toBe('12/2026');
     expect([...site.fake.filesOf('HR_Exports').keys()]).toEqual([FILE]);
     expect(records.length).toBeGreaterThan(400);
     expect(requests.every((r) => r.status < 400)).toBe(true);

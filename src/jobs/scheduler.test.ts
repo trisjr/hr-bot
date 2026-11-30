@@ -6,12 +6,16 @@ import type { CardSender } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
 import { createScheduler, DEFAULT_SCHEDULER_OPTIONS } from './scheduler.js';
 import { runClock } from './testing/day.js';
-import { createHarness, type Harness } from './testing/harness.js';
+import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
 const D = parseLocalDate('2026-12-08');
 
 const slotErrors = (h: Harness, slotId: string) => h.logger.lines.filter((l) => l.startsWith('ERROR Slot lỗi') && l.includes(slotId));
-const alerts = (h: Harness) => h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.intent.message] : []));
+/** Mỗi cảnh báo đi tới mọi Admin và owner; đếm theo bản của owner để mỗi cảnh báo chỉ tính một lần. */
+const alerts = (h: Harness) =>
+  h.recorder.sent.flatMap((s) =>
+    s.intent.kind === 'ADMIN_ALERT' && s.target.kind === 'email' && s.target.email === HARNESS_OWNER_EMAIL ? [s.intent.message] : [],
+  );
 const checkIns = (h: Harness) => h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN').length;
 
 function deferred() {
@@ -91,9 +95,6 @@ describe('scheduler', () => {
           await gate.promise;
         }
         return h.jobDeps.cards.send(target, intent);
-      },
-      update(sent, intent) {
-        return h.jobDeps.cards.update(sent, intent);
       },
     };
     const jobs = createScheduler({ ...h.jobDeps, cards });

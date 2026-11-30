@@ -1,14 +1,14 @@
-import type { ActionData, PunchSlot } from '../../cards/action-data.js';
-import { renderCheckOut } from '../../cards/punch-cards.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
 import { instantAt, type LocalDate } from '../../shared/time.js';
+import type { ActionData, PunchSlot } from '../action-data.js';
 import { writeDay } from '../day-write.js';
-import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
+import { notice, type BotDeps } from '../deps.js';
 import { applyPunch, slotOf, standardTime } from '../punches.js';
+import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { CHECKOUT_CHOICE_TIME, isOpen, punchWindow } from '../windows.js';
-import { checkInDoneCard, decideLatePrompt, expiredCheckInCard } from './late.js';
+import { checkInDoneView, decideLatePrompt, expiredCheckInView } from './late.js';
 import { formatLogworkLines, readLogwork } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
@@ -56,11 +56,11 @@ async function writeSelfPunch(
   return record;
 }
 
-async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<CardResult> {
+async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<ActionResult> {
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
   if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
     const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
-    return cardResult(expiredCheckInCard(deps, { ...base, record }));
+    return viewResult(expiredCheckInView(deps, { ...base, record }));
   }
   const inSlot = slotOf('CHECK_IN', a.shift);
   const outSlot = slotOf('CHECK_OUT', a.shift);
@@ -75,7 +75,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
       now,
       createFromNotice: true,
     });
-    return cardResult(checkInDoneCard(deps, { ...base, record, late, now }));
+    return viewResult(checkInDoneView(deps, { ...base, record, late, now }));
   }
 
   if (a.choice !== 'early') return invalid();
@@ -95,27 +95,29 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
     now,
     createFromNotice: false,
   });
-  return cardResult(checkInDoneCard(deps, { ...base, record, late, now }));
+  return viewResult(checkInDoneView(deps, { ...base, record, late, now }));
 }
 
-async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<CardResult> {
-  const view = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
+async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<ActionResult> {
+  const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
+  const checkOut = (view: Pick<CheckOutView, 'logwork' | 'state'>) =>
+    viewResult({ kind: 'checkOut', view: { ...base, ...view } });
   const slot = slotOf('CHECK_OUT', a.shift);
   const existing = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const existingOut = existing?.[slot] ?? null;
   if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts), now)) {
-    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'expired', outAt: existingOut } }));
+    return checkOut({ logwork: null, state: { kind: 'expired', outAt: existingOut } });
   }
   if (a.choice === 'early') return invalid();
 
   // Bấm lại khi đã có Out: không ghi, không đọc lại logwork, không hiện danh sách logwork.
   if (existingOut !== null) {
-    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'done', outAt: existingOut } }));
+    return checkOut({ logwork: null, state: { kind: 'done', outAt: existingOut } });
   }
 
   const afterChoiceTime = now >= instantAt(a.workDate, CHECKOUT_CHOICE_TIME);
   if (a.shift === 'Chiều' && a.choice === 'confirm' && afterChoiceTime) {
-    return cardResult(renderCheckOut({ ...view, logwork: null, state: { kind: 'choices' } }));
+    return checkOut({ logwork: null, state: { kind: 'choices' } });
   }
 
   const at = a.choice === 'forgot' ? instantAt(a.workDate, standardTime(slot, deps.config.shifts)) : now;
@@ -123,10 +125,10 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   const daily = slot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;
   const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at, now, daily });
   const logwork = afterChoiceTime ? null : daily;
-  return cardResult(renderCheckOut({ ...view, logwork, state: { kind: 'done', outAt: record[slot]! } }));
+  return checkOut({ logwork, state: { kind: 'done', outAt: record[slot]! } });
 }
 
-export async function handlePunch(deps: BotDeps, actor: Employee, a: PunchAction): Promise<CardResult> {
+export async function handlePunch(deps: BotDeps, actor: Employee, a: PunchAction): Promise<ActionResult> {
   const now = deps.clock.now();
   return a.card === 'CHECK_IN' ? handleCheckIn(deps, actor, a, now) : handleCheckOut(deps, actor, a, now);
 }

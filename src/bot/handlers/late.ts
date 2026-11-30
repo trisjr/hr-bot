@@ -1,12 +1,12 @@
-import type { ActionData } from '../../cards/action-data.js';
-import { renderCheckIn, type LatePrompt } from '../../cards/punch-cards.js';
 import { recordIdOf, type AttendanceRecord, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import { addDays, type LocalDate } from '../../shared/time.js';
-import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
+import type { ActionData } from '../action-data.js';
+import { notice, type BotDeps } from '../deps.js';
 import { slotOf } from '../punches.js';
 import { submitRequest } from '../requests.js';
+import { viewResult, type ActionResult, type LatePrompt, type View } from '../view.js';
 import { isOpen, punchWindow } from '../windows.js';
 
 /** Đơn của người đó trong [`workDate − 6`, `workDate + 6`]; domain tự lọc theo tuần. */
@@ -87,48 +87,54 @@ export async function decideLatePrompt(
  * Thẻ Check-in bấm ngoài khung: chỉ đọc, không còn nút, giữ mốc In và Out tan ca sớm đã ghi.
  * Out từ lúc khung đóng trở đi là Check-out thường, thuộc thẻ Check-out nên không hiện ở đây.
  */
-export function expiredCheckInCard(
+export function expiredCheckInView(
   deps: Pick<BotDeps, 'config'>,
   v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord | null },
-) {
+): View {
   const closesAt = punchWindow(v.workDate, 'CHECK_IN', v.shift, deps.config.shifts).end;
   const inAt = v.record?.[slotOf('CHECK_IN', v.shift)] ?? null;
   const out = v.record?.[slotOf('CHECK_OUT', v.shift)] ?? null;
-  return renderCheckIn({
-    personnelId: v.personnelId,
-    workDate: v.workDate,
-    shift: v.shift,
-    state: { kind: 'expired', inAt, outAt: out !== null && out < closesAt ? out : null },
-  });
+  return {
+    kind: 'checkIn',
+    view: {
+      personnelId: v.personnelId,
+      workDate: v.workDate,
+      shift: v.shift,
+      state: { kind: 'expired', inAt, outAt: out !== null && out < closesAt ? out : null },
+    },
+  };
 }
 
 /** Thẻ Check-in sau khi đã có In. */
-export function checkInDoneCard(
+export function checkInDoneView(
   deps: Pick<BotDeps, 'config'>,
   v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord; late: LatePrompt; now: Date },
-) {
+): View {
   const inAt = v.record[slotOf('CHECK_IN', v.shift)];
-  if (inAt === null) throw new Error('checkInDoneCard cần mốc In');
+  if (inAt === null) throw new Error('checkInDoneView cần mốc In');
   const outAt = v.record[slotOf('CHECK_OUT', v.shift)];
   const open = isOpen(punchWindow(v.workDate, 'CHECK_IN', v.shift, deps.config.shifts), v.now);
-  return renderCheckIn({
-    personnelId: v.personnelId,
-    workDate: v.workDate,
-    shift: v.shift,
-    state: { kind: 'done', inAt, late: v.late, outAt, canLeaveEarly: open },
-  });
+  return {
+    kind: 'checkIn',
+    view: {
+      personnelId: v.personnelId,
+      workDate: v.workDate,
+      shift: v.shift,
+      state: { kind: 'done', inAt, late: v.late, outAt, canLeaveEarly: open },
+    },
+  };
 }
 
 export async function handleLateReason(
   deps: BotDeps,
   actor: Employee,
   a: Extract<ActionData, { verb: 'lateReason' }>,
-): Promise<CardResult> {
+): Promise<ActionResult> {
   const now = deps.clock.now();
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
   const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   if (!isOpen(punchWindow(a.workDate, 'CHECK_IN', a.shift, deps.config.shifts), now)) {
-    return cardResult(expiredCheckInCard(deps, { ...base, record }));
+    return viewResult(expiredCheckInView(deps, { ...base, record }));
   }
   const inAt = record?.[slotOf('CHECK_IN', a.shift)] ?? null;
   if (record === null || inAt === null) {
@@ -166,5 +172,5 @@ export async function handleLateReason(
       late = { kind: 'graceRequested', lateMinutes: late.lateMinutes, preNotified: false };
     }
   }
-  return cardResult(checkInDoneCard(deps, { ...base, record, late, now }));
+  return viewResult(checkInDoneView(deps, { ...base, record, late, now }));
 }

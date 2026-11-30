@@ -1,3 +1,6 @@
+import { CARD_KIND_LABELS } from '../data/schema.js';
+import type { CardIntent } from '../shared/ports/card-sender.js';
+
 /**
  * Mọi chữ hiển thị trong báo cáo nằm ở đây. Test import nhãn từ file này, không gõ lại chữ,
  * nên đổi chữ không làm vỡ test.
@@ -6,7 +9,6 @@ export const LABELS = {
   dataErrors: {
     outBeforeIn: (name: string, part: string) => `${name}: Out ${part} sớm hơn In`,
     outWithoutIn: (name: string, part: string) => `${name}: có Out ${part} mà không có In`,
-    upnUnmatched: (upn: string) => `Người đã cài app nhưng UPN không khớp ai trong HR_Employees: ${upn}`,
     unitHeadCount: (unit: string, heads: number) =>
       `Unit ${unit} có ${heads} Head đang Active (cần đúng 1)`,
     unitMissing: (name: string) => `${name}: Member hoặc Head chưa có Unit`,
@@ -29,7 +31,7 @@ export const LABELS = {
       actions: 'Cần xử lý ngay',
       pending: 'Đơn chờ duyệt',
       dataErrors: 'Lỗi dữ liệu',
-      notInstalled: 'Chưa cài bot',
+      notifications: 'Thông báo gửi lỗi',
     },
     emptyText: {
       late: 'Không có ai đi muộn',
@@ -38,7 +40,7 @@ export const LABELS = {
       actions: 'Không có việc cần xử lý',
       pending: 'Không có đơn chờ duyệt',
       dataErrors: 'Không có lỗi dữ liệu',
-      notInstalled: 'Mọi người đã cài bot',
+      notifications: 'Mọi thông báo đã gửi',
     },
     metric: {
       active: 'Active',
@@ -66,8 +68,8 @@ export const LABELS = {
     actionPending: (name: string, type: string) => `${name}: ${type} đang chờ Admin duyệt`,
     pendingLine: (name: string, type: string, workDate: string, reason: string) =>
       `${name}: ${type} ngày ${workDate}${reason === '' ? '' : ` (${reason})`}`,
-    notInstalledLine: (name: string, required: boolean) =>
-      `${name} (${required ? 'phải chấm công' : 'không phải chấm công'})`,
+    notificationLine: (recipient: string, kind: CardIntent['kind'], error: string | null) =>
+      `${recipient}: ${CARD_KIND_LABELS[kind]} (${error ?? 'chưa gửi sau 15 phút'})`,
   },
   headDaily: {
     title: (unit: string, date: string) => `Báo cáo Unit ${unit} ngày ${date}`,

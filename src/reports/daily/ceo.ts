@@ -1,7 +1,8 @@
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import type { LocalDate } from '../../shared/time.js';
 import { buildFacts, isEligible } from '../facts.js';
-import { formatDate, formatPercent } from '../format.js';
+import { formatDate } from '../../shared/format.js';
+import { formatPercent } from '../format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { pendingApprovals, waitsForAdmin } from '../metrics/pending.js';

@@ -1,21 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { allActions } from '../../cards/testing.js';
 import type { MonthlyExporter } from '../../shared/ports/reports.js';
-import type { Reply } from '../deps.js';
-import { makeTestDeps, vn, type TestDeps } from '../testing/fixtures.js';
-import { parseMonthArg, runExport } from './export.js';
+import { makeTestDeps, messageOf, vn, type TestDeps } from '../testing/fixtures.js';
+import { expectView } from '../testing/views.js';
+import { exportMonth, parseMonthArg } from './export.js';
 
 const NOW = vn('2026-12-01', '09:00');
-
-function recorder(events: string[]) {
-  const replies: Parameters<Reply>[0][] = [];
-  const reply: Reply = (c) => {
-    replies.push(c);
-    events.push('text' in c ? `reply:${c.text}` : 'reply:card');
-    return Promise.resolve();
-  };
-  return { replies, reply };
-}
 
 function trackExporter(t: TestDeps, events: string[]) {
   const inner = t.deps.exporter;
@@ -40,13 +29,12 @@ describe('parseMonthArg', () => {
   });
 });
 
-describe('/xuatcong', () => {
+describe('exportMonth', () => {
   for (const who of ['TNM010', 'TNM001']) {
     test(`/xuatcong: ${who === 'TNM010' ? 'Head' : 'Member'} bị từ chối, exporter không được gọi`, async () => {
       const t = makeTestDeps(NOW);
-      const { replies, reply } = recorder([]);
-      await runExport(t.deps, t.employee(who), '', reply);
-      expect(replies).toEqual([{ text: 'Chỉ Admin dùng được /xuatcong.' }]);
+      const result = await exportMonth(t.deps, t.employee(who), '');
+      expect(result).toEqual({ kind: 'message', text: 'Chỉ Admin dùng được trang Xuất công.' });
       expect(t.exporter.calls).toEqual([]);
       expect(t.rescans.count).toBe(0);
     });
@@ -54,37 +42,34 @@ describe('/xuatcong', () => {
 
   test('/xuatcong không tham số: tháng hiện tại', async () => {
     const t = makeTestDeps(NOW);
-    await runExport(t.deps, t.employee('TNM020'), '', recorder([]).reply);
+    await exportMonth(t.deps, t.employee('TNM020'), '');
     expect(t.exporter.calls.map((c) => c.month)).toEqual([{ year: 2026, month: 12 }]);
   });
 
   test('/xuatcong 11/2026', async () => {
     const t = makeTestDeps(NOW);
-    await runExport(t.deps, t.employee('TNM020'), '11/2026', recorder([]).reply);
+    await exportMonth(t.deps, t.employee('TNM020'), '11/2026');
     expect(t.exporter.calls.map((c) => c.month)).toEqual([{ year: 2026, month: 11 }]);
   });
 
-  test('/xuatcong 13/2026: hướng dẫn', async () => {
+  test('/xuatcong 13/2026: báo sai định dạng, không xuất', async () => {
     const t = makeTestDeps(NOW);
-    const { replies, reply } = recorder([]);
-    await runExport(t.deps, t.employee('TNM020'), '13/2026', reply);
-    expect(replies).toHaveLength(1);
-    expect('text' in replies[0]! && replies[0].text).toContain('Cách dùng');
+    const result = await exportMonth(t.deps, t.employee('TNM020'), '13/2026');
+    expect(messageOf(result)).toBe('Tháng phải có dạng MM/YYYY, ví dụ 11/2026.');
     expect(t.exporter.calls).toEqual([]);
   });
 
-  test('/xuatcong: trả lời Đang tạo trước, quét lại nghỉ phép trước khi xuất, rồi gửi link', async () => {
+  test('/xuatcong: quét lại nghỉ phép trước khi xuất, rồi trả view exportReady có link', async () => {
     const t = makeTestDeps(NOW);
     const events: string[] = [];
     trackExporter(t, events);
-    const { replies, reply } = recorder(events);
-    await runExport(t.deps, t.employee('TNM020'), '11/2026', reply);
-    expect(events).toEqual(['reply:Đang tạo bảng công tháng 11/2026…', 'rescan', 'export:11/2026', 'reply:card']);
-    const last = replies.at(-1)!;
-    if (!('card' in last)) throw new Error('cần thẻ');
-    expect(allActions(last.card)).toEqual([
-      { type: 'Action.OpenUrl', title: 'Mở file', url: 'memory://HR_Exports/BangCong_2026-11.xlsx' },
-    ]);
+    const result = await exportMonth(t.deps, t.employee('TNM020'), '11/2026');
+    expect(events).toEqual(['rescan', 'export:11/2026']);
+    expect(expectView(result, 'exportReady')).toEqual({
+      kind: 'exportReady',
+      month: '11/2026',
+      url: 'memory://HR_Exports/BangCong_2026-11.xlsx',
+    });
   });
 
   test('2 lượt /xuatcong cùng tháng chạy lần lượt', async () => {
@@ -103,8 +88,8 @@ describe('/xuatcong', () => {
     };
     t.deps.exporter = slow;
     const admin = t.employee('TNM020');
-    const first = runExport(t.deps, admin, '10/2026', recorder([]).reply);
-    const second = runExport(t.deps, admin, '10/2026', recorder([]).reply);
+    const first = exportMonth(t.deps, admin, '10/2026');
+    const second = exportMonth(t.deps, admin, '10/2026');
     await new Promise((r) => setTimeout(r, 10));
     expect(started).toEqual([1]);
     release();
@@ -112,13 +97,11 @@ describe('/xuatcong', () => {
     expect(started).toEqual([1, 2]);
   });
 
-  test('exporter lỗi: trả lời lỗi', async () => {
+  test('exporter lỗi: trả message lỗi', async () => {
     const t = makeTestDeps(NOW);
     t.deps.exporter = { export: () => Promise.reject(new Error('Graph 500')) };
-    const { replies, reply } = recorder([]);
-    await runExport(t.deps, t.employee('TNM020'), '11/2026', reply);
-    const last = replies.at(-1)!;
-    expect('text' in last && last.text).toContain('Không tạo được bảng công tháng 11/2026');
+    const result = await exportMonth(t.deps, t.employee('TNM020'), '11/2026');
+    expect(messageOf(result)).toContain('Không tạo được bảng công tháng 11/2026');
     expect(t.logger.lines.some((l) => l.startsWith('ERROR'))).toBe(true);
   });
 });

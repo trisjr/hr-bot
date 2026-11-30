@@ -3,7 +3,7 @@ import { recordIdOf, type AttendanceRecord, type ShiftName, type SourceAudit } f
 import type { Employee } from '../shared/model/employee.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
 import { instantAt, type LocalDate, type LocalTime } from '../shared/time.js';
-import type { PunchSlot } from '../cards/action-data.js';
+import type { PunchSlot } from './action-data.js';
 
 export const PUNCH_COLUMN: Record<PunchSlot, string> = {
   inMorning: 'InMorning',

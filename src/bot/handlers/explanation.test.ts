@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import type { ActionData } from '../../cards/action-data.js';
-import { allText } from '../../cards/testing.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import { parseLocalDate } from '../../shared/time.js';
-import { cardOf, D, makeTestDeps, messageOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import type { ActionData } from '../action-data.js';
+import { D, makeTestDeps, messageOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { expectView } from '../testing/views.js';
 import { handleSubmitExplanation } from './explanation.js';
 
 type Explain = Extract<ActionData, { verb: 'explain' }>;
@@ -26,7 +26,8 @@ async function setup(now = vn('2026-12-07', '18:30')) {
   return t;
 }
 
-const submit = async (t: TestDeps, a: Explain) => cardOf(await handleSubmitExplanation(t.deps, t.employee('TNM001'), a));
+const submit = async (t: TestDeps, a: Explain) =>
+  expectView(await handleSubmitExplanation(t.deps, t.employee('TNM001'), a), 'explanation').view;
 
 describe('handleSubmitExplanation', () => {
   test('gửi giải trình trước hạn: tạo MISSING_PUNCH Chờ duyệt, approver TNM010, gửi thẻ duyệt cho TNM010', async () => {
@@ -45,8 +46,8 @@ describe('handleSubmitExplanation', () => {
     expect(t.cards.sent.map((s) => [s.target, s.intent])).toEqual([
       [{ kind: 'person', personnelId: 'TNM010' }, { kind: 'APPROVAL', workDate: D, requestId: MP_ID }],
     ]);
-    expect(allText(c)).toContain('Chờ duyệt');
-    expect(allText(c)).toContain('Thiếu Check-out chiều');
+    expect(c.state).toEqual({ kind: 'submitted', status: 'Chờ duyệt' });
+    expect(c.issue).toBe('Thiếu Check-out chiều');
   });
 
   test('hạn nộp lấy từ domain với ngày lễ của ngày đó trở đi', async () => {
@@ -59,14 +60,14 @@ describe('handleSubmitExplanation', () => {
   test('gửi sau hạn: thẻ quá hạn, không tạo đơn', async () => {
     const t = await setup(vn('2026-12-08', '10:00'));
     const c = await submit(t, explain());
-    expect(allText(c)).toContain('quá hạn');
+    expect(c.state).toEqual({ kind: 'expired' });
     expect(await t.repos.requests.get(MP_ID)).toBeNull();
   });
 
   test('không chọn lý do: không tạo đơn', async () => {
     const t = await setup();
     const c = await submit(t, explain({ reasonChoice: '' }));
-    expect(allText(c)).toContain('Chọn lý do');
+    expect(c.state).toEqual({ kind: 'open', hint: 'Chọn lý do trước khi gửi.' });
     expect(await t.repos.requests.get(MP_ID)).toBeNull();
   });
 
@@ -74,7 +75,7 @@ describe('handleSubmitExplanation', () => {
     const t = await setup();
     await seedRecord(t, 'TNM001', { inAfternoon: vn('2026-12-07', '13:30'), outAfternoon: vn('2026-12-07', '17:30') });
     const c = await submit(t, explain());
-    expect(allText(c)).toContain('không cần giải trình');
+    expect(c.state).toEqual({ kind: 'resolved' });
     expect(await t.repos.requests.get(MP_ID)).toBeNull();
   });
 
@@ -106,7 +107,7 @@ describe('handleSubmitExplanation', () => {
     const c = await submit(t, explain());
     const req = await t.repos.requests.get(MP_ID);
     expect(req).toMatchObject({ type: 'MISSING_PUNCH', shift: 'Chiều', status: 'Chờ duyệt' });
-    expect(allText(c)).toContain('Giờ check-out sớm hơn giờ check-in ca chiều');
-    expect(allText(c)).toContain('Chờ duyệt');
+    expect(c.issue).toBe('Giờ check-out sớm hơn giờ check-in ca chiều');
+    expect(c.state).toEqual({ kind: 'submitted', status: 'Chờ duyệt' });
   });
 });

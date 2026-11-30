@@ -42,7 +42,7 @@ export function monthOf(date: LocalDate): MonthRef {
 
 export const previousMonthOf = (date: LocalDate): MonthRef => monthOf(addDays(firstOfMonth(date), -1));
 
-/** Nhãn tháng dạng `MM/YYYY`, giống `/xuatcong`. */
+/** Nhãn tháng dạng `MM/YYYY`, giống trang xuất công. */
 export const monthLabel = (m: MonthRef): string => `${pad(m.month)}/${m.year}`;
 
 export interface DayScheduleInput {

@@ -1,13 +1,12 @@
 // Lõi stress test cho UAT #7 và DoD P2 D9. Design mục 2: "mất lượt bấm khi nhiều người bấm cùng lúc" là thất bại;
 // mục 5: mọi lượt ghi một bản ghi đi qua hàng đợi theo RecordID và ETag.
 //
-// Gọi thẳng handler bấm thẻ (`routeAction`) trong process, không qua Teams. Store nào là do nơi gọi dựng `BotDeps`:
+// Gọi thẳng handler bấm thẻ (`routeAction`) trong process. Store nào là do nơi gọi dựng `BotDeps`:
 // `run.ts` dùng SharePoint thật, test dùng Graph giả (`fake-site`). Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { loadDayContext } from '../../src/bot/day-write.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { routeAction } from '../../src/bot/router.js';
 import { attendanceRules } from '../../src/domain/index.js';
-import type { Config } from '../../src/shared/config.js';
 import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
 import { InMemoryBotStateRepo, InMemoryEmployeeRepo } from '../../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
@@ -18,7 +17,6 @@ import { requestIdOf } from '../../src/shared/model/request.js';
 import type {
   AdjustmentLogRepo,
   AttendanceRepo,
-  BotStateRepo,
   HolidayRepo,
   LeaveRepo,
   RequestRepo,
@@ -36,9 +34,6 @@ export const SAME_RECORD_PERSON = 'STRESS-01';
 
 const pid = (i: number) => `STRESS-${String(i + 1).padStart(2, '0')}`;
 export const STRESS_IDS: string[] = Array.from({ length: STRESS_SIZE }, (_, i) => pid(i));
-
-/** `aadObjectId` giả của người stress; chỉ nằm trong `BotStateRepo` của process này. */
-export const stressAad = (personnelId: string) => `stress-aad-${personnelId}`;
 
 /**
  * 25 nhân viên giả, chỉ dùng trong repo nhân viên trong bộ nhớ (không ghi `HR_Employees` thật).
@@ -61,19 +56,6 @@ export function stressEmployees(startDate: LocalDate): Omit<Employee, 'id'>[] {
   }));
 }
 
-/** Lưu conversation để handler nhận ra người bấm qua UPN như thật (`resolveActor`). */
-export async function registerStressIdentities(botState: BotStateRepo, employees: Omit<Employee, 'id'>[]): Promise<void> {
-  for (const e of employees) {
-    await botState.upsertConversation({
-      aadObjectId: stressAad(e.personnelId),
-      upn: e.email,
-      personnelId: e.personnelId,
-      conversationId: `stress-conv-${e.personnelId}`,
-      reference: null,
-    });
-  }
-}
-
 export interface StressStores {
   attendance: AttendanceRepo;
   requests: RequestRepo;
@@ -84,13 +66,13 @@ export interface StressStores {
 
 /**
  * `BotDeps` cho stress: bản ghi, đơn, log, nghỉ phép, ngày lễ đi qua `stores` (SharePoint thật hoặc Graph giả);
- * nhân viên STRESS và conversation nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
- * bộ nhớ, không gửi Teams; logwork không gọi ClickUp (người STRESS không phải logwork).
+ * nhân viên STRESS và nhật ký thẻ nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
+ * bộ nhớ, không gửi đi đâu; logwork không gọi ClickUp (người STRESS không phải logwork).
  */
 export function stressDeps(
   stores: StressStores,
   shared: { employees: InMemoryEmployeeRepo; botState: InMemoryBotStateRepo },
-  o: { clock: Clock; config: Pick<Config, 'shifts' | 'goLiveDate' | 'reports'>; logger: BotDeps['logger'] },
+  o: { clock: Clock; config: BotDeps['config']; logger: BotDeps['logger'] },
 ): BotDeps {
   return {
     clock: o.clock,
@@ -111,14 +93,11 @@ export function stressDeps(
   };
 }
 
-/** Repo nhân viên và conversation trong bộ nhớ, đã có 25 người STRESS. */
-export async function stressIdentities(clock: Clock, startDate: LocalDate) {
+/** Repo nhân viên và nhật ký thẻ trong bộ nhớ, đã có 25 người STRESS. */
+export function stressIdentities(clock: Clock, startDate: LocalDate) {
   const employees = new InMemoryEmployeeRepo();
-  const people = stressEmployees(startDate);
-  employees.seed(people);
-  const botState = new InMemoryBotStateRepo(clock);
-  await registerStressIdentities(botState, people);
-  return { employees, botState };
+  employees.seed(stressEmployees(startDate));
+  return { employees, botState: new InMemoryBotStateRepo(clock) };
 }
 
 /**
@@ -146,7 +125,7 @@ interface Turn {
 
 export interface TurnOutcome {
   label: string;
-  status: 'card' | 'notice' | 'rejected';
+  status: 'view' | 'notice' | 'rejected';
   detail: string;
 }
 
@@ -176,13 +155,19 @@ export interface StressReport {
 const at = (date: LocalDate, time: string, plusMinutes = 0) =>
   new Date(instantAt(date, parseLocalTime(time)).getTime() + plusMinutes * 60_000);
 
-const punchData = (personnelId: string, workDate: LocalDate, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') => ({
+const punchData = (
+  personnelId: string,
+  workDate: LocalDate,
+  card: 'CHECK_IN' | 'CHECK_OUT',
+  shift: 'Sáng' | 'Chiều',
+  choice: 'confirm' | 'actual' = 'confirm',
+) => ({
   verb: 'punch',
   personnelId,
   workDate,
   card,
   shift,
-  choice: 'confirm',
+  choice,
 });
 
 /**
@@ -190,12 +175,15 @@ const punchData = (personnelId: string, workDate: LocalDate, card: 'CHECK_IN' | 
  * Mỗi lượt có giờ riêng: handler đọc giờ qua `deps.clock`, còn repo dùng chung.
  */
 async function burst(instances: BotDeps[], turns: Turn[]): Promise<TurnOutcome[]> {
+  const employees = await instances[0]!.employees.list();
   return Promise.all(
     turns.map(async (t, i): Promise<TurnOutcome> => {
       const deps: BotDeps = { ...instances[i % instances.length]!, clock: { now: () => t.at } };
       try {
-        const r = await routeAction(deps, { aadObjectId: stressAad(t.personnelId), verb: t.verb, data: t.data });
-        return { label: t.label, status: r.kind === 'card' ? 'card' : 'notice', detail: r.kind === 'message' ? r.text : '' };
+        const actor = employees.find((e) => e.personnelId === t.personnelId);
+        if (actor === undefined) throw new Error(`Không có nhân viên ${t.personnelId}`);
+        const r = await routeAction(deps, { actor, verb: t.verb, data: t.data });
+        return { label: t.label, status: r.kind === 'view' ? 'view' : 'notice', detail: r.kind === 'message' ? r.text : '' };
       } catch (e) {
         return { label: t.label, status: 'rejected', detail: String(e) };
       }
@@ -264,7 +252,8 @@ export const PROXY_TURNS = STRESS_SIZE - 2;
 
 /**
  * Kịch bản 2: 25 lượt cùng lúc vào bản ghi của STRESS-01. Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải
- * trình thiếu Out sáng. Lượt: Check-out chiều tự bấm (Out chiều), Head duyệt giải trình (điền Out sáng 12:00), và 23 lượt
+ * trình thiếu Out sáng (18:00). Cả 25 lượt chạy lúc 18:05, sau khi giải trình đã nộp. Lượt: Check-out chiều tự bấm
+ * (`actual`, Out chiều = 18:05), Head duyệt giải trình (điền Out sáng 12:00), và 23 lượt
  * Admin chấm hộ "1 nhân viên" ghi đè In chiều với 23 giờ khác nhau. Mỗi mốc chỉ do một loại lượt ghi, nên kết quả cuối
  * không phụ thuộc thứ tự; 23 dòng log chấm hộ phải nối thành một chuỗi giá trị cũ → mới duy nhất (không ai ghi đè mất ai).
  */
@@ -284,7 +273,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
       {
         label: 'Chuẩn bị: nộp giải trình thiếu Out sáng',
         personnelId: owner,
-        at: at(workDate, '14:00'),
+        at: at(workDate, '18:00'),
         verb: 'explain',
         data: { personnelId: owner, workDate, requestType: 'MISSING_PUNCH', shift: 'Sáng', reasonChoice: 'Quên bấm', note: '' },
       },
@@ -292,7 +281,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
   );
   const pendingRequest = await deps.requests.get(requestId);
   const prepared = await deps.attendance.get(recordId);
-  if (setup.some((o) => o.status !== 'card') || pendingRequest?.status !== 'Chờ duyệt' || prepared?.inMorning == null) {
+  if (setup.some((o) => o.status !== 'view') || pendingRequest?.status !== 'Chờ duyệt' || prepared?.inMorning == null) {
     problems.push(`Chuẩn bị không xong: ${JSON.stringify(setup)}; đơn ${pendingRequest?.status ?? 'không có'}`);
     return report('25 lượt vào 1 bản ghi', [], problems, { actual: 0, expected: 0 });
   }
@@ -300,7 +289,8 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     problems.push(`${recordId} đã có mốc khác ngoài In sáng trước khi chạy; chọn ngày khác`);
   }
 
-  const burstAt = at(workDate, '17:40');
+  // Sau 18:00 giải trình đã nộp và Check-out chiều chọn `actual` (lúc này `confirm` chỉ hiện lựa chọn, không ghi).
+  const burstAt = at(workDate, '18:05');
   const proxyTimes = Array.from({ length: PROXY_TURNS }, (_, k) => at(workDate, '13:31', k));
   const pad = (n: number) => String(n).padStart(2, '0');
   const hhmm = (k: number) => {
@@ -308,7 +298,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
   };
   const turns: Turn[] = [
-    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều') },
+    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều', 'actual') },
     {
       label: 'Head duyệt giải trình',
       personnelId: STRESS_HEAD,
@@ -337,7 +327,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
   } else {
     if (!sameTime(final.inMorning, prepared.inMorning)) problems.push(`${recordId}: In sáng bị đổi`);
     if (!sameTime(final.outMorning, at(workDate, '12:00'))) problems.push(`${recordId}: Out sáng ${String(final.outMorning?.toISOString())}, kỳ vọng 12:00 do duyệt giải trình`);
-    if (!sameTime(final.outAfternoon, burstAt)) problems.push(`${recordId}: Out chiều ${String(final.outAfternoon?.toISOString())}, kỳ vọng 17:40 do tự bấm`);
+    if (!sameTime(final.outAfternoon, burstAt)) problems.push(`${recordId}: Out chiều ${String(final.outAfternoon?.toISOString())}, kỳ vọng ${burstAt.toISOString()} do tự bấm`);
     for (const s of ['Tự bấm Teams', 'Giải trình duyệt', 'ADMIN_PROXY'] as const) {
       if (!final.sourceAudit.includes(s)) problems.push(`${recordId}: SourceAudit thiếu ${s}`);
     }

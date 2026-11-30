@@ -2,10 +2,11 @@ import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import { buildFacts, isEligible, type PersonRef } from '../facts.js';
-import { formatDate, formatDateTime, formatPercent } from '../format.js';
+import { formatDate, formatDateTime } from '../../shared/format.js';
+import { formatPercent } from '../format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
-import { dataErrors, notInstalled, type DataError } from '../metrics/data-errors.js';
+import { dataErrors, notificationFailures, type DataError, type NotificationFailure } from '../metrics/data-errors.js';
 import {
   checkInStatus,
   checkOutStatus,
@@ -40,7 +41,7 @@ export interface AdminDailyData {
   pending: PendingItem[];
   actionItems: string[];
   dataErrors: DataError[];
-  notInstalled: ReturnType<typeof notInstalled>;
+  notificationFailures: NotificationFailure[];
 }
 
 const countDistinct = (ids: string[]) => new Set(ids).size;
@@ -98,7 +99,7 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
     pending,
     actionItems,
     dataErrors: errors,
-    notInstalled: notInstalled(dataset),
+    notificationFailures: notificationFailures(dataset, date, ctx.now),
   };
 }
 
@@ -218,9 +219,9 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
       },
       {
         kind: 'list',
-        heading: H.notInstalled,
-        emptyText: L.emptyText.notInstalled,
-        items: data.notInstalled.map((p) => item(L.notInstalledLine(p.fullName, p.attendanceRequired))),
+        heading: H.notifications,
+        emptyText: L.emptyText.notifications,
+        items: data.notificationFailures.map((n) => item(L.notificationLine(n.recipient, n.kind, n.error))),
       },
     ],
   };

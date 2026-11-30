@@ -4,16 +4,15 @@ import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import { RecordingMonthlyExporter } from '../../shared/fakes/recording-monthly-exporter.js';
-import type { Card } from '../../cards/common.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import { instantAt, parseLocalDate, parseLocalTime, type LocalDate } from '../../shared/time.js';
-import type { TeamsTransport } from '../card-sender.js';
-import type { BotDeps, BotLogger, CardResult, Reply } from '../deps.js';
+import type { BotDeps, BotLogger } from '../deps.js';
 import { emptyRecord } from '../punches.js';
+import type { ActionResult } from '../view.js';
 import { StubRules } from './stub-rules.js';
 
 /** Thời điểm theo giờ VN: `vn('2026-12-07', '08:05')`. */
@@ -30,7 +29,8 @@ export const SHIFTS: ShiftConfig = {
   onTimeWindowMinutes: 15,
 };
 
-export const ADMIN_CONVERSATION = 'conv-admin-group';
+/** Email owner trong test; owner không có trong `FIXTURE_EMPLOYEES`. */
+export const OWNER_EMAIL = 'owner@tenomad.test';
 
 function person(personnelId: string, fullName: string, role: Role, unit: string | null, patch: Partial<Employee> = {}) {
   return {
@@ -67,25 +67,12 @@ export function fixtureEmployees(): Employee[] {
   return FIXTURE_EMPLOYEES.map((e, i) => ({ ...e, id: `EMP-${i + 1}` }));
 }
 
-/** `aadObjectId` giả của một người trong fixture; mọi người đều đã cài app. */
-export const aadOf = (personnelId: string) => `aad-${personnelId}`;
-export const conversationOf = (personnelId: string) => `conv-${personnelId}`;
-
 export type TestLogger = BotLogger & { lines: string[] };
 
 export function makeTestDeps(start: Date) {
   const clock = new FakeClock(start);
   const repos = createInMemoryRepos(clock);
   const people = repos.employees.seed(FIXTURE_EMPLOYEES);
-  for (const e of people) {
-    void repos.botState.upsertConversation({
-      aadObjectId: aadOf(e.personnelId),
-      upn: e.email,
-      personnelId: e.personnelId,
-      conversationId: conversationOf(e.personnelId),
-      reference: { conversation: { id: conversationOf(e.personnelId) } },
-    });
-  }
   const rules = new StubRules();
   const logwork = new FakeLogworkSource();
   const cards = new RecordingCardSender(clock);
@@ -112,7 +99,8 @@ export function makeTestDeps(start: Date) {
     config: {
       shifts: SHIFTS,
       goLiveDate: parseLocalDate('2026-12-01'),
-      reports: { adminConversationId: ADMIN_CONVERSATION, ceoConversationId: 'conv-ceo' },
+      site: { baseUrl: 'https://hr.example.com', sessionSecret: 'test-session-secret-0123456789abcdef' },
+      ownerEmail: OWNER_EMAIL,
     },
   };
   const employee = (personnelId: string): Employee => {
@@ -160,44 +148,10 @@ export function newRequest(patch: Partial<NewHrRequest> & Pick<NewHrRequest, 'ty
   };
 }
 
-/** `TeamsTransport` giả: ghi lại lượt gửi và lượt update. */
-export class FakeTransport implements TeamsTransport {
-  readonly sent: { conversationId: string; card: Card }[] = [];
-  readonly updated: { conversationId: string; activityId: string; card: Card }[] = [];
-  failUpdate = false;
-
-  send(conversationId: string, card: Card) {
-    this.sent.push({ conversationId, card });
-    return Promise.resolve({ id: `act-${this.sent.length}` });
-  }
-
-  update(conversationId: string, activityId: string, card: Card) {
-    if (this.failUpdate) return Promise.reject(new Error('update 502'));
-    this.updated.push({ conversationId, activityId, card });
-    return Promise.resolve();
-  }
-}
-
-/** `Reply` giả ghi lại mọi câu trả lời. */
-export function recordReplies() {
-  const replies: Parameters<Reply>[0][] = [];
-  const reply: Reply = (c) => {
-    replies.push(c);
-    return Promise.resolve();
-  };
-  return { replies, reply };
-}
-
-/** Dòng thông báo trong `CardResult`; ném lỗi nếu kết quả là thẻ. */
-export function messageOf(result: CardResult): string {
-  if (result.kind !== 'message') throw new Error('Kết quả là thẻ, không phải message');
+/** Dòng thông báo trong `ActionResult`; ném lỗi nếu kết quả là view. */
+export function messageOf(result: ActionResult): string {
+  if (result.kind !== 'message') throw new Error('Kết quả là view, không phải message');
   return result.text;
-}
-
-/** Thẻ trong `CardResult`; ném lỗi nếu kết quả là message. */
-export function cardOf(result: CardResult): Card {
-  if (result.kind !== 'card') throw new Error(`Kết quả là message: ${result.text}`);
-  return result.card;
 }
 
 /**

@@ -38,6 +38,7 @@ async function seedAllLists(repos: InMemoryRepos): Promise<void> {
       otStart: null,
       otEnd: null,
     });
+    await repos.notifications.enqueue({ key: `CARD-${date}`, recipient: 'a@example.test', kind: 'CHECK_IN', workDate: date, card: {} });
   }
   // Log lọc theo ngày VN của `at`: thử đúng hai bên ranh giới 17:00Z (nửa đêm giờ VN).
   const log = (at: string, recordId: string) => ({
@@ -69,6 +70,7 @@ test('loader: lấy cả hai đầu và bỏ ngày ngoài khoảng ở mọi lis
   expect(ds.records.map((r) => r.workDate).sort()).toEqual([FROM, TO]);
   expect(ds.requests.map((r) => r.workDate).sort()).toEqual([FROM, TO]);
   expect(ds.logs.map((l) => l.recordId).sort()).toEqual(['ATT-from', 'ATT-to']);
+  expect(ds.notifications.map((n) => n.workDate).sort()).toEqual([FROM, TO]);
 });
 
 test('loader: dataset mang đúng from và to', async () => {
@@ -77,30 +79,15 @@ test('loader: dataset mang đúng from và to', async () => {
   expect(ds.records).toEqual([]);
 });
 
-test('loader: employees gồm cả người không Active và conversations không lọc', async () => {
+test('loader: employees gồm cả người không Active', async () => {
   const repos = setup();
   // `seed` đặt lại `id`, nên truyền thẳng Employee đầy đủ là đủ.
   repos.employees.seed([
     makeEmployee({ personnelId: 'TNM001' }),
     makeEmployee({ personnelId: 'TNM002', active: false, endDate: d('2026-11-30') }),
   ]);
-  await repos.botState.upsertConversation({
-    aadObjectId: 'aad-1',
-    upn: 'a@example.test',
-    personnelId: 'TNM001',
-    conversationId: 'c1',
-    reference: {},
-  });
-  await repos.botState.upsertConversation({
-    aadObjectId: 'aad-2',
-    upn: 'lạ@example.test',
-    personnelId: null,
-    conversationId: 'c2',
-    reference: {},
-  });
   const ds = await createReportDatasetLoader(repos).load(FROM, TO);
   expect(ds.employees.map((e) => e.personnelId).sort()).toEqual(['TNM001', 'TNM002']);
-  expect(ds.conversations).toHaveLength(2);
 });
 
 test('loader: một repo lỗi thì load reject', async () => {

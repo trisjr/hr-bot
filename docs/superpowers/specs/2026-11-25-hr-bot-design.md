@@ -4,6 +4,7 @@
 - Nguồn yêu cầu: [HR-Bot-Dev-Spec-M365.md](../../requirements/HR-Bot-Dev-Spec-M365.md) (gọi tắt là "spec gốc")
 - Tài liệu này là bản làm rõ spec gốc. Chỗ nào hai tài liệu khác nhau thì **tài liệu này thắng**. Danh sách các điểm lệch nằm ở mục 13.
 - Ký hiệu: *(đề xuất)* là quyết định do người viết đưa ra và đã được trình bày; những phần còn lại đã được chốt trong buổi làm rõ.
+- **Từ 30/11/2026:** hệ thống chuyển sang Power Automate gửi thông báo và site HR để thao tác. Các mục 4, 5 (phần Teams), 8, 9 (các lệnh), 11 (nơi nhận) và 14 bị thay bởi [2026-11-30-power-automate-site-design.md](2026-11-30-power-automate-site-design.md); bảng đầy đủ ở mục 2 của tài liệu đó.
 
 ---
 

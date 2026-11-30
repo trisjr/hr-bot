@@ -3,7 +3,9 @@ import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
+import type { CardTarget } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
+import { adminTargets } from '../jobs/recipients.js';
 import type { BotDeps } from './deps.js';
 import { PUNCH_COLUMN, type PunchChange } from './punches.js';
 
@@ -161,14 +163,21 @@ export function toLogEntries(
   });
 }
 
-/** Best-effort: lỗi gửi thì chỉ ghi log của service. */
+/** Gửi tới từng Admin `Active` và owner. Best-effort: lỗi gửi thì chỉ ghi log của service, không chặn người còn lại. */
 export async function alertAdmin(deps: BotDeps, alertId: string, message: string, now: Date): Promise<void> {
+  const intent = { kind: 'ADMIN_ALERT', workDate: localDateOf(now), alertId, message } as const;
+  let targets: CardTarget[];
   try {
-    await deps.cards.send(
-      { kind: 'conversation', conversationId: deps.config.reports.adminConversationId },
-      { kind: 'ADMIN_ALERT', workDate: localDateOf(now), alertId, message },
-    );
+    targets = adminTargets(await deps.employees.list(), deps.config.ownerEmail);
   } catch (e) {
     deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, error: String(e) });
+    return;
+  }
+  for (const target of targets) {
+    try {
+      await deps.cards.send(target, intent);
+    } catch (e) {
+      deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, error: String(e) });
+    }
   }
 }

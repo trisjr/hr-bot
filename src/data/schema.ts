@@ -34,6 +34,7 @@ export type ListName =
   | 'HR_Requests'
   | 'HR_Adjustment_Logs'
   | 'HR_Bot_State'
+  | 'HR_Notifications'
   | 'HR_Exports';
 
 export interface ListSpec {
@@ -75,7 +76,19 @@ export const CARD_KINDS = [
   'EXPORT_READY',
   'ADMIN_ALERT',
 ] as const;
+/** Nhãn tiếng Việt của từng `CARD_KINDS`, để báo cáo không lộ mã. */
+export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
+  CHECK_IN: 'Check-in',
+  CHECK_OUT: 'Check-out',
+  OT_PUNCH: 'Chấm giờ OT',
+  EXPLANATION: 'Giải trình',
+  APPROVAL: 'Duyệt đơn',
+  REPORT: 'Báo cáo',
+  EXPORT_READY: 'Bảng công',
+  ADMIN_ALERT: 'Cảnh báo',
+};
 export const CARD_STATUSES = ['Đang gửi', 'Đã gửi', 'Lỗi'] as const;
+export const NOTIFICATION_STATUSES = ['Chờ gửi', 'Đã gửi', 'Lỗi'] as const;
 
 const hrTitle = { field: null, indexed: false, unique: false, required: false };
 const keyTitle = (field: string | null) => ({ field, indexed: true, unique: true, required: true });
@@ -212,6 +225,23 @@ export const SCHEMA: Record<ListName, ListSpec> = {
       { name: 'ActivityId', field: 'activityId', type: 'text' },
       { name: 'Error', field: 'error', type: 'note' },
       createdAt(null),
+      updatedAt('updatedAt'),
+    ],
+  },
+  // Hàng chờ thông báo: flow Power Automate đọc item mới và gửi thẻ (design Power Automate mục 5.2).
+  HR_Notifications: {
+    name: 'HR_Notifications',
+    template: 'genericList',
+    title: keyTitle('key'),
+    columns: [
+      { name: 'Recipient', field: 'recipient', type: 'text' },
+      // Text theo design Power Automate mục 5.2; repo kiểm giá trị thuộc `CARD_KINDS` khi đọc.
+      { name: 'Kind', field: 'kind', type: 'text' },
+      { name: 'WorkDate', field: 'workDate', type: 'dateOnly', indexed: true },
+      { name: 'Card', field: 'card', type: 'json' },
+      { name: 'Status', field: 'status', type: 'choice', choices: NOTIFICATION_STATUSES },
+      { name: 'Error', field: 'error', type: 'note' },
+      createdAt('createdAt'),
       updatedAt('updatedAt'),
     ],
   },

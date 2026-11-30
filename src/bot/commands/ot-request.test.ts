@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import type { ActionData } from '../../cards/action-data.js';
-import { findAction, inputIds } from '../../cards/testing.js';
-import { renderOtRequestForm } from '../../cards/forms.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
+import type { ActionData } from '../action-data.js';
 import { makeTestDeps, vn, type TestDeps } from '../testing/fixtures.js';
 import { submitOtRequest } from './ot-request.js';
 
@@ -23,7 +21,7 @@ describe('/dangkyot', () => {
   test('/dangkyot: tạo OT Chờ duyệt, approver Head TNM010, gửi thẻ duyệt', async () => {
     const t = makeTestDeps(vn('2026-12-07', '10:00'));
     const result = await submit(t, ot());
-    expect(result.kind).toBe('card');
+    expect(result.kind).toBe('view');
     const id = requestIdOf('OT', SAT, 'TNM001', null);
     expect(await t.repos.requests.get(id)).toMatchObject({
       status: 'Chờ duyệt',
@@ -56,11 +54,5 @@ describe('/dangkyot', () => {
     const t = makeTestDeps(vn('2026-12-07', '10:00'));
     await submit(t, ot(), 'TNM010');
     expect((await t.repos.requests.get(requestIdOf('OT', SAT, 'TNM010', null)))?.approver).toBe('TNM020');
-  });
-
-  test('form /dangkyot có đủ ô workDate, start, end, reason', () => {
-    const c = renderOtRequestForm({ workDate: SAT });
-    expect(inputIds(c)).toEqual(['workDate', 'start', 'end', 'reason']);
-    expect(findAction(c, 'otRequest')).toBeDefined();
   });
 });

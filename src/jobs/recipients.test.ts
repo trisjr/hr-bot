@@ -4,7 +4,7 @@ import { fixtureEmployees, vn } from '../bot/testing/fixtures.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
 import { parseLocalDate } from '../shared/time.js';
-import { isScheduled, punchCardRecipients, reportRecipients } from './recipients.js';
+import { adminTargets, isScheduled, punchCardRecipients } from './recipients.js';
 import { runClock, sentCards } from './testing/day.js';
 import { createHarness } from './testing/harness.js';
 
@@ -64,36 +64,38 @@ describe('punchCardRecipients', () => {
   });
 });
 
-describe('reportRecipients', () => {
-  const config = { adminConversationId: 'conv-admin', ceoConversationId: 'conv-bom' };
-  const people = fixtureEmployees();
+describe('adminTargets', () => {
+  const admin = (personnelId: string, patch: Partial<Employee> = {}): Employee => ({
+    ...fixtureEmployees().find((e) => e.role === 'Admin')!,
+    id: `X-${personnelId}`,
+    personnelId,
+    email: `${personnelId.toLowerCase()}@tenomad.test`,
+    ...patch,
+  });
+  const people = [admin('TNM009'), admin('TNM002'), admin('TNM003', { active: false }), ...fixtureEmployees().filter((e) => e.role !== 'Admin')];
+  const OWNER = 'Owner@Tenomad.com';
 
-  test('Admin: group chat cấu hình', () => {
-    expect(reportRecipients('Admin', people, config)).toEqual([
-      { target: { kind: 'conversation', conversationId: 'conv-admin' }, audience: { role: 'Admin' } },
+  test('Admin Active theo personnelId tăng dần rồi tới owner; Admin không Active, Head, CEO bị bỏ', () => {
+    expect(adminTargets(people, OWNER)).toEqual([
+      { kind: 'person', personnelId: 'TNM002' },
+      { kind: 'person', personnelId: 'TNM009' },
+      { kind: 'email', email: OWNER },
     ]);
   });
 
-  test('Head: mỗi Head Active có Unit, Unit có 2 Head thì cả hai nhận; Head không Unit hoặc nghỉ việc bị bỏ (Q19)', () => {
-    const extra = [
-      { ...people[3]!, id: 'X1', personnelId: 'TNM013', unit: null },
-      { ...people[3]!, id: 'X2', personnelId: 'TNM014', active: false },
-    ];
-    expect(reportRecipients('Head', [...people, ...extra], config).map((r) => [r.target, r.audience])).toEqual([
-      [{ kind: 'person', personnelId: 'TNM010' }, { role: 'Head', unit: 'Ocean' }],
-      [{ kind: 'person', personnelId: 'TNM011' }, { role: 'Head', unit: 'Pixel' }],
-      [{ kind: 'person', personnelId: 'TNM012' }, { role: 'Head', unit: 'Pixel' }],
+  test('owner trùng email với một Admin (khác hoa thường) thì không thêm lần nữa', () => {
+    expect(adminTargets(people, 'TNM002@TENOMAD.TEST')).toEqual([
+      { kind: 'person', personnelId: 'TNM002' },
+      { kind: 'person', personnelId: 'TNM009' },
     ]);
   });
 
-  test('CEO: chat 1-1 của mỗi CEO Active, thêm kênh CEO nếu có cấu hình', () => {
-    expect(reportRecipients('CEO', people, config).map((r) => r.target)).toEqual([
-      { kind: 'person', personnelId: 'TNM030' },
-      { kind: 'conversation', conversationId: 'conv-bom' },
-    ]);
-    expect(reportRecipients('CEO', people, { ...config, ceoConversationId: null }).map((r) => r.target)).toEqual([
-      { kind: 'person', personnelId: 'TNM030' },
-    ]);
+  test('không có Admin Active thì chỉ còn owner', () => {
+    expect(adminTargets(fixtureEmployees().filter((e) => e.role !== 'Admin'), OWNER)).toEqual([{ kind: 'email', email: OWNER }]);
+  });
+
+  test('Admin không Active trùng email owner thì owner vẫn nhận', () => {
+    expect(adminTargets([admin('TNM003', { active: false, email: OWNER })], OWNER)).toEqual([{ kind: 'email', email: OWNER }]);
   });
 });
 

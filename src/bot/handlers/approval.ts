@@ -1,15 +1,17 @@
-import type { ActionData } from '../../cards/action-data.js';
-import type { Card } from '../../cards/common.js';
-import { renderApproval, REQUEST_TITLE, type ApprovalView } from '../../cards/request-cards.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import { instantAt } from '../../shared/time.js';
+import type { ActionData } from '../action-data.js';
 import { canDecide } from '../approver.js';
 import { alertAdmin, writeDay, type DayWrite } from '../day-write.js';
-import { cardResult, notice, type BotDeps, type CardResult } from '../deps.js';
+import { notice, type BotDeps } from '../deps.js';
+import { REQUEST_TITLE } from '../labels.js';
 import { applyPunch, emptyRecord, isReversedShift, missingSlots, shiftSlots, standardTime, type PunchChange } from '../punches.js';
+import { viewResult, type ActionResult, type ApprovalView, type View } from '../view.js';
 import { weekRequestsOf } from './late.js';
+
+export { canDecide };
 
 export class AlreadyDecidedError extends Error {
   constructor(requestId: string) {
@@ -18,21 +20,41 @@ export class AlreadyDecidedError extends Error {
   }
 }
 
-/** Thẻ duyệt dựng từ dữ liệu hiện tại của đơn và bản ghi. */
-export async function approvalCard(
+/** Màn duyệt dựng từ dữ liệu hiện tại của đơn và bản ghi. */
+export async function approvalView(
   deps: Pick<BotDeps, 'attendance'>,
   request: HrRequest,
   employees: Employee[],
   state: ApprovalView['state'],
-): Promise<Card> {
+): Promise<View> {
   const requester = employees.find((e) => e.personnelId === request.personnelId);
   const record = await deps.attendance.get(recordIdOf(request.workDate, request.personnelId));
-  return renderApproval({
-    request,
-    requester: requester ?? { personnelId: request.personnelId, fullName: request.personnelId, unit: null },
-    punches: record,
-    state,
+  return {
+    kind: 'approval',
+    view: {
+      request,
+      requester: requester ?? { personnelId: request.personnelId, fullName: request.personnelId, unit: null },
+      punches: record,
+      state,
+    },
+  };
+}
+
+/** Đơn LATE_GRACE mà tuần đó đã có ân hạn khác thì không duyệt được (C11); đơn khác luôn duyệt được. */
+export async function approveBlockedOf(
+  deps: Pick<BotDeps, 'requests' | 'rules'>,
+  request: HrRequest,
+): Promise<'WEEK_USED' | null> {
+  if (request.type !== 'LATE_GRACE') return null;
+  const weekRequests = await weekRequestsOf(deps, request.personnelId, request.workDate);
+  const eligible = deps.rules.isGraceEligible({
+    workDate: request.workDate,
+    lateMinutes: 1,
+    hasReason: true,
+    weekRequests,
+    excludeRequestId: request.requestId,
   });
+  return eligible ? null : 'WEEK_USED';
 }
 
 export function decidedState(request: HrRequest, employees: Employee[], retry = false): ApprovalView['state'] {
@@ -122,7 +144,7 @@ export async function handleDecision(
   deps: BotDeps,
   actor: Employee,
   a: Extract<ActionData, { verb: 'decide' }>,
-): Promise<CardResult> {
+): Promise<ActionResult> {
   const now = deps.clock.now();
   const [request, employees] = await Promise.all([deps.requests.get(a.requestId), deps.employees.list()]);
   if (request === null) return notice('Không tìm thấy đơn này.');
@@ -130,8 +152,8 @@ export async function handleDecision(
   const requester = employees.find((e) => e.personnelId === request.personnelId);
   const title = `${REQUEST_TITLE[request.type]} của ${requester?.fullName ?? request.personnelId}`;
 
-  const respond = async (current: HrRequest, state: ApprovalView['state'], message: string): Promise<CardResult> =>
-    fromReport ? { kind: 'message', text: message } : cardResult(await approvalCard(deps, current, employees, state));
+  const respond = async (current: HrRequest, state: ApprovalView['state'], message: string): Promise<ActionResult> =>
+    fromReport ? { kind: 'message', text: message } : viewResult(await approvalView(deps, current, employees, state));
 
   const decidedMessage = (r: HrRequest) => {
     const s = decidedState(r, employees);
@@ -154,6 +176,11 @@ export async function handleDecision(
     }
   };
 
+  // 1b. Người không có quyền quyết và không phải người nộp thì không được xem chi tiết đơn, dù đơn đã quyết hay chưa.
+  if (!canDecide(actor, request, employees) && actor.personnelId !== request.personnelId) {
+    return notice('Bạn không có quyền quyết đơn này.');
+  }
+
   // 2. Đơn đã quyết. Đơn MISSING_PUNCH đã duyệt mà mốc còn trống hoặc Out < In thì điền/sửa nốt (lần trước lỗi giữa chừng).
   if (request.status !== 'Chờ duyệt') {
     let ok = true;
@@ -170,22 +197,12 @@ export async function handleDecision(
   if (!canDecide(actor, request, employees)) return notice('Bạn không có quyền quyết đơn này.');
 
   // 4. Duyệt LATE_GRACE: chỉ kiểm lại điều kiện tuần (C11).
-  if (a.decision === 'approve' && request.type === 'LATE_GRACE') {
-    const weekRequests = await weekRequestsOf(deps, request.personnelId, request.workDate);
-    const eligible = deps.rules.isGraceEligible({
-      workDate: request.workDate,
-      lateMinutes: 1,
-      hasReason: true,
-      weekRequests,
-      excludeRequestId: request.requestId,
-    });
-    if (!eligible) {
-      return respond(
-        request,
-        { kind: 'pending', approveBlocked: 'WEEK_USED' },
-        `${title}: tuần này đã dùng ân hạn, không duyệt được. Bạn vẫn có thể từ chối.`,
-      );
-    }
+  if (a.decision === 'approve' && (await approveBlockedOf(deps, request)) === 'WEEK_USED') {
+    return respond(
+      request,
+      { kind: 'pending', approveBlocked: 'WEEK_USED' },
+      `${title}: tuần này đã dùng ân hạn, không duyệt được. Bạn vẫn có thể từ chối.`,
+    );
   }
 
   // 5. Quyết đơn, chỉ một lần.

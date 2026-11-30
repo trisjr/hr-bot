@@ -1,8 +1,9 @@
-// Gửi thẻ theo nhật ký (Q4, Q5, Q8, Q22, design mục 5).
+// Gửi thẻ theo nhật ký (Q4, Q5, Q8, design mục 5).
 import { createHash } from 'node:crypto';
-import type { CardLogEntry, ConversationEntry } from '../shared/model/bot-state.js';
+import type { CardLogEntry } from '../shared/model/bot-state.js';
 import { cardKey, type CardIntent, type CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
+import { adminTargets } from './recipients.js';
 import type { JobDeps, RunMode } from './types.js';
 
 /** `Đang gửi` mới hơn mốc này có thể là lượt gửi khác đang chạy (handler duyệt OT): không gửi lại (Q5). */
@@ -41,7 +42,7 @@ export interface SendResult {
   deferred: string[];
 }
 
-export const recipientOf = (t: CardTarget): string => (t.kind === 'person' ? t.personnelId : t.conversationId);
+export const recipientOf = (t: CardTarget): string => (t.kind === 'person' ? t.personnelId : t.email);
 
 /** Băm ngắn, ổn định theo nội dung, để khóa cảnh báo đổi khi danh sách đổi (Q8). */
 export function shortHash(parts: string[]): string {
@@ -49,28 +50,19 @@ export function shortHash(parts: string[]): string {
 }
 
 /**
- * Có gửi thẻ này không, theo nhật ký (Q5, Q22):
+ * Có gửi thẻ này không, theo nhật ký (Q5):
  * - vắng: gửi; `Đã gửi`: bỏ qua;
  * - `Đang gửi`: chỉ gửi lại ở `bootstrap` hoặc khi đã cũ hơn 2 phút;
- * - `Lỗi`: chỉ gửi lại khi conversation của người nhận được lưu sau lần lỗi (người cài app trễ).
+ * - `Lỗi`: không gửi lại (lỗi gửi đã báo Admin; flow Power Automate tự ghi lỗi vào `HR_Notifications`).
  */
-export function shouldSend(
-  entry: CardLogEntry | undefined,
-  target: CardTarget,
-  run: Pick<SendRun, 'mode' | 'now'>,
-  conversations: () => ConversationEntry[],
-): boolean {
+export function shouldSend(entry: CardLogEntry | undefined, run: Pick<SendRun, 'mode' | 'now'>): boolean {
   if (entry === undefined) return true;
   switch (entry.status) {
     case 'Đã gửi':
+    case 'Lỗi':
       return false;
     case 'Đang gửi':
       return run.mode === 'bootstrap' || run.now.getTime() - entry.updatedAt.getTime() >= SENDING_STALE_MS;
-    case 'Lỗi': {
-      if (target.kind !== 'person') return false;
-      const conv = conversations().find((c) => c.personnelId === target.personnelId);
-      return conv !== undefined && conv.updatedAt.getTime() > entry.updatedAt.getTime();
-    }
   }
 }
 
@@ -89,14 +81,11 @@ export async function sendOnce(deps: JobDeps, run: SendRun, items: SendItem[]): 
   const result: SendResult = { sent: [], failures: [], deferred: [] };
   if (items.length === 0) return result;
   const log = await loadCardLog(deps, items.map((i) => i.intent.workDate));
-  let conversations: ConversationEntry[] | null = null;
-  const needsConversations = items.some((i) => log.get(cardKey(i.target, i.intent))?.status === 'Lỗi');
-  if (needsConversations) conversations = await deps.botState.listConversations();
 
   for (const item of items) {
     const key = cardKey(item.target, item.intent);
     const entry = log.get(key);
-    if (!shouldSend(entry, item.target, run, () => conversations ?? [])) {
+    if (!shouldSend(entry, run)) {
       if (entry?.status === 'Đang gửi') result.deferred.push(key);
       continue;
     }
@@ -140,17 +129,25 @@ async function alertSendFailures(deps: JobDeps, run: SendRun, failures: SendFail
 }
 
 /**
- * Gửi một `ADMIN_ALERT` vào group Admin, một lần theo nhật ký. Best-effort: gửi lỗi thì chỉ ghi log,
- * không báo tiếp (D4).
+ * Gửi một `ADMIN_ALERT` tới từng Admin `Active` và owner, mỗi người một lần theo nhật ký riêng. Best-effort:
+ * gửi lỗi thì chỉ ghi log, không báo tiếp và không chặn người nhận còn lại (D4).
  */
 export async function sendAdminAlert(deps: JobDeps, run: Pick<SendRun, 'workDate' | 'mode' | 'now'>, alertId: string, message: string): Promise<void> {
-  const target: CardTarget = { kind: 'conversation', conversationId: deps.config.reports.adminConversationId };
   const intent: CardIntent = { kind: 'ADMIN_ALERT', workDate: run.workDate, alertId, message };
+  let targets: CardTarget[];
   try {
-    const existing = await deps.botState.getCard(cardKey(target, intent));
-    if (existing?.status === 'Đã gửi') return;
-    await deps.cards.send(target, intent);
+    targets = adminTargets(await deps.employees.list(), deps.config.ownerEmail);
   } catch (e) {
     deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, error: String(e) });
+    return;
+  }
+  for (const target of targets) {
+    try {
+      const existing = await deps.botState.getCard(cardKey(target, intent));
+      if (existing?.status === 'Đã gửi') continue;
+      await deps.cards.send(target, intent);
+    } catch (e) {
+      deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, to: recipientOf(target), error: String(e) });
+    }
   }
 }

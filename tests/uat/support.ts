@@ -1,29 +1,31 @@
-// Công cụ chung của test UAT: giả lập phía Teams (thẻ người nhận thấy, bấm nút, gõ lệnh) trên `createHarness`.
-// Mọi lượt bấm đi qua `respondToAction`, mọi lệnh gõ qua `routeMessage`: handler, domain, báo cáo, exporter thật.
+// Công cụ chung của test UAT: giả lập phía người dùng site (màn hình người nhận thấy, bấm nút) trên `createHarness`.
+// Mọi lượt bấm đi qua `routeAction`, mọi lượt xuất công qua `exportMonth`: handler, domain, báo cáo, exporter thật.
 import ExcelJS from 'exceljs';
-import { respondToAction, routeMessage, type InvokeResponse } from '../../src/bot/router.js';
-import { aadOf, conversationOf, FakeTransport, recordReplies, vn } from '../../src/bot/testing/fixtures.js';
-import { renderIntent } from '../../src/bot/views.js';
-import type { Card } from '../../src/cards/common.js';
-import { findAction } from '../../src/cards/testing.js';
+import { exportMonth } from '../../src/bot/commands/export.js';
+import { routeAction } from '../../src/bot/router.js';
+import { vn } from '../../src/bot/testing/fixtures.js';
+import { expectView } from '../../src/bot/testing/views.js';
+import type { ActionResult, View } from '../../src/bot/view.js';
+import { viewOfIntent, type ViewIntent } from '../../src/bot/views.js';
 import { detailColumns, SUMMARY_COLUMNS } from '../../src/export/columns.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { recordIdOf, type ShiftName } from '../../src/shared/model/attendance.js';
+import type { Employee } from '../../src/shared/model/employee.js';
 import type { CardIntent } from '../../src/shared/ports/card-sender.js';
 import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
 
-/** Giờ bot gửi từng thẻ chấm công (design mục 8, theo `SHIFTS` của fixture). */
+/** Giờ bot gửi từng thông báo chấm công (design mục 8, theo `SHIFTS` của fixture). */
 const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
   CHECK_IN: { Sáng: '08:00', Chiều: '13:30' },
   CHECK_OUT: { Sáng: '12:00', Chiều: '17:30' },
 };
 
-export class TeamsSim {
-  readonly transport = new FakeTransport();
-  private seq = 0;
+const hasView = (i: CardIntent): i is ViewIntent =>
+  i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT' || i.kind === 'OT_PUNCH' || i.kind === 'EXPLANATION' || i.kind === 'APPROVAL';
 
+export class SiteSim {
   constructor(readonly h: Harness) {}
 
   /** Đặt `FakeClock` về `date time` giờ VN. */
@@ -31,66 +33,82 @@ export class TeamsSim {
     this.h.clock.set(vn(date, time));
   }
 
-  /** Thẻ người nhận thấy khi bot gửi `intent` vào giờ hiện tại của clock (cùng hàm dựng thẻ với `TeamsCardSender`). */
-  cardFor(personnelId: string | null, intent: CardIntent): Promise<Card> {
-    return renderIntent(this.h.botDeps, personnelId, intent, this.h.clock.now());
+  /** Màn người nhận thấy khi mở trang của `intent` vào giờ hiện tại của clock (`viewOfIntent`). */
+  viewFor(personnelId: string | null, intent: ViewIntent): Promise<View> {
+    return viewOfIntent(this.h.botDeps, personnelId, intent, this.h.clock.now());
   }
 
   /**
-   * Thẻ chấm công bot gửi lúc đầu khung (08:00, 12:00, 13:30, 17:30). `logwork` là kết quả jobs đọc ClickUp lúc 17:30.
+   * Màn chấm công người nhận thấy lúc đầu khung (08:00, 12:00, 13:30, 17:30). `logwork` là kết quả jobs đọc ClickUp lúc 17:30.
    * Clock được đặt về giờ gửi.
    */
-  async punchCard(
+  async punchView(
     personnelId: string,
     date: string,
     card: 'CHECK_IN' | 'CHECK_OUT',
     shift: ShiftName,
     logwork: DailyLogwork | null = null,
-  ): Promise<Card> {
+  ): Promise<View> {
     this.at(date, SENT_AT[card][shift]);
     const workDate = parseLocalDate(date);
-    const intent: CardIntent =
+    const intent: ViewIntent =
       card === 'CHECK_IN' ? { kind: 'CHECK_IN', workDate, shift } : { kind: 'CHECK_OUT', workDate, shift, logwork };
-    return this.cardFor(personnelId, intent);
+    return this.viewFor(personnelId, intent);
+  }
+
+  /** Gửi một lượt bấm tới `routeAction` với người bấm đọc từ `HR_Employees` hiện tại. */
+  async press(personnelId: string, verb: string, data: Record<string, unknown>): Promise<ActionResult> {
+    return routeAction(this.h.botDeps, { actor: await this.actor(personnelId), verb, data });
+  }
+
+  /** Bấm rồi lấy view mới; ném lỗi nếu handler chỉ trả message. */
+  async pressView(personnelId: string, verb: string, data: Record<string, unknown>): Promise<View> {
+    return viewIn(await this.press(personnelId, verb, data));
   }
 
   /**
-   * Bấm nút `Action.Execute` có `verb` (và các trường khớp `match`) trên `card`; `inputs` là giá trị các ô nhập,
-   * Teams ghép vào `data` theo `id` của ô.
+   * Bấm nút chấm công trên màn Check-in hoặc Check-out `shown`, với `data` như site đặt vào nút từ chính màn đó.
    */
-  press(
-    personnelId: string,
-    card: Card,
-    verb: string,
-    match: Record<string, unknown> = {},
-    inputs: Record<string, string> = {},
-  ): Promise<InvokeResponse> {
-    const action = findAction(card, verb, match);
-    if (!action) throw new Error(`Thẻ không có nút ${verb} ${JSON.stringify(match)}`);
-    const data: Record<string, unknown> = { ...(action.data as Record<string, unknown>), ...inputs };
-    return respondToAction(this.h.botDeps, this.transport, {
-      aadObjectId: aadOf(personnelId),
-      verb,
-      data,
-      conversationId: conversationOf(personnelId),
-      replyToId: `msg-${++this.seq}`,
+  async pressPunch(personnelId: string, shown: View, choice: 'confirm' | 'early' | 'forgot' | 'actual'): Promise<View> {
+    if (shown.kind !== 'checkIn' && shown.kind !== 'checkOut') throw new Error(`Màn ${shown.kind} không có nút chấm công`);
+    const v = shown.view;
+    return this.pressView(personnelId, 'punch', {
+      personnelId: v.personnelId,
+      workDate: v.workDate,
+      card: shown.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT',
+      shift: v.shift,
+      choice,
     });
   }
 
-  /** Bấm rồi lấy thẻ mới; ném lỗi nếu bot chỉ trả message. */
-  async pressCard(
+  /** Gửi lý do muộn từ màn Check-in `shown`, với `data` như site đặt vào nút từ chính màn đó. */
+  async pressLateReason(personnelId: string, shown: View, reason: string): Promise<View> {
+    if (shown.kind !== 'checkIn') throw new Error(`Màn ${shown.kind} không có ô lý do muộn`);
+    const v = shown.view;
+    return this.pressView(personnelId, 'lateReason', { personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason });
+  }
+
+  /** Duyệt hoặc từ chối đơn `requestId`; `from` là màn người duyệt đang bấm (màn duyệt hay báo cáo). */
+  async pressDecision(
     personnelId: string,
-    card: Card,
-    verb: string,
-    match: Record<string, unknown> = {},
-    inputs: Record<string, string> = {},
-  ): Promise<Card> {
-    return cardIn(await this.press(personnelId, card, verb, match, inputs));
+    requestId: string,
+    decision: 'approve' | 'reject',
+    opts: { from?: 'approval' | 'report'; note?: string } = {},
+  ): Promise<ActionResult> {
+    return this.press(personnelId, 'decide', { requestId, decision, from: opts.from ?? 'approval', note: opts.note ?? '' });
+  }
+
+  /** Người bấm, đọc từ `HR_Employees` hiện tại (qua cache của harness). */
+  private async actor(personnelId: string): Promise<Employee> {
+    const employees = await this.h.botDeps.employees.list();
+    const actor = employees.find((e) => e.personnelId === personnelId);
+    if (actor === undefined) throw new Error(`Không có nhân viên ${personnelId}`);
+    return actor;
   }
 
   /**
-   * Nhân viên bấm thẻ chấm công nhận lúc đầu khung, vào lúc `time`. Thẻ Check-out chiều bấm từ 18:00 trở đi
-   * đi qua thẻ 2 lựa chọn rồi chọn "Ghi giờ ra thực tế" (design mục 8).
+   * Nhân viên bấm màn chấm công nhận lúc đầu khung, vào lúc `time`. Màn Check-out chiều bấm từ 18:00 trở đi
+   * đi qua màn 2 lựa chọn rồi chọn "Ghi giờ ra thực tế" (design mục 8).
    */
   async punch(
     personnelId: string,
@@ -99,12 +117,12 @@ export class TeamsSim {
     shift: ShiftName,
     time: string,
     logwork: DailyLogwork | null = null,
-  ): Promise<Card> {
-    const sent = await this.punchCard(personnelId, date, card, shift, logwork);
+  ): Promise<View> {
+    const sent = await this.punchView(personnelId, date, card, shift, logwork);
     this.at(date, time);
-    const result = await this.pressCard(personnelId, sent, 'punch', { choice: 'confirm' });
+    const result = await this.pressPunch(personnelId, sent, 'confirm');
     if (card === 'CHECK_OUT' && shift === 'Chiều' && time >= '18:00') {
-      return this.pressCard(personnelId, result, 'punch', { choice: 'actual' });
+      return this.pressPunch(personnelId, result, 'actual');
     }
     return result;
   }
@@ -121,11 +139,9 @@ export class TeamsSim {
     await this.punch(personnelId, date, 'CHECK_OUT', 'Chiều', times.outAfternoon);
   }
 
-  /** Người gõ lệnh trong chat 1-1; trả mọi câu bot trả lời theo thứ tự. */
-  async type(personnelId: string, text: string) {
-    const { replies, reply } = recordReplies();
-    await routeMessage(this.h.botDeps, { aadObjectId: aadOf(personnelId), text }, reply);
-    return replies;
+  /** Admin bấm xuất công tháng `monthText` (`''` là tháng hiện tại, còn lại `MM/YYYY`). */
+  async exportMonth(personnelId: string, monthText: string): Promise<ActionResult> {
+    return exportMonth(this.h.botDeps, await this.actor(personnelId), monthText);
   }
 
   record(personnelId: string, date: string) {
@@ -133,34 +149,36 @@ export class TeamsSim {
   }
 
   /**
-   * Thẻ jobs đã thật sự gửi cho `personnelId` (`recorder.sent`) mà intent khớp `match`, dựng lại ở giờ hiện tại như
-   * người nhận đang thấy. Không đổi clock.
+   * Thông báo jobs đã thật sự gửi cho `personnelId` (`recorder.sent`) mà intent khớp `match`, dựng lại view ở giờ hiện tại
+   * như người nhận đang thấy khi mở link. Không đổi clock.
    */
-  async sentCard(personnelId: string, match: (i: CardIntent) => boolean): Promise<Card> {
+  async sentView(personnelId: string, match: (i: CardIntent) => boolean): Promise<View> {
     const sent = this.h.recorder.sent.filter(
       (s) => s.target.kind === 'person' && s.target.personnelId === personnelId && match(s.intent),
     );
-    if (sent.length !== 1) throw new Error(`${personnelId} có ${sent.length} thẻ khớp điều kiện, cần đúng 1`);
-    return this.cardFor(personnelId, sent[0]!.intent);
+    if (sent.length !== 1) throw new Error(`${personnelId} có ${sent.length} thông báo khớp điều kiện, cần đúng 1`);
+    const intent = sent[0]!.intent;
+    if (!hasView(intent)) throw new Error(`Thông báo ${intent.kind} không có view`);
+    return this.viewFor(personnelId, intent);
   }
 
   /**
-   * Nhân viên bấm thẻ chấm công jobs đã gửi hôm nay, vào giờ hiện tại của clock. Check-out chiều từ 18:00 đi qua thẻ
-   * 2 lựa chọn rồi chọn "Ghi giờ ra thực tế".
+   * Nhân viên bấm màn chấm công của thông báo jobs đã gửi hôm nay, vào giờ hiện tại của clock. Check-out chiều từ 18:00 đi qua
+   * màn 2 lựa chọn rồi chọn "Ghi giờ ra thực tế".
    */
-  async pressSent(personnelId: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName): Promise<Card> {
+  async pressSent(personnelId: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName): Promise<View> {
     const today = localDateOf(this.h.clock.now());
-    const sent = await this.sentCard(
+    const sent = await this.sentView(
       personnelId,
       (i) => (i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT') && i.kind === card && i.shift === shift && i.workDate === today,
     );
-    const result = await this.pressCard(personnelId, sent, 'punch', { choice: 'confirm' });
-    if (findAction(result, 'punch', { choice: 'actual' })) return this.pressCard(personnelId, result, 'punch', { choice: 'actual' });
+    const result = await this.pressPunch(personnelId, sent, 'confirm');
+    if (result.kind === 'checkOut' && result.view.state.kind === 'choices') return this.pressPunch(personnelId, result, 'actual');
     return result;
   }
 
-  /** Thẻ duyệt (`APPROVAL`) bot đã gửi cho `approver`, dựng lại như người duyệt đang thấy. */
-  async approvalCardFor(approver: string, requestId: string): Promise<Card> {
+  /** Màn duyệt (`APPROVAL`) bot đã gửi cho `approver`, dựng lại như người duyệt đang thấy. */
+  async approvalViewFor(approver: string, requestId: string): Promise<View> {
     const sent = this.h.recorder.sent.find(
       (s) =>
         s.target.kind === 'person' &&
@@ -168,38 +186,34 @@ export class TeamsSim {
         s.intent.kind === 'APPROVAL' &&
         s.intent.requestId === requestId,
     );
-    if (!sent) throw new Error(`Chưa gửi thẻ duyệt ${requestId} cho ${approver}`);
-    return this.cardFor(approver, sent.intent);
+    if (!sent || !hasView(sent.intent)) throw new Error(`Chưa gửi thông báo duyệt ${requestId} cho ${approver}`);
+    return this.viewFor(approver, sent.intent);
   }
 }
 
-export function cardIn(res: InvokeResponse): Card {
-  if (res.type !== 'application/vnd.microsoft.card.adaptive') throw new Error(`Bot trả message: ${res.value}`);
-  return res.value;
+/** View trong `ActionResult`; ném lỗi nếu handler chỉ trả message. */
+export function viewIn(res: ActionResult): View {
+  if (res.kind !== 'view') throw new Error(`Bot trả message: ${res.text}`);
+  return res.view;
 }
 
-export function messageIn(res: InvokeResponse): string {
-  if (res.type !== 'application/vnd.microsoft.activity.message') throw new Error('Bot trả thẻ, không phải message');
-  return res.value;
+export function messageIn(res: ActionResult): string {
+  if (res.kind !== 'message') throw new Error('Bot trả view, không phải message');
+  return res.text;
 }
 
-/** Các TextBlock có `color` (để kiểm thẻ "chuyển xanh" = `Good`). */
-export function coloredTexts(card: Card, color: string): string[] {
-  const out: string[] = [];
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
-    if (typeof node !== 'object' || node === null) return;
-    const n = node as Record<string, unknown>;
-    if (n.type === 'TextBlock' && n.color === color && typeof n.text === 'string') out.push(n.text);
-    for (const key of ['body', 'items', 'columns']) if (key in n) walk(n[key]);
-  };
-  walk(card);
-  return out;
-}
+/** Màn Check-in của `v`; ném lỗi nếu là màn khác. */
+export const checkInOf = (v: View | ActionResult) => expectView(v, 'checkIn').view;
+
+/** Màn Check-out của `v`; ném lỗi nếu là màn khác. */
+export const checkOutOf = (v: View | ActionResult) => expectView(v, 'checkOut').view;
 
 export const d = (s: string): LocalDate => parseLocalDate(s);
 
-/** Báo cáo jobs đã gửi: kỳ, vai, người nhận (`personnelId` hoặc `conversationId`), giờ gửi và nội dung. */
+/**
+ * Thông báo báo cáo jobs đã gửi: kỳ, vai, người nhận (`personnelId` hoặc email) và giờ gửi. Jobs chỉ gửi link
+ * (vai Admin, tới Admin và owner); nội dung báo cáo dựng bằng `loadReport` như trang trên site.
+ */
 export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin' | 'Head' | 'CEO') {
   return h.recorder.sent.flatMap((s) =>
     s.intent.kind === 'REPORT' && s.intent.period === period && s.intent.audience.role === role
@@ -207,9 +221,8 @@ export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin
           {
             at: s.at,
             workDate: s.intent.workDate,
-            to: s.target.kind === 'person' ? s.target.personnelId : s.target.conversationId,
+            to: s.target.kind === 'person' ? s.target.personnelId : s.target.email,
             audience: s.intent.audience,
-            document: s.intent.document,
           },
         ]
       : [],

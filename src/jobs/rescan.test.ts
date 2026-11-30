@@ -7,6 +7,7 @@ import type { ReportDocument } from '../shared/ports/reports.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { runClock, sentCards } from './testing/day.js';
 import { createHarness, type Harness } from './testing/harness.js';
+import { loadReport } from '../site/reports.js';
 
 const d = parseLocalDate;
 const D = d('2026-12-08');
@@ -17,12 +18,13 @@ const statuses = async (h: Harness, personnelId: string, date: LocalDate = D) =>
   return [r?.shift1Status ?? null, r?.shift2Status ?? null];
 };
 
-function adminDaily(h: Harness): ReportDocument {
+/** Báo cáo ngày Admin sau khi jobs đã gửi link (nội dung dựng lại từ dữ liệu hiện tại, như trang trên site). */
+function adminDaily(h: Harness): Promise<ReportDocument> {
   const sent = h.recorder.sent.find(
     (s) => s.intent.kind === 'REPORT' && s.intent.period === 'Ngày' && s.intent.audience.role === 'Admin',
   );
   if (sent?.intent.kind !== 'REPORT') throw new Error('Chưa có báo cáo ngày Admin');
-  return sent.intent.document;
+  return loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: sent.intent.workDate });
 }
 
 const listItems = (doc: ReportDocument, heading: string) => {
@@ -43,7 +45,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
 
     await runClock(h, vn(D, '18:01'));
     expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN Sáng']);
-    expect(listItems(adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Lê Văn C'))).toBe(true);
+    expect(listItems(await adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Lê Văn C'))).toBe(true);
   });
 
   test('đổi loại nghỉ rồi xóa nghỉ: bản ghi theo dòng hiện tại của HR_Leaves', async () => {
@@ -64,7 +66,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
     expect((await statuses(h, 'TNM001'))[0]).toBe('Chờ giải trình');
   });
 
-  test('HR thêm nghỉ lúc 17:59:30, sau vòng quét cuối: chuỗi 18:00 tự quét trước khi làm báo cáo', async () => {
+  test('HR thêm nghỉ lúc 17:59:30, sau vòng quét cuối: chuỗi 18:00 tự quét trước khi gửi link báo cáo', async () => {
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await h.jobs.bootstrap();
     await runClock(h, vn(D, '18:01'), [
@@ -74,14 +76,14 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
       },
     ]);
     expect((await statuses(h, 'TNM002'))[1]).toBe('Nghỉ không lương (KL)');
-    expect(listItems(adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Trần Thị B'))).toBe(true);
+    expect(listItems(await adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Trần Thị B'))).toBe(true);
     // Thẻ giải trình 18:00 không gửi cho ca chiều đã nghỉ.
     const explanations = sentCards(h).filter(([, who, l]) => who === 'TNM002' && l.startsWith('EXPLANATION'));
     expect(explanations.map(([, , l]) => l)).toEqual(['EXPLANATION MISSING_PUNCH Sáng']);
   });
 });
 
-describe('D3: ngày lễ đổi, quét lỗi, gắn conversation', () => {
+describe('D3: ngày lễ đổi, quét lỗi', () => {
   test('bỏ ngày lễ Thứ 2: hạn giải trình của Thứ 6 về 10:00 Thứ 2, ca thiếu của mọi người thành Ro (Q14)', async () => {
     const mon = d('2026-12-07');
     const fri = d('2026-12-04');
@@ -120,70 +122,5 @@ describe('D3: ngày lễ đổi, quét lỗi, gắn conversation', () => {
     await runClock(h, vn(D, '08:10'));
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_IN')).toHaveLength(8);
     expect(h.logger.lines.some((l) => l.includes('Vòng quét nghỉ phép lỗi'))).toBe(true);
-  });
-
-  test('người cài app trước khi HR nhập email: vòng quét gắn personnelId theo UPN (p1-decisions J)', async () => {
-    const h = createHarness({ now: vn(D, '09:00'), goLiveDate: D });
-    await h.repos.botState.upsertConversation({
-      aadObjectId: 'aad-new',
-      upn: 'Moi.Vao@Tenomad.test',
-      personnelId: null,
-      conversationId: 'conv-new',
-      reference: {},
-    });
-    await h.jobs.bootstrap();
-    h.repos.employees.seed([
-      {
-        personnelId: 'TNM040',
-        fullName: 'Người Mới',
-        email: 'moi.vao@tenomad.test',
-        unit: 'Ocean',
-        role: 'Member',
-        clickUpUserId: null,
-        attendanceRequired: true,
-        logworkRequired: false,
-        active: true,
-        startDate: D,
-        endDate: null,
-        unitHistory: null,
-      },
-    ]);
-    await h.jobs.rescanLeaves();
-    expect((await h.repos.botState.getConversation('aad-new'))?.personnelId).toBe('TNM040');
-    expect((await h.cache.botState.getConversation('aad-new'))?.personnelId).toBe('TNM040');
-  });
-
-  test('cài lại app sau lượt đọc danh sách conversation: gắn personnelId không đè conversation mới bằng bản cũ', async () => {
-    const h = createHarness({ now: vn(D, '09:00'), goLiveDate: D });
-    const entry = { aadObjectId: 'aad-new', upn: 'moi.vao@tenomad.test', personnelId: null, reference: { v: 1 } };
-    await h.repos.botState.upsertConversation({ ...entry, conversationId: 'conv-cu' });
-    await h.jobs.bootstrap();
-    const stale = await h.cache.botState.listConversations();
-    await h.cache.botState.upsertConversation({ ...entry, conversationId: 'conv-moi', reference: { v: 2 } });
-    h.repos.employees.seed([
-      {
-        personnelId: 'TNM040',
-        fullName: 'Người Mới',
-        email: 'moi.vao@tenomad.test',
-        unit: 'Ocean',
-        role: 'Member',
-        clickUpUserId: null,
-        attendanceRequired: true,
-        logworkRequired: false,
-        active: true,
-        startDate: D,
-        endDate: null,
-        unitHistory: null,
-      },
-    ]);
-    // Danh sách đọc trước lượt cài lại.
-    h.cache.botState.listConversations = () => Promise.resolve(stale);
-
-    await h.jobs.rescanLeaves();
-    expect(await h.repos.botState.getConversation('aad-new')).toMatchObject({
-      personnelId: 'TNM040',
-      conversationId: 'conv-moi',
-      reference: { v: 2 },
-    });
   });
 });

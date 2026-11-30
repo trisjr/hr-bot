@@ -1,9 +1,10 @@
 import { KeyedQueue } from '../keyed-queue.js';
 import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
-import type { CardLogEntry, ConversationEntry } from '../model/bot-state.js';
+import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
+import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import { requestIdOf, type HrRequest, type NewHrRequest } from '../model/request.js';
 import type { Clock } from '../ports/clock.js';
 import type {
@@ -13,6 +14,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  NotificationRepo,
   RequestRepo,
 } from '../ports/repos.js';
 import { localDateOf, type LocalDate } from '../time.js';
@@ -183,24 +185,9 @@ export class InMemoryAdjustmentLogRepo implements AdjustmentLogRepo {
 }
 
 export class InMemoryBotStateRepo implements BotStateRepo {
-  private readonly conversations = new Map<string, ConversationEntry>();
   private readonly cards = new Map<string, CardLogEntry>();
 
   constructor(private readonly clock: Clock) {}
-
-  upsertConversation(entry: Omit<ConversationEntry, 'updatedAt'>): Promise<void> {
-    this.conversations.set(entry.aadObjectId, { ...copy(entry), updatedAt: this.clock.now() });
-    return Promise.resolve();
-  }
-
-  getConversation(aadObjectId: string): Promise<ConversationEntry | null> {
-    const c = this.conversations.get(aadObjectId);
-    return Promise.resolve(c ? copy(c) : null);
-  }
-
-  listConversations(): Promise<ConversationEntry[]> {
-    return Promise.resolve([...this.conversations.values()].map(copy));
-  }
 
   getCard(key: string): Promise<CardLogEntry | null> {
     const c = this.cards.get(key);
@@ -217,6 +204,39 @@ export class InMemoryBotStateRepo implements BotStateRepo {
   }
 }
 
+/** `markSent`, `markFailed` giả lập flow Power Automate cập nhật item. */
+export class InMemoryNotificationRepo implements NotificationRepo {
+  private readonly items = new Map<string, NotificationEntry>();
+
+  constructor(private readonly clock: Clock) {}
+
+  enqueue(n: NewNotification): Promise<void> {
+    if (!this.items.has(n.key)) {
+      const now = this.clock.now();
+      this.items.set(n.key, { ...copy(n), status: 'Chờ gửi', error: null, createdAt: now, updatedAt: now });
+    }
+    return Promise.resolve();
+  }
+
+  listInRange(from: LocalDate, to: LocalDate): Promise<NotificationEntry[]> {
+    return Promise.resolve([...this.items.values()].filter((n) => inRange(n.workDate, from, to)).map(copy));
+  }
+
+  markSent(key: string): void {
+    this.flowUpdate(key, { status: 'Đã gửi', error: null });
+  }
+
+  markFailed(key: string, error: string): void {
+    this.flowUpdate(key, { status: 'Lỗi', error });
+  }
+
+  private flowUpdate(key: string, patch: Pick<NotificationEntry, 'status' | 'error'>): void {
+    const current = this.items.get(key);
+    if (!current) throw new Error(`Không có thông báo ${key}`);
+    this.items.set(key, { ...current, ...patch });
+  }
+}
+
 export function createInMemoryRepos(clock: Clock) {
   return {
     employees: new InMemoryEmployeeRepo(),
@@ -226,6 +246,7 @@ export function createInMemoryRepos(clock: Clock) {
     requests: new InMemoryRequestRepo(clock),
     logs: new InMemoryAdjustmentLogRepo(),
     botState: new InMemoryBotStateRepo(clock),
+    notifications: new InMemoryNotificationRepo(clock),
   };
 }
 

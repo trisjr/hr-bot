@@ -4,11 +4,10 @@ import { describe, expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import { punch, runClock, sentCards, type ClockEvent } from './testing/day.js';
-import { createHarness, HARNESS_ADMIN_CONVERSATION, type Harness } from './testing/harness.js';
+import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
-const ADMIN = HARNESS_ADMIN_CONVERSATION;
-const HEADS = ['TNM010', 'TNM011', 'TNM012'];
-const CEO = ['TNM030', 'conv-ceo'];
+/** Báo cáo chỉ gửi tới Admin `Active` và owner; Head, CEO tự mở site. */
+const ADMIN_TARGETS = ['TNM020', 'TNM021', HARNESS_OWNER_EMAIL];
 /** Người phải chấm công trong fixture (CEO có `AttendanceRequired = Không`). */
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 
@@ -83,16 +82,14 @@ describe('D1: kịch bản ngày', () => {
         ...rows('17:30', 'CHECK_OUT Chiều', afternoon),
         ...rows('18:00', 'EXPLANATION MISSING_PUNCH Chiều', ['TNM003']),
         ...rows('18:00', 'EXPLANATION NO_LOGWORK', ['TNM001']),
-        ...rows('18:00', 'REPORT Ngày Admin', [ADMIN]),
-        ...rows('18:00', 'REPORT Ngày Head', HEADS),
-        ...rows('18:15', 'REPORT Ngày CEO', CEO),
+        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
         ...rows('23:59', 'EXPLANATION MISSING_PUNCH Chiều', ['TNM020']),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-08', '07:55'));
   });
 
-  test('ngày làm việc cuối tuần ISO (Thứ 6): thêm báo cáo tuần cho Head lúc 18:00, Admin và CEO lúc 18:15', async () => {
+  test('ngày làm việc cuối tuần ISO (Thứ 6): thêm báo cáo tuần cho Admin và owner lúc 18:15, không gửi Head, CEO', async () => {
     const D = parseLocalDate('2026-12-11');
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     logworkOk(h, D);
@@ -105,12 +102,8 @@ describe('D1: kịch bản ngày', () => {
         ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
         ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
         ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...rows('18:00', 'REPORT Ngày Admin', [ADMIN]),
-        ...rows('18:00', 'REPORT Ngày Head', HEADS),
-        ...rows('18:00', 'REPORT Tuần Head', HEADS),
-        ...rows('18:15', 'REPORT Ngày CEO', CEO),
-        ...rows('18:15', 'REPORT Tuần Admin', [ADMIN]),
-        ...rows('18:15', 'REPORT Tuần CEO', CEO),
+        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
+        ...rows('18:15', 'REPORT Tuần Admin', ADMIN_TARGETS),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-12', '07:55'));
@@ -126,20 +119,16 @@ describe('D1: kịch bản ngày', () => {
     await runClock(h, vn('2026-12-12', '00:00'), fullDay(h, thu, REQUIRED));
 
     const cards = sentCards(h);
-    // 3 Head, group Admin, CEO chat 1-1 và kênh CEO.
-    expect(cards.filter(([, , label]) => label.includes('Tuần')).length).toBe(6);
+    // 2 Admin Active và owner.
+    expect(cards.filter(([, , label]) => label.includes('Tuần')).length).toBe(3);
     expect(cards).toEqual(
       sorted([
         ...rows('08:00', 'CHECK_IN Sáng', REQUIRED),
         ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
         ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
         ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...rows('18:00', 'REPORT Ngày Admin', [ADMIN]),
-        ...rows('18:00', 'REPORT Ngày Head', HEADS),
-        ...rows('18:00', 'REPORT Tuần Head', HEADS),
-        ...rows('18:15', 'REPORT Ngày CEO', CEO),
-        ...rows('18:15', 'REPORT Tuần Admin', [ADMIN]),
-        ...rows('18:15', 'REPORT Tuần CEO', CEO),
+        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
+        ...rows('18:15', 'REPORT Tuần Admin', ADMIN_TARGETS),
       ]),
     );
     expect(h.recorder.sent.every((s) => s.intent.workDate === thu)).toBe(true);
@@ -211,9 +200,7 @@ describe('D1: kịch bản ngày', () => {
         ...rows('11:30', 'CHECK_OUT Sáng', REQUIRED),
         ...rows('13:00', 'CHECK_IN Chiều', REQUIRED),
         ...rows('17:00', 'CHECK_OUT Chiều', REQUIRED),
-        ...rows('18:00', 'REPORT Ngày Admin', [ADMIN]),
-        ...rows('18:00', 'REPORT Ngày Head', HEADS),
-        ...rows('18:15', 'REPORT Ngày CEO', CEO),
+        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-09', '07:25'));

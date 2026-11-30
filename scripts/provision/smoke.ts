@@ -186,7 +186,7 @@ export async function runSmoke(o: SmokeOptions): Promise<SmokeReport> {
       return 'đủ 2 giá trị; xóa bằng null và [] được';
     });
 
-    await step('8. nhật ký thẻ: putCard, getCard, listCards, listConversations', async () => {
+    await step('8. nhật ký thẻ: putCard, getCard, listCards', async () => {
       const deadline = at('18:00');
       const card: Omit<CardLogEntry, 'updatedAt'> = {
         key: CARD_KEY,
@@ -205,9 +205,7 @@ export async function runSmoke(o: SmokeOptions): Promise<SmokeReport> {
       check(readDeadline instanceof Date && readDeadline.getTime() === deadline.getTime(), 'deadline không phải Date đúng giá trị');
       const cards = await repos.botState.listCards(DATE);
       check(cards.some((c) => c.key === CARD_KEY), 'listCards không có thẻ smoke');
-      const convs = await state.queryEq('Kind', 'CONVERSATION');
-      check(!convs.some((c) => c.fields.Title === CARD_KEY), 'listConversations trả cả thẻ');
-      return `${cards.length} thẻ ngày ${DATE}, ${convs.length} conversation`;
+      return `${cards.length} thẻ ngày ${DATE}`;
     });
 
     await step('9. HR_Exports: lưu file, trùng tên thì ném lỗi', async () => {

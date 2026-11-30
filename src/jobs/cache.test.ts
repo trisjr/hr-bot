@@ -1,10 +1,8 @@
-// Q11: cache phủ [đầu tháng trước, hôm nay + 62], vượt khoảng thì đọc repo gốc; ghi xuyên thắng `refresh` đang chạy;
-// `refresh` lỗi giữ cache cũ.
+// Q11: cache phủ [đầu tháng trước, hôm nay + 62], vượt khoảng thì đọc repo gốc; `refresh` lỗi giữ cache cũ.
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { createInMemoryRepos } from '../shared/fakes/in-memory-repos.js';
-import type { ConversationEntry } from '../shared/model/bot-state.js';
 import { parseLocalDate } from '../shared/time.js';
 import { createRepoCache } from './cache.js';
 
@@ -16,20 +14,6 @@ function setup() {
   repos.employees.seed(FIXTURE_EMPLOYEES.slice(0, 2));
   const cache = createRepoCache(repos, clock);
   return { clock, repos, cache };
-}
-
-const conv = (aadObjectId: string, personnelId: string | null) => ({
-  aadObjectId,
-  upn: `${aadObjectId}@x`,
-  personnelId,
-  conversationId: `conv-${aadObjectId}`,
-  reference: {},
-});
-
-function deferred<T>() {
-  let resolve!: (v: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
 }
 
 describe('createRepoCache', () => {
@@ -78,33 +62,6 @@ describe('createRepoCache', () => {
     list[0]!.fullName = 'Đã sửa';
     list.pop();
     expect((await cache.employees.list()).map((e) => e.fullName)).toEqual(FIXTURE_EMPLOYEES.slice(0, 2).map((e) => e.fullName));
-  });
-
-  test('upsertConversation ghi xuyên: repo gốc có ngay, cache có ngay (cả getConversation lẫn listConversations)', async () => {
-    const { clock, repos, cache } = setup();
-    await cache.refresh();
-    clock.set(vn('2026-12-15', '09:05'));
-    await cache.botState.upsertConversation(conv('aad-new', 'TNM001'));
-    expect((await repos.botState.getConversation('aad-new'))?.personnelId).toBe('TNM001');
-    expect(await cache.botState.getConversation('aad-new')).toMatchObject({ personnelId: 'TNM001', updatedAt: vn('2026-12-15', '09:05') });
-    expect((await cache.botState.listConversations()).map((c) => c.aadObjectId)).toEqual(['aad-new']);
-  });
-
-  test('ghi xuyên thắng refresh đang chạy dở: danh sách cũ đọc trước lượt ghi không đè mất conversation mới', async () => {
-    const { repos } = setup();
-    await repos.botState.upsertConversation(conv('aad-1', null));
-    const gate = deferred<ConversationEntry[]>();
-    const stale = await repos.botState.listConversations();
-    const inner = { ...repos, botState: Object.assign(Object.create(repos.botState) as typeof repos.botState, { listConversations: () => gate.promise }) };
-    const slowCache = createRepoCache(inner, new FakeClock(vn('2026-12-15', '09:00')));
-
-    const refreshing = slowCache.refresh();
-    await slowCache.botState.upsertConversation(conv('aad-1', 'TNM001'));
-    gate.resolve(stale);
-    await refreshing;
-
-    expect((await slowCache.botState.getConversation('aad-1'))?.personnelId).toBe('TNM001');
-    expect((await slowCache.botState.listConversations()).map((c) => c.personnelId)).toEqual(['TNM001']);
   });
 
   test('refresh lỗi: reject và giữ nguyên cache cũ, không thay bằng rỗng', async () => {

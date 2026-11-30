@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { ActionData } from '../../cards/action-data.js';
-import { allText, findAction, inputIds } from '../../cards/testing.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
-import type { Reply } from '../deps.js';
-import { cardOf, D, makeTestDeps, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
-import { showProxyForm, submitProxy } from './proxy.js';
+import type { ActionData } from '../action-data.js';
+import { D, makeTestDeps, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { expectView } from '../testing/views.js';
+import { submitProxy } from './proxy.js';
 
 type Proxy = Extract<ActionData, { verb: 'proxy' }>;
 const NOW = vn('2026-12-07', '15:00');
@@ -24,6 +23,12 @@ const proxy = (patch: Partial<Proxy> = {}): Proxy => ({
 
 const submit = (t: TestDeps, a: Proxy, who = 'TNM020') => submitProxy(t.deps, t.employee(who), a);
 const logs = (t: TestDeps) => t.repos.logs.listInRange(D, D);
+
+/** Toàn bộ chữ của view `notice` (tiêu đề và các dòng). */
+const noticeText = (result: Awaited<ReturnType<typeof submit>>) => {
+  const n = expectView(result, 'notice');
+  return [n.title, ...n.lines].join('\n');
+};
 
 /** Chỉ giữ 3 người phải chấm công: TNM001, TNM002, TNM003, để đếm dễ. */
 function onlyThreeMembers(t: TestDeps) {
@@ -64,11 +69,11 @@ describe('/chamcongho', () => {
   test('1 nhân viên ghi đè mốc đã có', async () => {
     const t = makeTestDeps(NOW);
     await seedRecord(t, 'TNM001', { inMorning: at('08:40'), sourceAudit: ['Tự bấm Teams'] });
-    const c = cardOf(await submit(t, proxy()));
+    const result = await submit(t, proxy());
     const r = await recordOf(t, 'TNM001');
     expect(r?.inMorning).toEqual(at('08:00'));
     expect(r?.sourceAudit).toEqual(['Tự bấm Teams', 'ADMIN_PROXY']);
-    expect(allText(c)).toContain('Đã ghi In sáng 08:00');
+    expect(noticeText(result)).toContain('Đã ghi In sáng 08:00');
   });
 
   test('/chamcongho 1 nhân viên: 1 dòng có giá trị cũ', async () => {
@@ -101,14 +106,14 @@ describe('/chamcongho', () => {
     onlyThreeMembers(t);
     await seedRecord(t, 'TNM001', { inMorning: at('08:10') });
     t.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Sáng' }]);
-    const c = cardOf(await submit(t, proxy({ mode: 'all', personnelId: null })));
+    const result = await submit(t, proxy({ mode: 'all', personnelId: null }));
     expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:10'));
     expect((await recordOf(t, 'TNM002'))?.inMorning).toEqual(at('08:00'));
     expect(await recordOf(t, 'TNM003')).toBeNull();
     const rows = await logs(t);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ subject: 'TNM002', oldValue: null });
-    const text = allText(c);
+    const text = noticeText(result);
     expect(text).toContain('Đã ghi: 1 người');
     expect(text).toContain('đã có mốc: 1 người');
     expect(text).toContain('nghỉ: 1 người');
@@ -124,11 +129,11 @@ describe('/chamcongho', () => {
       listInRange: (from, to) => inner.listInRange(from, to),
       mutate: (id, fn) => (id === recordIdOf(D, 'TNM002') ? Promise.reject(new Error('SharePoint 503')) : inner.mutate(id, fn)),
     };
-    const c = cardOf(await submit(t, proxy({ mode: 'all', personnelId: null })));
+    const result = await submit(t, proxy({ mode: 'all', personnelId: null }));
     expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:00'));
     expect(await recordOf(t, 'TNM002')).toBeNull();
     expect((await recordOf(t, 'TNM003'))?.inMorning).toEqual(at('08:10'));
-    const text = allText(c);
+    const text = noticeText(result);
     expect(text).toContain('Đã ghi: 1 người');
     expect(text).toContain('đã có mốc: 1 người');
     expect(text).toContain('Lỗi, chưa ghi được: 1 người: Trần Thị B (TNM002)');
@@ -138,7 +143,7 @@ describe('/chamcongho', () => {
   test('toàn bộ công ty không lỗi: không có dòng lỗi', async () => {
     const t = makeTestDeps(NOW);
     onlyThreeMembers(t);
-    expect(allText(cardOf(await submit(t, proxy({ mode: 'all', personnelId: null }))))).not.toContain('Lỗi');
+    expect(noticeText(await submit(t, proxy({ mode: 'all', personnelId: null })))).not.toContain('Lỗi');
   });
 
   test('toàn bộ công ty: nghỉ buổi chiều không chặn mốc buổi sáng', async () => {
@@ -180,23 +185,5 @@ describe('/chamcongho', () => {
     expect(r?.outMorning).toBeNull();
     expect(r?.flags).toEqual([]);
     expect(await logs(t)).toHaveLength(1);
-  });
-
-  test('form /chamcongho chỉ hiện cho Admin', async () => {
-    const t = makeTestDeps(NOW);
-    const replies: Parameters<Reply>[0][] = [];
-    const reply: Reply = (c) => {
-      replies.push(c);
-      return Promise.resolve();
-    };
-    await showProxyForm(t.deps, t.employee('TNM010'), reply);
-    await showProxyForm(t.deps, t.employee('TNM020'), reply);
-    expect(replies[0]).toEqual({ text: 'Chỉ Admin dùng được /chamcongho.' });
-    const form = replies[1]!;
-    if (!('card' in form)) throw new Error('cần thẻ');
-    expect(inputIds(form.card)).toEqual(['mode', 'personnelId', 'slot', 'workDate', 'time', 'reason']);
-    expect(findAction(form.card, 'proxy')).toBeDefined();
-    expect(allText(form.card)).toContain('TNM001 - Nguyễn Văn A (Ocean)');
-    expect(allText(form.card)).not.toContain('Ngô CEO');
   });
 });

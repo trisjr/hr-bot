@@ -1,24 +1,19 @@
-import type { ActionData } from '../../cards/action-data.js';
-import { formatDate, renderNotice } from '../../cards/common.js';
-import { renderOtRequestForm } from '../../cards/forms.js';
+import { formatDate } from '../../shared/format.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { instantAt, localDateOf } from '../../shared/time.js';
-import { cardResult, type BotDeps, type CardResult, type Reply } from '../deps.js';
+import type { ActionData } from '../action-data.js';
+import type { BotDeps } from '../deps.js';
 import { submitRequest } from '../requests.js';
+import { viewResult, type ActionResult } from '../view.js';
 
 const NOT_REQUIRED = 'Bạn không thuộc diện chấm công nên không cần lệnh này.';
-const refuse = (text: string): CardResult => ({ kind: 'message', text });
-
-export async function showOtRequestForm(deps: BotDeps, actor: Employee, reply: Reply): Promise<void> {
-  if (!actor.attendanceRequired) return reply({ text: NOT_REQUIRED });
-  return reply({ card: renderOtRequestForm({ workDate: localDateOf(deps.clock.now()) }) });
-}
+const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 export async function submitOtRequest(
   deps: BotDeps,
   actor: Employee,
   a: Extract<ActionData, { verb: 'otRequest' }>,
-): Promise<CardResult> {
+): Promise<ActionResult> {
   const now = deps.clock.now();
   if (!actor.attendanceRequired) return refuse(NOT_REQUIRED);
   const reason = a.reason.trim();
@@ -42,10 +37,12 @@ export async function submitOtRequest(
     now,
   });
   const approver = (await deps.employees.list()).find((e) => e.personnelId === request.approver);
-  return cardResult(
-    renderNotice('Đăng ký OT', [
+  return viewResult({
+    kind: 'notice',
+    title: 'Đăng ký OT',
+    lines: [
       `Ngày ${formatDate(a.workDate)}, ${a.start}–${a.end}.`,
       `Trạng thái: ${request.status}${approver ? `, người duyệt: ${approver.fullName}` : ''}.`,
-    ]),
-  );
+    ],
+  });
 }

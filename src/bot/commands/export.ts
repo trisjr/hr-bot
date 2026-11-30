@@ -1,10 +1,10 @@
-import { renderExportReady } from '../../cards/report-card.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { localDateOf } from '../../shared/time.js';
-import type { BotDeps, Reply } from '../deps.js';
+import { notice, type BotDeps } from '../deps.js';
+import { viewResult, type ActionResult } from '../view.js';
 
-/** Hai lượt `/xuatcong` cùng tháng chạy lần lượt (design mục 9). */
+/** Hai lượt xuất công cùng tháng chạy lần lượt (design mục 9). */
 const exportQueue = new KeyedQueue();
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -23,13 +23,13 @@ export function parseMonthArg(args: string, now: Date): { year: number; month: n
   return month >= 1 && month <= 12 ? { year, month } : null;
 }
 
-export async function runExport(deps: BotDeps, actor: Employee, args: string, reply: Reply): Promise<void> {
-  if (actor.role !== 'Admin') return reply({ text: 'Chỉ Admin dùng được /xuatcong.' });
-  const month = parseMonthArg(args, deps.clock.now());
-  if (month === null) return reply({ text: 'Cách dùng: /xuatcong hoặc /xuatcong MM/YYYY, ví dụ /xuatcong 11/2026.' });
+/** Xuất bảng công tháng (Admin). `monthText`: `''` là tháng hiện tại, còn lại `MM/YYYY`. */
+export async function exportMonth(deps: BotDeps, actor: Employee, monthText: string): Promise<ActionResult> {
+  if (actor.role !== 'Admin') return notice('Chỉ Admin dùng được trang Xuất công.');
+  const month = parseMonthArg(monthText, deps.clock.now());
+  if (month === null) return notice('Tháng phải có dạng MM/YYYY, ví dụ 11/2026.');
   const label = `${pad(month.month)}/${month.year}`;
 
-  await reply({ text: `Đang tạo bảng công tháng ${label}…` });
   try {
     const file = await exportQueue.run(label, async () => {
       // Quét lại nghỉ phép, ngày lễ trước khi xuất (B15).
@@ -37,9 +37,9 @@ export async function runExport(deps: BotDeps, actor: Employee, args: string, re
       // Đọc giờ trong hàng đợi: lượt sau có tên file khác lượt trước.
       return deps.exporter.export(month, deps.clock.now());
     });
-    await reply({ card: renderExportReady(label, file.url) });
+    return viewResult({ kind: 'exportReady', month: label, url: file.url });
   } catch (e) {
     deps.logger.error('Xuất bảng công lỗi', { month: label, error: String(e) });
-    await reply({ text: `Không tạo được bảng công tháng ${label}. Lỗi: ${String(e)}` });
+    return notice(`Không tạo được bảng công tháng ${label}. Lỗi: ${String(e)}`);
   }
 }

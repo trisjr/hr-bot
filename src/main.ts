@@ -1,9 +1,10 @@
-import { App } from '@microsoft/teams.apps';
-import { createTransport, registerHandlers } from './bot/app.js';
+import { serve } from '@hono/node-server';
 import { createGraphClient } from './data/index.js';
 import { buildService } from './service.js';
 import { clockFromConfig } from './shared/clock.js';
 import { ConfigError, loadConfig, type Config } from './shared/config.js';
+import { createSite } from './site/app.js';
+import { createEntraAuth } from './site/auth.js';
 
 function readConfig(): Config {
   try {
@@ -19,30 +20,34 @@ function readConfig(): Config {
 
 const config = readConfig();
 const clock = clockFromConfig(config);
-const app = new App({
-  clientId: config.entra.clientId,
-  clientSecret: config.entra.clientSecret,
-  tenantId: config.entra.tenantId,
-});
-const transport = createTransport(app);
-const service = await buildService(config, { graph: createGraphClient(config, clock), transport, clock });
+const service = await buildService(config, { graph: createGraphClient(config, clock), clock });
 
-// Cache phải đầy trước lượt bấm đầu tiên (Q11): làm mới xong mới mở cổng.
+// Cache phải đầy trước slot đầu tiên (Q11) và trước khi site nhận request.
 await service.cache.refresh();
-registerHandlers(app, service.deps, transport);
-await app.start(config.port);
-service.logger.info('Bot đã mở cổng', { port: config.port, appEnv: config.appEnv, now: clock.now().toISOString() });
+const server = serve({
+  fetch: createSite(service.siteDeps, createEntraAuth(config.entra)).fetch,
+  port: config.port,
+});
+service.logger.info('Service đã khởi động', { appEnv: config.appEnv, now: clock.now().toISOString() });
 
 await service.jobs.bootstrap();
 service.jobs.start();
 
+const SERVER_CLOSE_TIMEOUT_MS = 10_000;
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   service.logger.info('Đang dừng', { signal });
+  // Ngừng nhận request trước (chờ tối đa 10 giây cho request đang chạy), rồi mới dừng job.
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, SERVER_CLOSE_TIMEOUT_MS);
+    server.close(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
   await service.jobs.stop();
-  await app.stop();
   process.exit(0);
 }
 process.once('SIGTERM', () => void shutdown('SIGTERM'));

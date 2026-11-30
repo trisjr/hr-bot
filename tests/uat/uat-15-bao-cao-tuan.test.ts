@@ -1,6 +1,7 @@
 /**
  * UAT #15. Spec gốc mục III: "18:00 & 18:15 Thứ 6 gửi 3 Báo cáo Tuần → Phát hành 3 bản báo cáo tuần (Head: 18:00 kỷ luật
- * Unit; Admin & CEO: 18:15 đối soát toàn diện & chỉ đạo)." Nội dung theo spec mục 2.3.
+ * Unit; Admin & CEO: 18:15 đối soát toàn diện & chỉ đạo)." Nội dung theo spec mục 2.3. Từ design Power Automate mục 5.4,
+ * 7: chỉ Admin và owner nhận link báo cáo tuần; nội dung 3 vai dựng như trang báo cáo (`loadReport`).
  * Design: mục 8 (Thứ 6 thêm báo cáo tuần: Head 18:00, Admin và CEO 18:15), mục 11 (Attendance, On-time, Absence Rate
  * theo ca và lượt; Repeat Violator từ 2 lần vi phạm; xếp hạng Unit theo Attendance rồi On-time, Task Done chỉ hiển thị;
  * người không có Unit không vào xếp hạng; xu hướng tuân thủ so với tuần trước), mục 2 (tuần đầu hiện "chưa có dữ liệu so
@@ -14,35 +15,40 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
-import { HARNESS_ADMIN_CONVERSATION, type Harness } from '../../src/jobs/testing/harness.js';
+import { HARNESS_OWNER_EMAIL, type Harness } from '../../src/jobs/testing/harness.js';
+import { loadReport } from '../../src/site/reports.js';
+import type { ReportAudience, ReportDocument } from '../../src/shared/ports/reports.js';
 import { FRIDAY, reportWeek } from './report-week.js';
-import { listOf, metricsOf, reportsSent, sectionOf, textOf } from './support.js';
+import { d, listOf, metricsOf, reportsSent, sectionOf, textOf } from './support.js';
 
 let h: Harness;
 const weekly = (role: 'Admin' | 'Head' | 'CEO') => reportsSent(h, 'Tuần', role);
+/** Báo cáo tuần dựng như trang báo cáo trên site, ở 18:15 Thứ 6. */
+const weeklyDoc = (audience: ReportAudience): Promise<ReportDocument> => {
+  h.clock.set(vn(FRIDAY, '18:15'));
+  return loadReport(h.siteDeps, { period: 'Tuần', audience, date: d(FRIDAY) });
+};
 
 beforeAll(async () => {
   ({ h } = await reportWeek());
 });
 
-describe('UAT #15: Thứ 6 gửi 3 báo cáo tuần', () => {
-  it('chỉ Thứ 6 có báo cáo tuần: Head lúc 18:00:00, Admin và CEO lúc 18:15:00, đúng nơi nhận', () => {
+describe('UAT #15: Thứ 6 báo cáo tuần', () => {
+  // Design Power Automate mục 5.4, 7: chỉ Admin và owner nhận link báo cáo tuần; Head, CEO tự mở trang.
+  it('chỉ Thứ 6 có báo cáo tuần: link vai Admin lúc 18:15:00 tới mỗi Admin Active và owner, Head và CEO không nhận gì', () => {
     const all = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.period === 'Tuần');
     expect(all.every((s) => s.intent.workDate === FRIDAY)).toBe(true);
-    expect(weekly('Head').map((r) => [r.to, r.at]).sort()).toEqual([
-      ['TNM010', vn(FRIDAY, '18:00')],
-      ['TNM011', vn(FRIDAY, '18:00')],
-      ['TNM012', vn(FRIDAY, '18:00')],
-    ]);
-    expect(weekly('Admin').map((r) => [r.to, r.at])).toEqual([[HARNESS_ADMIN_CONVERSATION, vn(FRIDAY, '18:15')]]);
-    expect(weekly('CEO').map((r) => [r.to, r.at]).sort()).toEqual([
-      ['TNM030', vn(FRIDAY, '18:15')],
-      ['conv-ceo', vn(FRIDAY, '18:15')],
+    expect(weekly('Head')).toEqual([]);
+    expect(weekly('CEO')).toEqual([]);
+    expect(weekly('Admin').map((r) => [r.to, r.at])).toEqual([
+      ['TNM020', vn(FRIDAY, '18:15')],
+      ['TNM021', vn(FRIDAY, '18:15')],
+      [HARNESS_OWNER_EMAIL, vn(FRIDAY, '18:15')],
     ]);
   });
 
-  it('Admin: đối soát toàn công ty, đi muộn và phút thiếu hụt lũy kế, người cần theo dõi tuần sau', () => {
-    const doc = weekly('Admin')[0]!.document;
+  it('Admin: đối soát toàn công ty, đi muộn và phút thiếu hụt lũy kế, người cần theo dõi tuần sau', async () => {
+    const doc = await weeklyDoc({ role: 'Admin' });
     expect(metricsOf(doc, 'Tổng quan nhân sự')).toEqual({ Active: '8', 'Vào làm': '0', 'Nghỉ việc': '0', 'Chuyển Unit': '0' });
     expect(metricsOf(doc, 'Tình trạng chấm công')).toEqual({
       'Lượt check-in': '80',
@@ -54,8 +60,8 @@ describe('UAT #15: Thứ 6 gửi 3 báo cáo tuần', () => {
     expect(listOf(doc, 'Cần theo dõi tuần sau')).toEqual(['Nguyễn Văn A: 2 lần vi phạm trong tuần']);
   });
 
-  it('Head Ocean: kỷ luật Unit, đi muộn từng thành viên, vi phạm lặp lại, sản lượng ClickUp', () => {
-    const doc = weekly('Head').find((r) => r.to === 'TNM010')!.document;
+  it('Head Ocean: kỷ luật Unit, đi muộn từng thành viên, vi phạm lặp lại, sản lượng ClickUp', async () => {
+    const doc = await weeklyDoc({ role: 'Head', unit: 'Ocean' });
     expect(metricsOf(doc, 'Quân số')).toEqual({ 'Thành viên': '2' });
     expect(metricsOf(doc, 'Chấm công')['Attendance Rate']).toMatch(/^100/);
     expect(metricsOf(doc, 'Chấm công')['On-time Rate']).toMatch(/^90/);
@@ -69,8 +75,8 @@ describe('UAT #15: Thứ 6 gửi 3 báo cáo tuần', () => {
     expect(textOf(doc)).not.toContain('Lê Văn C');
   });
 
-  it('CEO: chỉ số tuần, tuần đầu hiện "chưa có dữ liệu so sánh", xếp hạng Unit, không có tên nhân viên', () => {
-    const doc = weekly('CEO')[0]!.document;
+  it('CEO: chỉ số tuần, tuần đầu hiện "chưa có dữ liệu so sánh", xếp hạng Unit, không có tên nhân viên', async () => {
+    const doc = await weeklyDoc({ role: 'CEO' });
     const kpi = metricsOf(doc, 'Chỉ số tuần');
     expect(kpi['Attendance Rate']).toContain('(80/80)');
     expect(kpi['On-time Rate']).toContain('(78/80)');
