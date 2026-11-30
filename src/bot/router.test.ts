@@ -133,7 +133,7 @@ describe('routeAction: người không có quyền', () => {
       time: '08:00',
       reason: 'x',
     });
-    expect(messageOf(res)).toBe('Chỉ Admin dùng được /chamcongho.');
+    expect(messageOf(res)).toBe('Chỉ Admin dùng được trang Chấm hộ.');
     expect(await recordsOn(t)).toEqual([]);
   });
 });

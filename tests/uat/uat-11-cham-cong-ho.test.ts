@@ -41,7 +41,7 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
     const { h, sim } = setup();
     sim.at(MON, '10:00');
     for (const who of ['TNM001', 'TNM010']) {
-      expect(messageIn(await sim.press(who, 'proxy', proxyData({})))).toBe('Chỉ Admin dùng được /chamcongho.');
+      expect(messageIn(await sim.press(who, 'proxy', proxyData({})))).toBe('Chỉ Admin dùng được trang Chấm hộ.');
     }
     expect(await h.repos.attendance.listInRange(d(MON), d(MON))).toEqual([]);
     expect(await h.repos.logs.listInRange(d(MON), d(MON))).toEqual([]);

@@ -5,6 +5,7 @@ import type { SiteDeps } from './deps.js';
 import { layout, safeReturnTo } from './layout.js';
 import { html } from 'hono/html';
 import { actionPage } from './pages/action.js';
+import { ADMIN_ONLY, exportFormHtml, exportResultHtml, proxyFormHtml } from './pages/admin.js';
 import { approvalDetailHtml, approvalListHtml } from './pages/approvals.js';
 import { explanationHtml } from './pages/explanation.js';
 import { todayHtml } from './pages/today.js';
@@ -79,6 +80,25 @@ export function createSite(deps: SiteDeps, auth: AuthProvider): Hono<{ Variables
     }
     c.set('viewer', await resolveViewer(deps, upn));
     await next();
+  });
+
+  app.use('/admin/*', async (c, next) => {
+    const viewer = c.get('viewer');
+    if (viewer.employee?.role !== 'Admin') {
+      return c.html(await layout(viewer, 'Không có quyền', html`<p>${ADMIN_ONLY}</p>`), 403);
+    }
+    await next();
+  });
+
+  app.get('/admin/cham-ho', async (c) => c.html(await layout(c.get('viewer'), 'Chấm hộ', proxyFormHtml(deps))));
+
+  app.get('/admin/xuat-cong', async (c) => c.html(await layout(c.get('viewer'), 'Xuất công', exportFormHtml(deps))));
+
+  app.post('/admin/xuat-cong', async (c) => {
+    const viewer = c.get('viewer');
+    const body = await c.req.parseBody();
+    const month = typeof body.month === 'string' ? body.month : '';
+    return c.html(await layout(viewer, 'Xuất công', exportResultHtml(deps, viewer.employee!, month)));
   });
 
   app.get('/', async (c) => {

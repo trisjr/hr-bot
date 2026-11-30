@@ -4,7 +4,7 @@ import type { View } from '../../bot/view.js';
 import { renderCheckIn, renderCheckOut } from './punch.js';
 import { renderApproval, renderExplanation } from './request.js';
 
-/** Dựng HTML cho một `View`; `returnTo` là trang form gửi tiếp sẽ quay về. Task 8–9 bổ sung các kind còn lại. */
+/** Dựng HTML cho một `View`; `returnTo` là trang form gửi tiếp sẽ quay về. `otPunch` chưa có giao diện ở giai đoạn 1. */
 export function renderView(view: View, returnTo: string): HtmlEscapedString | Promise<HtmlEscapedString> {
   switch (view.kind) {
     case 'checkIn':
@@ -20,8 +20,11 @@ export function renderView(view: View, returnTo: string): HtmlEscapedString | Pr
       return renderExplanation(view.view, returnTo);
     case 'approval':
       return renderApproval(view.view, returnTo);
-    case 'otPunch':
     case 'exportReady':
+      return html`<section class="block">
+        <p><a href="${view.url}">Mở file bảng công tháng ${view.month}</a></p>
+      </section>`;
+    case 'otPunch':
       return html`<p>Màn này chưa có trên site.</p>`;
   }
 }

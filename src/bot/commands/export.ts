@@ -25,7 +25,7 @@ export function parseMonthArg(args: string, now: Date): { year: number; month: n
 
 /** Xuất bảng công tháng (Admin). `monthText`: `''` là tháng hiện tại, còn lại `MM/YYYY`. */
 export async function exportMonth(deps: BotDeps, actor: Employee, monthText: string): Promise<ActionResult> {
-  if (actor.role !== 'Admin') return notice('Chỉ Admin dùng được /xuatcong.');
+  if (actor.role !== 'Admin') return notice('Chỉ Admin dùng được trang Xuất công.');
   const month = parseMonthArg(monthText, deps.clock.now());
   if (month === null) return notice('Tháng phải có dạng MM/YYYY, ví dụ 11/2026.');
   const label = `${pad(month.month)}/${month.year}`;

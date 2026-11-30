@@ -34,7 +34,7 @@ describe('exportMonth', () => {
     test(`/xuatcong: ${who === 'TNM010' ? 'Head' : 'Member'} bị từ chối, exporter không được gọi`, async () => {
       const t = makeTestDeps(NOW);
       const result = await exportMonth(t.deps, t.employee(who), '');
-      expect(result).toEqual({ kind: 'message', text: 'Chỉ Admin dùng được /xuatcong.' });
+      expect(result).toEqual({ kind: 'message', text: 'Chỉ Admin dùng được trang Xuất công.' });
       expect(t.exporter.calls).toEqual([]);
       expect(t.rescans.count).toBe(0);
     });

@@ -10,7 +10,7 @@ import { viewResult, type ActionResult } from '../view.js';
 
 type Proxy = Extract<ActionData, { verb: 'proxy' }>;
 
-const ADMIN_ONLY = 'Chỉ Admin dùng được /chamcongho.';
+const ADMIN_ONLY = 'Chỉ Admin dùng được trang Chấm hộ.';
 const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 const inScope = (e: Employee, date: LocalDate) =>
