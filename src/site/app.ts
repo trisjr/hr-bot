@@ -3,7 +3,10 @@ import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import type { AuthProvider } from './auth.js';
 import type { SiteDeps } from './deps.js';
 import { layout, safeReturnTo } from './layout.js';
+import { html } from 'hono/html';
 import { actionPage } from './pages/action.js';
+import { approvalDetailHtml, approvalListHtml } from './pages/approvals.js';
+import { explanationHtml } from './pages/explanation.js';
 import { todayHtml } from './pages/today.js';
 import { cookieOptions, endSession, OIDC_COOKIE, OIDC_SECONDS, readSession, startSession } from './session.js';
 import { resolveViewer, type Viewer } from './viewer.js';
@@ -14,6 +17,7 @@ export type { Viewer } from './viewer.js';
 
 const LOGIN_FAILED = 'Đăng nhập không thành công, thử lại.';
 const BAD_REQUEST = 'Yêu cầu không hợp lệ.';
+const NOT_FOUND = 'Không tìm thấy trang.';
 
 const loginUrl = (returnTo: string) => `/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
 
@@ -80,6 +84,29 @@ export function createSite(deps: SiteDeps, auth: AuthProvider): Hono<{ Variables
   app.get('/', async (c) => {
     const viewer = c.get('viewer');
     return c.html(await layout(viewer, 'Hôm nay', todayHtml(deps, viewer)));
+  });
+
+  const notFound = async (viewer: Viewer) => layout(viewer, 'Không tìm thấy', html`<p>${NOT_FOUND}</p>`);
+
+  app.get('/giai-trinh/:date/:type/:shift?', async (c) => {
+    const viewer = c.get('viewer');
+    const { date, type, shift } = c.req.param();
+    const returnTo = safeReturnTo(pathOf(c.req.url));
+    const body = await explanationHtml(deps, viewer, { date, type, shift }, returnTo);
+    if (body === null) return c.html(await notFound(viewer), 404);
+    return c.html(await layout(viewer, 'Giải trình', body));
+  });
+
+  app.get('/duyet', async (c) => {
+    const viewer = c.get('viewer');
+    return c.html(await layout(viewer, 'Duyệt đơn', approvalListHtml(deps, viewer)));
+  });
+
+  app.get('/duyet/:id', async (c) => {
+    const viewer = c.get('viewer');
+    const body = await approvalDetailHtml(deps, viewer, c.req.param('id'), '/duyet');
+    if (body === null) return c.html(await notFound(viewer), 404);
+    return c.html(await layout(viewer, 'Duyệt đơn', body));
   });
 
   app.post('/action', async (c) => {

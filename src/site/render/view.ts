@@ -2,6 +2,7 @@ import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import type { View } from '../../bot/view.js';
 import { renderCheckIn, renderCheckOut } from './punch.js';
+import { renderApproval, renderExplanation } from './request.js';
 
 /** Dựng HTML cho một `View`; `returnTo` là trang form gửi tiếp sẽ quay về. Task 8–9 bổ sung các kind còn lại. */
 export function renderView(view: View, returnTo: string): HtmlEscapedString | Promise<HtmlEscapedString> {
@@ -15,9 +16,11 @@ export function renderView(view: View, returnTo: string): HtmlEscapedString | Pr
         <h2>${view.title}</h2>
         ${view.lines.map((line) => html`<p>${line}</p>`)}
       </section>`;
-    case 'otPunch':
     case 'explanation':
+      return renderExplanation(view.view, returnTo);
     case 'approval':
+      return renderApproval(view.view, returnTo);
+    case 'otPunch':
     case 'exportReady':
       return html`<p>Màn này chưa có trên site.</p>`;
   }
