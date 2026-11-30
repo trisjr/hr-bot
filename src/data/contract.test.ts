@@ -16,6 +16,7 @@ describeRepoContract('in-memory', () => {
     ...repos,
     exportStore,
     readExport: (name) => exportStore.files.get(name),
+    markNotificationSent: (key) => repos.notifications.markSent(key),
     seedEmployees: (items) => void repos.employees.seed(items),
     seedLeaves: (items) => void repos.leaves.seed(items),
     seedHolidays: (items) => void repos.holidays.seed(items),
@@ -41,6 +42,10 @@ describeRepoContract('SharePoint (FakeGraph)', async () => {
     clock: site.clock,
     ...repos,
     readExport: (name) => site.fake.filesOf('HR_Exports').get(name),
+    markNotificationSent: (key) => {
+      const item = site.fake.itemsOf('HR_Notifications').find((i) => i.Title === key)!;
+      site.fake.editItem('HR_Notifications', item.id as string, { Status: 'Đã gửi' });
+    },
     seedEmployees: seed('HR_Employees'),
     seedLeaves: seed('HR_Leaves'),
     seedHolidays: seed('HR_Holidays'),

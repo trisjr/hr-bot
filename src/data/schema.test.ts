@@ -85,6 +85,7 @@ const EXPECTED_FIELDS: Record<ListName, string[]> = {
     'error',
     'updatedAt',
   ],
+  HR_Notifications: ['key', 'recipient', 'kind', 'workDate', 'card', 'status', 'error', 'createdAt', 'updatedAt'],
   HR_Exports: [],
 };
 
@@ -125,11 +126,15 @@ test('index và unique khớp design mục 6', () => {
   expect(indexed('HR_Holidays')).toEqual(['Date']);
   expect(indexed('HR_Bot_State')).toEqual(['Kind', 'Title', 'WorkDate']);
   expect(indexed('HR_Employees')).toEqual(['Email', 'PersonnelID']);
+  expect(indexed('HR_Notifications')).toEqual(['Title', 'WorkDate']);
 
   expect(unique('HR_Attendance_Records')).toEqual(['Title']);
   expect(unique('HR_Requests')).toEqual(['Title']);
   expect(unique('HR_Bot_State')).toEqual(['Title']);
   expect(unique('HR_Employees')).toEqual(['Email', 'PersonnelID']);
+  expect(SCHEMA.HR_Notifications.title).toMatchObject({ unique: true, indexed: true });
+  expect(SCHEMA.HR_Notifications.columns.find((c) => c.name === 'WorkDate')).toMatchObject({ indexed: true });
+  expect(SCHEMA.HR_Notifications.columns.find((c) => c.name === 'Card')!.type).toBe('json');
   for (const name of ['HR_Leaves', 'HR_Holidays', 'HR_Adjustment_Logs'] as const) {
     expect(unique(name), name).toEqual([]);
   }
@@ -154,7 +159,7 @@ test('cột unique nào cũng có index', () => {
 });
 
 test('list do bot ghi có CreatedAt và UpdatedAt', () => {
-  for (const name of ['HR_Attendance_Records', 'HR_Requests', 'HR_Adjustment_Logs', 'HR_Bot_State'] as const) {
+  for (const name of ['HR_Attendance_Records', 'HR_Requests', 'HR_Adjustment_Logs', 'HR_Bot_State', 'HR_Notifications'] as const) {
     const cols = SCHEMA[name].columns.map((c) => c.name);
     expect(cols, name).toContain('CreatedAt');
     expect(cols, name).toContain('UpdatedAt');

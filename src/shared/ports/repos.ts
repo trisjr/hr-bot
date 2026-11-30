@@ -3,6 +3,7 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry, ConversationEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
+import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import type { HrRequest, NewHrRequest } from '../model/request.js';
 import type { LocalDate } from '../time.js';
 
@@ -66,4 +67,11 @@ export interface BotStateRepo {
   /** Khóa là `key`: tạo mới hoặc ghi đè. */
   putCard(entry: Omit<CardLogEntry, 'updatedAt'>): Promise<void>;
   listCards(workDate: LocalDate): Promise<CardLogEntry[]>;
+}
+
+export interface NotificationRepo {
+  /** Tạo item `Chờ gửi`. `key` đã có thì không làm gì, kể cả khi `card` khác. */
+  enqueue(n: NewNotification): Promise<void>;
+  /** Lọc theo `WorkDate`, lấy cả hai đầu. */
+  listInRange(from: LocalDate, to: LocalDate): Promise<NotificationEntry[]>;
 }

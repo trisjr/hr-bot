@@ -34,6 +34,7 @@ export type ListName =
   | 'HR_Requests'
   | 'HR_Adjustment_Logs'
   | 'HR_Bot_State'
+  | 'HR_Notifications'
   | 'HR_Exports';
 
 export interface ListSpec {
@@ -76,6 +77,7 @@ export const CARD_KINDS = [
   'ADMIN_ALERT',
 ] as const;
 export const CARD_STATUSES = ['Đang gửi', 'Đã gửi', 'Lỗi'] as const;
+export const NOTIFICATION_STATUSES = ['Chờ gửi', 'Đã gửi', 'Lỗi'] as const;
 
 const hrTitle = { field: null, indexed: false, unique: false, required: false };
 const keyTitle = (field: string | null) => ({ field, indexed: true, unique: true, required: true });
@@ -212,6 +214,22 @@ export const SCHEMA: Record<ListName, ListSpec> = {
       { name: 'ActivityId', field: 'activityId', type: 'text' },
       { name: 'Error', field: 'error', type: 'note' },
       createdAt(null),
+      updatedAt('updatedAt'),
+    ],
+  },
+  // Hàng chờ thông báo: flow Power Automate đọc item mới và gửi thẻ (design Power Automate mục 5.2).
+  HR_Notifications: {
+    name: 'HR_Notifications',
+    template: 'genericList',
+    title: keyTitle('key'),
+    columns: [
+      { name: 'Recipient', field: 'recipient', type: 'text' },
+      { name: 'Kind', field: 'kind', type: 'choice', choices: CARD_KINDS },
+      { name: 'WorkDate', field: 'workDate', type: 'dateOnly', indexed: true },
+      { name: 'Card', field: 'card', type: 'json' },
+      { name: 'Status', field: 'status', type: 'choice', choices: NOTIFICATION_STATUSES },
+      { name: 'Error', field: 'error', type: 'note' },
+      createdAt('createdAt'),
       updatedAt('updatedAt'),
     ],
   },

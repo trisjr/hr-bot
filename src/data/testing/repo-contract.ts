@@ -15,6 +15,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  NotificationRepo,
   RequestRepo,
 } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
@@ -30,9 +31,12 @@ export interface ContractHarness {
   leaves: LeaveRepo;
   holidays: HolidayRepo;
   botState: BotStateRepo;
+  notifications: NotificationRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
+  /** Giả lập flow Power Automate ghi `Status = Đã gửi` cho thông báo `key`. */
+  markNotificationSent(key: string): void;
   /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía thật gọi `FakeGraph.seedItems`. */
   seedEmployees(items: Omit<Employee, 'id'>[]): void;
   seedLeaves(items: Omit<Leave, 'id'>[]): void;
@@ -368,6 +372,55 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       });
       expect(await botState.getConversation('aad-1')).toEqual(all[0]);
       expect(await botState.getConversation('aad-x')).toBeNull();
+    });
+  });
+
+  describe(`${label}: notifications`, () => {
+    const card = { type: 'AdaptiveCard', version: '1.5', body: [{ type: 'TextBlock', text: 'Chấm công ca sáng' }] };
+    const notification = (day: string) => ({
+      key: `CARD-${day}-CHECK_IN-Sáng-TNM001`,
+      recipient: 'a@tenomad.com',
+      kind: 'CHECK_IN' as const,
+      workDate: d(day),
+      card,
+    });
+
+    test('enqueue tạo item Chờ gửi, giữ nguyên card', async () => {
+      const { notifications } = await make();
+      await notifications.enqueue(notification('2026-12-07'));
+      const got = await notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
+      expect(got).toEqual([
+        {
+          ...notification('2026-12-07'),
+          status: 'Chờ gửi',
+          error: null,
+          createdAt: new Date('2026-12-07T01:00:00Z'),
+          updatedAt: new Date('2026-12-07T01:00:00Z'),
+        },
+      ]);
+    });
+
+    test('enqueue lại cùng key không ghi gì, kể cả card khác và sau khi flow đã gửi', async () => {
+      const h = await make();
+      const first = notification('2026-12-07');
+      const otherCard = { ...card, body: [] };
+      await h.notifications.enqueue(first);
+      await h.notifications.enqueue({ ...first, card: otherCard });
+      h.markNotificationSent(first.key);
+      h.clock.advance(60_000);
+      await h.notifications.enqueue({ ...first, card: otherCard });
+      const got = await h.notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
+      expect(got).toHaveLength(1);
+      expect(got[0]).toMatchObject({ card, status: 'Đã gửi', updatedAt: new Date('2026-12-07T01:00:00Z') });
+    });
+
+    test('listInRange lấy cả hai đầu', async () => {
+      const { notifications } = await make();
+      for (const day of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']) {
+        await notifications.enqueue(notification(day));
+      }
+      const got = await notifications.listInRange(d('2026-12-07'), d('2026-12-08'));
+      expect(got.map((n) => n.workDate).sort()).toEqual(['2026-12-07', '2026-12-08']);
     });
   });
 

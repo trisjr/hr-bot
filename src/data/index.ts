@@ -8,6 +8,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  NotificationRepo,
   RequestRepo,
 } from '../shared/ports/repos.js';
 import { SharePointAdjustmentLogRepo } from './adjustment-log-repo.js';
@@ -17,6 +18,7 @@ import { SharePointExportStore } from './export-store.js';
 import { GraphClient } from './graph/graph-client.js';
 import { createClientSecretTokenProvider } from './graph/token.js';
 import { ListStore, resolveListIds } from './list-store.js';
+import { SharePointNotificationRepo } from './notification-repo.js';
 import { SharePointEmployeeRepo, SharePointHolidayRepo, SharePointLeaveRepo } from './reference-repos.js';
 import { SharePointRequestRepo } from './request-repo.js';
 import { SCHEMA, type ListName } from './schema.js';
@@ -41,6 +43,7 @@ export interface SharePointRepos {
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
   botState: BotStateRepo;
+  notifications: NotificationRepo;
   exportStore: ExportStore;
 }
 
@@ -56,6 +59,7 @@ export async function createSharePointRepos(d: SharePointDeps): Promise<SharePoi
     requests: new SharePointRequestRepo(store('HR_Requests'), d.clock),
     logs: new SharePointAdjustmentLogRepo(store('HR_Adjustment_Logs'), d.clock),
     botState: new SharePointBotStateRepo(store('HR_Bot_State'), d.clock),
+    notifications: new SharePointNotificationRepo(store('HR_Notifications'), d.clock),
     exportStore: new SharePointExportStore(d.graph, d.siteId, ids.HR_Exports),
   };
 }

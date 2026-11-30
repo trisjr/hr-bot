@@ -22,6 +22,8 @@ node --env-file=.env --import tsx scripts/provision/provision.ts --check
 node --env-file=.env --import tsx scripts/provision/smoke.ts
 ```
 
+Khi `schema.ts` có list mới (ví dụ `HR_Notifications`, hàng chờ thông báo cho flow Power Automate), chạy lại lệnh tạo schema ở trên trên site đã provision. Script chỉ tạo list và cột còn thiếu, không đụng dữ liệu đang có. Service không khởi động khi site thiếu list.
+
 Mã thoát:
 
 | Mã | Nghĩa |
@@ -41,7 +43,7 @@ Script in từng bước kèm tên list và tên cột. Làm xong thì chạy l�
 
    Cột tạo tay đọc qua Graph không có facet kiểu, và script coi cột như vậy là đạt mà không cần ghi thử.
 2. **Cột `Title`.** Nếu Graph từ chối sửa cột `Title`, vào List settings > Title và đặt theo đúng giá trị script in ra:
-   - `HR_Attendance_Records`, `HR_Requests`, `HR_Bot_State`: Indexed, Enforce unique values;
+   - `HR_Attendance_Records`, `HR_Requests`, `HR_Bot_State`, `HR_Notifications`: Indexed, Enforce unique values;
    - `HR_Employees`, `HR_Leaves`, `HR_Holidays`, `HR_Adjustment_Logs`: bỏ Require.
 3. **Cột sai kiểu.** Script không đổi kiểu cột đã có. Nếu cột không có dữ liệu thật, chủ site xóa cột rồi chạy lại script để tạo đúng kiểu.
 
