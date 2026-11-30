@@ -52,6 +52,16 @@ describe('renderIntent', () => {
     expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
   });
 
+  test('renderIntent CHECK_OUT chiều chưa bấm: 23:58:59 còn 2 lựa chọn, 23:59:00 hết hạn', async () => {
+    const t = makeTestDeps(at('23:59'));
+    const intent: CardIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: null };
+    const before = await renderIntent(t.deps, 'TNM001', intent, new Date(at('23:58').getTime() + 59_000));
+    expect(findAction(before, 'punch', { choice: 'forgot' })).toBeDefined();
+    const after = await renderIntent(t.deps, 'TNM001', intent, at('23:59'));
+    expect(allText(after)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(findAction(after, 'punch')).toBeUndefined();
+  });
+
   test('renderIntent CHECK_IN đã bấm: thẻ đã check-in, không tạo đơn từ lời báo trước', async () => {
     const t = makeTestDeps(at('08:30'));
     t.rules.lateMinutes = () => 20;
@@ -89,5 +99,18 @@ describe('renderIntent', () => {
     );
     const c = await renderIntent(t.deps, 'TNM010', { kind: 'APPROVAL', workDate: D, requestId: req.requestId }, at('19:00'));
     expect(allText(c)).toContain('Đã duyệt bởi Bùi Admin 2 lúc 18:50');
+  });
+
+  test('renderIntent EXPLANATION ca Out sớm hơn In: thẻ vẫn mở với nút gửi giải trình', async () => {
+    const t = makeTestDeps(at('18:05'));
+    await seedRecord(t, 'TNM001', { inAfternoon: at('14:30'), outAfternoon: at('14:00') });
+    const c = await renderIntent(
+      t.deps,
+      'TNM001',
+      { kind: 'EXPLANATION', workDate: D, requestType: 'MISSING_PUNCH', shift: 'Chiều', deadline: vn('2026-12-08', '10:00') },
+      at('18:05'),
+    );
+    expect(allText(c)).toContain('Giờ check-out sớm hơn giờ check-in ca chiều');
+    expect(findAction(c, 'explain')).toBeDefined();
   });
 });

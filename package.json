@@ -9,7 +9,8 @@
   "scripts": {
     "test": "TZ=UTC vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "stress": "node --env-file=.env --import tsx scripts/stress/run.ts"
   },
   "dependencies": {
     "@azure/identity": "^4.14.1",

@@ -169,6 +169,37 @@ describe('duyệt MISSING_PUNCH', () => {
     expect(result.kind === 'message' && result.text).toContain('Đã duyệt');
     expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
   });
+
+  test('duyệt MISSING_PUNCH ca Out sớm hơn In: ghi đè cả 2 mốc về giờ chuẩn, 2 dòng log, bấm lại không lặp', async () => {
+    const { t, requestId } = await setup();
+    await seedRecord(t, 'TNM001', { inAfternoon: at('14:30'), outAfternoon: at('14:00') });
+    await decide(t, 'TNM010', requestId);
+    const r = await recordOf(t, 'TNM001');
+    expect(r).toMatchObject({ inAfternoon: at('13:30'), outAfternoon: at('17:30') });
+    expect(r?.sourceAudit).toContain('Giải trình duyệt');
+    const rows = (await logs(t)).sort((a, b) => a.field.localeCompare(b.field));
+    expect(rows).toMatchObject([
+      { field: 'InAfternoon', oldValue: at('14:30').toISOString(), newValue: at('13:30').toISOString(), source: 'Giải trình duyệt' },
+      { field: 'OutAfternoon', oldValue: at('14:00').toISOString(), newValue: at('17:30').toISOString(), source: 'Giải trình duyệt' },
+    ]);
+
+    await decide(t, 'TNM010', requestId);
+    expect(await logs(t)).toHaveLength(2);
+  });
+
+  test('duyệt MISSING_PUNCH ca Out sớm hơn In bị lỗi ghi: bấm lại sửa được cả 2 mốc, đúng 2 dòng log', async () => {
+    const { t, requestId } = await setup();
+    await seedRecord(t, 'TNM001', { inAfternoon: at('14:30'), outAfternoon: at('14:00') });
+    t.deps.attendance = new FailOnceAttendanceRepo(t.repos.attendance);
+    const first = cardOf(await decide(t, 'TNM010', requestId));
+    expect(allText(first)).toContain('bấm lại để thử');
+    expect(findAction(first, 'decide', { decision: 'approve' })).toBeDefined();
+
+    const second = cardOf(await decide(t, 'TNM010', requestId));
+    expect(allText(second)).not.toContain('bấm lại để thử');
+    expect(await recordOf(t, 'TNM001')).toMatchObject({ inAfternoon: at('13:30'), outAfternoon: at('17:30') });
+    expect(await logs(t)).toHaveLength(2);
+  });
 });
 
 describe('duyệt NO_LOGWORK', () => {

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
-import type { AdjustmentLogRepo } from '../shared/ports/repos.js';
+import type { AdjustmentLogRepo, AttendanceRepo, RequestRepo } from '../shared/ports/repos.js';
 import { parseLocalDate } from '../shared/time.js';
-import { toLogEntries, writeDay, type DayWrite } from './day-write.js';
+import { MAX_RECOMPUTE_PASSES, toLogEntries, writeDay, type DayWrite } from './day-write.js';
 import { applyPunch, emptyRecord } from './punches.js';
 import { ADMIN_CONVERSATION, D, makeTestDeps, RetryingAttendanceRepo, SHIFTS, vn, type TestDeps } from './testing/fixtures.js';
 
@@ -35,6 +35,28 @@ function proxyWrite(t: TestDeps, time: string, patch: Partial<DayWrite> = {}): D
 async function seedRecord(t: TestDeps, patch: Partial<AttendanceRecord>) {
   const base = emptyRecord(t.employee('TNM001'), D);
   await t.repos.attendance.mutate(base.recordId, () => ({ ...base, ...patch }));
+}
+
+/** Đếm lượt `mutate`; `before` chạy trước lượt thứ `n` (đếm từ 1). */
+class CountingAttendanceRepo implements AttendanceRepo {
+  count = 0;
+  constructor(
+    private readonly inner: AttendanceRepo,
+    private readonly before: (n: number) => Promise<void> = () => Promise.resolve(),
+  ) {}
+
+  get(recordId: string) {
+    return this.inner.get(recordId);
+  }
+
+  listInRange(from: Parameters<AttendanceRepo['listInRange']>[0], to: Parameters<AttendanceRepo['listInRange']>[1]) {
+    return this.inner.listInRange(from, to);
+  }
+
+  async mutate(recordId: string, fn: (current: AttendanceRecord | null) => AttendanceRecord) {
+    await this.before(++this.count);
+    return this.inner.mutate(recordId, fn);
+  }
 }
 
 const failingLogs = (): AdjustmentLogRepo => ({
@@ -140,6 +162,119 @@ describe('writeDay', () => {
     t.cards.failFor({ kind: 'conversation', conversationId: ADMIN_CONVERSATION });
     await expect(writeDay(t.deps, proxyWrite(t, '08:00'))).resolves.toBeDefined();
     expect(t.logger.lines.filter((l) => l.startsWith('ERROR'))).toHaveLength(2);
+  });
+
+  test('ngữ cảnh không đổi: chỉ một lượt mutate', async () => {
+    const t = makeTestDeps(at('15:00'));
+    const counting = new CountingAttendanceRepo(t.repos.attendance);
+    t.deps.attendance = counting;
+    await writeDay(t.deps, proxyWrite(t, '08:00'));
+    expect(counting.count).toBe(1);
+    expect(t.rules.callsOf('computeDay')).toHaveLength(1);
+  });
+
+  test('đơn đổi trạng thái giữa lúc đọc ngữ cảnh và lúc mutate: tính lại theo đơn mới, mốc và log chỉ ghi một lần', async () => {
+    const t = makeTestDeps(at('15:00'));
+    await seedRecord(t, { inMorning: at('08:40') });
+    const req = await t.repos.requests.create({
+      type: 'LATE_GRACE',
+      personnelId: 'TNM001',
+      workDate: D,
+      shift: 'Sáng',
+      reason: 'Kẹt xe',
+      note: null,
+      preNotified: false,
+      status: 'Chờ duyệt',
+      approver: 'TNM020',
+      decidedBy: null,
+      decidedAt: null,
+      submitDeadline: null,
+      otStart: null,
+      otEnd: null,
+    });
+    const counting = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
+      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));
+    });
+    t.deps.attendance = counting;
+    let applied = 0;
+    const w = proxyWrite(t, '08:00');
+    const { record, changes } = await writeDay(t.deps, { ...w, apply: (c, ctx) => (applied++, w.apply(c, ctx)) });
+
+    expect(counting.count).toBe(2);
+    expect(applied).toBe(1);
+    const inputs = t.rules.callsOf('computeDay') as DayInput[];
+    expect(inputs.map((i) => i.requests[0]!.status)).toEqual(['Chờ duyệt', 'Đã duyệt']);
+    expect(inputs[1]!.record?.inMorning).toEqual(at('08:00'));
+    expect(record.inMorning).toEqual(at('08:00'));
+    expect(changes).toHaveLength(1);
+    expect(await t.repos.logs.listInRange(D, D)).toHaveLength(1);
+  });
+
+  test(`ngữ cảnh đổi mãi: dừng sau ${MAX_RECOMPUTE_PASSES} lượt tính lại, ghi log lỗi, writeDay vẫn resolve`, async () => {
+    const t = makeTestDeps(at('15:00'));
+    const counting = new CountingAttendanceRepo(t.repos.attendance);
+    t.deps.attendance = counting;
+    let reads = 0;
+    const inner = t.repos.requests;
+    // writeDay chỉ gọi listInRange; mỗi lần đọc trả một đơn khác để ngữ cảnh không bao giờ ổn định.
+    t.deps.requests = {
+      ...inner,
+      listInRange: async (from, to) => {
+        reads++;
+        const base = await inner.listInRange(from, to);
+        return [...base, { ...base[0]!, personnelId: 'TNM001', reason: `lần ${reads}` }];
+      },
+    } as RequestRepo;
+    await t.repos.requests.create({
+      type: 'LATE_GRACE',
+      personnelId: 'TNM001',
+      workDate: D,
+      shift: 'Sáng',
+      reason: 'gốc',
+      note: null,
+      preNotified: false,
+      status: 'Chờ duyệt',
+      approver: 'TNM020',
+      decidedBy: null,
+      decidedAt: null,
+      submitDeadline: null,
+      otStart: null,
+      otEnd: null,
+    });
+
+    await expect(writeDay(t.deps, proxyWrite(t, '08:00'))).resolves.toBeDefined();
+    expect(counting.count).toBe(1 + MAX_RECOMPUTE_PASSES);
+    expect(reads).toBe(2 + MAX_RECOMPUTE_PASSES);
+    expect(t.logger.lines.filter((l) => l.startsWith('ERROR'))).toHaveLength(1);
+    expect(await t.repos.logs.listInRange(D, D)).toHaveLength(1);
+  });
+
+  test('lượt tính lại lỗi: writeDay vẫn resolve, log điều chỉnh vẫn ghi, logger có dòng lỗi', async () => {
+    const t = makeTestDeps(at('15:00'));
+    const req = await t.repos.requests.create({
+      type: 'LATE_GRACE',
+      personnelId: 'TNM001',
+      workDate: D,
+      shift: 'Sáng',
+      reason: 'Kẹt xe',
+      note: null,
+      preNotified: false,
+      status: 'Chờ duyệt',
+      approver: 'TNM020',
+      decidedBy: null,
+      decidedAt: null,
+      submitDeadline: null,
+      otStart: null,
+      otEnd: null,
+    });
+    t.deps.attendance = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
+      if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));
+      if (n === 2) throw new Error('503');
+    });
+    const { record } = await writeDay(t.deps, proxyWrite(t, '08:00'));
+    expect(record.inMorning).toEqual(at('08:00'));
+    expect(await t.repos.logs.listInRange(D, D)).toHaveLength(1);
+    expect(t.logger.lines.filter((l) => l.startsWith('ERROR'))).toHaveLength(1);
   });
 
   test('fn ném lỗi thì writeDay reject và không ghi log', async () => {

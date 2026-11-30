@@ -10,7 +10,7 @@ import type { BotDeps } from './deps.js';
 import { approvalCard, decidedState } from './handlers/approval.js';
 import { explanationIssue } from './handlers/explanation.js';
 import { assessLate, checkInDoneCard } from './handlers/late.js';
-import { missingSlots, slotOf } from './punches.js';
+import { isReversedShift, missingSlots, slotOf } from './punches.js';
 import { CHECKOUT_CHOICE_TIME, isOpen, otWindow, punchWindow } from './windows.js';
 
 /** Phần `BotDeps` đủ để dựng thẻ; không gửi thẻ, không xuất file. */
@@ -83,12 +83,13 @@ export async function renderIntent(deps: ViewDeps, personnelId: string | null, i
         deps.requests.get(requestIdOf(intent.requestType, intent.workDate, pid, intent.shift)),
       ]);
       const missing = intent.shift === null ? [] : missingSlots(record, intent.shift);
+      const reversed = intent.shift !== null && isReversedShift(record, intent.shift);
       const state =
         request !== null
           ? { kind: 'submitted' as const, status: request.status }
           : now >= intent.deadline
             ? { kind: 'expired' as const }
-            : intent.requestType === 'MISSING_PUNCH' && missing.length === 0
+            : intent.requestType === 'MISSING_PUNCH' && missing.length === 0 && !reversed
               ? { kind: 'resolved' as const }
               : { kind: 'open' as const };
       return renderExplanation({
@@ -97,7 +98,7 @@ export async function renderIntent(deps: ViewDeps, personnelId: string | null, i
         requestType: intent.requestType,
         shift: intent.shift,
         deadline: intent.deadline,
-        issue: explanationIssue(intent.requestType, intent.shift, missing),
+        issue: explanationIssue(intent.requestType, intent.shift, missing, reversed),
         state,
       });
     }

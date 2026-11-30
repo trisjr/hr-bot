@@ -1,0 +1,151 @@
+/**
+ * UAT #10. Spec gốc mục III: "Dữ liệu ngày công có mã Nghỉ phép (P) → Bot nhận diện trạng thái P trên
+ * HR_Attendance_Records → Tự động bỏ qua gửi thẻ nhắc điểm danh và tổng hợp vào mục Nghỉ phép trong báo cáo."
+ * Design: mục 8 (bỏ qua các ca người đó đang nghỉ; nhập nghỉ phép sau khi thẻ đã gửi thì thẻ vẫn nằm trong chat nhưng công
+ * tính đúng theo nghỉ phép), mục 6 (HR_Leaves: P, Ô, KL; Cả ngày/Sáng/Chiều), mục 7 (ngày lễ > nghỉ phép > mốc giờ; mã ghép
+ * 0.5A+0.5B theo thứ tự X, P, Ô, KL, L, Ro), mục 5 (cache làm mới theo vòng 5 phút, quét HR_Leaves và tính lại đúng người,
+ * đúng ngày; luôn quét trước chuỗi 18:00), mục 11 (mục Nghỉ phép của báo cáo Admin, Vắng mặt của báo cáo Head).
+ * Plan P2 Q10, Q11, D2, D3.
+ * Spec khác design: nghỉ phép do HR nhập trên HR_Leaves (design mục 2), bản ghi P là kết quả bot tính từ đó. Thêm Ô và KL
+ * (design 13 #5).
+ */
+import { describe, expect, it } from 'vitest';
+import { vn } from '../../src/bot/testing/fixtures.js';
+import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
+import { createHarness, type Harness } from '../../src/jobs/testing/harness.js';
+import { parseLocalTime } from '../../src/shared/time.js';
+import { d, listOf, reportsSent, TeamsSim } from './support.js';
+
+const DAY = '2026-12-07';
+const D = d(DAY);
+
+function setup() {
+  const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D });
+  // TNM001 có ClickUp: có logwork để không lẫn thẻ giải trình NO_LOGWORK vào kịch bản nghỉ phép.
+  h.logwork.setDaily('cu1', D, {
+    status: 'Có',
+    lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Việc chiều', status: 'Done' }],
+    error: null,
+  });
+  return { h, sim: new TeamsSim(h) };
+}
+
+/** Cả 4 mốc, bấm trên thẻ jobs đã gửi. */
+const fullDay = (sim: TeamsSim, who: string[]): ClockEvent[] =>
+  who.flatMap((p) => [
+    { at: vn(DAY, '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'Sáng') },
+    { at: vn(DAY, '12:01'), run: () => sim.pressSent(p, 'CHECK_OUT', 'Sáng') },
+    { at: vn(DAY, '13:32'), run: () => sim.pressSent(p, 'CHECK_IN', 'Chiều') },
+    { at: vn(DAY, '17:35'), run: () => sim.pressSent(p, 'CHECK_OUT', 'Chiều') },
+  ]);
+
+const afternoon = (sim: TeamsSim, p: string): ClockEvent[] => [
+  { at: vn(DAY, '13:32'), run: () => sim.pressSent(p, 'CHECK_IN', 'Chiều') },
+  { at: vn(DAY, '17:35'), run: () => sim.pressSent(p, 'CHECK_OUT', 'Chiều') },
+];
+
+const cardsOf = (h: Harness, p: string) =>
+  h.recorder.sent
+    .filter((s) => s.target.kind === 'person' && s.target.personnelId === p)
+    .map((s) => (s.intent.kind === 'CHECK_IN' || s.intent.kind === 'CHECK_OUT' ? `${s.intent.kind} ${s.intent.shift}` : s.intent.kind));
+
+const adminLeaves = (h: Harness) => listOf(reportsSent(h, 'Ngày', 'Admin')[0]!.document, 'Nghỉ phép');
+
+describe('UAT #10: nghỉ phép không nhận thẻ, vào mục Nghỉ phép của báo cáo', () => {
+  it('nghỉ P cả ngày: không nhận thẻ nào; bản ghi P; báo cáo Admin mục Nghỉ phép, báo cáo Head Ocean mục Vắng mặt', async () => {
+    const { h, sim } = setup();
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' }]);
+    await h.jobs.bootstrap();
+    await runClock(h, vn(DAY, '18:01'), fullDay(sim, ['TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']));
+
+    expect(cardsOf(h, 'TNM001')).toEqual([]);
+    expect(await sim.record('TNM001', DAY)).toMatchObject({
+      shift1Status: 'Nghỉ phép (P)',
+      shift2Status: 'Nghỉ phép (P)',
+      dailyCode: 'P',
+    });
+    expect(adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (cả ngày)']);
+    const ocean = reportsSent(h, 'Ngày', 'Head').find((r) => r.to === 'TNM010')!;
+    expect(listOf(ocean.document, 'Vắng mặt')).toEqual(['Nguyễn Văn A: Nghỉ phép (P), cả ngày']);
+  });
+
+  it('nghỉ ốm buổi sáng: không nhận 2 thẻ ca sáng, vẫn nhận 2 thẻ ca chiều; bản ghi 0.5X+0.5Ô', async () => {
+    const { h, sim } = setup();
+    h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'Ô', half: 'Sáng' }]);
+    await h.jobs.bootstrap();
+    await runClock(h, vn(DAY, '18:01'), afternoon(sim, 'TNM002'));
+
+    expect(cardsOf(h, 'TNM002')).toEqual(['CHECK_IN Chiều', 'CHECK_OUT Chiều']);
+    expect(await sim.record('TNM002', DAY)).toMatchObject({
+      shift1Status: 'Nghỉ ốm (Ô)',
+      shift2Status: 'Đúng giờ',
+      dailyCode: '0.5X+0.5Ô',
+    });
+    expect(adminLeaves(h)).toEqual(['Trần Thị B: Nghỉ ốm (Ô) (ca sáng)']);
+  });
+
+  it('HR thêm nghỉ P cả ngày lúc 10:00, sau khi thẻ 08:00 đã gửi: bản ghi thành P, không còn thẻ nào sau đó, báo cáo 18:00 có tên', async () => {
+    const { h, sim } = setup();
+    await h.jobs.bootstrap();
+    await runClock(h, vn(DAY, '10:00'));
+    expect(cardsOf(h, 'TNM003')).toEqual(['CHECK_IN Sáng']);
+
+    h.repos.leaves.seed([{ personnelId: 'TNM003', date: D, type: 'P', half: 'Cả ngày' }]);
+    await runClock(h, vn(DAY, '10:06'));
+    expect(await sim.record('TNM003', DAY)).toMatchObject({ shift1Status: 'Nghỉ phép (P)', shift2Status: 'Nghỉ phép (P)', dailyCode: 'P' });
+
+    await runClock(h, vn(DAY, '18:01'));
+    // Thẻ 08:00 vẫn nằm trong chat (design mục 8); không có thẻ Check-out, Check-in chiều hay giải trình.
+    expect(cardsOf(h, 'TNM003')).toEqual(['CHECK_IN Sáng']);
+    expect(adminLeaves(h)).toEqual(['Lê Văn C: Nghỉ phép (P) (cả ngày)']);
+  });
+
+  it('HR sửa nghỉ cả ngày thành nghỉ sáng lúc 12:30: 13:30 nhận thẻ Check-in chiều, bấm được; bản ghi 0.5X+0.5P', async () => {
+    const { h, sim } = setup();
+    const [leave] = h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' }]);
+    await h.jobs.bootstrap();
+    await runClock(h, vn(DAY, '18:01'), [
+      { at: vn(DAY, '12:30'), run: () => Promise.resolve(h.repos.leaves.update(leave!.id, { half: 'Sáng' })) },
+      ...afternoon(sim, 'TNM001'),
+    ]);
+
+    expect(cardsOf(h, 'TNM001')).toEqual(['CHECK_IN Chiều', 'CHECK_OUT Chiều']);
+    expect(await sim.record('TNM001', DAY)).toMatchObject({
+      shift1Status: 'Nghỉ phép (P)',
+      shift2Status: 'Đúng giờ',
+      dailyCode: '0.5X+0.5P',
+    });
+    expect(adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (ca sáng)']);
+  });
+
+  it('HR đổi loại P thành KL lúc 14:00: bản ghi và báo cáo 18:00 theo KL', async () => {
+    const { h, sim } = setup();
+    const [leave] = h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' }]);
+    await h.jobs.bootstrap();
+    await runClock(h, vn(DAY, '18:01'), [
+      { at: vn(DAY, '14:00'), run: () => Promise.resolve(h.repos.leaves.update(leave!.id, { type: 'KL' })) },
+    ]);
+    expect(await sim.record('TNM001', DAY)).toMatchObject({
+      shift1Status: 'Nghỉ không lương (KL)',
+      shift2Status: 'Nghỉ không lương (KL)',
+      dailyCode: 'KL',
+    });
+    expect(adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ không lương (KL) (cả ngày)']);
+  });
+
+  it('HR xóa nghỉ sáng lúc 10:00: ca sáng không còn là nghỉ, thành Chờ giải trình sau 12:00, báo cáo 18:00 ở mục Thiếu dữ liệu', async () => {
+    const { h, sim } = setup();
+    const [leave] = h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'P', half: 'Sáng' }]);
+    await h.jobs.bootstrap();
+    await runClock(h, vn(DAY, '18:01'), [
+      { at: vn(DAY, '10:00'), run: () => Promise.resolve(h.repos.leaves.remove(leave!.id)) },
+      ...afternoon(sim, 'TNM002'),
+    ]);
+
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ shift1Status: 'Chờ giải trình', shift2Status: 'Đúng giờ' });
+    const report = reportsSent(h, 'Ngày', 'Admin')[0]!.document;
+    expect(listOf(report, 'Nghỉ phép')).toEqual([]);
+    expect(listOf(report, 'Thiếu dữ liệu').some((t) => t.startsWith('Trần Thị B: thiếu Check-in sáng'))).toBe(true);
+    expect(cardsOf(h, 'TNM002')).toContain('EXPLANATION');
+  });
+});

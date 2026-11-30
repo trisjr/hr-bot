@@ -1,0 +1,172 @@
+// D5 (plan P2 mục 5): dừng process giữa khung giờ rồi khởi động lại; thẻ chưa gửi được gửi bù, thẻ đã gửi không
+// gửi lại. "Process 2" là `h.restart()`: `createJobs` mới (`ran` rỗng) trên cùng repo và nhật ký thẻ.
+import { describe, expect, test } from 'vitest';
+import { vn } from '../bot/testing/fixtures.js';
+import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
+import { parseLocalDate } from '../shared/time.js';
+import { runClock, sentCards, vnAt } from './testing/day.js';
+import { createHarness, HARNESS_ADMIN_CONVERSATION, type Harness } from './testing/harness.js';
+
+const D = parseLocalDate('2026-12-08');
+const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
+const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
+const checkInAm: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+
+const alerts = (h: Harness) =>
+  h.recorder.sent.flatMap((s) => (s.intent.kind === 'ADMIN_ALERT' ? [s.intent.message] : []));
+const receivers = (h: Harness, label: string) =>
+  sentCards(h).filter(([, , l]) => l === label).map(([, who]) => who);
+
+/** Lượt gửi dở của process 1: đã ghi `Đang gửi` rồi chết trước khi gửi. */
+async function diedWhileSending(h: Harness, personnelId: string) {
+  await h.repos.botState.putCard({
+    key: `CARD-${D}-CHECK_IN-Sáng-${personnelId}`,
+    workDate: D,
+    cardKind: 'CHECK_IN',
+    status: 'Đang gửi',
+    target: person(personnelId),
+    intent: checkInAm,
+    conversationId: null,
+    activityId: null,
+    error: null,
+  });
+}
+
+describe('D5: gửi bù sau khi khởi động lại', () => {
+  test('thẻ đã gửi trước khi chết không gửi lại', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    await runClock(h, vn(D, '08:05'));
+    h.clock.set(vn(D, '08:20'));
+    h.restart();
+    await h.jobs.bootstrap();
+    await runClock(h, vn(D, '09:00'));
+    expect(receivers(h, 'CHECK_IN Sáng')).toEqual(REQUIRED);
+    expect(alerts(h)).toEqual([]);
+  });
+
+  test('chết giữa lượt gửi: người đã nhận không nhận lại, người còn Đang gửi được gửi lại ở bootstrap, người chưa tới lượt được gửi bù', async () => {
+    const h = createHarness({ now: vn(D, '08:00'), goLiveDate: D });
+    await h.cards.send(person('TNM001'), checkInAm);
+    await h.cards.send(person('TNM002'), checkInAm);
+    await diedWhileSending(h, 'TNM003');
+
+    h.clock.set(vnAt(D, '08:00:40'));
+    h.restart();
+    await h.jobs.bootstrap();
+    await runClock(h, vn(D, '08:10'));
+
+    expect(sentCards(h).filter(([, , l]) => l === 'CHECK_IN Sáng')).toEqual([
+      ['08:00:00', 'TNM001', 'CHECK_IN Sáng'],
+      ['08:00:00', 'TNM002', 'CHECK_IN Sáng'],
+      ...REQUIRED.slice(2).map((p): [string, string, string] => ['08:00:40', p, 'CHECK_IN Sáng']),
+    ]);
+  });
+
+  test('Đang gửi còn mới khi process chạy tick (không qua bootstrap): chưa gửi lại; đủ 2 phút mới gửi lại', async () => {
+    const h = createHarness({ now: vnAt(D, '08:00:01'), goLiveDate: D });
+    await diedWhileSending(h, 'TNM003');
+    await runClock(h, vn(D, '08:05'));
+    const at = sentCards(h).filter(([, who]) => who === 'TNM003').map(([t]) => t);
+    expect(at).toEqual(['08:02:01']);
+    expect(receivers(h, 'CHECK_IN Sáng').sort()).toEqual(REQUIRED);
+  });
+
+  test('chết cả khung Check-in sáng (07:50–12:10): Admin nhận 1 cảnh báo đã lỡ, thẻ Check-out sáng gửi bù; khởi động lại lần nữa không báo lặp', async () => {
+    const h = createHarness({ now: vn(D, '12:10'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    expect(receivers(h, 'CHECK_IN Sáng')).toEqual([]);
+    expect(sentCards(h).filter(([, , l]) => l === 'CHECK_OUT Sáng').map(([t]) => t)).toEqual(REQUIRED.map(() => '12:10:00'));
+    expect(alerts(h)).toHaveLength(1);
+    expect(alerts(h)[0]).toContain('thẻ Check-in sáng');
+    expect(alerts(h)[0]).toContain(REQUIRED.join(', '));
+
+    h.clock.set(vn(D, '12:20'));
+    h.restart();
+    await h.jobs.bootstrap();
+    expect(alerts(h)).toHaveLength(1);
+  });
+
+  test('khởi động lại lúc 20:00: báo cáo 18:00 và 18:15 vẫn gửi bù, nội dung tính lúc gửi (Q18); thẻ Check-out chiều vẫn gửi bù', async () => {
+    const h = createHarness({ now: vn(D, '20:00'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    const at = (label: string) => [...new Set(sentCards(h).filter(([, , l]) => l === label).map(([t]) => t))];
+    expect(at('REPORT Ngày Admin')).toEqual(['20:00:00']);
+    expect(at('REPORT Ngày Head')).toEqual(['20:00:00']);
+    expect(at('REPORT Ngày CEO')).toEqual(['20:00:00']);
+    expect(at('CHECK_OUT Chiều')).toEqual(['20:00:00']);
+    expect(alerts(h)).toHaveLength(1);
+    expect(alerts(h)[0]).not.toContain('báo cáo');
+  });
+
+  test('chết từ chiều tới sáng hôm sau: việc 23:59 chạy bù trong khung hạn giải trình (thẻ giải trình của hôm trước)', async () => {
+    const h = createHarness({ now: vn('2026-12-09', '07:00'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    const explanations = h.recorder.sent.filter((s) => s.intent.kind === 'EXPLANATION');
+    expect(explanations.every((s) => s.intent.workDate === D)).toBe(true);
+    expect(receivers(h, 'EXPLANATION MISSING_PUNCH Chiều')).toEqual(REQUIRED);
+    expect(receivers(h, 'EXPLANATION NO_LOGWORK')).toEqual(['TNM001']);
+  });
+
+  test('chết từ 14:00 hôm trước tới 07:50 hôm sau: một cảnh báo liệt kê các khung đã lỡ của hôm trước, không gửi bù; khởi động lại lần nữa không báo lại', async () => {
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    await runClock(h, vn(D, '14:00'));
+    const before = h.recorder.sent.length;
+
+    h.clock.set(vn('2026-12-09', '07:50'));
+    h.restart();
+    await h.jobs.bootstrap();
+    expect(alerts(h)).toHaveLength(1);
+    const alert = alerts(h)[0]!;
+    for (const slot of ['CHECK_OUT_PM:2026-12-08', 'CHAIN_1800:2026-12-08', 'CHAIN_1815:2026-12-08']) {
+      expect(alert).toContain(slot);
+    }
+    for (const slot of ['CHECK_IN_AM', 'CHECK_OUT_AM', 'CHECK_IN_PM', 'END_OF_DAY']) expect(alert).not.toContain(slot);
+    // Khung đã đóng: không gửi bù thẻ Check-out chiều hay báo cáo của hôm trước.
+    const late = h.recorder.sent.slice(before).filter((s) => s.intent.kind === 'CHECK_OUT' || s.intent.kind === 'REPORT');
+    expect(late).toEqual([]);
+
+    h.clock.set(vn('2026-12-09', '07:55'));
+    h.restart();
+    await h.jobs.bootstrap();
+    expect(alerts(h)).toHaveLength(1);
+  });
+
+  test('thẻ REPORT còn Đang gửi được gửi lại bằng báo cáo dựng từ dữ liệu hiện tại, không lấy nội dung trong nhật ký', async () => {
+    const h = createHarness({ now: vn(D, '18:05'), goLiveDate: D });
+    const target = { kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION } as const;
+    const stale: CardIntent = {
+      kind: 'REPORT',
+      workDate: D,
+      period: 'Ngày',
+      audience: { role: 'Admin' },
+      document: { title: 'Nội dung cũ trong nhật ký', sections: [] },
+    };
+    await h.repos.botState.putCard({
+      key: `CARD-${D}-REPORT-Ngày-Admin-${HARNESS_ADMIN_CONVERSATION}`,
+      workDate: D,
+      cardKind: 'REPORT',
+      status: 'Đang gửi',
+      target,
+      intent: stale,
+      conversationId: null,
+      activityId: null,
+      error: null,
+    });
+    await h.jobs.bootstrap();
+
+    const resent = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.audience.role === 'Admin');
+    expect(resent).toHaveLength(1);
+    const doc = resent[0]!.intent.kind === 'REPORT' ? resent[0]!.intent.document : null;
+    expect(doc?.title).not.toBe('Nội dung cũ trong nhật ký');
+    expect(doc?.sections.length).toBeGreaterThan(0);
+  });
+
+  test('cảnh báo đã lỡ gửi vào group Admin', async () => {
+    const h = createHarness({ now: vn(D, '12:10'), goLiveDate: D });
+    await h.jobs.bootstrap();
+    const alert = h.recorder.sent.find((s) => s.intent.kind === 'ADMIN_ALERT');
+    expect(alert?.target).toEqual({ kind: 'conversation', conversationId: HARNESS_ADMIN_CONVERSATION });
+  });
+});

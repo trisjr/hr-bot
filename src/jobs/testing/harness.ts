@@ -1,0 +1,142 @@
+// Chỉ test dùng. Chữ ký `createHarness` cố định: jobs, UAT và stress cùng dùng.
+import { FIXTURE_EMPLOYEES, SHIFTS, aadOf, conversationOf, type TestLogger } from '../../bot/testing/fixtures.js';
+import type { BotDeps } from '../../bot/deps.js';
+import { LoggingCardSender } from '../../bot/logging-card-sender.js';
+import { attendanceRules } from '../../domain/index.js';
+import { createMonthlyExporter } from '../../export/index.js';
+import { createReportBuilder, createReportDatasetLoader } from '../../reports/index.js';
+import { FakeClock } from '../../shared/fakes/fake-clock.js';
+import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
+import { InMemoryExportStore } from '../../shared/fakes/in-memory-export-store.js';
+import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
+import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
+import type { Employee } from '../../shared/model/employee.js';
+import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
+import { parseLocalDate, type LocalDate } from '../../shared/time.js';
+import { createRepoCache } from '../cache.js';
+import { createJobs } from '../index.js';
+import type { JobDeps, Jobs } from '../types.js';
+import { FaultyCardSender } from './faulty-card-sender.js';
+
+export interface HarnessOptions {
+  /** Giờ khởi đầu của `FakeClock`. */
+  now: Date;
+  /** Mặc định 2026-12-01, như `makeTestDeps` của `src/bot/testing`. */
+  goLiveDate?: LocalDate;
+  shifts?: ShiftConfig;
+  /** Mặc định `FIXTURE_EMPLOYEES`. Mọi người đã cài app (có conversation). */
+  employees?: Omit<Employee, 'id'>[];
+  /** Mặc định `'conv-ceo'`; `null` thì báo cáo CEO chỉ gửi chat 1-1. */
+  ceoConversationId?: string | null;
+}
+
+export const HARNESS_ADMIN_CONVERSATION = 'conv-admin-group';
+
+/**
+ * Dựng cả hệ thống trên bộ nhớ, dùng domain, báo cáo và exporter **thật**. `cards` là `LoggingCardSender`
+ * bọc `faults` (bật lỗi gửi theo người nhận) bọc `recorder`, nên nhật ký thẻ (`repos.botState`) và danh sách
+ * `recorder.sent` luôn khớp nhau.
+ *
+ * `repos` là repo gốc: dùng `repos.leaves.seed/update/remove` để giả lập HR sửa SharePoint. Jobs và handler đọc
+ * `HR_Employees`, `HR_Leaves`, `HR_Holidays` và conversation qua `cache` (cache thật), nên thay đổi của HR chỉ
+ * hiện ra sau `cache.refresh()` (đầu mỗi slot, vòng 5 phút, `bootstrap`, `rescanLeaves`).
+ */
+export function createHarness(options: HarnessOptions) {
+  const clock = new FakeClock(options.now);
+  const repos = createInMemoryRepos(clock);
+  const people = repos.employees.seed(options.employees ?? FIXTURE_EMPLOYEES);
+  for (const e of people) {
+    void repos.botState.upsertConversation({
+      aadObjectId: aadOf(e.personnelId),
+      upn: e.email,
+      personnelId: e.personnelId,
+      conversationId: conversationOf(e.personnelId),
+      reference: { conversation: { id: conversationOf(e.personnelId) } },
+    });
+  }
+  const cache = createRepoCache(
+    { employees: repos.employees, leaves: repos.leaves, holidays: repos.holidays, botState: repos.botState },
+    clock,
+  );
+  const exportStore = new InMemoryExportStore();
+  const recorder = new RecordingCardSender(clock);
+  const faults = new FaultyCardSender(recorder);
+  const cards = new LoggingCardSender(faults, repos.botState);
+  const logwork = new FakeLogworkSource();
+  const rules = attendanceRules;
+  const shifts = options.shifts ?? SHIFTS;
+  const goLiveDate = options.goLiveDate ?? parseLocalDate('2026-12-01');
+  const lines: string[] = [];
+  const logger: TestLogger = {
+    lines,
+    info: (msg, meta) => lines.push(`INFO ${msg} ${JSON.stringify(meta ?? {})}`),
+    error: (msg, meta) => lines.push(`ERROR ${msg} ${JSON.stringify(meta ?? {})}`),
+  };
+  const config: BotDeps['config'] = {
+    shifts,
+    goLiveDate,
+    reports: {
+      adminConversationId: HARNESS_ADMIN_CONVERSATION,
+      ceoConversationId: options.ceoConversationId === undefined ? 'conv-ceo' : options.ceoConversationId,
+    },
+  };
+  const dataRepos = {
+    ...repos,
+    employees: cache.employees,
+    leaves: cache.leaves,
+    holidays: cache.holidays,
+    botState: cache.botState,
+  };
+  const loader = createReportDatasetLoader(dataRepos);
+  const exporter = createMonthlyExporter({ loader, rules, shifts, goLiveDate, store: exportStore });
+
+  const jobDeps: JobDeps = {
+    clock,
+    rules,
+    logwork,
+    cards,
+    exporter,
+    logger,
+    employees: dataRepos.employees,
+    leaves: dataRepos.leaves,
+    holidays: dataRepos.holidays,
+    attendance: dataRepos.attendance,
+    requests: dataRepos.requests,
+    logs: dataRepos.logs,
+    botState: dataRepos.botState,
+    config,
+    reports: createReportBuilder({ rules, shifts }),
+    loader,
+    refreshCache: () => cache.refresh(),
+  };
+
+  const harness = {
+    clock,
+    repos,
+    people,
+    exportStore,
+    recorder,
+    cards,
+    logwork,
+    rules,
+    logger,
+    config,
+    jobDeps,
+    jobs: createJobs(jobDeps),
+    /** Handler dùng bản này; `rescanLeaves` luôn trỏ tới `harness.jobs` hiện tại. */
+    botDeps: undefined as unknown as BotDeps,
+    /** Giả lập process khởi động lại: Jobs mới (`ran` rỗng) trên cùng repo và nhật ký thẻ. */
+    restart(): Jobs {
+      harness.jobs = createJobs(jobDeps);
+      return harness.jobs;
+    },
+    /** Cache thật bọc `repos.employees`, `leaves`, `holidays` và conversation. */
+    cache,
+    /** Bật, tắt lỗi gửi theo người nhận (nằm giữa `cards` và `recorder`). */
+    faults,
+  };
+  harness.botDeps = { ...jobDeps, rescanLeaves: () => harness.jobs.rescanLeaves() };
+  return harness;
+}
+
+export type Harness = ReturnType<typeof createHarness>;

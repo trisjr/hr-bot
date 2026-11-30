@@ -99,4 +99,14 @@ describe('handleSubmitExplanation', () => {
     expect(messageOf(result)).toContain('phải có ca');
     expect(await t.repos.requests.listInRange(D, D)).toEqual([]);
   });
+
+  test('ca Out sớm hơn In: nộp được giải trình và không báo đã xử lý', async () => {
+    const t = await setup();
+    await seedRecord(t, 'TNM001', { inAfternoon: vn('2026-12-07', '14:30'), outAfternoon: vn('2026-12-07', '14:00') });
+    const c = await submit(t, explain());
+    const req = await t.repos.requests.get(MP_ID);
+    expect(req).toMatchObject({ type: 'MISSING_PUNCH', shift: 'Chiều', status: 'Chờ duyệt' });
+    expect(allText(c)).toContain('Giờ check-out sớm hơn giờ check-in ca chiều');
+    expect(allText(c)).toContain('Chờ duyệt');
+  });
 });

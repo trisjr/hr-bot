@@ -69,6 +69,14 @@ describe('handleRecheckLogwork', () => {
     expect(t.logwork.calls).toEqual([]);
   });
 
+  test('Kiểm tra lại lúc 23:59:00 chưa có Out: hết hạn, không đọc ClickUp', async () => {
+    const t = makeTestDeps(at('23:59'));
+    const c = cardOf(await handleRecheckLogwork(t.deps, t.employee('TNM001'), recheck));
+    expect(allText(c)).toContain('Đã hết hạn, vui lòng giải trình');
+    expect(allActions(c)).toHaveLength(0);
+    expect(t.logwork.calls).toEqual([]);
+  });
+
   test('Kiểm tra lại thẻ hôm qua khi đã có Out: hết hạn, vẫn hiện giờ Out', async () => {
     const t = makeTestDeps(vn('2026-12-08', '00:10'));
     await seedRecord(t, 'TNM001', { outAfternoon: at('17:40') });
