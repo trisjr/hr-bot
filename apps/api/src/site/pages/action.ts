@@ -6,13 +6,13 @@ import { safeReturnTo } from '../layout.js';
 import { renderView } from '../render/view.js';
 import type { Viewer } from '../viewer.js';
 
-const UNKNOWN_VIEWER = 'Chưa nhận ra bạn, liên hệ HR.';
-const ACTION_FAILED = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
+export const UNKNOWN_VIEWER = 'Chưa nhận ra bạn, liên hệ HR.';
+export const ACTION_FAILED = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
 
-const UNKNOWN_ACTION = 'Thẻ không hợp lệ hoặc không còn dùng được.';
+export const UNKNOWN_ACTION = 'Thẻ không hợp lệ hoặc không còn dùng được.';
 
 /** Các verb mà trang giai đoạn 1 thật sự gửi lên; handler bot của verb khác (`lateNotice`, `otRequest`, `otPunch`) vẫn còn nhưng site không nhận. */
-const PHASE1_VERBS = new Set(['punch', 'lateReason', 'recheckLogwork', 'explain', 'decide', 'proxy']);
+export const PHASE1_VERBS = new Set(['punch', 'lateReason', 'recheckLogwork', 'explain', 'decide', 'proxy']);
 
 const VERB_TITLES: Record<string, string> = { proxy: 'Chấm hộ', decide: 'Duyệt đơn', explain: 'Giải trình' };
 

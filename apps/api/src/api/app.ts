@@ -1,6 +1,9 @@
 import type { AdminEmployeeOptionDto, ApiError, ApprovalListDto, MeDto, ReportDto, TodayDto, ViewDto } from '@hr-bot/contract';
-import { Hono } from 'hono';
+import { Hono, type HonoRequest } from 'hono';
+import { exportMonth } from '../bot/commands/export.js';
+import { routeAction } from '../bot/router.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
+import { ACTION_FAILED, PHASE1_VERBS, UNKNOWN_ACTION, UNKNOWN_VIEWER } from '../site/pages/action.js';
 import { ADMIN_ONLY, proxyOptions } from '../site/pages/admin.js';
 import { approvalDetailView, pendingWithNames } from '../site/pages/approvals.js';
 import { explanationData } from '../site/pages/explanation.js';
@@ -11,14 +14,26 @@ import type { AuthProvider } from '../site/auth.js';
 import type { SiteDeps } from '../site/deps.js';
 import { readSession } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
-import { toDto } from './serialize.js';
+import { toActionDto, toDto } from './serialize.js';
 
 const UNAUTHENTICATED = 'Chưa đăng nhập.';
 const BAD_ORIGIN = 'Yêu cầu không hợp lệ.';
 const NOT_FOUND = 'Không tìm thấy.';
 const UNRECOGNIZED = 'Chưa nhận ra bạn, liên hệ HR.';
+const BAD_BODY = 'Nội dung yêu cầu phải là một JSON object.';
+const BAD_MONTH = 'Tháng phải có dạng YYYY-MM, ví dụ 2026-11.';
 
 export type ApiEnv = { Variables: { viewer: Viewer } };
+
+/** Body JSON là object thường (không mảng, không null); không phân tích được thì `null`. */
+async function readJsonObject(req: HonoRequest): Promise<Record<string, unknown> | null> {
+  try {
+    const body: unknown = await req.json();
+    return typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Tầng JSON `/api/*`, cùng phiên `hr_session` với site. Khác site: không phiên → 401 JSON
@@ -122,6 +137,29 @@ export function createApi(deps: SiteDeps, auth: AuthProvider): Hono<ApiEnv> {
     return c.json(report);
   });
 
+  app.post('/api/actions', async (c) => {
+    const { employee } = c.get('viewer');
+    if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    if (typeof body.verb !== 'string' || !PHASE1_VERBS.has(body.verb)) {
+      return c.json({ error: UNKNOWN_ACTION } satisfies ApiError, 400);
+    }
+    // Như site: chỉ nhận giá trị chuỗi, bỏ qua số/object/mảng/null.
+    const data: Record<string, string> = {};
+    for (const [key, value] of Object.entries(body)) if (typeof value === 'string') data[key] = value;
+    try {
+      return c.json(toActionDto(await routeAction(deps, { actor: employee, verb: body.verb, data })));
+    } catch (e) {
+      deps.logger.error('Lỗi xử lý lượt bấm', {
+        actor: employee.personnelId,
+        verb: body.verb,
+        message: e instanceof Error ? e.message : String(e),
+      });
+      return c.json({ error: ACTION_FAILED } satisfies ApiError, 500);
+    }
+  });
+
   app.use('/api/admin/*', async (c, next) => {
     if (c.get('viewer').employee?.role !== 'Admin') return c.json({ error: ADMIN_ONLY } satisfies ApiError, 403);
     await next();
@@ -130,6 +168,15 @@ export function createApi(deps: SiteDeps, auth: AuthProvider): Hono<ApiEnv> {
   app.get('/api/admin/employees', async (c) => {
     const options: AdminEmployeeOptionDto[] = await proxyOptions(deps);
     return c.json(options);
+  });
+
+  app.post('/api/admin/export', async (c) => {
+    const body = await readJsonObject(c.req);
+    const match = typeof body?.month === 'string' ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(body.month) : null;
+    if (match === null) return c.json({ error: BAD_MONTH } satisfies ApiError, 400);
+    // Admin đã được middleware `/api/admin/*` bảo đảm; `exportMonth` nhận `MM/YYYY`.
+    const result = await exportMonth(deps, c.get('viewer').employee!, `${match[2]}/${match[1]}`);
+    return c.json(toActionDto(result));
   });
 
   return app;
