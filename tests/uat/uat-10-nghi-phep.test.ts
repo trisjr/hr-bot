@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness, type Harness } from '../../src/jobs/testing/harness.js';
-import { buildReport } from '../../src/jobs/testing/report.js';
+import { loadReport } from '../../src/site/reports.js';
 import type { ReportAudience } from '../../src/shared/ports/reports.js';
 import { parseLocalTime } from '../../src/shared/time.js';
 import { d, listOf, reportsSent, SiteSim } from './support.js';
@@ -54,7 +54,7 @@ const cardsOf = (h: Harness, p: string) =>
 /** Báo cáo ngày vai Admin dựng như trang trên site sau khi jobs đã gửi link lúc 18:00; jobs không còn gửi báo cáo Head. */
 const reportDoc = (h: Harness, audience: ReportAudience) => {
   if (reportsSent(h, 'Ngày', 'Admin').length === 0) throw new Error('Chưa gửi link báo cáo ngày');
-  return buildReport(h, 'Ngày', audience, D);
+  return loadReport(h.siteDeps, { period: 'Ngày', audience, date: D });
 };
 const adminLeaves = async (h: Harness) => listOf(await reportDoc(h, { role: 'Admin' }), 'Nghỉ phép');
 

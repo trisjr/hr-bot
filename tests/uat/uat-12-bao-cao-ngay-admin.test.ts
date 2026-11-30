@@ -15,7 +15,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
-import { buildReport } from '../../src/jobs/testing/report.js';
+import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, GRACE_REQUEST, OT_REQUEST, reportDay, TNM003_EXPLANATION, UNREACHED_NAME } from './report-day.js';
 import { d, listOf, metricsOf, reportsSent, sectionOf } from './support.js';
@@ -28,7 +28,7 @@ beforeAll(async () => {
   sent = reportsSent(h, 'Ngày', 'Admin').filter((r) => r.workDate === DAY2);
   // Jobs chỉ gửi link; nội dung dựng như trang báo cáo trên site, ở đúng giờ gửi.
   h.clock.set(vn(DAY2, '18:00'));
-  doc = await buildReport(h, 'Ngày', { role: 'Admin' }, d(DAY2));
+  doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: d(DAY2) });
 });
 
 describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
@@ -102,8 +102,8 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
 
   it('Thông báo gửi lỗi: thông báo Lỗi kèm lỗi, và thông báo Chờ gửi quá 15 phút', () => {
     expect(listOf(doc, 'Thông báo gửi lỗi')).toEqual([
-      'tnm040@tenomad.test: CHECK_IN (Teams 502)',
-      'tnm040@tenomad.test: CHECK_OUT (chưa gửi sau 15 phút)',
+      'tnm040@tenomad.test: Check-in (Teams 502)',
+      'tnm040@tenomad.test: Check-out (chưa gửi sau 15 phút)',
     ]);
     expect(doc.sections.map((s) => s.heading)).not.toContain('Chưa cài bot');
   });

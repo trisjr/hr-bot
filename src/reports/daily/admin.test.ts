@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { formatDateTime } from '../format.js';
+import { formatDateTime } from '../../shared/format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import {
@@ -326,8 +326,8 @@ test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và
   const doc = renderAdminDaily(adminDailyData(matrixInput({ dataset }), MATRIX_DATE));
   const section = doc.sections.find((s) => s.heading === 'Thông báo gửi lỗi');
   expect(section?.kind === 'list' && section.items.map((i) => i.text)).toEqual([
-    'an@example.test: CHECK_IN (Teams 502)',
-    'binh@example.test: EXPLANATION (chưa gửi sau 15 phút)',
+    'an@example.test: Check-in (Teams 502)',
+    'binh@example.test: Giải trình (chưa gửi sau 15 phút)',
   ]);
   expect(doc.sections.map((s) => s.heading)).not.toContain('Chưa cài bot');
 });

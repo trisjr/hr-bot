@@ -20,7 +20,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
-import { buildReport } from '../../src/jobs/testing/report.js';
+import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, reportDay } from './report-day.js';
 import { d, metricsOf, textOf } from './support.js';
@@ -33,7 +33,7 @@ beforeAll(async () => {
   // Design Power Automate mục 5.4, 7: CEO không nhận thông báo, tự mở trang báo cáo vai CEO. Nội dung dựng như trang
   // đó, ở giờ 18:15 của bản tính tay.
   h.clock.set(vn(DAY2, '18:15'));
-  doc = await buildReport(h, 'Ngày', { role: 'CEO' }, d(DAY2));
+  doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'CEO' }, date: d(DAY2) });
 });
 
 describe('UAT #14: báo cáo ngày vai CEO', () => {

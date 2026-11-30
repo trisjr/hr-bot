@@ -1,7 +1,7 @@
 // Thẻ thông báo tĩnh cho Power Automate: tiêu đề, 1-3 dòng và đúng một nút mở trang trên site (design Power
 // Automate mục 5.2, 5.4). Không có ô nhập, không có nút ghi dữ liệu.
 import type { CardIntent } from '../shared/ports/card-sender.js';
-import { formatDate, formatTime } from '../reports/format.js';
+import { formatDate, formatTime } from '../shared/format.js';
 import { isoWeekOf, localDateOf } from '../shared/time.js';
 
 export interface NotificationCard {

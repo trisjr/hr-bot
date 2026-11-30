@@ -1,3 +1,6 @@
+import { CARD_KIND_LABELS } from '../data/schema.js';
+import type { CardIntent } from '../shared/ports/card-sender.js';
+
 /**
  * Mọi chữ hiển thị trong báo cáo nằm ở đây. Test import nhãn từ file này, không gõ lại chữ,
  * nên đổi chữ không làm vỡ test.
@@ -65,8 +68,8 @@ export const LABELS = {
     actionPending: (name: string, type: string) => `${name}: ${type} đang chờ Admin duyệt`,
     pendingLine: (name: string, type: string, workDate: string, reason: string) =>
       `${name}: ${type} ngày ${workDate}${reason === '' ? '' : ` (${reason})`}`,
-    notificationLine: (recipient: string, kind: string, error: string | null) =>
-      `${recipient}: ${kind} (${error ?? 'chưa gửi sau 15 phút'})`,
+    notificationLine: (recipient: string, kind: CardIntent['kind'], error: string | null) =>
+      `${recipient}: ${CARD_KIND_LABELS[kind]} (${error ?? 'chưa gửi sau 15 phút'})`,
   },
   headDaily: {
     title: (unit: string, date: string) => `Báo cáo Unit ${unit} ngày ${date}`,

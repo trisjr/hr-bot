@@ -17,9 +17,6 @@ importers:
       '@hono/node-server':
         specifier: ^1.19.19
         version: 1.19.19(hono@4.13.23)
-      '@microsoft/teams.cards':
-        specifier: 2.2.1
-        version: 2.2.1
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -374,10 +371,6 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
-
-  '@microsoft/teams.cards@2.2.1':
-    resolution: {integrity: sha512-wuIQ1JPZuAsXsnJ6Xs95bnfOONiFymZxJwJ+oU8M5J3qrFBL0u5rnIugyUfK0Eon9cOv2BmrRbRBJ77FWpJJPA==}
-    engines: {node: '>=22.12.0'}
 
   '@napi-rs/wasm-runtime@1.2.6':
     resolution: {integrity: sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==}
@@ -2159,8 +2152,6 @@ snapshots:
       keyv: 5.6.0
 
   '@keyv/serialize@1.1.1': {}
-
-  '@microsoft/teams.cards@2.2.1': {}
 
   '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
     dependencies:

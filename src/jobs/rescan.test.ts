@@ -7,7 +7,7 @@ import type { ReportDocument } from '../shared/ports/reports.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { runClock, sentCards } from './testing/day.js';
 import { createHarness, type Harness } from './testing/harness.js';
-import { buildReport } from './testing/report.js';
+import { loadReport } from '../site/reports.js';
 
 const d = parseLocalDate;
 const D = d('2026-12-08');
@@ -24,7 +24,7 @@ function adminDaily(h: Harness): Promise<ReportDocument> {
     (s) => s.intent.kind === 'REPORT' && s.intent.period === 'Ngày' && s.intent.audience.role === 'Admin',
   );
   if (sent?.intent.kind !== 'REPORT') throw new Error('Chưa có báo cáo ngày Admin');
-  return buildReport(h, 'Ngày', { role: 'Admin' }, sent.intent.workDate);
+  return loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: sent.intent.workDate });
 }
 
 const listItems = (doc: ReportDocument, heading: string) => {

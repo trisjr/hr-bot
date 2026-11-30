@@ -7,13 +7,13 @@
  * thông báo riêng). Plan P2 Q19 (Unit có 2 Head thì cả hai thấy báo cáo Unit).
  * Design Power Automate mục 5.4, 7 (đổi so với design gốc): Head không nhận thông báo báo cáo, họ mở trang báo cáo vai
  * Head trên site; jobs chỉ gửi link báo cáo cho Admin và owner. Nên ở đây nội dung báo cáo Head dựng như trang báo cáo
- * (`buildReport`), còn "không gửi link" là khẳng định riêng.
+ * (`loadReport`), còn "không gửi link" là khẳng định riêng.
  * Spec khác design: đơn đi muộn do Admin duyệt nên không có trong báo cáo Head (design 13 #9). Dữ liệu: report-day.ts.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
-import { buildReport } from '../../src/jobs/testing/report.js';
+import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, OT_REQUEST, reportDay, UNREACHED_NAME } from './report-day.js';
 import { d, listOf, messageIn, metricsOf, sectionOf, type SiteSim, textOf } from './support.js';
@@ -26,8 +26,8 @@ let pixel: ReportDocument;
 beforeAll(async () => {
   ({ h, sim } = await reportDay());
   h.clock.set(vn(DAY2, '18:00'));
-  ocean = await buildReport(h, 'Ngày', { role: 'Head', unit: 'Ocean' }, d(DAY2));
-  pixel = await buildReport(h, 'Ngày', { role: 'Head', unit: 'Pixel' }, d(DAY2));
+  ocean = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Ocean' }, date: d(DAY2) });
+  pixel = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Pixel' }, date: d(DAY2) });
 });
 
 describe('UAT #13: báo cáo ngày vai Head', () => {

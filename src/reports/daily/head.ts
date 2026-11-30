@@ -1,7 +1,7 @@
 import type { ReportAudience, ReportDocument } from '../../shared/ports/reports.js';
 import type { LocalDate } from '../../shared/time.js';
 import { buildFacts, type PersonRef } from '../facts.js';
-import { formatDate } from '../format.js';
+import { formatDate } from '../../shared/format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { checkInStatus, checkOutStatus, leaveEntries } from '../metrics/day-status.js';

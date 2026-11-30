@@ -1,5 +1,7 @@
-import { TZDate } from '@date-fns/tz';
-import { BUSINESS_TZ, localDateOf, type IsoWeek, type LocalDate } from '../shared/time.js';
+import type { IsoWeek } from '../shared/time.js';
+
+// Ngày giờ dùng chung ở `src/shared/format.ts`; `src/export/` vẫn import hai hàm này từ đây (không sửa được `src/export/`).
+export { formatDate, formatDateTime } from '../shared/format.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -7,23 +9,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export function formatPercent(value: number | null): string {
   if (value === null) return '—';
   return `${(Math.round(value * 1000) / 10).toFixed(1)}%`;
-}
-
-/** `2026-12-07` thành `07/12/2026`. */
-export function formatDate(date: LocalDate): string {
-  const [y, m, d] = date.split('-');
-  return `${d}/${m}/${y}`;
-}
-
-/** Giờ VN, `HH:mm`. */
-export function formatTime(at: Date): string {
-  const z = new TZDate(at.getTime(), BUSINESS_TZ);
-  return `${pad(z.getHours())}:${pad(z.getMinutes())}`;
-}
-
-/** `DD/MM/YYYY HH:mm` giờ VN. */
-export function formatDateTime(at: Date): string {
-  return `${formatDate(localDateOf(at))} ${formatTime(at)}`;
 }
 
 /** `{ year: 2026, week: 5 }` thành `W05/2026`. */

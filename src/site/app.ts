@@ -1,10 +1,12 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import type { AuthProvider } from './auth.js';
 import type { SiteDeps } from './deps.js';
 import { layout, safeReturnTo } from './layout.js';
 import { html } from 'hono/html';
-import { actionPage } from './pages/action.js';
+import { actionPage, actionTitle } from './pages/action.js';
+import { REPORT_FORBIDDEN, reportPage, type ReportPeriodPath } from './pages/reports.js';
+import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import { ADMIN_ONLY, exportFormHtml, exportResultHtml, proxyFormHtml } from './pages/admin.js';
 import { approvalDetailHtml, approvalListHtml } from './pages/approvals.js';
 import { explanationHtml } from './pages/explanation.js';
@@ -132,8 +134,25 @@ export function createSite(deps: SiteDeps, auth: AuthProvider): Hono<{ Variables
   app.post('/action', async (c) => {
     const viewer = c.get('viewer');
     const body = await c.req.parseBody();
-    return c.html(await layout(viewer, 'Hôm nay', actionPage(deps, viewer, body)));
+    return c.html(await layout(viewer, actionTitle(body), actionPage(deps, viewer, body)));
   });
+
+  app.get('/bao-cao', (c) => c.redirect(`/bao-cao/ngay/${localDateOf(deps.clock.now())}`, 302));
+
+  const reportRoute = (path: ReportPeriodPath) => async (c: Context<{ Variables: { viewer: Viewer } }>) => {
+    const viewer = c.get('viewer');
+    let date: LocalDate;
+    try {
+      date = parseLocalDate(c.req.param('date') ?? '');
+    } catch {
+      return c.html(await notFound(viewer), 404);
+    }
+    const page = await reportPage(deps, viewer, path, date);
+    if (page === null) return c.html(await layout(viewer, 'Không có quyền', html`<p>${REPORT_FORBIDDEN}</p>`), 403);
+    return c.html(await layout(viewer, page.title, page.body));
+  };
+  app.get('/bao-cao/ngay/:date', reportRoute('ngay'));
+  app.get('/bao-cao/tuan/:date', reportRoute('tuan'));
 
   return app;
 }

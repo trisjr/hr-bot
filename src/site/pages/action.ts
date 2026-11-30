@@ -9,6 +9,13 @@ import type { Viewer } from '../viewer.js';
 const UNKNOWN_VIEWER = 'Chưa nhận ra bạn, liên hệ HR.';
 const ACTION_FAILED = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
 
+const VERB_TITLES: Record<string, string> = { proxy: 'Chấm hộ', decide: 'Duyệt đơn', explain: 'Giải trình' };
+
+/** Tiêu đề trang kết quả theo `verb`; các lượt chấm công và còn lại là "Hôm nay". */
+export function actionTitle(body: Record<string, unknown>): string {
+  return (typeof body.verb === 'string' ? VERB_TITLES[body.verb] : undefined) ?? 'Hôm nay';
+}
+
 /** Nội dung trang kết quả của `POST /action`: message hoặc màn mới, kèm link quay lại. */
 export async function actionPage(
   deps: SiteDeps,

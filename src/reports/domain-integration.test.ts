@@ -10,7 +10,7 @@ import { addDays, localDateOf, parseLocalDate as d, type LocalDate } from '../sh
 import { ceoDailyData } from './daily/ceo.js';
 import { adminDailyData } from './daily/admin.js';
 import { buildFacts } from './facts.js';
-import { formatDateTime } from './format.js';
+import { formatDateTime } from '../shared/format.js';
 import type { ReportInput } from './input.js';
 import { LABELS } from './labels.js';
 import { attendanceRate } from './metrics/rates.js';

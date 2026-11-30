@@ -41,6 +41,21 @@ function setup() {
   return { h, deps, get, post, seed, record, proxy };
 }
 
+describe('POST /action: tiêu đề trang theo verb', () => {
+  test('chấm hộ có tiêu đề Chấm hộ', async () => {
+    const { post, proxy } = setup();
+    const text = await (await post('/action', proxy())).text();
+    expect(text).toContain('<title>Chấm hộ - HR</title>');
+    expect(text).toContain('<h1>Chấm hộ</h1>');
+  });
+
+  test('lượt chấm công và verb khác giữ tiêu đề Hôm nay', async () => {
+    const { post } = setup();
+    const text = await (await post('/action', { verb: 'punch', returnTo: '/' })).text();
+    expect(text).toContain('<title>Hôm nay - HR</title>');
+  });
+});
+
 describe('/admin/*: quyền', () => {
   test('Member và Head nhận 403 cho cả GET và POST, không ghi gì', async () => {
     const { h, get, post } = setup();

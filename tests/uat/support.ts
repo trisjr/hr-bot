@@ -212,7 +212,7 @@ export const d = (s: string): LocalDate => parseLocalDate(s);
 
 /**
  * Thông báo báo cáo jobs đã gửi: kỳ, vai, người nhận (`personnelId` hoặc email) và giờ gửi. Jobs chỉ gửi link
- * (vai Admin, tới Admin và owner); nội dung báo cáo dựng bằng `buildReport` như trang trên site.
+ * (vai Admin, tới Admin và owner); nội dung báo cáo dựng bằng `loadReport` như trang trên site.
  */
 export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin' | 'Head' | 'CEO') {
   return h.recorder.sent.flatMap((s) =>

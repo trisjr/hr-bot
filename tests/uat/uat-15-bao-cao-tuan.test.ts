@@ -1,7 +1,7 @@
 /**
  * UAT #15. Spec gốc mục III: "18:00 & 18:15 Thứ 6 gửi 3 Báo cáo Tuần → Phát hành 3 bản báo cáo tuần (Head: 18:00 kỷ luật
  * Unit; Admin & CEO: 18:15 đối soát toàn diện & chỉ đạo)." Nội dung theo spec mục 2.3. Từ design Power Automate mục 5.4,
- * 7: chỉ Admin và owner nhận link báo cáo tuần; nội dung 3 vai dựng như trang báo cáo (`buildReport`).
+ * 7: chỉ Admin và owner nhận link báo cáo tuần; nội dung 3 vai dựng như trang báo cáo (`loadReport`).
  * Design: mục 8 (Thứ 6 thêm báo cáo tuần: Head 18:00, Admin và CEO 18:15), mục 11 (Attendance, On-time, Absence Rate
  * theo ca và lượt; Repeat Violator từ 2 lần vi phạm; xếp hạng Unit theo Attendance rồi On-time, Task Done chỉ hiển thị;
  * người không có Unit không vào xếp hạng; xu hướng tuân thủ so với tuần trước), mục 2 (tuần đầu hiện "chưa có dữ liệu so
@@ -16,7 +16,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { HARNESS_OWNER_EMAIL, type Harness } from '../../src/jobs/testing/harness.js';
-import { buildReport } from '../../src/jobs/testing/report.js';
+import { loadReport } from '../../src/site/reports.js';
 import type { ReportAudience, ReportDocument } from '../../src/shared/ports/reports.js';
 import { FRIDAY, reportWeek } from './report-week.js';
 import { d, listOf, metricsOf, reportsSent, sectionOf, textOf } from './support.js';
@@ -26,7 +26,7 @@ const weekly = (role: 'Admin' | 'Head' | 'CEO') => reportsSent(h, 'Tuần', role
 /** Báo cáo tuần dựng như trang báo cáo trên site, ở 18:15 Thứ 6. */
 const weeklyDoc = (audience: ReportAudience): Promise<ReportDocument> => {
   h.clock.set(vn(FRIDAY, '18:15'));
-  return buildReport(h, 'Tuần', audience, d(FRIDAY));
+  return loadReport(h.siteDeps, { period: 'Tuần', audience, date: d(FRIDAY) });
 };
 
 beforeAll(async () => {

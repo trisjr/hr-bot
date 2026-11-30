@@ -4,6 +4,7 @@ import type { BotDeps } from '../../bot/deps.js';
 import { LoggingCardSender } from '../../bot/logging-card-sender.js';
 import { attendanceRules } from '../../domain/index.js';
 import { createMonthlyExporter } from '../../export/index.js';
+import type { SiteDeps } from '../../site/deps.js';
 import { createReportBuilder, createReportDatasetLoader } from '../../reports/index.js';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
@@ -115,6 +116,8 @@ export function createHarness(options: HarnessOptions) {
     jobs: createJobs(jobDeps),
     /** Handler dùng bản này; `rescanLeaves` luôn trỏ tới `harness.jobs` hiện tại. */
     botDeps: undefined as unknown as BotDeps,
+    /** Như `botDeps` kèm bộ dựng báo cáo: đưa cho `createSite` và `loadReport`. */
+    siteDeps: undefined as unknown as SiteDeps,
     /** Giả lập process khởi động lại: Jobs mới (`ran` rỗng) trên cùng repo và nhật ký thẻ. */
     restart(): Jobs {
       harness.jobs = createJobs(jobDeps);
@@ -126,6 +129,7 @@ export function createHarness(options: HarnessOptions) {
     faults,
   };
   harness.botDeps = { ...jobDeps, rescanLeaves: () => harness.jobs.rescanLeaves() };
+  harness.siteDeps = { ...harness.botDeps, reports: harness.reportBuilder, loader };
   return harness;
 }
 
