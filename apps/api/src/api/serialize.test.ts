@@ -1,6 +1,7 @@
 import type { ViewDto } from '@hr-bot/contract';
 import { expect, test } from 'vitest';
 import type { ActionResult, View } from '../bot/view.js';
+import type { Employee } from '../shared/model/employee.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { parseLocalDate, parseLocalTime } from '../shared/time.js';
 import { toActionDto, toDto } from './serialize.js';
@@ -145,6 +146,32 @@ test('approval: request, punches (có null và null cả khối) và mọi state
       view: { request, requester, punches: null, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT, retry: true } },
     }),
   ).toMatchObject({ view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT_ISO, retry: true } } });
+});
+
+test('approval: requester là Employee đầy đủ (handler đưa nguyên object vào) thì DTO chỉ còn 3 trường, không lộ PII', () => {
+  const fullEmployee: Employee = {
+    id: 'sp-1',
+    personnelId: 'TNM001',
+    fullName: 'A',
+    email: 'tnm001@tenomad.test',
+    unit: 'Ocean',
+    role: 'Member',
+    clickUpUserId: 'cu1',
+    attendanceRequired: true,
+    logworkRequired: true,
+    active: true,
+    startDate: DAY,
+    endDate: null,
+    unitHistory: 'x',
+  };
+  const dto = toDto({
+    kind: 'approval',
+    view: { request, requester: fullEmployee, punches: null, state: { kind: 'forbidden' } },
+  });
+  if (dto.kind !== 'approval') throw new Error('kind');
+  expect(dto.view.requester).toEqual({ personnelId: 'TNM001', fullName: 'A', unit: 'Ocean' });
+  expect(Object.keys(dto.view.requester).sort()).toEqual(['fullName', 'personnelId', 'unit']);
+  expect(JSON.stringify(dto)).not.toContain('tnm001@tenomad.test');
 });
 
 test('exportReady và notice đi qua nguyên vẹn', () => {

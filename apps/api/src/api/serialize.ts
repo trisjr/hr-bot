@@ -92,7 +92,13 @@ function explanationDto(v: ExplanationView): ExplanationViewDto {
 
 function approvalDto(v: ApprovalView): ApprovalViewDto {
   const { state } = v;
-  const base = { ...v, request: requestDto(v.request), punches: v.punches === null ? null : punchesDto(v.punches) };
+  // `requester` build tường minh: handler có thể đưa nguyên `Employee` vào (email, clickUpUserId...), không được lộ ra JSON.
+  const { personnelId, fullName, unit } = v.requester;
+  const base = {
+    request: requestDto(v.request),
+    requester: { personnelId, fullName, unit },
+    punches: v.punches === null ? null : punchesDto(v.punches),
+  };
   switch (state.kind) {
     case 'pending':
     case 'forbidden':

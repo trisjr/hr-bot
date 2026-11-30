@@ -52,6 +52,21 @@ test('phiên hết hạn: 401', async () => {
   expect(res.status).toBe(401);
 });
 
+test('cookie bị sửa (chữ ký sai): 401', async () => {
+  const { app, deps } = setup();
+  const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');
+  const tampered = `${cookie.slice(0, -2)}${cookie.endsWith('AA') ? 'BB' : 'AA'}`;
+  const res = await app.request('/api/me', { headers: { Cookie: tampered } });
+  expect(res.status).toBe(401);
+});
+
+test('GET /api/me với UPN không khớp ai và không phải owner: employee null, isOwner false', async () => {
+  const { app, deps } = setup();
+  const res = await app.request('/api/me', { headers: { Cookie: await sessionCookie(deps, 'stranger@tenomad.test') } });
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ upn: 'stranger@tenomad.test', isOwner: false, employee: null });
+});
+
 test('POST sai Origin: 403 JSON, kể cả khi có phiên', async () => {
   const { app, deps } = setup();
   const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');
