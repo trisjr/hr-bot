@@ -1,6 +1,8 @@
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
+import { explanationNotOpenText } from '../../bot/handlers/explanation.js';
 import { viewOfIntent } from '../../bot/views.js';
+import { explanationOpensAt } from '../../bot/windows.js';
 import type { ShiftName } from '../../shared/model/attendance.js';
 import { addDays, parseLocalDate, type LocalDate } from '../../shared/time.js';
 import type { SiteDeps } from '../deps.js';
@@ -31,6 +33,9 @@ export async function explanationHtml(
   const parsed = parseParams(params.date, params.type, params.shift);
   if (parsed === null) return null;
   if (viewer.employee === null) return html`<p>Chưa nhận ra bạn, liên hệ HR.</p>`;
+  if (deps.clock.now() < explanationOpensAt(parsed.workDate)) {
+    return html`<section class="block"><p>${explanationNotOpenText(parsed.workDate)}</p></section>`;
+  }
   const holidays = await deps.holidays.listInRange(parsed.workDate, addDays(parsed.workDate, HOLIDAY_LOOKAHEAD_DAYS));
   const deadline = deps.rules.explanationDeadline(
     parsed.workDate,

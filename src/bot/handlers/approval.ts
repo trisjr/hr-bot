@@ -40,6 +40,23 @@ export async function approvalView(
   };
 }
 
+/** Đơn LATE_GRACE mà tuần đó đã có ân hạn khác thì không duyệt được (C11); đơn khác luôn duyệt được. */
+export async function approveBlockedOf(
+  deps: Pick<BotDeps, 'requests' | 'rules'>,
+  request: HrRequest,
+): Promise<'WEEK_USED' | null> {
+  if (request.type !== 'LATE_GRACE') return null;
+  const weekRequests = await weekRequestsOf(deps, request.personnelId, request.workDate);
+  const eligible = deps.rules.isGraceEligible({
+    workDate: request.workDate,
+    lateMinutes: 1,
+    hasReason: true,
+    weekRequests,
+    excludeRequestId: request.requestId,
+  });
+  return eligible ? null : 'WEEK_USED';
+}
+
 export function decidedState(request: HrRequest, employees: Employee[], retry = false): ApprovalView['state'] {
   const by = employees.find((e) => e.personnelId === request.decidedBy);
   return {
@@ -175,22 +192,12 @@ export async function handleDecision(
   if (!canDecide(actor, request, employees)) return notice('Bạn không có quyền quyết đơn này.');
 
   // 4. Duyệt LATE_GRACE: chỉ kiểm lại điều kiện tuần (C11).
-  if (a.decision === 'approve' && request.type === 'LATE_GRACE') {
-    const weekRequests = await weekRequestsOf(deps, request.personnelId, request.workDate);
-    const eligible = deps.rules.isGraceEligible({
-      workDate: request.workDate,
-      lateMinutes: 1,
-      hasReason: true,
-      weekRequests,
-      excludeRequestId: request.requestId,
-    });
-    if (!eligible) {
-      return respond(
-        request,
-        { kind: 'pending', approveBlocked: 'WEEK_USED' },
-        `${title}: tuần này đã dùng ân hạn, không duyệt được. Bạn vẫn có thể từ chối.`,
-      );
-    }
+  if (a.decision === 'approve' && (await approveBlockedOf(deps, request)) === 'WEEK_USED') {
+    return respond(
+      request,
+      { kind: 'pending', approveBlocked: 'WEEK_USED' },
+      `${title}: tuần này đã dùng ân hạn, không duyệt được. Bạn vẫn có thể từ chối.`,
+    );
   }
 
   // 5. Quyết đơn, chỉ một lần.

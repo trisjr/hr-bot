@@ -266,7 +266,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
       {
         label: 'Chuẩn bị: nộp giải trình thiếu Out sáng',
         personnelId: owner,
-        at: at(workDate, '14:00'),
+        at: at(workDate, '18:00'),
         verb: 'explain',
         data: { personnelId: owner, workDate, requestType: 'MISSING_PUNCH', shift: 'Sáng', reasonChoice: 'Quên bấm', note: '' },
       },

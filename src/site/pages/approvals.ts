@@ -1,7 +1,6 @@
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import { canDecide } from '../../bot/handlers/approval.js';
-import { weekRequestsOf } from '../../bot/handlers/late.js';
 import { REQUEST_TITLE } from '../../bot/labels.js';
 import { viewOfIntent } from '../../bot/views.js';
 import { formatDate } from '../../shared/format.js';
@@ -57,22 +56,8 @@ export async function approvalDetailHtml(
 
   const view = await viewOfIntent(deps, null, { kind: 'APPROVAL', workDate: request.workDate, requestId }, deps.clock.now());
   if (view.kind !== 'approval') return null;
-  if (view.view.state.kind === 'pending') {
-    if (!decider) return renderView({ kind: 'approval', view: { ...view.view, state: { kind: 'forbidden' } } }, returnTo);
-    // Khớp bước 4 của handler `decide`: ân hạn tuần đã dùng thì khoá nút Duyệt ngay từ lúc xem.
-    if (request.type === 'LATE_GRACE') {
-      const weekRequests = await weekRequestsOf(deps, request.personnelId, request.workDate);
-      const eligible = deps.rules.isGraceEligible({
-        workDate: request.workDate,
-        lateMinutes: 1,
-        hasReason: true,
-        weekRequests,
-        excludeRequestId: request.requestId,
-      });
-      if (!eligible) {
-        return renderView({ kind: 'approval', view: { ...view.view, state: { kind: 'pending', approveBlocked: 'WEEK_USED' } } }, returnTo);
-      }
-    }
+  if (view.view.state.kind === 'pending' && !decider) {
+    return renderView({ kind: 'approval', view: { ...view.view, state: { kind: 'forbidden' } } }, returnTo);
   }
   return renderView(view, returnTo);
 }

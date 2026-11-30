@@ -103,6 +103,28 @@ describe('GET /giai-trinh', () => {
     expect(text).not.toContain('TNM001');
   });
 
+  test('ngày tương lai: chỉ có thông báo mở lúc 18:00, không form; POST bị từ chối và không tạo đơn', async () => {
+    const { h, get, post, explain } = setup();
+    const future = '2026-12-14';
+    const text = await (await get(`/giai-trinh/${future}/NO_LOGWORK`)).text();
+    expect(text).toContain('Giải trình mở lúc 18:00 ngày 14/12/2026.');
+    expect(text).not.toContain('<form method="post" action="/action"');
+    const res = await post({ ...explain(), workDate: future });
+    expect(await res.text()).toContain('Giải trình mở lúc 18:00 ngày 14/12/2026.');
+    const created = await h.repos.requests.listInRange(parseLocalDate(future), parseLocalDate(future));
+    expect(created).toEqual([]);
+  });
+
+  test('cùng ngày: 17:59 chỉ có thông báo, 18:00 có form', async () => {
+    const { h, get, seedMissingOut } = setup('17:59');
+    await seedMissingOut();
+    const early = await (await get(LINK)).text();
+    expect(early).toContain('Giải trình mở lúc 18:00 ngày 07/12/2026.');
+    expect(early).not.toContain('name="verb" value="explain"');
+    h.clock.set(vn(DAY, '18:00'));
+    expect(await (await get(LINK)).text()).toContain('name="verb" value="explain"');
+  });
+
   test('UPN lạ: nhắc liên hệ HR', async () => {
     const { get } = setup();
     expect(await (await get(LINK, 'la@tenomad.test')).text()).toContain('Chưa nhận ra bạn, liên hệ HR.');
@@ -131,6 +153,21 @@ describe('/duyet', () => {
     expect(admin).toContain('Nguyễn Văn A');
     expect(admin).toContain('Lê Văn C');
     expect(await (await ctx.get('/duyet')).text()).toContain('Không có đơn chờ bạn duyệt.');
+  });
+
+  test('Admin không thấy đơn giao cho CEO hay đơn của chính mình trong danh sách', async () => {
+    const ctx = setup();
+    await ctx.seed('TNM021', { inMorning: vn(DAY, '08:00'), inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') });
+    await ctx.post({ ...ctx.explain('TNM021'), personnelId: 'TNM021' }, 'tnm021@tenomad.test');
+    const [ceoRequest] = await ctx.requests();
+    expect(ceoRequest).toMatchObject({ personnelId: 'TNM021', approver: 'TNM030' });
+    await ctx.h.repos.requests.create({
+      type: 'LATE_GRACE', personnelId: 'TNM020', workDate: D, shift: 'Sáng', reason: 'x', note: null, preNotified: false,
+      status: 'Chờ duyệt', approver: 'TNM020', decidedBy: null, decidedAt: null, submitDeadline: null, otStart: null, otEnd: null,
+    });
+    const text = await (await ctx.get('/duyet', ADMIN)).text();
+    expect(text).toContain('Không có đơn chờ bạn duyệt.');
+    expect(text).not.toContain('Bùi Admin 2');
   });
 
   test('GET /duyet/<id đã encode> trả 200 đúng đơn; người ngoài cuộc 404; người nộp chỉ xem', async () => {

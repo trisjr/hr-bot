@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
-import { CHECKOUT_CHOICE_TIME, punchWindow } from '../../bot/windows.js';
+import { explanationOpensAt, punchWindow } from '../../bot/windows.js';
 import type { View } from '../../bot/view.js';
 import { viewOfIntent } from '../../bot/views.js';
 import { pendingExplanations } from '../../jobs/cards.js';
@@ -9,7 +9,7 @@ import { linkFor } from '../../notify/notification-card.js';
 import { formatDate, formatTime } from '../../shared/format.js';
 import { recordIdOf, type ShiftName } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
-import { addDays, instantAt, localDateOf } from '../../shared/time.js';
+import { addDays, localDateOf } from '../../shared/time.js';
 import type { SiteDeps } from '../deps.js';
 import { pendingForViewer } from '../pending.js';
 import { renderView } from '../render/view.js';
@@ -58,10 +58,10 @@ export async function todayPage(
   for (let date = from; date <= today; date = addDays(date, 1)) {
     const record = byId.get(recordIdOf(date, pid));
     if (record === undefined || !isScheduled(employee, date, goLiveDate)) continue;
-    // NO_LOGWORK chỉ chốt sau 18:00; trước đó người dùng còn thời gian ghi logwork.
-    const noLogwork = date < today || now >= instantAt(date, CHECKOUT_CHOICE_TIME);
+    // Giải trình (cả thiếu mốc lẫn NO_LOGWORK) chỉ mở từ 18:00 ngày đó; trước đó người dùng còn thời gian bổ sung.
+    if (now < explanationOpensAt(date)) continue;
     const deadline = deps.rules.explanationDeadline(date, holidayDates);
-    for (const { requestType, shift } of pendingExplanations(record, { noLogwork })) {
+    for (const { requestType, shift } of pendingExplanations(record, { noLogwork: true })) {
       const intent = { kind: 'EXPLANATION' as const, workDate: date, requestType, shift, deadline };
       const view = await viewOfIntent(deps, pid, intent, now);
       if (view.kind !== 'explanation' || view.view.state.kind !== 'open') continue;

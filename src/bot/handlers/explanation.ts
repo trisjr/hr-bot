@@ -1,11 +1,17 @@
 import { recordIdOf, type ShiftName } from '../../shared/model/attendance.js';
+import { formatDate } from '../../shared/format.js';
 import type { Employee } from '../../shared/model/employee.js';
+import type { LocalDate } from '../../shared/time.js';
 import type { ActionData, PunchSlot } from '../action-data.js';
 import { loadDayContext } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { isReversedShift, missingSlots } from '../punches.js';
 import { submitRequest } from '../requests.js';
 import { viewResult, type ActionResult, type ExplanationView } from '../view.js';
+import { explanationOpensAt } from '../windows.js';
+
+export const explanationNotOpenText = (workDate: LocalDate) =>
+  `Giải trình mở lúc 18:00 ngày ${formatDate(workDate)}.`;
 
 const SLOT_LABEL: Record<PunchSlot, string> = {
   inMorning: 'Check-in sáng',
@@ -33,6 +39,7 @@ export async function handleSubmitExplanation(
   a: Extract<ActionData, { verb: 'explain' }>,
 ): Promise<ActionResult> {
   const now = deps.clock.now();
+  if (now < explanationOpensAt(a.workDate)) return notice(explanationNotOpenText(a.workDate));
   if (a.requestType === 'MISSING_PUNCH' && a.shift === null) {
     return notice('Thẻ không hợp lệ: giải trình thiếu mốc phải có ca.');
   }
