@@ -1,0 +1,176 @@
+import { describe, expect, test } from 'vitest';
+import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves } from './hr-csv.js';
+
+const EMP_HEADER =
+  'PersonnelID,FullName,Email,Unit,Role,ClickUpUserId,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory';
+
+describe('parseEmployees', () => {
+  test('đủ cột và chỉ có cột bắt buộc', () => {
+    const full = [
+      EMP_HEADER,
+      'TNM001,Nguyễn An,an@tenomad.com,Dev,Head,123,không,FALSE,có,2026-01-05,2026-12-31,"Dev, QA"',
+    ].join('\n');
+    expect(parseEmployees(full)).toEqual({
+      rows: [
+        {
+          personnelId: 'TNM001',
+          fullName: 'Nguyễn An',
+          email: 'an@tenomad.com',
+          unit: 'Dev',
+          role: 'Head',
+          clickUpUserId: '123',
+          attendanceRequired: false,
+          logworkRequired: false,
+          active: true,
+          startDate: '2026-01-05',
+          endDate: '2026-12-31',
+          unitHistory: 'Dev, QA',
+        },
+      ],
+      errors: [],
+    });
+
+    const minimal = ['PersonnelID,FullName,Email,Role,StartDate', 'TNM002,Trần Bình,binh@tenomad.com,Member,2026-02-01'].join(
+      '\n',
+    );
+    expect(parseEmployees(minimal)).toEqual({
+      rows: [
+        {
+          personnelId: 'TNM002',
+          fullName: 'Trần Bình',
+          email: 'binh@tenomad.com',
+          unit: null,
+          role: 'Member',
+          clickUpUserId: null,
+          attendanceRequired: true,
+          logworkRequired: true,
+          active: true,
+          startDate: '2026-02-01',
+          endDate: null,
+          unitHistory: null,
+        },
+      ],
+      errors: [],
+    });
+  });
+
+  test('boolean nhận true/false/có/không/1/0 không phân biệt hoa thường', () => {
+    const text = [
+      'PersonnelID,FullName,Email,Role,StartDate,Active',
+      'A1,A,a1@x.com,Member,2026-01-01,TRUE',
+      'A2,A,a2@x.com,Member,2026-01-01,Có',
+      'A3,A,a3@x.com,Member,2026-01-01,1',
+      'A4,A,a4@x.com,Member,2026-01-01,False',
+      'A5,A,a5@x.com,Member,2026-01-01,KHÔNG',
+      'A6,A,a6@x.com,Member,2026-01-01,0',
+    ].join('\n');
+    const r = parseEmployees(text);
+    expect(r.errors).toEqual([]);
+    expect(r.rows.map((e) => e.active)).toEqual([true, true, true, false, false, false]);
+  });
+
+  test('mỗi lỗi một dòng nêu số dòng, liệt kê hết', () => {
+    const text = [
+      'PersonnelID,FullName,Email,Role,StartDate,Active',
+      'B1,B,b1@x.com,Boss,2026-01-01,',
+      'B2,B,khong-co-a-cong,Member,2026-01-01,',
+      'B3,B,b3@x.com,Member,07/12/2026,',
+      ',B,b4@x.com,Member,2026-01-01,',
+      'B5,B,b5@x.com,Member,2026-01-01,',
+      'B5,B,b6@x.com,Member,2026-01-01,',
+      'B7,B,b7@x.com,Member,2026-01-01,maybe',
+    ].join('\n');
+    const r = parseEmployees(text);
+    expect(r.rows.map((e) => e.personnelId)).toEqual(['B5']);
+    expect(r.errors).toHaveLength(6);
+    expect(r.errors[0]).toMatch(/^2: Role /);
+    expect(r.errors[1]).toMatch(/^3: Email /);
+    expect(r.errors[2]).toMatch(/^4: StartDate /);
+    expect(r.errors[3]).toMatch(/^5: PersonnelID /);
+    expect(r.errors[4]).toMatch(/^7: PersonnelID .*trùng/);
+    expect(r.errors[5]).toMatch(/^8: Active /);
+  });
+
+  test('trùng Email trong cùng file (không phân biệt hoa thường)', () => {
+    const text = ['PersonnelID,FullName,Email,Role,StartDate', 'E1,E,e@x.com,Member,2026-01-01', 'E2,E,E@X.com,Member,2026-01-01'].join(
+      '\n',
+    );
+    expect(parseEmployees(text).errors).toEqual([expect.stringMatching(/^3: Email .*trùng với dòng 2/)]);
+  });
+
+  test('một hàng sai nhiều ô thì báo đủ từng ô', () => {
+    const r = parseEmployees('PersonnelID,FullName,Email,Role,StartDate\nX1,X,khong-email,Boss,07/12/2026');
+    expect(r.rows).toEqual([]);
+    expect(r.errors).toEqual([
+      expect.stringMatching(/^2: Email /),
+      expect.stringMatching(/^2: Role /),
+      expect.stringMatching(/^2: StartDate /),
+    ]);
+  });
+
+  test('thiếu cột tiêu đề bắt buộc', () => {
+    const r = parseEmployees('PersonnelID,FullName,Role,StartDate\nC1,C,Member,2026-01-01');
+    expect(r.rows).toEqual([]);
+    expect(r.errors).toEqual([expect.stringMatching(/^1: Email /)]);
+  });
+
+  test('số dòng là số hàng của bảng (như Excel), ô xuống dòng không làm lệch', () => {
+    const text = ['PersonnelID,FullName,Email,Role,StartDate', 'D1,"D\nE",d1@x.com,Member,2026-01-01', 'D2,D,d2@x.com,Boss,2026-01-01'].join(
+      '\n',
+    );
+    expect(parseEmployees(text).errors).toEqual([expect.stringMatching(/^3: Role /)]);
+  });
+});
+
+describe('parseLeaves', () => {
+  test('hợp lệ', () => {
+    const r = parseLeaves('PersonnelID,Date,Type,Half\nTNM001,2026-12-08,P,Cả ngày\nTNM001,2026-12-09,Ô,Sáng');
+    expect(r).toEqual({
+      rows: [
+        { personnelId: 'TNM001', date: '2026-12-08', type: 'P', half: 'Cả ngày' },
+        { personnelId: 'TNM001', date: '2026-12-09', type: 'Ô', half: 'Sáng' },
+      ],
+      errors: [],
+    });
+  });
+
+  test('Type X và Half Tối mỗi cái một dòng lỗi', () => {
+    const r = parseLeaves('PersonnelID,Date,Type,Half\nTNM001,2026-12-08,X,Cả ngày\nTNM001,2026-12-09,P,Tối');
+    expect(r.rows).toEqual([]);
+    expect(r.errors).toHaveLength(2);
+    expect(r.errors[0]).toMatch(/^2: Type /);
+    expect(r.errors[1]).toMatch(/^3: Half /);
+  });
+
+  test('thiếu cột tiêu đề', () => {
+    expect(parseLeaves('PersonnelID,Date,Type\nTNM001,2026-12-08,P').errors).toEqual([
+      expect.stringMatching(/^1: Half /),
+    ]);
+  });
+});
+
+describe('parseHolidays', () => {
+  test('hợp lệ và ngày sai', () => {
+    expect(parseHolidays('Date,Name\n2026-12-25,Giáng sinh')).toEqual({
+      rows: [{ date: '2026-12-25', name: 'Giáng sinh' }],
+      errors: [],
+    });
+    expect(parseHolidays('Date,Name\n2026-02-30,Sai').errors).toEqual([expect.stringMatching(/^2: Date /)]);
+  });
+});
+
+describe('parseHolidayDates', () => {
+  test('chỉ có cột Date', () => {
+    expect(parseHolidayDates('Date\n2026-12-25\n2027-01-01')).toEqual({
+      rows: ['2026-12-25', '2027-01-01'],
+      errors: [],
+    });
+  });
+
+  test('ngày sai định dạng nêu số dòng', () => {
+    expect(parseHolidayDates('Date\n2026-12-25\n25/12/2026')).toEqual({
+      rows: ['2026-12-25'],
+      errors: [expect.stringMatching(/^3: Date /)],
+    });
+  });
+});

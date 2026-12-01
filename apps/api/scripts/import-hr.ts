@@ -1,0 +1,113 @@
+/**
+ * Nạp nhân viên, nghỉ phép, ngày lễ từ CSV vào DB; xóa nghỉ phép, ngày lễ theo CSV.
+ * Không có `--apply` thì chỉ kiểm file và in tóm tắt, không mở DB.
+ * Có `--apply` thì mở (và nếu chưa có thì tạo) `<DATA_DIR>/hr-bot.db`: đây là nơi duy nhất tạo DB ở production.
+ *
+ *   pnpm --filter @hr-bot/api import:hr --employees nv.csv --leaves nghi.csv --holidays le.csv --apply
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves, type ParseResult } from '../src/data/import/hr-csv.js';
+import { createSqliteRepos } from '../src/data/sqlite/index.js';
+import { systemClock } from '../src/shared/clock.js';
+import { loadConfig } from '../src/shared/config.js';
+
+const USAGE =
+  'Cách dùng: import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] ' +
+  '[--delete-leaves <file>] [--delete-holidays <file>] [--apply]';
+
+function args() {
+  try {
+    return parseArgs({
+      options: {
+        employees: { type: 'string' },
+        leaves: { type: 'string' },
+        holidays: { type: 'string' },
+        'delete-leaves': { type: 'string' },
+        'delete-holidays': { type: 'string' },
+        apply: { type: 'boolean', default: false },
+      },
+    }).values;
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    console.error(USAGE);
+    process.exit(2);
+  }
+}
+
+const opts = args();
+let failed = false;
+
+/** Đọc và kiểm một file; lỗi thì in ra và đánh dấu để không ghi gì. */
+function load<T>(label: string, file: string | undefined, parse: (text: string) => ParseResult<T>): T[] {
+  if (file === undefined) return [];
+  let result: ParseResult<T>;
+  try {
+    result = parse(readFileSync(file, 'utf8'));
+  } catch (e) {
+    console.error(`${label} (${file}): không đọc được file: ${e instanceof Error ? e.message : String(e)}`);
+    failed = true;
+    return [];
+  }
+  console.log(`${label} (${file}): ${result.rows.length} dòng hợp lệ, ${result.errors.length} lỗi`);
+  for (const err of result.errors) console.error(`  ${label} dòng ${err}`);
+  if (result.errors.length > 0) failed = true;
+  return result.rows;
+}
+
+const employees = load('Nhân viên', opts.employees, parseEmployees);
+const leaves = load('Nghỉ phép', opts.leaves, parseLeaves);
+const holidays = load('Ngày lễ', opts.holidays, parseHolidays);
+const deleteLeaves = load('Xóa nghỉ phép', opts['delete-leaves'], parseLeaves);
+const deleteHolidays = load('Xóa ngày lễ', opts['delete-holidays'], parseHolidayDates);
+
+const given = [opts.employees, opts.leaves, opts.holidays, opts['delete-leaves'], opts['delete-holidays']];
+if (given.every((f) => f === undefined)) {
+  console.error('Chưa chọn file nào.');
+  console.error(USAGE);
+  process.exit(2);
+}
+if (failed) {
+  console.error('Có lỗi, không ghi gì. Sửa file rồi chạy lại.');
+  process.exit(1);
+}
+if (!opts.apply) {
+  console.log('Chưa ghi gì (chạy thử). Thêm --apply để ghi vào DB.');
+  process.exit(0);
+}
+
+const config = loadConfig(process.env);
+const dbFile = path.join(config.data.dir, 'hr-bot.db');
+const sqlite = createSqliteRepos({
+  dbFile,
+  exportsDir: path.join(config.data.dir, 'exports'),
+  baseUrl: config.site.baseUrl,
+  clock: systemClock,
+  create: true,
+});
+try {
+  const w = sqlite.writer;
+  for (const e of employees) await w.upsertEmployee(e);
+  for (const l of leaves) await w.addLeave(l);
+  for (const h of holidays) await w.addHoliday(h);
+  let leavesRemoved = 0;
+  for (const l of deleteLeaves) {
+    if (await w.removeLeave(l)) leavesRemoved++;
+    else console.warn(`Cảnh báo: không có nghỉ phép ${l.personnelId} ${l.date} ${l.type} ${l.half} để xóa`);
+  }
+  let holidaysRemoved = 0;
+  for (const date of deleteHolidays) {
+    if (await w.removeHoliday(date)) holidaysRemoved++;
+    else console.warn(`Cảnh báo: không có ngày lễ ${date} để xóa`);
+  }
+  console.log(`Đã ghi vào ${dbFile}:`);
+  console.log(`  nhân viên: ${employees.length}, nghỉ phép: ${leaves.length}, ngày lễ: ${holidays.length}`);
+  console.log(`  đã xóa nghỉ phép: ${leavesRemoved}, đã xóa ngày lễ: ${holidaysRemoved}`);
+} catch (e) {
+  // Ví dụ email đã thuộc nhân viên khác trong DB. Các dòng trước đó đã ghi; sửa file rồi chạy lại không nhân đôi.
+  console.error(`Lỗi khi ghi: ${e instanceof Error ? e.message : String(e)}`);
+  process.exitCode = 1;
+} finally {
+  sqlite.db.close();
+}

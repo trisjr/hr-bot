@@ -13,7 +13,8 @@
     "test": "TZ=UTC vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "stress": "node --env-file=.env --import tsx scripts/stress/run.ts"
+    "stress": "node --env-file=.env --import tsx scripts/stress/run.ts",
+    "import:hr": "node --env-file=.env --import tsx scripts/import-hr.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
