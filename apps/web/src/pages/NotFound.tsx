@@ -11,6 +11,7 @@ export function NotFoundPage() {
       <PageHeader title="Không tìm thấy" />
       <ErrorState
         title="Không tìm thấy trang."
+        className="max-w-xl"
         action={
           <Button asChild>
             <Link to="/">Về trang Hôm nay</Link>

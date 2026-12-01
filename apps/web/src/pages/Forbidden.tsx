@@ -17,6 +17,7 @@ export function Forbidden({ message }: { message: string }) {
       <PageHeader title="Không có quyền" />
       <ErrorState
         title={message}
+        className="max-w-xl"
         action={
           <Button asChild>
             <Link to="/">Về trang Hôm nay</Link>
