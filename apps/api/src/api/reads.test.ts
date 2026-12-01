@@ -10,6 +10,8 @@ import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
+import { LABELS } from '../reports/labels.js';
+import { formatDate } from '../shared/format.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
@@ -25,8 +27,8 @@ const ADMIN = 'tnm020@tenomad.test';
 const CEO = 'tnm030@tenomad.test';
 const STRANGER = 'la@tenomad.test';
 
-function setup(at = '09:00') {
-  const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+function setup(at = '09:00', employees = FIXTURE_EMPLOYEES) {
+  const h = createHarness({ now: vn(DAY, at), employees, ownerEmail: OWNER_EMAIL });
   const deps = h.siteDeps;
   const app = createApi(deps, testAuth(MEMBER));
   const get = async (path: string, upn = MEMBER) =>
@@ -301,9 +303,93 @@ describe('GET /api/reports/:period/:date', () => {
     for (const upn of [MEMBER, STRANGER]) {
       const res = await get(`/api/reports/ngay/${DAY}`, upn);
       expect(res.status, upn).toBe(403);
-      expect(await res.json()).toEqual({ error: expect.any(String) as string });
+      expect(await res.json()).toEqual({ error: 'Bạn không có quyền xem báo cáo.' });
     }
     expect((await get(`/api/reports/tuan/${DAY}`)).status).toBe(403);
+  });
+
+  describe('nội dung theo vai (audienceFor)', () => {
+    const date = formatDate(D);
+    const headings = (r: ReportDto) => r.sections.map((s) => s.heading);
+    const load = async (get: ReturnType<typeof setup>['get'], period: 'ngay' | 'tuan', upn: string) => {
+      const res = await get(`/api/reports/${period}/${DAY}`, upn);
+      expect(res.status, `${period} ${upn}`).toBe(200);
+      return (await res.json()) as ReportDto;
+    };
+
+    test('Admin: báo cáo toàn công ty, có mục chỉ Admin thấy', async () => {
+      const { get } = setup('18:05');
+      const daily = await load(get, 'ngay', ADMIN);
+      expect(daily.title).toBe(LABELS.adminDaily.title(date));
+      expect(headings(daily)).toEqual(expect.arrayContaining([LABELS.adminDaily.headings.notifications, LABELS.adminDaily.headings.pending]));
+      const weekly = await load(get, 'tuan', ADMIN);
+      expect(weekly.title).toContain('(Admin)');
+      expect(headings(weekly)).toContain(LABELS.adminWeekly.headings.personnel);
+    });
+
+    test('owner (không có trong employees) nhận đúng báo cáo vai Admin, ngày và tuần', async () => {
+      const { get } = setup('18:05');
+      const daily = await load(get, 'ngay', OWNER_EMAIL);
+      expect(daily.title).toBe(LABELS.adminDaily.title(date));
+      expect(headings(daily)).toContain(LABELS.adminDaily.headings.notifications);
+      const weekly = await load(get, 'tuan', OWNER_EMAIL);
+      expect(weekly.title).toContain('(Admin)');
+      expect(headings(weekly)).toContain(LABELS.adminWeekly.headings.personnel);
+    });
+
+    test('Head có Unit: chỉ số liệu Unit mình, không có mục của Admin hay CEO', async () => {
+      const { get, seed } = setup('18:05');
+      const missingOut = { inMorning: vn(DAY, '08:00'), inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') };
+      await seed('TNM001', missingOut); // Ocean
+      await seed('TNM003', missingOut); // Pixel
+      const daily = await load(get, 'ngay', HEAD);
+      expect(daily.title).toBe(LABELS.headDaily.title('Ocean', date));
+      expect(headings(daily)).toContain(LABELS.headDaily.headings.members);
+      expect(headings(daily)).not.toContain(LABELS.adminDaily.headings.notifications);
+      expect(headings(daily)).not.toContain(LABELS.ceoDaily.headings.kpi);
+      const text = JSON.stringify(daily);
+      expect(text).toContain('Nguyễn Văn A');
+      expect(text).not.toContain('Lê Văn C');
+      expect(text).not.toContain('Pixel');
+      const weekly = await load(get, 'tuan', HEAD);
+      expect(weekly.title).toContain('Unit Ocean');
+      expect(headings(weekly)).toContain(LABELS.headWeekly.headings.compliance);
+      expect(JSON.stringify(weekly)).not.toContain('Pixel');
+    });
+
+    test('Head của Unit khác thấy Unit của họ, không lẫn Unit Ocean', async () => {
+      const { get } = setup('18:05');
+      const daily = await load(get, 'ngay', 'tnm011@tenomad.test');
+      expect(daily.title).toBe(LABELS.headDaily.title('Pixel', date));
+      expect(JSON.stringify(daily)).not.toContain('Ocean');
+    });
+
+    test('Head không có Unit: 403 như Member', async () => {
+      const noUnit = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM010' ? { ...e, unit: null } : e));
+      const { get } = setup('18:05', noUnit);
+      for (const period of ['ngay', 'tuan']) {
+        const res = await get(`/api/reports/${period}/${DAY}`, HEAD);
+        expect(res.status, period).toBe(403);
+        expect(await res.json()).toEqual({ error: 'Bạn không có quyền xem báo cáo.' });
+      }
+    });
+
+    test('CEO: báo cáo điều hành toàn công ty, không có mục Admin hay Unit riêng lẻ', async () => {
+      const { get } = setup('18:05');
+      const daily = await load(get, 'ngay', CEO);
+      expect(daily.title).toBe(LABELS.ceoDaily.title(date));
+      expect(headings(daily)).toEqual(expect.arrayContaining([LABELS.ceoDaily.headings.kpi]));
+      expect(headings(daily)).not.toContain(LABELS.adminDaily.headings.notifications);
+      expect(headings(daily)).not.toContain(LABELS.headDaily.headings.members);
+      const weekly = await load(get, 'tuan', CEO);
+      expect(weekly.title).toContain('điều hành');
+      expect(headings(weekly)).toEqual(expect.arrayContaining([LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.headings.ranking]));
+      expect(headings(weekly)).not.toContain(LABELS.adminWeekly.headings.personnel);
+      // phạm vi toàn công ty: xếp hạng có cả hai Unit
+      const text = JSON.stringify(weekly);
+      expect(text).toContain('Ocean');
+      expect(text).toContain('Pixel');
+    });
   });
 
   test('ngày sai định dạng hoặc period lạ: 404', async () => {
