@@ -70,7 +70,6 @@ function ExportForm() {
         <Input
           type="text"
           name="month"
-          inputMode="numeric"
           autoComplete="off"
           required
           value={month}
