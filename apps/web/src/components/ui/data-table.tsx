@@ -38,7 +38,7 @@ export function DataTable({ caption, columns, rows, rowHeader = false, stack = f
                   {cell}
                 </TableHead>
               ) : (
-                <TableCell key={i} data-label={columns[i]} className={cn("[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center", stack && stacked)}>
+                <TableCell key={i} data-label={columns[i]} className={cn("align-middle [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center", stack && stacked)}>
                   {cell}
                 </TableCell>
               ),
