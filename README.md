@@ -86,6 +86,6 @@ pnpm build   # tạo apps/web/dist
 pnpm start   # NODE_ENV=production, nghe PORT (mặc định 3978)
 ```
 
-Kiểm nhanh: `GET /` không phiên trả 302 `/auth/login?returnTo=…`, `GET /api/me` không phiên trả 401 JSON, file dưới `/assets/` có `Cache-Control: immutable`. Dùng `GET` để kiểm; `HEAD` tới route của web trả 405.
+Kiểm nhanh: `GET /` không phiên trả 302 `/auth/login?returnTo=…`, `GET /api/me` không phiên trả 401 JSON, file dưới `/assets/` có `Cache-Control: immutable`. `HEAD` tới route của web trả cùng status và header như `GET`, không body.
 
 Triển khai thật (systemd, Caddy, header an toàn, health check): [docs/deploy.md](docs/deploy.md).

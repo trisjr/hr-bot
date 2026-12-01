@@ -113,14 +113,37 @@ describe('route SPA', () => {
     expect((await app.request('/duyet', { headers: { Cookie: 'hr_session=bay' } })).status).toBe(302);
   });
 
-  test.each(['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'])('%s tới đường dẫn SPA: 405, không trả index.html', async (method) => {
+  test.each(['POST', 'PUT', 'PATCH', 'DELETE'])('%s tới đường dẫn SPA: 405, không trả index.html', async (method) => {
     const { app, cookie } = setup();
     for (const target of ['/', SANG_PATH, '/duyet']) {
       const res = await app.request(target, { method, headers: { Cookie: await cookie(), Origin: TEST_ORIGIN } });
       expect(res.status, `${method} ${target}`).toBe(405);
-      expect(res.headers.get('Allow')).toBe('GET');
+      expect(res.headers.get('Allow')).toBe('GET, HEAD');
       expect(await res.text()).not.toContain('spa-shell');
     }
+  });
+
+  test('HEAD tới đường dẫn SPA có phiên: cùng status và header như GET, không body', async () => {
+    const { app, cookie } = setup();
+    for (const target of ['/', SANG_PATH, '/duyet', '/khong-co-trang-nay']) {
+      const headers = { Cookie: await cookie() };
+      const get = await app.request(target, { headers });
+      const head = await app.request(target, { method: 'HEAD', headers });
+      expect(head.status, target).toBe(200);
+      expect(head.status, target).toBe(get.status);
+      expect(head.headers.get('Content-Type'), target).toBe(get.headers.get('Content-Type'));
+      expect(head.headers.get('Cache-Control'), target).toBe(get.headers.get('Cache-Control'));
+      expect(head.headers.get('X-Content-Type-Options'), target).toBe('nosniff');
+      expect(await head.text(), target).toBe('');
+    }
+  });
+
+  test('HEAD tới đường dẫn SPA không phiên: 302 sang /auth/login như GET, không body', async () => {
+    const { app } = setup();
+    const res = await app.request('/duyet?x=1', { method: 'HEAD' });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe(loginUrl('/duyet?x=1'));
+    expect(await res.text()).toBe('');
   });
 });
 
@@ -273,12 +296,21 @@ describe('file tĩnh trong dist', () => {
     expect(await (await get('/index.html')).text()).toBe(INDEX);
   });
 
-  test('HEAD và POST tới file tĩnh: 405', async () => {
+  test('HEAD tới file tĩnh: cùng status và header như GET, không body', async () => {
     const { app } = setup();
-    for (const method of ['HEAD', 'POST']) {
-      const res = await app.request('/assets/app-abc123.js', { method });
-      expect(res.status, method).toBe(405);
-    }
+    const get = await app.request('/assets/app-abc123.js');
+    const head = await app.request('/assets/app-abc123.js', { method: 'HEAD' });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('Content-Type')).toBe(get.headers.get('Content-Type'));
+    expect(head.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    expect(await head.text()).toBe('');
+    expect((await app.request('/assets/missing.js', { method: 'HEAD' })).status).toBe(404);
+  });
+
+  test('POST tới file tĩnh: 405', async () => {
+    const { app } = setup();
+    const res = await app.request('/assets/app-abc123.js', { method: 'POST' });
+    expect(res.status).toBe(405);
   });
 });
 

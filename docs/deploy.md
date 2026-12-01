@@ -91,7 +91,7 @@ Sau khi đổi Caddyfile: `sudo caddy validate --config /etc/caddy/Caddyfile && 
 
 ## 4. Health check
 
-Dùng `GET`, không dùng `HEAD`: route của web (mọi đường dẫn ngoài `/api` và `/auth`) chỉ nhận `GET` và trả 405 cho `HEAD`, nên `curl -I` hay monitor mặc định dùng `HEAD` sẽ báo lỗi dù service khỏe. Service chưa có endpoint `/health` riêng; `GET /api/me` không phiên trả 401 JSON, đủ cho thấy tiến trình đang trả lời:
+Route của web (mọi đường dẫn ngoài `/api` và `/auth`) nhận cả `GET` lẫn `HEAD`; `HEAD` trả cùng status và header như `GET`, không có body (không phiên thì 302 sang `/auth/login`), nên `curl -I` hay monitor mặc định dùng `HEAD` đều dùng được. Service chưa có endpoint `/health` riêng; `GET /api/me` không phiên trả 401 JSON, đủ cho thấy tiến trình đang trả lời:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' https://hr.example.com/api/me      # 401 là khỏe

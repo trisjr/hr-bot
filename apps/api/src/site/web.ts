@@ -54,8 +54,9 @@ export function createWeb(deps: SiteDeps, { distDir }: { distDir: string }): Hon
 
   app.all('*', async (c) => {
     c.header('X-Content-Type-Options', 'nosniff');
-    if (c.req.method !== 'GET') {
-      c.header('Allow', 'GET');
+    // Hono chạy `HEAD` qua handler của `GET` rồi bỏ body, nên chỉ cần cho `HEAD` đi tiếp.
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+      c.header('Allow', 'GET, HEAD');
       return c.text('Phương thức không được hỗ trợ.', 405);
     }
     const { pathname } = new URL(c.req.url);
