@@ -1,6 +1,6 @@
 # UAT: test nghiệm thu
 
-16 kịch bản UAT của spec gốc mục III, mỗi kịch bản một file `uat-NN-<slug>.test.ts`. Test dựng bằng `createHarness`
+16 kịch bản UAT của spec gốc mục III và UAT #17 (đăng nhập magic link, plan bỏ Entra), mỗi kịch bản một file `uat-NN-<slug>.test.ts`. Test dựng bằng `createHarness`
 (`apps/api/src/jobs/testing/harness.ts`) và đi qua handler thật (`routeAction`, `exportMonth`), domain, báo cáo, exporter thật,
 repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
 
@@ -12,9 +12,9 @@ Các đường dẫn `src/`, `scripts/`, `tests/` trong file này tính từ `ap
 - `sample-month.ts`: dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16.
 - `xuatcong-sqlite.ts`: một lần `/xuatcong` trên SQLite `:memory:` để đo thời gian.
 
-## 1. Trạng thái 16 kịch bản
+## 1. Trạng thái 17 kịch bản
 
-Chạy ngày 01/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 73 pass, 5 skip** (cả 5 `it.skip` đều cần môi trường thật E1a, E3/E4, E5).
+Chạy ngày 01/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: **17 file, 78 pass, 5 skip** (cả 5 `it.skip` đều cần môi trường thật E1a, E3/E4, E5).
 
 | UAT | Kịch bản | File | Trạng thái |
 | :---: | :--- | :--- | :--- |
@@ -34,6 +34,7 @@ Chạy ngày 01/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 | 14 | 18:15 trang báo cáo ngày vai CEO; không gửi link | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test) |
 | 15 | Thứ 6: 3 trang báo cáo tuần; link vai Admin đến Admin và owner | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
 | 16 | Trang xuất công | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 1 skip cần E5 |
+| 17 | Magic link đầu cuối: xin link, flow nhận thẻ `LOGIN_LINK`, đăng nhập, link dùng một lần; flow chết thì thử 5 lần rồi `Lỗi` và lên báo cáo ngày Admin; khởi động lại vẫn gửi tiếp `Chờ gửi` | `uat-17-magic-link.test.ts` (`buildService` trên file SQLite tạm, `createFlowClient` tới máy chủ HTTP giả) | Xanh (5 test) |
 
 ## 2. Test cần môi trường thật
 
@@ -60,6 +61,8 @@ thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra t
   (phiên và header `Origin` như trình duyệt) cho đúng 25 bản ghi, không lượt nào lỗi. Bản ghi chấm công, đơn, log điều chỉnh,
   nghỉ phép, ngày lễ nằm trong SQLite. Nhân viên `STRESS-01`..`STRESS-25` (Member, Head `STRESS-24`, Admin `STRESS-25`) và
   nhật ký thông báo của họ chỉ nằm trong bộ nhớ. Không gửi thông báo, không gọi ClickUp.
+- **Thời gian `uat-07`** (đo 01/12/2026, 3 lần chạy `tests/uat/`, thời gian vitest của từng test, gồm cả dựng SQLite `:memory:`):
+  lõi stress (2 kịch bản, 50 lượt) 48–137 ms; 25 `POST /api/actions` song song qua `createApi` 47–79 ms.
 
 ### Kịch bản 1: 25 người cùng bấm
 
@@ -106,4 +109,6 @@ Dữ liệu: 25 người phải chấm công (cộng CEO và 1 người `Active 
 434 bản ghi chấm công, 3 nghỉ phép, 2 ngày lễ, 3 đơn, 1 dòng log.
 
 - **Thời gian trên bộ nhớ** (đồng hồ thật, từ lúc gọi `exportMonth` qua `rescanLeaves` thật tới lúc có link): khoảng 110–150 ms (gồm `rescanLeaves` nguội và xuất Excel). Ngưỡng 15 giây.
+- **Thời gian test `uat-16`** (đo 01/12/2026, 3 lần chạy `tests/uat/`, thời gian vitest của từng test, gồm cả dựng dữ liệu 25 người × tháng):
+  test xuất công trên bộ nhớ (link trong ≤ 15 giây) 194–258 ms; test một lần `/xuatcong` trên SQLite 206–255 ms; mỗi test trong 6 test xanh dưới 650 ms.
 - **Thời gian trên SQLite `:memory:`** (`xuatcong-sqlite.ts`: mọi repo là repo SQLite bọc qua `RepoCache` và `createJobs` thật, sau khi làm nóng cache như service đang chạy; đo 01/12/2026, 3 lần): khoảng 60–80 ms, gồm ghi file vào `exports/`. Ngưỡng 15 giây.
