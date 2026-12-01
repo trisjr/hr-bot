@@ -13,7 +13,6 @@ function Placeholder({ title }: { title: string }) {
   );
 }
 
-export const ExportPage = () => <Placeholder title="Xuất công" />;
 export const DayReportPage = () => <Placeholder title="Báo cáo ngày" />;
 export const WeekReportPage = () => <Placeholder title="Báo cáo tuần" />;
 

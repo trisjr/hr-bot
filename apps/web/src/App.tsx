@@ -2,10 +2,10 @@ import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-rou
 import { AppShell } from '@/components/ui/app-shell';
 import {
   DayReportPage,
-  ExportPage,
   ReportRedirect,
   WeekReportPage,
 } from './pages';
+import { ExportPage } from './pages/AdminExport';
 import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
