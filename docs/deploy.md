@@ -12,6 +12,8 @@ pnpm install --frozen-lockfile      # cài đủ, không dùng --prod: API chạ
 pnpm --filter @hr-bot/web build     # tạo apps/web/dist, gồm cả font self-hosted
 ```
 
+Dữ liệu nằm trong SQLite qua module có sẵn `node:sqlite` (không cần thư viện native). Kiểm ngày 01/12/2026 trên Node `v26.11.1`: `node --input-type=module -e "import('node:sqlite').then(()=>console.log(process.version))"` không in `ExperimentalWarning`. Trên VPS chạy lại đúng lệnh này với bản Node thật; có cảnh báo thì service vẫn chạy được.
+
 `pnpm build` ở gốc repo là lệnh tương đương. Bản build chỉ có file tĩnh (không script inline; font nằm trong `dist/assets`, riêng subset cyrillic-ext đủ nhỏ nên Vite nhúng thành `data:` trong CSS), nên CSP chặt ở mục 3 dùng được.
 
 > **Không chạy `pnpm dev` trên VPS.** `dev-fake` nghe `127.0.0.1:3978`, đúng cổng Caddy proxy tới, và có `/dev-login` đăng nhập không cần mật khẩu. Script đã từ chối khi `APP_ENV` khác `development` hoặc `NODE_ENV=production`, nhưng đừng dựa vào đó: trên máy chủ chỉ chạy qua systemd (`hr-bot`).
