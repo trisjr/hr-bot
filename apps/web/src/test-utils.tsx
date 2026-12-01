@@ -39,7 +39,7 @@ export function callsTo(mock: ReturnType<typeof mockApi>, key: string) {
 }
 
 /** Body JSON của một lượt gọi. */
-export function bodyOf(call: [RequestInfo | URL, RequestInit | undefined]): unknown {
+export function bodyOf(call: [input: RequestInfo | URL, init?: RequestInit | undefined]): unknown {
   return JSON.parse(call[1]?.body as string);
 }
 

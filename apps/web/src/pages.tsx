@@ -13,7 +13,6 @@ function Placeholder({ title }: { title: string }) {
   );
 }
 
-export const ApprovalPage = () => <Placeholder title="Chi tiết đơn" />;
 export const ProxyPunchPage = () => <Placeholder title="Chấm hộ" />;
 export const ExportPage = () => <Placeholder title="Xuất công" />;
 export const DayReportPage = () => <Placeholder title="Báo cáo ngày" />;

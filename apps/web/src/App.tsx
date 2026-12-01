@@ -1,13 +1,13 @@
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router';
 import { AppShell } from '@/components/ui/app-shell';
 import {
-  ApprovalPage,
   DayReportPage,
   ExportPage,
   ProxyPunchPage,
   ReportRedirect,
   WeekReportPage,
 } from './pages';
+import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
 import { ExplanationPage } from './pages/Explanation';
 import { NotFoundPage } from './pages/NotFound';

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ApprovalCard } from './view-cards/ApprovalCard';
 import { ExplanationCard } from './view-cards/ExplanationCard';
 import { CheckInCard, CheckOutCard } from './view-cards/PunchCards';
 import type { Act } from './view-cards/shared';
@@ -128,13 +129,6 @@ function Body({ view, act }: { view: ViewDto; act: Act }) {
         </Card>
       );
     case 'approval':
-      // Thẻ duyệt đơn làm ở Task 7c.
-      return (
-        <Card>
-          <CardContent>
-            <p>Màn duyệt đơn chưa có trong bản này.</p>
-          </CardContent>
-        </Card>
-      );
+      return <ApprovalCard view={view.view} act={act} />;
   }
 }
