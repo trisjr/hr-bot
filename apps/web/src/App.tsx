@@ -3,10 +3,10 @@ import { AppShell } from '@/components/ui/app-shell';
 import {
   DayReportPage,
   ExportPage,
-  ProxyPunchPage,
   ReportRedirect,
   WeekReportPage,
 } from './pages';
+import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
 import { ExplanationPage } from './pages/Explanation';
@@ -22,7 +22,7 @@ export const routes: RouteObject[] = [
       { path: '/giai-trinh/:date/:type/:shift?', element: <ExplanationPage /> },
       { path: '/duyet', element: <ApprovalsPage /> },
       { path: '/duyet/:id', element: <ApprovalPage /> },
-      { path: '/admin/cham-ho', element: <ProxyPunchPage /> },
+      { path: '/admin/cham-ho', element: <AdminProxyPage /> },
       { path: '/admin/xuat-cong', element: <ExportPage /> },
       { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
       { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },
