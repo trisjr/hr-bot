@@ -1,55 +1,94 @@
-import { cloneElement, useId, type ReactElement, type ReactNode } from "react"
+import { cloneElement, useId, type ReactElement, type ReactNode } from 'react';
 
-import { Field, FieldDescription, FieldError, FieldLabel, FieldTitle } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { cn } from '@/lib/utils';
 
-// Wrapper mỏng trên `field` của shadcn. Nằm ngoài `components/ui/` để `shadcn add` không ghi đè.
-
-type ControlProps = { id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }
+type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean };
 
 export interface FormFieldProps {
-  label: string
-  /** Gợi ý dưới ô nhập. */
-  hint?: ReactNode
-  /** Lỗi của ô: ô được đánh dấu `aria-invalid` và lỗi được đọc kèm ô. */
-  error?: ReactNode
-  /** Đúng một ô nhập (`Input`, `Textarea`, `NativeSelect`...). `id` và `aria-describedby` của ô, nếu có, được giữ lại. */
-  children: ReactElement<ControlProps>
+  label: string;
+  /** Hiển thị dấu `*` đỏ trực quan khi trường bắt buộc. */
+  required?: boolean;
+  /** Gợi ý ngắn dưới ô nhập. */
+  hint?: ReactNode;
+  /** Bộ đếm ký tự hoặc phụ chú đặt cùng dòng với nhãn (VD `12/500`). */
+  counter?: ReactNode;
+  /** Lỗi kiểm tra hợp lệ: tự nối `aria-invalid` và `aria-describedby`. */
+  error?: ReactNode;
+  /** Đúng một control (`Input`, `Textarea`, `SelectTrigger`, ...). */
+  children: ReactElement<ControlProps>;
+  className?: string;
 }
 
-/** Nhãn + ô nhập + gợi ý + lỗi, ghép từ `Field`, `FieldLabel`, `FieldDescription`, `FieldError` của shadcn và nối aria. */
-export function FormField({ label, hint, error, children }: FormFieldProps) {
-  const generatedId = useId()
-  const id = children.props.id ?? generatedId
-  const hasHint = hint !== undefined && hint !== null && hint !== false && hint !== ""
-  const hasError = error !== undefined && error !== null && error !== false && error !== ""
-  const describedBy = [children.props["aria-describedby"], hasHint ? `${id}-hint` : "", hasError ? `${id}-error` : ""]
+/** Wrapper chuẩn hóa nhãn + ô nhập + gợi ý + thông báo lỗi và liên kết ARIA tự động. */
+export function FormField({ label, required = false, hint, counter, error, children, className }: FormFieldProps) {
+  const generatedId = useId();
+  const id = children.props.id ?? generatedId;
+  const hasHint = hint !== undefined && hint !== null && hint !== false && hint !== '';
+  const hasError = error !== undefined && error !== null && error !== false && error !== '';
+  const describedBy = [children.props['aria-describedby'], hasHint ? `${id}-hint` : '', hasError ? `${id}-error` : '']
     .filter(Boolean)
-    .join(" ")
+    .join(' ');
+
   return (
-    <Field className="gap-1.5" data-invalid={hasError || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <Field className={cn('gap-1.5', className)} data-invalid={hasError || undefined}>
+      <div className="flex items-center justify-between gap-2">
+        <FieldLabel
+          htmlFor={id}
+          className={cn(
+            'text-sm font-medium text-foreground',
+            required && "after:ml-0.5 after:text-destructive after:content-['*']",
+          )}
+        >
+          {label}
+        </FieldLabel>
+        {counter !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{counter}</span>}
+      </div>
       {cloneElement(children, {
         id,
-        "aria-describedby": describedBy || undefined,
-        "aria-invalid": hasError ? true : children.props["aria-invalid"],
+        'aria-describedby': describedBy || undefined,
+        'aria-invalid': hasError ? true : children.props['aria-invalid'],
       })}
-      {hasHint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
-      {hasError && <FieldError id={`${id}-error`}>{error}</FieldError>}
+      {hasHint && (
+        <FieldDescription id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </FieldDescription>
+      )}
+      {hasError && (
+        <FieldError id={`${id}-error`} className="text-xs font-medium text-destructive">
+          {error}
+        </FieldError>
+      )}
     </Field>
-  )
+  );
+}
+
+export interface ChoiceRowProps {
+  label: ReactNode;
+  description?: ReactNode;
+  selected?: boolean;
+  className?: string;
+  children: ReactNode;
 }
 
 /**
- * Một lựa chọn radio/checkbox: cả dòng là vùng chạm (>= 48px), dòng được chọn đổi màu.
- * Đặt `RadioGroupItem` hoặc `Checkbox` làm children.
+ * Thẻ lựa chọn radio/checkbox chuẩn Enterprise: toàn bộ vùng thẻ có thể chạm/bấm (`min-h-11`),
+ * hiển thị rõ trạng thái đang chọn bằng viền và nền mềm.
  */
-export function ChoiceRow({ label, className, children }: { label: ReactNode; className?: string; children: ReactNode }) {
+export function ChoiceRow({ label, description, selected = false, className, children }: ChoiceRowProps) {
   return (
-    <FieldLabel className={className}>
-      <Field orientation="horizontal">
-        {children}
-        <FieldTitle>{label}</FieldTitle>
-      </Field>
-    </FieldLabel>
-  )
+    <label
+      className={cn(
+        'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3.5 text-sm transition-colors hover:bg-accent/60 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary-soft/50 has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-primary/30 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+        selected && 'border-primary bg-primary-soft/50 ring-1 ring-primary/30',
+        className,
+      )}
+    >
+      <span className="mt-0.5 shrink-0">{children}</span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-medium leading-snug text-foreground">{label}</span>
+        {description !== undefined && <span className="text-xs leading-relaxed text-muted-foreground">{description}</span>}
+      </span>
+    </label>
+  );
 }

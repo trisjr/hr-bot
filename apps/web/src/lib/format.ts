@@ -8,7 +8,13 @@ const parts = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
+  second: '2-digit',
   hourCycle: 'h23',
+});
+
+const weekdayFormatter = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: TZ,
+  weekday: 'long',
 });
 
 /** Tách một thời điểm ISO theo giờ VN; `null`, rỗng hoặc không đọc được thì `null` (không bao giờ "Invalid Date"). */
@@ -25,10 +31,27 @@ export function formatTime(iso: string | null | undefined): string {
   return p === null ? DASH : `${p.hour}:${p.minute}`;
 }
 
+/** `HH:MM:SS` theo giờ VN cho đồng hồ trực tiếp. */
+export function formatTimeSeconds(date: Date): string {
+  const p = vnParts(date.toISOString());
+  return p === null ? DASH : `${p.hour}:${p.minute}:${p.second}`;
+}
+
 /** `DD/MM/YYYY` từ ngày công `YYYY-MM-DD`; thiếu hoặc sai thì "—". */
 export function formatDate(date: string | null | undefined): string {
   const m = typeof date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;
   return m === null ? DASH : `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/** `Thứ ..., DD/MM/YYYY` từ ngày công `YYYY-MM-DD`; thiếu hoặc sai thì "—". */
+export function formatLongDate(date: string | null | undefined): string {
+  const m = typeof date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;
+  if (m === null) return DASH;
+  const probe = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 5, 0, 0));
+  if (Number.isNaN(probe.getTime())) return DASH;
+  const weekday = weekdayFormatter.format(probe);
+  const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+  return `${capitalized}, ${m[3]}/${m[2]}/${m[1]}`;
 }
 
 /** `DD/MM/YYYY HH:MM` theo giờ VN; thiếu hoặc sai thì "—". */
@@ -40,4 +63,17 @@ export function formatDateTime(iso: string | null | undefined): string {
 /** Ngày hiện tại theo giờ VN, `YYYY-MM-DD`. */
 export function todayVn(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+}
+
+/** Chữ viết tắt 1-2 ký tự cho Avatar nhân viên. */
+export function initialsOf(name: string): string {
+  const cleaned = name.trim();
+  if (cleaned === '') return 'HR';
+  if (cleaned.includes('@')) {
+    const local = cleaned.split('@')[0] ?? cleaned;
+    return local.slice(0, 2).toUpperCase();
+  }
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0] ?? ''}${words[words.length - 1]![0] ?? ''}`.toUpperCase();
 }

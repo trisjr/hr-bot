@@ -1,28 +1,34 @@
-import { useEffect, type ReactNode } from "react"
+import { useEffect, type ReactNode } from 'react';
 
 export interface PageHeaderProps {
-  title: string
-  /** Tiêu đề tab nếu khác `title` (SSR cũ dùng "Duyệt đơn" cho cả chi tiết đơn). */
-  documentTitle?: string
+  title: string;
+  /** Tiêu đề tab nếu khác `title` (ví dụ giữ "Duyệt đơn - HR" cho cả chi tiết đơn). */
+  documentTitle?: string;
+  /** Nhãn phụ hiển thị ngay cạnh tiêu đề (ví dụ số đơn chờ duyệt). */
+  badge?: ReactNode;
   /** Dòng mô tả hoặc ngày dưới tiêu đề. */
-  description?: ReactNode
-  /** Nút hoặc điều hướng bên phải (ví dụ ngày trước/sau của báo cáo). */
-  actions?: ReactNode
+  description?: ReactNode;
+  /** Nút hoặc bộ điều khiển bên phải tiêu đề. */
+  actions?: ReactNode;
 }
 
-/** Mọi trang (kể cả 403, 404) đi qua đây, nên đây là nơi đặt tiêu đề tab: `<tiêu đề> - HR`, như SSR cũ. */
-export function PageHeader({ title, documentTitle, description, actions }: PageHeaderProps) {
-  const tabTitle = documentTitle ?? title
+/** Header chuẩn cho mọi trang Enterprise; đồng bộ luôn `<title>` của tab trình duyệt. */
+export function PageHeader({ title, documentTitle, badge, description, actions }: PageHeaderProps) {
+  const tabTitle = documentTitle ?? title;
   useEffect(() => {
-    document.title = `${tabTitle} - HR`
-  }, [tabTitle])
+    document.title = `${tabTitle} - HR`;
+  }, [tabTitle]);
+
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-      <div>
-        <h1 className="text-2xl lg:text-3xl">{title}</h1>
-        {description !== undefined && <p className="mt-1 text-muted-foreground">{description}</p>}
+    <div className="mb-6 flex flex-col gap-3 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          {badge}
+        </div>
+        {description !== undefined && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions !== undefined && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions !== undefined && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
-  )
+  );
 }

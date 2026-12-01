@@ -124,3 +124,13 @@ test('owner không có hồ sơ cũng nhận 403', async () => {
   renderRoute('/admin/xuat-cong');
   expect(await screen.findByText('Chỉ Admin dùng được trang này.')).toBeInTheDocument();
 });
+
+test('nút chọn nhanh Tháng trước điền đúng tháng liền trước', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-01-15T05:00:00.000Z'));
+  setup();
+  renderRoute('/admin/xuat-cong');
+  expect(await monthInput()).toHaveValue('01/2027');
+  fireEvent.click(screen.getByRole('button', { name: 'Tháng trước (12/2026)' }));
+  expect(screen.getByLabelText('Tháng (MM/YYYY)')).toHaveValue('12/2026');
+});

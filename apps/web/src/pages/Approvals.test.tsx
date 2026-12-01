@@ -96,3 +96,18 @@ test('Member không có đơn: vẫn gọi API và hiện lời nhắn', async (
   renderRoute('/duyet');
   expect(await screen.findByText('Không có đơn chờ bạn duyệt.')).toBeInTheDocument();
 });
+
+test('tìm kiếm theo tên và lọc theo loại đơn ngay trên danh sách', async () => {
+  mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/approvals': () => json(list) });
+  renderRoute('/duyet');
+  await screen.findByRole('table', { name: /đơn chờ/i });
+
+  fireEvent.change(screen.getByRole('searchbox', { name: /Tìm theo tên/i }), { target: { value: 'Lê Thị B' } });
+  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
+  expect(within(screen.getByRole('table')).getByText('Lê Thị B')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole('searchbox', { name: /Tìm theo tên/i }), { target: { value: 'Không tồn tại' } });
+  expect(screen.getByText('Không có đơn nào khớp bộ lọc.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+  expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+});

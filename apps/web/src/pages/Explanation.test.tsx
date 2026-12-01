@@ -40,22 +40,28 @@ test('hiện ngày, vấn đề, hạn chót', async () => {
   expect(facts.getByText('Hạn chót').nextElementSibling).toHaveTextContent('08/12/2026 10:00');
 });
 
-test('form có danh sách lý do theo loại và ghi chú tối đa 1000', async () => {
+test('form có danh sách lý do theo loại dạng radio và ghi chú tối đa 1000', async () => {
   setup(explanation({ kind: 'open', hint: 'Bạn còn 7 ngày để nộp.' }));
   renderRoute(SANG_PATH);
-  const select = await screen.findByLabelText('Lý do');
-  const options = within(select).getAllByRole('option').map((o) => o.textContent);
-  expect(options).toEqual(['Chọn một lý do', 'Quên bấm', 'Lỗi mạng hoặc thiết bị', 'Làm việc bên ngoài', 'Khác']);
+  const group = await screen.findByRole('radiogroup', { name: 'Lý do giải trình' });
+  const radios = within(group).getAllByRole('radio');
+  expect(radios.map((r) => r.getAttribute('value'))).toEqual([
+    'Quên bấm',
+    'Lỗi mạng hoặc thiết bị',
+    'Làm việc bên ngoài',
+    'Khác',
+  ]);
   expect(screen.getByLabelText('Ghi chú chi tiết')).toHaveAttribute('maxlength', '1000');
   expect(screen.getByText('Bạn còn 7 ngày để nộp.')).toBeInTheDocument();
 });
 
 test('gửi form gọi POST /api/actions đúng body và hiện view trả về', async () => {
   const mock = setup(explanation({ kind: 'open' }), {
-    'POST /api/actions': () => json({ kind: 'view', view: explanation({ kind: 'submitted', status: 'Chờ duyệt' }) } satisfies ActionResultDto),
+    'POST /api/actions': () =>
+      json({ kind: 'view', view: explanation({ kind: 'submitted', status: 'Chờ duyệt' }) } satisfies ActionResultDto),
   });
   renderRoute(SANG_PATH);
-  fireEvent.change(await screen.findByLabelText('Lý do'), { target: { value: 'Quên bấm' } });
+  fireEvent.click(await screen.findByRole('radio', { name: 'Quên bấm' }));
   fireEvent.change(screen.getByLabelText('Ghi chú chi tiết'), { target: { value: 'Mải họp' } });
   fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình' }));
   expect(await screen.findByText('Đã gửi giải trình. Trạng thái: Chờ duyệt.')).toBeInTheDocument();
@@ -80,16 +86,15 @@ test('NO_LOGWORK gửi shift rỗng', async () => {
     'GET /api/explanations/2026-11-30/NO_LOGWORK',
   );
   renderRoute('/giai-trinh/2026-11-30/NO_LOGWORK');
-  const select = await screen.findByLabelText('Lý do');
-  expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
-    'Chọn một lý do',
+  const group = await screen.findByRole('radiogroup', { name: 'Lý do giải trình' });
+  expect(within(group).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual([
     'Quên cập nhật ClickUp',
     'Việc không có task',
     'Khác',
   ]);
-  fireEvent.change(select, { target: { value: 'Khác' } });
+  fireEvent.click(within(group).getByRole('radio', { name: 'Khác' }));
   fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình' }));
-  expect(await screen.findByText('Đã nhận.')).toBeInTheDocument();
+  expect(await within(screen.getByRole('main')).findByText('Đã nhận.')).toBeInTheDocument();
   expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({
     requestType: 'NO_LOGWORK',
     shift: '',
@@ -98,12 +103,12 @@ test('NO_LOGWORK gửi shift rỗng', async () => {
   });
 });
 
-test('chưa chọn lý do thì báo lỗi cạnh ô và không gửi', async () => {
+test('chưa chọn lý do thì báo lỗi và không gửi', async () => {
   const mock = setup(explanation({ kind: 'open' }));
   renderRoute(SANG_PATH);
   fireEvent.click(await screen.findByRole('button', { name: 'Gửi giải trình' }));
   expect(await screen.findByText('Chọn lý do trước khi gửi.')).toBeInTheDocument();
-  expect(screen.getByLabelText('Lý do')).toBeInvalid();
+  expect(screen.getByRole('radiogroup', { name: 'Lý do giải trình' })).toHaveAttribute('aria-invalid', 'true');
   expect(callsTo(mock, 'POST /api/actions')).toHaveLength(0);
 });
 
@@ -112,7 +117,7 @@ test('thẻ không hợp lệ hiện đúng câu của API', async () => {
     'POST /api/actions': () => json({ error: 'Thẻ không hợp lệ hoặc không còn dùng được.' }, 400),
   });
   renderRoute(SANG_PATH);
-  fireEvent.change(await screen.findByLabelText('Lý do'), { target: { value: 'Khác' } });
+  fireEvent.click(await screen.findByRole('radio', { name: 'Khác' }));
   fireEvent.click(screen.getByRole('button', { name: 'Gửi giải trình' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Thẻ không hợp lệ hoặc không còn dùng được.');
   expect(screen.getByRole('button', { name: 'Gửi giải trình' })).toBeEnabled();

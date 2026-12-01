@@ -5,9 +5,9 @@ import { ErrorState, LoadingState } from './components/ui/states';
 
 const MeContext = createContext<MeDto | null>(null);
 
-/** Màn đang tải hoặc lỗi nằm ngoài khung (chưa có người xem), nên tự giữ bề rộng đọc được. */
-function Bare({ children }: { children: ReactNode }) {
-  return <div className="mx-auto w-full max-w-xl p-4 pt-8">{children}</div>;
+/** Màn hình lỗi trước khi vào AppShell: tự căn giữa trên nền ứng dụng. */
+function BareError({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-dvh items-center justify-center bg-background p-4">{children}</div>;
 }
 
 /** Nạp `/api/me` một lần khi khởi động; chưa đăng nhập thì `api` đã chuyển sang trang login. */
@@ -26,19 +26,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAttempt((n) => n + 1);
     };
     return (
-      <Bare>
-        <ErrorState title="Không tải được phiên làm việc" onRetry={retry}>
+      <BareError>
+        <ErrorState title="Không tải được phiên làm việc" onRetry={retry} className="w-full max-w-lg">
           {error}
         </ErrorState>
-      </Bare>
+      </BareError>
     );
   }
   if (me === null) {
-    return (
-      <Bare>
-        <LoadingState />
-      </Bare>
-    );
+    return <LoadingState variant="session" />;
   }
   return <MeContext value={me}>{children}</MeContext>;
 }

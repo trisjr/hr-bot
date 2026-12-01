@@ -1,4 +1,5 @@
 import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
+import { ArrowLeftIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 
@@ -18,13 +19,17 @@ function Layout({ children }: { children: ReactNode }) {
       <PageHeader
         title="Chi tiết đơn"
         documentTitle="Duyệt đơn"
+        description="Đối chiếu dữ liệu chấm công trong ngày và ra quyết định phê duyệt"
         actions={
-          <Button asChild variant="secondary" size="sm">
-            <Link to="/duyet">Đơn chờ duyệt</Link>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/duyet">
+              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+              Đơn chờ duyệt
+            </Link>
           </Button>
         }
       />
-      <div className="max-w-xl">{children}</div>
+      <div className="max-w-5xl">{children}</div>
     </section>
   );
 }
@@ -36,11 +41,10 @@ function ApprovalLoader({ path, returnTo }: { path: string; returnTo: string }) 
     case 'loading':
       return (
         <Layout>
-          <LoadingState />
+          <LoadingState variant="detail" />
         </Layout>
       );
     case 'error':
-      // Không có đơn hoặc không phải người duyệt lẫn người nộp: giống SSR, vào trang 404.
       if (state.error instanceof ApiHttpError && state.error.status === 404) return <NotFoundPage />;
       return (
         <Layout>
@@ -48,9 +52,7 @@ function ApprovalLoader({ path, returnTo }: { path: string; returnTo: string }) 
         </Layout>
       );
     case 'ready': {
-      // Kết quả có `view` là trạng thái mới nhất của đơn (kể cả đơn người khác vừa quyết, hay `retry`), nên thẻ
-      // giữ nguyên nó: tải lại đơn bằng GET sẽ làm mất cờ `retry`. Kết quả `message` (không có view) và lỗi
-      // thì đơn có thể đã đổi hoặc đã ghi một phần ở server, nên tải lại đơn; câu báo vẫn giữ trên thẻ.
+      // Giữ nguyên `view` trả về từ POST để không làm mất cờ `retry`; chỉ refresh khi nhận `message` hoặc lỗi.
       const onResult = (r: ActionResultDto) => {
         if (r.kind === 'message') refresh();
       };

@@ -1,21 +1,33 @@
 import type { ReportDto, ReportSectionDto } from '@hr-bot/contract';
-import { Link, Navigate, useLocation, useParams } from 'react-router';
+import {
+  ArrowRightIcon,
+  CalendarDaysIcon,
+  CalendarRangeIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ListChecksIcon,
+  TablePropertiesIcon,
+} from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 
 import { ApiHttpError } from '@/api';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
+import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 import { Forbidden } from './Forbidden';
 import { NotFoundPage } from './NotFound';
 
 type Period = 'ngay' | 'tuan';
 
-/** `ngay` bước 1 ngày, `tuan` bước 7 ngày; `word` là chữ trên link điều hướng (như SSR). */
+/** `ngay` bước 1 ngày, `tuan` bước 7 ngày; `word` dùng cho nhãn điều hướng. */
 const PERIOD = {
   ngay: { step: 1, word: 'ngày', title: 'Báo cáo ngày' },
   tuan: { step: 7, word: 'tuần', title: 'Báo cáo tuần' },
@@ -36,55 +48,129 @@ function addDays([y, mo, d]: [number, number, number], n: number): string {
   return new Date(Date.UTC(y, mo - 1, d + n)).toISOString().slice(0, 10);
 }
 
+/** Nhận diện cột số liệu (số nguyên, thập phân, phần trăm) để căn phải và áp `tabular-nums`. */
+function detectNumericColumns(rows: string[][], colCount: number): number[] {
+  if (rows.length === 0) return [];
+  const numericPattern = /^[+-]?\d+([.,]\d+)?%?(\s*\(\d+([.,]\d+)?%\))?$/;
+  const numericCols: number[] = [];
+  for (let col = 0; col < colCount; col++) {
+    const nonEmpty = rows.map((r) => (r[col] ?? '').trim()).filter((v) => v !== '' && v !== '—');
+    if (nonEmpty.length > 0 && nonEmpty.every((v) => numericPattern.test(v))) {
+      numericCols.push(col);
+    }
+  }
+  return numericCols;
+}
+
 function MetricsSection({ section }: { section: Extract<ReportSectionDto, { kind: 'metrics' }> }) {
+  const colClass =
+    section.items.length === 1
+      ? 'sm:grid-cols-2 lg:grid-cols-3'
+      : section.items.length === 2
+        ? 'sm:grid-cols-2'
+        : section.items.length === 3
+          ? 'sm:grid-cols-3'
+          : 'sm:grid-cols-2 lg:grid-cols-4';
+
   return (
-    <div className="max-w-2xl">
-      <DataTable caption={section.heading} columns={['Chỉ số', 'Giá trị']} rowHeader rows={section.items.map((i) => [i.label, i.value])} />
+    <div className={cn('grid gap-4', colClass)}>
+      {section.items.map((item, i) => (
+        <Card key={`${item.label}-${i}`} className="gap-1.5 py-4 shadow-2xs">
+          <CardContent className="flex flex-col gap-1 px-5">
+            <span className="text-xs font-medium text-muted-foreground">{item.label}</span>
+            <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              {item.value === '' ? '—' : item.value}
+            </span>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }
 
 function ListSection({ section, orderLinks }: { section: Extract<ReportSectionDto, { kind: 'list' }>; orderLinks: boolean }) {
-  if (section.items.length === 0) return <p className="text-muted-foreground">{section.emptyText}</p>;
   return (
-    <Card>
-      <CardContent>
-        <ul className="flex flex-col divide-y">
-          {section.items.map((item, i) => (
-            <li key={i} className="flex flex-col items-start gap-x-4 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-              <span>{item.text}</span>
-              {item.approvalRequestId !== null && orderLinks && (
-                <Link
-                  to={`/duyet/${encodeURIComponent(item.approvalRequestId)}`}
-                  className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
-                >
-                  Xem đơn
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
+    <Card className="gap-0 overflow-hidden py-0 shadow-2xs">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b bg-muted/40 px-5 py-3">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <ListChecksIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          <h2>{section.heading}</h2>
+        </CardTitle>
+        <Badge variant="outline" className="tabular-nums">
+          {section.items.length}
+        </Badge>
+      </CardHeader>
+      <CardContent className="p-0">
+        {section.items.length === 0 ? (
+          <p className="px-5 py-4 text-sm text-muted-foreground">{section.emptyText}</p>
+        ) : (
+          <ul className="divide-y divide-border/70">
+            {section.items.map((item, i) => (
+              <li
+                key={i}
+                className="flex flex-col items-start justify-between gap-2 px-5 py-3 text-sm transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:gap-4"
+              >
+                <span className="leading-relaxed text-foreground">{item.text}</span>
+                {item.approvalRequestId !== null && orderLinks && (
+                  <Button asChild variant="outline" size="sm" className="shrink-0">
+                    <Link to={`/duyet/${encodeURIComponent(item.approvalRequestId)}`}>
+                      Xem đơn
+                      <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );
 }
 
+function TableSection({ section }: { section: Extract<ReportSectionDto, { kind: 'table' }> }) {
+  const numericCols = detectNumericColumns(section.rows, section.columns.length);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+          <TablePropertiesIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          {section.heading}
+        </h2>
+        <Badge variant="outline" className="tabular-nums">
+          {section.rows.length} dòng
+        </Badge>
+      </div>
+      <DataTable
+        caption={section.heading}
+        columns={section.columns}
+        rows={section.rows.map((r) => r.map((cell) => (cell === '' ? '—' : cell)))}
+        numericColumns={numericCols}
+      />
+    </div>
+  );
+}
+
 function Section({ section, orderLinks }: { section: ReportSectionDto; orderLinks: boolean }) {
+  if (section.kind === 'list') {
+    return <ListSection section={section} orderLinks={orderLinks} />;
+  }
+  if (section.kind === 'table') {
+    return <TableSection section={section} />;
+  }
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-xl">{section.heading}</h2>
-      {section.kind === 'metrics' && <MetricsSection section={section} />}
-      {section.kind === 'list' && <ListSection section={section} orderLinks={orderLinks} />}
-      {section.kind === 'table' && <DataTable caption={section.heading} columns={section.columns} rows={section.rows} />}
+      <h2 className="text-base font-semibold text-foreground">{section.heading}</h2>
+      <MetricsSection section={section} />
     </section>
   );
 }
 
 function ReportBody({ report }: { report: ReportDto }) {
-  // Người xem không có hồ sơ nhân viên (owner) không mở được trang đơn, nên ẩn "Xem đơn".
+  // Owner không có hồ sơ nhân viên nên không mở được trang duyệt đơn -> ẩn nút "Xem đơn".
   const orderLinks = useMe().employee !== null;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {report.sections.map((s, i) => (
         <Section key={i} section={s} orderLinks={orderLinks} />
       ))}
@@ -92,36 +178,116 @@ function ReportBody({ report }: { report: ReportDto }) {
   );
 }
 
+function ReportToolbar({
+  period,
+  date,
+  ymd,
+}: {
+  period: Period;
+  date: string;
+  ymd: [number, number, number];
+}) {
+  const navigate = useNavigate();
+  const { step, word } = PERIOD[period];
+  const today = todayVn();
+  const link = (n: number) => `/bao-cao/${period}/${addDays(ymd, n)}`;
+
+  return (
+    <div className="mb-6 flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-2xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div
+        role="group"
+        aria-label="Chuyển đổi kỳ báo cáo"
+        className="inline-flex w-full rounded-lg bg-muted p-1 sm:w-auto"
+      >
+        <Link
+          to={`/bao-cao/ngay/${date}`}
+          aria-current={period === 'ngay' ? 'page' : undefined}
+          className={cn(
+            'inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium no-underline transition-colors sm:flex-none',
+            period === 'ngay'
+              ? 'bg-card font-semibold text-foreground shadow-2xs'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <CalendarDaysIcon className="size-3.5" aria-hidden="true" />
+          Theo ngày
+        </Link>
+        <Link
+          to={`/bao-cao/tuan/${date}`}
+          aria-current={period === 'tuan' ? 'page' : undefined}
+          className={cn(
+            'inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium no-underline transition-colors sm:flex-none',
+            period === 'tuan'
+              ? 'bg-card font-semibold text-foreground shadow-2xs'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <CalendarRangeIcon className="size-3.5" aria-hidden="true" />
+          Theo tuần
+        </Link>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" size="sm">
+          <Link to={link(-step)}>
+            <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
+            {word} trước
+          </Link>
+        </Button>
+
+        <Input
+          type="date"
+          aria-label="Chọn ngày xem báo cáo"
+          value={date}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (parseDate(next) !== null) void navigate(`/bao-cao/${period}/${next}`);
+          }}
+          className="h-8 w-auto min-w-[9.5rem] bg-background text-xs tabular-nums"
+        />
+
+        <Button asChild variant="outline" size="sm">
+          <Link to={link(step)}>
+            {word} sau
+            <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+          </Link>
+        </Button>
+
+        {date !== today && (
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/bao-cao/${period}/${today}`}>Hôm nay</Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Đường dẫn đổi thì `key` ở cha đổi theo, nên mỗi ngày hoặc tuần bắt đầu lại từ trạng thái đang tải. */
 function ReportLoader({ period, date, ymd }: { period: Period; date: string; ymd: [number, number, number] }) {
   const { state, retry } = useApi<ReportDto>(`/api/reports/${period}/${date}`);
-  const { step, word, title } = PERIOD[period];
+  const { title } = PERIOD[period];
+
   if (state.status === 'error' && state.error instanceof ApiHttpError) {
     if (state.error.status === 404) return <NotFoundPage />;
     if (state.error.status === 403) return <Forbidden message={state.error.message} />;
   }
-  const link = (n: number) => `/bao-cao/${period}/${addDays(ymd, n)}`;
-  const nav = (
-    <>
-      <Button asChild variant="secondary">
-        <Link to={link(-step)}>← {word} trước</Link>
-      </Button>
-      <Button asChild variant="secondary">
-        <Link to={link(step)}>{word} sau →</Link>
-      </Button>
-    </>
-  );
+
   return (
     <section>
-      <PageHeader title={state.status === 'ready' ? state.data.title : title} actions={nav} />
-      {state.status === 'loading' && <LoadingState />}
+      <PageHeader
+        title={state.status === 'ready' ? state.data.title : title}
+        description="Theo dõi tỷ lệ chuyên cần, đúng giờ, vi phạm và đơn tồn đọng"
+      />
+      <ReportToolbar period={period} date={date} ymd={ymd} />
+      {state.status === 'loading' && <LoadingState variant="report" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
       {state.status === 'ready' && <ReportBody report={state.data} />}
     </section>
   );
 }
 
-/** `/bao-cao/ngay/:date` và `/bao-cao/tuan/:date`; vai nào xem báo cáo nào do server quyết (`audienceFor`), 403 hiện câu của server. */
+/** `/bao-cao/ngay/:date` và `/bao-cao/tuan/:date`; vai nào xem báo cáo nào do server quyết (`audienceFor`). */
 function ReportPage({ period }: { period: Period }) {
   const { date = '' } = useParams();
   const { pathname } = useLocation();
@@ -133,5 +299,5 @@ function ReportPage({ period }: { period: Period }) {
 export const DayReportPage = () => <ReportPage period="ngay" />;
 export const WeekReportPage = () => <ReportPage period="tuan" />;
 
-/** `/bao-cao`: về báo cáo ngày hôm nay theo giờ VN (như SSR). */
+/** `/bao-cao`: chuyển về báo cáo ngày hôm nay theo giờ VN. */
 export const ReportRedirect = () => <Navigate to={`/bao-cao/ngay/${todayVn()}`} replace />;

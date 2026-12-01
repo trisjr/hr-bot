@@ -1,51 +1,111 @@
-import type { ReactNode } from "react"
+import type { ReactNode } from 'react';
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { cn } from "@/lib/utils"
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 
 export interface DataTableProps {
-  /** Tên bảng, đọc cho trình đọc màn hình (không hiện ra). */
-  caption: string
-  columns: string[]
-  rows: ReactNode[][]
-  /** Ô đầu mỗi dòng là tiêu đề dòng (bảng chỉ số: nhãn rồi giá trị). */
-  rowHeader?: boolean
-  /** Màn hẹp: mỗi dòng thành một khối, mỗi ô có nhãn cột. Mặc định là cuộn ngang, hợp với bảng nhiều cột. */
-  stack?: boolean
+  /** Tên bảng dành cho trình đọc màn hình và landmark cuộn bàn phím. */
+  caption: string;
+  columns: string[];
+  rows: ReactNode[][];
+  /** Ô đầu mỗi dòng là tiêu đề dòng (`<th scope="row">`). */
+  rowHeader?: boolean;
+  /** Màn hình/container hẹp (`< 36rem`): tự động chuyển mỗi dòng bảng thành card dọc có nhãn cột. */
+  stack?: boolean;
+  /** Chỉ số các cột chứa số liệu để căn phải và áp `tabular-nums`. */
+  numericColumns?: number[];
+  className?: string;
 }
 
-/** Bảng dữ liệu cho báo cáo và danh sách, dựng từ `Table` của shadcn. */
-export function DataTable({ caption, columns, rows, rowHeader = false, stack = false }: DataTableProps) {
-  const stacked = "max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:px-4 max-sm:py-1 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-sm max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+/** Bảng dữ liệu Enterprise dựng từ `shadcn/ui` Table + container-query responsive layout. */
+export function DataTable({
+  caption,
+  columns,
+  rows,
+  rowHeader = false,
+  stack = false,
+  numericColumns,
+  className,
+}: DataTableProps) {
+  const numericSet = numericColumns ? new Set(numericColumns) : null;
+
   return (
-    <Table label={caption} className={cn(stack ? "max-sm:block max-sm:[&_tbody]:block" : "min-w-max")}>
-      <caption className="sr-only">{caption}</caption>
-      <TableHeader className={cn(stack && "max-sm:sr-only")}>
-        <TableRow>
-          {columns.map((c, i) => (
-            <TableHead key={i} scope="col">
-              {c === "" ? <span className="sr-only">Thao tác</span> : c}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row, r) => (
-          <TableRow key={r} className={cn(stack && "max-sm:block max-sm:py-2")}>
-            {row.map((cell, i) =>
-              rowHeader && i === 0 ? (
-                <TableHead key={i} scope="row" data-label={columns[i]} className={cn("text-base text-foreground", stack && stacked)}>
-                  {cell}
+    <div
+      data-slot="data-table"
+      role="region"
+      aria-label={caption}
+      tabIndex={0}
+      className={cn(
+        'enterprise-table-container relative w-full overflow-x-auto rounded-xl border bg-card shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        className,
+      )}
+    >
+      <table
+        className={cn(
+          'w-full border-separate border-spacing-0 caption-bottom text-sm tabular-nums',
+          stack ? 'enterprise-table-stack' : 'min-w-max',
+        )}
+      >
+        <caption className="sr-only">{caption}</caption>
+        <TableHeader className="sticky top-0 z-10 bg-muted/70 backdrop-blur-xs">
+          <TableRow className="border-b hover:bg-transparent">
+            {columns.map((col, i) => {
+              const isAction = col === '';
+              const isNumeric = numericSet?.has(i) ?? false;
+              return (
+                <TableHead
+                  key={i}
+                  scope="col"
+                  className={cn(
+                    'h-10 border-b border-border px-4 text-xs font-semibold tracking-wide text-muted-foreground whitespace-nowrap',
+                    (isNumeric || isAction) && 'text-right',
+                  )}
+                >
+                  {isAction ? <span className="sr-only">Thao tác</span> : col}
                 </TableHead>
-              ) : (
-                <TableCell key={i} data-label={columns[i]} className={cn("align-middle [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center", stack && stacked)}>
-                  {cell}
-                </TableCell>
-              ),
-            )}
+              );
+            })}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  )
+        </TableHeader>
+        <TableBody>
+          {rows.map((row, r) => (
+            <TableRow key={r} className="group border-b border-border/70 transition-colors last:border-b-0 hover:bg-muted/40">
+              {row.map((cell, i) => {
+                const label = columns[i] ?? '';
+                const isAction = label === '';
+                const isNumeric = numericSet?.has(i) ?? false;
+                const cellClass = cn(
+                  'border-b border-border/60 px-4 py-3 align-middle text-sm group-last:border-b-0',
+                  isNumeric && 'text-right font-medium tabular-nums',
+                  isAction && 'text-right',
+                );
+
+                if (rowHeader && i === 0) {
+                  return (
+                    <TableHead
+                      key={i}
+                      scope="row"
+                      data-label={label}
+                      className={cn(
+                        cellClass,
+                        'sticky left-0 bg-card font-medium text-foreground group-hover:bg-muted/40',
+                      )}
+                    >
+                      {cell}
+                    </TableHead>
+                  );
+                }
+
+                return (
+                  <TableCell key={i} data-label={label} className={cellClass}>
+                    {cell}
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableBody>
+      </table>
+    </div>
+  );
 }

@@ -2,17 +2,24 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { Button } from './button';
 
-test('nút chấm công cao 64px, mặc định type=button', () => {
-  render(<Button size="punch">Check-in</Button>);
+test('nút cỡ xl nổi bật cho thao tác chấm công, mặc định type=button', () => {
+  render(<Button size="xl">Check-in</Button>);
   const button = screen.getByRole('button', { name: 'Check-in' });
-  expect(button).toHaveClass('h-16', 'w-full');
+  expect(button).toHaveClass('h-12');
   expect(button).toHaveAttribute('type', 'button');
 });
 
-test('mọi cỡ nút cao tối thiểu 44px', () => {
-  for (const size of ['default', 'sm', 'lg', 'punch'] as const) {
-    const { unmount } = render(<Button size={size}>x</Button>);
-    expect(screen.getByRole('button').className).toMatch(/\bh-(11|12|14|16)\b/);
+test('các cỡ nút chuẩn Enterprise có chiều cao tương ứng', () => {
+  const expected: Record<'xs' | 'sm' | 'default' | 'lg' | 'xl', string> = {
+    xs: 'h-7',
+    sm: 'h-8',
+    default: 'h-9',
+    lg: 'h-11',
+    xl: 'h-12',
+  };
+  for (const [size, cls] of Object.entries(expected)) {
+    const { unmount } = render(<Button size={size as keyof typeof expected}>x</Button>);
+    expect(screen.getByRole('button')).toHaveClass(cls);
     unmount();
   }
 });

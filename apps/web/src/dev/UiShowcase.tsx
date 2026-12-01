@@ -1,207 +1,128 @@
-import { useState } from "react"
+import { useState } from 'react';
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { DataTable } from "@/components/ui/data-table"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { ChoiceRow, FormField } from "@/components/FormField"
-import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { PageHeader } from "@/components/ui/page-header"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states"
-import { Textarea } from "@/components/ui/textarea"
+import { ChoiceRow, FormField } from '@/components/FormField';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { Textarea } from '@/components/ui/textarea';
 
 /**
- * Trang xem thử các thành phần, chỉ chạy ở dev (`/ui-showcase.html`), không vào bản build.
- * Dùng để nhìn bằng mắt ở 375px và 1280px, sáng và tối.
+ * Trang xem thử các thành phần Enterprise Design System (chỉ chạy ở dev `/ui-showcase.html`).
  */
 export function UiShowcase() {
-  const [loading, setLoading] = useState(false)
-  const [mode, setMode] = useState("one")
+  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState('one');
+
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex max-w-4xl flex-col gap-8 p-6">
       <PageHeader
-        title="Hôm nay"
-        description="Thứ Hai, 30/11/2026"
+        title="HR Portal UI Kit"
+        badge={<Badge variant="primary">Enterprise</Badge>}
+        description="Thứ Ba, 01/12/2026"
         actions={
-          <Button variant="secondary" size="sm">
+          <Button variant="outline" size="sm">
             Báo cáo hôm qua
           </Button>
         }
       />
 
-      <section className="flex flex-col gap-4" aria-label="Thẻ chấm công">
-        <Card tone="primary">
-          <CardHeader>
-            <CardTitle>Check-in sáng</CardTitle>
-            <CardDescription>Ngày 30/11/2026</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p>Bấm để ghi giờ vào ca.</p>
-          </CardContent>
-          <CardFooter>
-            <Button
-              size="punch"
-              loading={loading}
-              onClick={() => {
-                setLoading(true)
-                setTimeout(() => setLoading(false), 1500)
-              }}
-            >
-              Check-in
-            </Button>
-          </CardFooter>
-        </Card>
-
-        <Card tone="success">
-          <CardHeader>
-            <CardTitle>Check-in chiều</CardTitle>
-            <CardDescription>Đã ghi nhận</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="font-display text-time font-bold tracking-tight tabular-nums [font-stretch:80%]">
-              <time>13:42</time>
-            </p>
-            <Alert variant="warning" role="status">
-              <AlertDescription>Bạn vào muộn 12 phút. Nhập lý do để gửi Admin xin ân hạn (có thể để trống).</AlertDescription>
-            </Alert>
-            <FormField label="Lý do đi muộn">
-              <Textarea placeholder="Lý do đi muộn" />
-            </FormField>
-          </CardContent>
-          <CardFooter>
-            <Button variant="secondary">Gửi lý do</Button>
-            <Button variant="secondary">Tan ca sớm</Button>
-          </CardFooter>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Check-out chiều</CardTitle>
-            <CardDescription>Mở lúc 17:30</CardDescription>
-          </CardHeader>
-        </Card>
-
-        <Card tone="destructive">
-          <CardHeader>
-            <CardTitle>Check-out sáng</CardTitle>
-            <CardDescription>Ngày 30/11/2026</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="font-semibold text-destructive">Đã hết hạn, vui lòng giải trình</p>
-            <p>Đã check-out lúc 12:03</p>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="flex flex-col gap-3" aria-label="Nút">
-        <h2>Nút</h2>
-        <div className="flex flex-wrap gap-3">
+      <section className="flex flex-col gap-3" aria-label="Nút và nhãn">
+        <h2 className="text-base font-semibold">Buttons & Badges</h2>
+        <div className="flex flex-wrap gap-2.5">
           <Button>Duyệt</Button>
-          <Button variant="secondary">Kiểm tra lại</Button>
+          <Button variant="outline">Kiểm tra lại</Button>
+          <Button variant="secondary">Thứ cấp</Button>
           <Button variant="destructive">Từ chối</Button>
           <Button variant="ghost">Bỏ qua</Button>
-          <Button disabled>Duyệt</Button>
-          <Button size="sm">Nhỏ</Button>
-          <Button loading>Đang gửi</Button>
+          <Button disabled>Khóa</Button>
+          <Button
+            size="lg"
+            loading={loading}
+            onClick={() => {
+              setLoading(true);
+              setTimeout(() => setLoading(false), 1200);
+            }}
+          >
+            Check-in
+          </Button>
         </div>
-        <Button size="punch" variant="secondary">
-          Xác nhận check-out
-        </Button>
-        <Button size="punch" variant="destructive">
-          Quên bấm
-        </Button>
-        <Button size="punch" disabled>
-          Check-in
-        </Button>
         <div className="flex flex-wrap gap-2">
-          <Badge>Đang chờ</Badge>
+          <Badge variant="primary">Đang mở</Badge>
           <Badge variant="success">Đã duyệt</Badge>
           <Badge variant="warning">Muộn 12 phút</Badge>
           <Badge variant="destructive">Từ chối</Badge>
-          <Badge variant="info">Báo trước</Badge>
-          <Badge variant="secondary">Mở lúc 12:00</Badge>
+          <Badge variant="info">Thiếu logwork</Badge>
+          <Badge variant="outline">Chưa mở</Badge>
         </div>
       </section>
 
       <section aria-label="Biểu mẫu">
-        <Card>
-          <CardHeader>
-            <CardTitle>Chấm hộ</CardTitle>
+        <Card className="py-5">
+          <CardHeader className="px-5">
+            <CardTitle>Biểu mẫu chấm hộ</CardTitle>
+            <CardDescription>Kiểm thử trạng thái lựa chọn và báo lỗi</CardDescription>
           </CardHeader>
-          <CardContent className="gap-4">
-            <RadioGroup value={mode} onValueChange={setMode} aria-label="Phạm vi áp dụng">
-              <ChoiceRow label="1 nhân viên (ghi đè mốc đã có)">
+          <CardContent className="flex flex-col gap-4 px-5">
+            <RadioGroup value={mode} onValueChange={setMode} aria-label="Phạm vi áp dụng" className="grid gap-2.5 sm:grid-cols-2">
+              <ChoiceRow label="1 nhân viên (ghi đè mốc đã có)" selected={mode === 'one'}>
                 <RadioGroupItem value="one" />
               </ChoiceRow>
-              <ChoiceRow label="Toàn bộ công ty (chỉ điền mốc còn trống)">
+              <ChoiceRow label="Toàn bộ công ty (chỉ điền mốc còn trống)" selected={mode === 'all'}>
                 <RadioGroupItem value="all" />
               </ChoiceRow>
             </RadioGroup>
-            <FormField label="Nhân viên" hint="Bỏ trống khi chọn toàn bộ công ty">
-              <NativeSelect>
-                <NativeSelectOption value="">Chọn nhân viên</NativeSelectOption>
-                <NativeSelectOption value="E1">E001 - Nguyễn Văn Ánh (Kỹ thuật)</NativeSelectOption>
-              </NativeSelect>
-            </FormField>
-            <FormField label="Giờ ghi nhận" error="Chọn giờ không muộn hơn hiện tại">
+            <FormField label="Giờ ghi nhận" required error="Chọn giờ không muộn hơn hiện tại">
               <Input type="time" defaultValue="08:12" />
             </FormField>
           </CardContent>
-          <CardFooter>
+          <CardFooter className="px-5">
             <Button>Chấm hộ</Button>
           </CardFooter>
         </Card>
       </section>
 
       <section className="flex flex-col gap-4" aria-label="Bảng">
-        <h2>Bảng</h2>
+        <h2 className="text-base font-semibold">Data Tables</h2>
         <DataTable
           caption="Đơn chờ duyệt"
           stack
-          columns={["Người nộp", "Loại đơn", "Ngày", "Ca", ""]}
+          columns={['Người nộp', 'Loại đơn', 'Ngày', 'Ca', '']}
           rows={[
-            ["Nguyễn Văn Ánh", "Giải trình thiếu mốc", "27/11/2026", "Sáng", <a href="#x">Xem</a>],
-            ["Trần Thị Thu Hương", "Xin ân hạn đi muộn", "28/11/2026", "Chiều", <a href="#x">Xem</a>],
+            ['Nguyễn Văn Ánh', <Badge key="b1" variant="destructive">Thiếu mốc</Badge>, '27/11/2026', 'Sáng', <a key="a1" href="#x">Xem</a>],
+            ['Trần Thị Thu Hương', <Badge key="b2" variant="warning">Ân hạn đi muộn</Badge>, '28/11/2026', 'Chiều', <a key="a2" href="#x">Xem</a>],
           ]}
-        />
-        <DataTable
-          caption="Chỉ số tuần"
-          rowHeader
-          columns={["Chỉ số", "Giá trị"]}
-          rows={[
-            ["Attendance", "96,4%"],
-            ["On-time", "91,0%"],
-          ]}
-        />
-        <DataTable
-          caption="Điểm nóng"
-          columns={["Unit", "Người", "Vi phạm lặp lại", "Số lần muộn", "Số ngày thiếu mốc", "Ghi chú"]}
-          rows={[["Kỹ thuật", "Lê Quang Đạt", "3", "5", "2", "Đã nhắc nhở qua Teams ngày 25/11"]]}
         />
       </section>
 
       <section className="flex flex-col gap-4" aria-label="Trạng thái">
-        <h2>Trạng thái</h2>
+        <h2 className="text-base font-semibold">States & Alerts</h2>
         <EmptyState title="Không có đơn chờ bạn duyệt">Đơn mới sẽ hiện ở đây khi có người nộp.</EmptyState>
         <ErrorState onRetry={() => undefined}>Máy chủ không trả lời. Kiểm tra mạng rồi thử lại.</ErrorState>
-        <LoadingState variant="punch" />
-        <LoadingState variant="text" />
+        <LoadingState variant="report" />
         <Alert variant="destructive">
           <AlertTitle>Chưa cập nhật được bản ghi</AlertTitle>
           <AlertDescription>Bấm lại để thử.</AlertDescription>
-        </Alert>
-        <Alert variant="info" role="status">
-          <AlertDescription>Chưa nhận ra bạn, liên hệ HR.</AlertDescription>
         </Alert>
       </section>
 
       <Dialog>
         <DialogTrigger asChild>
-          <Button variant="destructive">Từ chối đơn</Button>
+          <Button variant="destructive">Mở hộp xác nhận từ chối</Button>
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
@@ -212,10 +133,10 @@ export function UiShowcase() {
             <Textarea />
           </FormField>
           <DialogFooter>
-            <Button variant="destructive">Từ chối</Button>
+            <Button variant="destructive">Xác nhận từ chối</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }
