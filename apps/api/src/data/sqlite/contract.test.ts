@@ -1,7 +1,10 @@
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { describeRepoContract, type ContractHarness } from '../testing/repo-contract.js';
+import { SqliteAdjustmentLogRepo } from './adjustment-log-repo.js';
+import { SqliteAttendanceRepo } from './attendance-repo.js';
 import { openDatabase } from './db.js';
 import { SqliteEmployeeRepo, SqliteHolidayRepo, SqliteHrDataWriter, SqliteLeaveRepo } from './reference-repos.js';
+import { SqliteRequestRepo } from './request-repo.js';
 
 describeRepoContract(
   'SQLite',
@@ -14,6 +17,9 @@ describeRepoContract(
       employees: new SqliteEmployeeRepo(db),
       leaves: new SqliteLeaveRepo(db),
       holidays: new SqliteHolidayRepo(db),
+      attendance: new SqliteAttendanceRepo(db),
+      requests: new SqliteRequestRepo(db, clock),
+      logs: new SqliteAdjustmentLogRepo(db),
       seedEmployees: async (items) => {
         for (const e of items) await writer.upsertEmployee(e);
       },
@@ -27,5 +33,5 @@ describeRepoContract(
     // Các repo còn lại được thêm ở các task sau; chỉ chạy nhóm đã có.
     return Promise.resolve(harness as ContractHarness);
   },
-  ['reference'],
+  ['reference', 'attendance', 'requests', 'logs'],
 );
