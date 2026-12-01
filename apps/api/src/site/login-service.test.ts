@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { employee } from '../data/testing/repo-contract.js';
 import { createSqliteRepos } from '../data/sqlite/index.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
@@ -17,7 +17,9 @@ async function setup() {
   const s = createSqliteRepos({ dbFile: ':memory:', exportsDir: mkdtempSync(join(tmpdir(), 'hr-bot-login-')), baseUrl: BASE, clock });
   await s.writer.upsertEmployee(employee);
   await s.writer.upsertEmployee({ ...employee, personnelId: 'TNM002', email: 'off@tenomad.com', active: false });
+  const kick = vi.fn();
   const login = createLoginService({
+    kick,
     store: s.loginStore,
     outbox: s.outbox,
     employees: s.repos.employees,
@@ -42,7 +44,7 @@ async function setup() {
       await s.writer.upsertEmployee({ ...employee, personnelId: `S${i}`, email: `s${i}@tenomad.com` });
     }
   };
-  return { clock, s, login, pending, urlOf, lastToken, addStaff };
+  return { clock, s, login, kick, pending, urlOf, lastToken, addStaff };
 }
 
 describe('LoginService.requestLink', () => {
@@ -74,6 +76,19 @@ describe('LoginService.requestLink', () => {
     await expect(login.requestLink({ email: 'la@x.com', ip: '1.1.1.1' })).resolves.toBeUndefined();
     await expect(login.requestLink({ email: 'off@tenomad.com', ip: '1.1.1.1' })).resolves.toBeUndefined();
     expect(await pending()).toEqual([]);
+  });
+
+  test('(n) gọi kick đúng một lần sau mỗi link được ghi; email lạ, không Active, bị chặn thì không gọi', async () => {
+    const { login, kick } = await setup();
+    await login.requestLink({ email: 'a@tenomad.com', ip: '1.1.1.1' });
+    expect(kick).toHaveBeenCalledTimes(1);
+    await login.requestLink({ email: 'la@x.com', ip: '1.1.1.1' });
+    await login.requestLink({ email: 'off@tenomad.com', ip: '1.1.1.1' });
+    expect(kick).toHaveBeenCalledTimes(1);
+    await login.requestLink({ email: 'a@tenomad.com', ip: '1.1.1.1' });
+    await login.requestLink({ email: 'a@tenomad.com', ip: '1.1.1.1' });
+    await login.requestLink({ email: 'a@tenomad.com', ip: '1.1.1.1' });
+    expect(kick).toHaveBeenCalledTimes(3);
   });
 
   test('(d) owner không có trong employees vẫn nhận link', async () => {

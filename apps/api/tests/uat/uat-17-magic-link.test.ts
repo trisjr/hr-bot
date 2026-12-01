@@ -12,7 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MeDto } from '@hr-bot/contract';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
 import { createSqliteRepos, type SqliteRepos } from '../../src/data/sqlite/index.js';
 import { createFlowClient } from '../../src/notify/flow-client.js';
@@ -156,10 +156,12 @@ describe('UAT #17: magic link qua flow giả, trên SQLite', () => {
   });
   afterAll(cleanup);
 
-  it('(1) Member xin link: sau drain, flow nhận đúng một POST LOGIN_LINK tới email Member, có link /auth/verify', async () => {
+  it('(1) Member xin link: flow nhận ngay (qua kick, không chờ vòng 60 giây) đúng một POST LOGIN_LINK tới email Member', async () => {
     const res = await postForm(s.app, '/auth/request', { email: MEMBER, returnTo: '/' });
     expect(res.status).toBe(200);
 
+    // Không gọi `drain`: `requestLink` tự `kick` dispatcher.
+    await vi.waitFor(() => expect(flow.calls).toHaveLength(1));
     await s.service.dispatcher.drain();
 
     expect(flow.calls).toHaveLength(1);

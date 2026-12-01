@@ -25,6 +25,8 @@ export function createLoginService(d: {
   /** Không có `/` ở cuối. */
   baseUrl: string;
   ownerEmail: string;
+  /** Báo dispatcher gửi ngay, để người xin link không phải chờ vòng gửi 60 giây. */
+  kick?: () => void;
 }): LoginService {
   const owner = normalize(d.ownerEmail);
 
@@ -60,6 +62,7 @@ export function createLoginService(d: {
       await d.outbox.cancelPendingLoginLinks(email, 'Đã thay bằng link mới');
       const url = await newLink(email, now, i.returnTo);
       await d.outbox.enqueueLoginLink({ key: `LOGIN-${randomUUID()}`, recipient: email, card: loginLinkCard(url) });
+      d.kick?.();
     },
 
     async consume(token) {

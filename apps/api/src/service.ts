@@ -119,6 +119,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     clock,
     baseUrl: config.site.baseUrl,
     ownerEmail: config.ownerEmail,
+    kick: () => dispatcher.kick(),
   });
   return Promise.resolve({ deps, siteDeps, jobs, dispatcher, login, cache, clock, logger });
 }
