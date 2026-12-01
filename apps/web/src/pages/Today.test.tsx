@@ -87,7 +87,7 @@ test('việc cần làm là link tới giải trình', async () => {
     }),
   );
   renderRoute('/');
-  const list = await within(await screen.findByRole('main')).findByRole('list');
+  const list = await within(await screen.findByRole('main')).findByRole('list', { name: 'Việc cần làm' });
   const links = within(list).getAllByRole('link');
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
     '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng',

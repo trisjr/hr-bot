@@ -1,12 +1,20 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/bricolage-grotesque/wdth.css';
-@import '@fontsource-variable/hanken-grotesk/index.css';
+@import '@fontsource-variable/inter';
 @import './tokens.css';
 @import './base.css';
 
-/* Trang xem thử chỉ dùng ở dev; không quét nó để bản build không chứa class của nó. */
+/* Trang xem thử chỉ dùng ở dev; không quét vào bundle production. */
 @source not "../dev";
 
-/* Dark chỉ theo hệ điều hành; các lớp `dark:` của shadcn dùng media query này. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* Dark variant kích hoạt theo <meta name="color-scheme"> hoặc OS prefers-color-scheme khi không bị khóa Light. */
+@custom-variant dark {
+  &:where(:root:has(> head > meta[name="color-scheme"][content="dark"]), :root:has(> head > meta[name="color-scheme"][content="dark"]) *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(:has(> head > meta[name="color-scheme"][content="light"])), :root:not(:has(> head > meta[name="color-scheme"][content="light"])) *) {
+      @slot;
+    }
+  }
+}

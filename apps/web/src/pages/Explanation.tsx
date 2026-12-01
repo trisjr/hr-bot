@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
-import { useLocation, useParams } from 'react-router';
 import type { ViewDto } from '@hr-bot/contract';
+import { ArrowLeftIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link, useLocation, useParams } from 'react-router';
 
 import { ApiHttpError } from '@/api';
 import { UnknownViewer } from '@/components/UnknownViewer';
 import { ViewCard } from '@/components/ViewCard';
+import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { useApi } from '@/lib/use-api';
@@ -16,8 +18,19 @@ const noop = () => undefined;
 function Layout({ children }: { children: ReactNode }) {
   return (
     <section>
-      <PageHeader title="Giải trình" />
-      <div className="max-w-xl">{children}</div>
+      <PageHeader
+        title="Giải trình"
+        description="Cung cấp thông tin bổ sung cho bất thường chấm công hoặc logwork"
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/">
+              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+              Hôm nay
+            </Link>
+          </Button>
+        }
+      />
+      <div className="max-w-4xl">{children}</div>
     </section>
   );
 }
@@ -29,11 +42,10 @@ function ExplanationLoader({ path, returnTo }: { path: string; returnTo: string 
     case 'loading':
       return (
         <Layout>
-          <LoadingState />
+          <LoadingState variant="detail" />
         </Layout>
       );
     case 'error':
-      // Tham số sai: giống SSR, vào trang 404.
       if (state.error instanceof ApiHttpError && state.error.status === 404) return <NotFoundPage />;
       return (
         <Layout>
@@ -41,7 +53,6 @@ function ExplanationLoader({ path, returnTo }: { path: string; returnTo: string 
         </Layout>
       );
     case 'ready':
-      // Kết quả gửi form (view hoặc message) hiện ngay trong thẻ, không cần tải lại trang.
       return (
         <Layout>
           <ViewCard view={state.data} returnTo={returnTo} onResult={noop} />

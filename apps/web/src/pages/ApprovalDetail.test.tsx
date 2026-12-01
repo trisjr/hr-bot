@@ -270,7 +270,7 @@ test('kết quả message hiện ngay và tải lại đơn (đơn có thể đ�
   renderRoute(PATH);
   fireEvent.click(await screen.findByRole('button', { name: 'Duyệt' }));
   expect(await screen.findByText('Đã duyệt bởi Phạm Văn Khác lúc 10:30')).toBeInTheDocument();
-  expect(screen.getByText('Bạn không có quyền quyết đơn này.')).toBeInTheDocument();
+  expect(within(screen.getByRole('main')).getByText('Bạn không có quyền quyết đơn này.')).toBeInTheDocument();
   expect(callsTo(mock, GET)).toHaveLength(2);
 });
 

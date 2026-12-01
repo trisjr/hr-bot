@@ -51,10 +51,14 @@ test('owner không có employee vẫn thấy Báo cáo, hiện UPN thay tên', a
   expect(screen.getByText('owner@x.vn')).toBeInTheDocument();
 });
 
-test('mục của trang đang mở có aria-current, form Đăng xuất POST /auth/logout', async () => {
+test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Đăng xuất POST /auth/logout', async () => {
   await renderShell(employee('Admin'), '/admin/cham-ho');
-  expect(screen.getByRole('link', { name: 'Chấm hộ' })).toHaveAttribute('aria-current', 'page');
-  expect(screen.getByRole('link', { name: 'Hôm nay' })).not.toHaveAttribute('aria-current');
+  const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+  expect(within(nav).getByRole('link', { name: 'Chấm hộ' })).toHaveAttribute('aria-current', 'page');
+  expect(within(nav).getByRole('link', { name: 'Hôm nay' })).not.toHaveAttribute('aria-current');
+  const breadcrumb = screen.getByRole('navigation', { name: 'breadcrumb' });
+  expect(within(breadcrumb).getByText('Quản trị HR')).toBeInTheDocument();
+  expect(within(breadcrumb).getByText('Chấm hộ')).toBeInTheDocument();
   const form = screen.getByRole('button', { name: 'Đăng xuất' }).closest('form');
   expect(form).toHaveAttribute('action', '/auth/logout');
   expect(form).toHaveAttribute('method', 'post');

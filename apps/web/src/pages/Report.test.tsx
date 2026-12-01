@@ -63,18 +63,21 @@ function setup(me: MeDto, handlers: Parameters<typeof mockApi>[0] = {}) {
   return mockApi({ 'GET /api/me': () => json(me), [DAY_KEY]: () => json(report), ...handlers });
 }
 
-test('dựng đủ ba loại section', async () => {
+test('dựng đủ ba loại section (KPI cards, danh sách và bảng)', async () => {
   setup(adminMe);
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByRole('heading', { level: 1, name: report.title })).toBeInTheDocument();
-  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Tổng quan', 'Đơn chờ duyệt', 'Điểm nóng']);
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    'Tổng quan',
+    'Đơn chờ duyệt',
+    'Điểm nóng',
+  ]);
 
-  const metrics = screen.getByRole('table', { name: 'Tổng quan' });
-  const attendance = within(metrics).getByRole('row', { name: /Attendance/ });
-  expect(within(attendance).getByRole('rowheader')).toHaveTextContent('Attendance');
-  expect(within(attendance).getByText('92,5%')).toBeInTheDocument();
-  expect(within(metrics).getByText('On-time')).toBeInTheDocument();
-  expect(within(metrics).getByText('88%')).toBeInTheDocument();
+  // Metrics render as KPI summary cards
+  expect(screen.getByText('Attendance')).toBeInTheDocument();
+  expect(screen.getByText('92,5%')).toBeInTheDocument();
+  expect(screen.getByText('On-time')).toBeInTheDocument();
+  expect(screen.getByText('88%')).toBeInTheDocument();
 
   const list = within(screen.getByRole('main')).getByRole('list');
   expect(within(list).getAllByRole('listitem')).toHaveLength(3);
@@ -89,17 +92,30 @@ test('dựng đủ ba loại section', async () => {
 
 test('list rỗng hiện emptyText', async () => {
   setup(adminMe, {
-    [DAY_KEY]: () => json({ title: 'Báo cáo', sections: [{ kind: 'list', heading: 'Đơn chờ duyệt', emptyText: 'Không có đơn chờ.', items: [] }] } satisfies ReportDto),
+    [DAY_KEY]: () =>
+      json({
+        title: 'Báo cáo',
+        sections: [{ kind: 'list', heading: 'Đơn chờ duyệt', emptyText: 'Không có đơn chờ.', items: [] }],
+      } satisfies ReportDto),
   });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByText('Không có đơn chờ.')).toBeInTheDocument();
   expect(within(screen.getByRole('main')).queryByRole('list')).not.toBeInTheDocument();
 });
 
-test('hiện báo cáo API trả, theo đường dẫn ngày hoặc tuần', async () => {
-  const weekly: ReportDto = { title: 'Báo cáo tuần 2026-W49 Unit Dev', sections: [{ kind: 'metrics', heading: 'Chỉ số tuần', items: [{ label: 'Absence', value: '4%' }] }] };
+test('hiện báo cáo API trả, hỗ trợ chuyển nhanh ngày và tuần', async () => {
+  const weekly: ReportDto = {
+    title: 'Báo cáo tuần 2026-W49 Unit Dev',
+    sections: [{ kind: 'metrics', heading: 'Chỉ số tuần', items: [{ label: 'Absence', value: '4%' }] }],
+  };
   const mock = setup(headMe, { 'GET /api/reports/tuan/2026-11-30': () => json(weekly) });
-  renderRoute('/bao-cao/tuan/2026-11-30');
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  await screen.findByRole('heading', { level: 1, name: report.title });
+
+  const weekSwitch = screen.getByRole('link', { name: 'Theo tuần' });
+  expect(weekSwitch).toHaveAttribute('href', `/bao-cao/tuan/${DAY}`);
+  fireEvent.click(weekSwitch);
+
   expect(await screen.findByRole('heading', { level: 1, name: 'Báo cáo tuần 2026-W49 Unit Dev' })).toBeInTheDocument();
   expect(screen.getByText('4%')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/reports/tuan/2026-11-30')).toHaveLength(1);
@@ -137,20 +153,20 @@ test('điều hướng ngày trước và sau đổi đường dẫn, qua ranh g
   setup(adminMe, { 'GET /api/reports/ngay/2026-12-01': () => json({ ...report, title: 'Báo cáo ngày 01/12/2026' }) });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   await screen.findByRole('heading', { level: 1, name: report.title });
-  expect(screen.getByRole('link', { name: '← ngày trước' })).toHaveAttribute('href', '/bao-cao/ngay/2026-11-29');
-  const next = screen.getByRole('link', { name: 'ngày sau →' });
+  expect(screen.getByRole('link', { name: 'ngày trước' })).toHaveAttribute('href', '/bao-cao/ngay/2026-11-29');
+  const next = screen.getByRole('link', { name: 'ngày sau' });
   expect(next).toHaveAttribute('href', '/bao-cao/ngay/2026-12-01');
   fireEvent.click(next);
   expect(await screen.findByRole('heading', { level: 1, name: 'Báo cáo ngày 01/12/2026' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '← ngày trước' })).toHaveAttribute('href', '/bao-cao/ngay/2026-11-30');
+  expect(screen.getByRole('link', { name: 'ngày trước' })).toHaveAttribute('href', '/bao-cao/ngay/2026-11-30');
 });
 
 test('điều hướng tuần bước 7 ngày, qua ranh giới năm', async () => {
   setup(adminMe, { 'GET /api/reports/tuan/2026-01-03': () => json(report) });
   renderRoute('/bao-cao/tuan/2026-01-03');
   await screen.findByRole('heading', { level: 1, name: report.title });
-  expect(screen.getByRole('link', { name: '← tuần trước' })).toHaveAttribute('href', '/bao-cao/tuan/2025-12-27');
-  expect(screen.getByRole('link', { name: 'tuần sau →' })).toHaveAttribute('href', '/bao-cao/tuan/2026-01-10');
+  expect(screen.getByRole('link', { name: 'tuần trước' })).toHaveAttribute('href', '/bao-cao/tuan/2025-12-27');
+  expect(screen.getByRole('link', { name: 'tuần sau' })).toHaveAttribute('href', '/bao-cao/tuan/2026-01-10');
 });
 
 test('/bao-cao chuyển về báo cáo ngày hôm nay theo giờ VN', async () => {
@@ -159,7 +175,7 @@ test('/bao-cao chuyển về báo cáo ngày hôm nay theo giờ VN', async () =
   renderRoute('/bao-cao');
   expect(await screen.findByRole('heading', { level: 1, name: report.title })).toBeInTheDocument();
   expect(callsTo(mock, `GET /api/reports/ngay/${today}`)).toHaveLength(1);
-  expect(screen.getByRole('link', { name: 'ngày sau →' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'ngày sau' })).toBeInTheDocument();
 });
 
 test('Xem đơn: link tới đơn khi người xem có hồ sơ, mã đơn được encode, mục không có đơn không có link', async () => {
@@ -175,8 +191,7 @@ test('Xem đơn ẩn với owner không có hồ sơ', async () => {
   renderRoute(`/bao-cao/ngay/${DAY}`);
   expect(await screen.findByText(/Nguyễn Văn A xin ân hạn đi muộn/)).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Xem đơn/ })).not.toBeInTheDocument();
-  // owner vẫn đi lại giữa các ngày
-  expect(screen.getByRole('link', { name: 'ngày sau →' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'ngày sau' })).toBeInTheDocument();
 });
 
 test('API trả 404 vào trang không tìm thấy', async () => {
@@ -185,13 +200,16 @@ test('API trả 404 vào trang không tìm thấy', async () => {
   expect(await screen.findByText('Không tìm thấy trang.')).toBeInTheDocument();
 });
 
-test.each(['2026-13-40', 'abc', '2026-02-30', '2026-1-5'])('ngày "%s" sai: vào 404, không gọi API, không có Invalid Date', async (date) => {
-  const mock = setup(adminMe);
-  renderRoute(`/bao-cao/ngay/${date}`);
-  expect(await screen.findByText('Không tìm thấy trang.')).toBeInTheDocument();
-  expect(callsTo(mock, `GET /api/reports/ngay/${date}`)).toHaveLength(0);
-  expect(document.body).not.toHaveTextContent('Invalid Date');
-});
+test.each(['2026-13-40', 'abc', '2026-02-30', '2026-1-5'])(
+  'ngày "%s" sai: vào 404, không gọi API, không có Invalid Date',
+  async (date) => {
+    const mock = setup(adminMe);
+    renderRoute(`/bao-cao/ngay/${date}`);
+    expect(await screen.findByText('Không tìm thấy trang.')).toBeInTheDocument();
+    expect(callsTo(mock, `GET /api/reports/ngay/${date}`)).toHaveLength(0);
+    expect(document.body).not.toHaveTextContent('Invalid Date');
+  },
+);
 
 test('tuần sai trong URL cũng vào 404', async () => {
   const mock = setup(adminMe);
@@ -214,7 +232,7 @@ test('lỗi tải vẫn cho đi sang ngày khác', async () => {
   setup(adminMe, { [DAY_KEY]: () => json({ error: 'Bot gặp lỗi.' }, 500) });
   renderRoute(`/bao-cao/ngay/${DAY}`);
   await screen.findByRole('alert');
-  expect(screen.getByRole('link', { name: '← ngày trước' })).toHaveAttribute('href', '/bao-cao/ngay/2026-11-29');
+  expect(screen.getByRole('link', { name: 'ngày trước' })).toHaveAttribute('href', '/bao-cao/ngay/2026-11-29');
 });
 
 test('ô rỗng của bảng và giá trị lạ không làm hỏng trang', async () => {

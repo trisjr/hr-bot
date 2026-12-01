@@ -1,5 +1,7 @@
+import { ArrowLeftIcon, ShieldAlertIcon } from 'lucide-react';
 import { Link } from 'react-router';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/states';
@@ -9,21 +11,27 @@ export const ADMIN_ONLY = 'Chỉ Admin dùng được trang này.';
 
 /**
  * 403 dùng chung cho mọi trang: `message` là câu server trả (hoặc `ADMIN_ONLY` khi FE chặn sớm theo vai).
- * Không có Thử lại vì thử lại không đổi quyền; lối ra là về trang Hôm nay.
+ * Không có nút Thử lại vì thử lại không thay đổi quyền truy cập; lối ra chuẩn là về trang Hôm nay.
  */
 export function Forbidden({ message }: { message: string }) {
   return (
     <section>
-      <PageHeader title="Không có quyền" />
+      <PageHeader title="Không có quyền" badge={<Badge variant="destructive">403</Badge>} />
       <ErrorState
         title={message}
+        icon={<ShieldAlertIcon className="size-5" aria-hidden="true" />}
         className="max-w-xl"
         action={
           <Button asChild>
-            <Link to="/">Về trang Hôm nay</Link>
+            <Link to="/">
+              <ArrowLeftIcon className="size-4" aria-hidden="true" />
+              Về trang Hôm nay
+            </Link>
           </Button>
         }
-      />
+      >
+        Tài khoản hiện tại không có thẩm quyền truy cập chức năng này. Liên hệ HR Admin nếu bạn cần cấp quyền.
+      </ErrorState>
     </section>
   );
 }
