@@ -65,7 +65,7 @@ function RejectDialog({ open, onOpenChange, onConfirm }: { open: boolean; onOpen
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Từ chối đơn</DialogTitle>
-          <DialogDescription>Người nộp sẽ thấy ghi chú này. Có thể để trống.</DialogDescription>
+          <DialogDescription>Ghi chú được lưu cùng đơn. Có thể để trống.</DialogDescription>
         </DialogHeader>
         <FormField label="Ghi chú khi từ chối (không bắt buộc)">
           <Textarea name="note" maxLength={500} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
