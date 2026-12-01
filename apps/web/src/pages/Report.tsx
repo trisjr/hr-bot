@@ -51,7 +51,7 @@ function ListSection({ section, orderLinks }: { section: Extract<ReportSectionDt
       <CardContent>
         <ul className="flex flex-col divide-y">
           {section.items.map((item, i) => (
-            <li key={i} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
+            <li key={i} className="flex flex-col items-start gap-x-4 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
               <span>{item.text}</span>
               {item.approvalRequestId !== null && orderLinks && (
                 <Link
