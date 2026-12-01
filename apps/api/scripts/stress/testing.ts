@@ -1,10 +1,11 @@
-// Chỉ test dùng: dựng instance `BotDeps` của stress trên SQLite `:memory:`.
+// Chỉ test dùng: dựng instance `BotDeps` của stress trên Postgres (PGlite).
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { SHIFTS } from '../../src/bot/testing/fixtures.js';
-import { createSqliteRepos } from '../../src/data/sqlite/index.js';
+import { createPgRepos } from '../../src/data/postgres/index.js';
+import { openTestDatabase } from '../../src/data/testing/pglite.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { stressDeps, stressIdentities } from './stress.js';
@@ -15,10 +16,10 @@ export const FAKE_WORK_DATE = parseLocalDate('2026-12-08'); // Thứ 3
  * Đúng một instance: service chạy một process (spec mục 3), nên không giả lập nhiều process cùng ghi.
  * `instances` vẫn là mảng để `runStress`, `runCrowd`, `runSameRecord` không phải đổi. `writer` để test nạp ngày lễ.
  */
-export function sqliteStressWorld() {
+export async function pgStressWorld() {
   const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
-  const sqlite = createSqliteRepos({
-    dbFile: ':memory:',
+  const pg = await createPgRepos({
+    db: await openTestDatabase(),
     exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-stress-')), 'exports'),
     baseUrl: 'https://stress.example.com',
     clock,
@@ -29,7 +30,7 @@ export function sqliteStressWorld() {
     info: (msg, meta) => lines.push(`INFO ${msg} ${JSON.stringify(meta ?? {})}`),
     error: (msg, meta) => lines.push(`ERROR ${msg} ${JSON.stringify(meta ?? {})}`),
   };
-  const deps = stressDeps(sqlite.repos, shared, {
+  const deps = stressDeps(pg.repos, shared, {
     clock,
     logger,
     config: {
@@ -39,5 +40,5 @@ export function sqliteStressWorld() {
       ownerEmail: 'owner@tenomad.test',
     },
   });
-  return Promise.resolve({ instances: [deps], lines, clock, writer: sqlite.writer });
+  return { instances: [deps], lines, clock, writer: pg.writer };
 }

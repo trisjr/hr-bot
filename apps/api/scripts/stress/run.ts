@@ -1,12 +1,13 @@
-// Stress test trên SQLite (UAT #7). Chạy: `pnpm stress [--date YYYY-MM-DD]`.
+// Stress test trên Postgres (UAT #7). Chạy: `pnpm stress [--date YYYY-MM-DD]`.
 //
-// Ghi vào một file DB tạm trong thư mục tạm của hệ điều hành, xóa khi xong. Nhân viên STRESS-01..25 và nhật ký thẻ chỉ
+// Ghi vào một Postgres trong bộ nhớ (PGlite), không đụng `DATABASE_URL`; file xuất vào thư mục tạm, xóa khi xong. Nhân viên STRESS-01..25 và nhật ký thẻ chỉ
 // nằm trong bộ nhớ; không gửi thẻ đi đâu; không gọi ClickUp.
 // Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createSqliteRepos } from '../../src/data/sqlite/index.js';
+import { createPgRepos } from '../../src/data/postgres/index.js';
+import { openMemoryDatabase } from '../../src/data/testing/pglite-database.js';
 import { systemClock } from '../../src/shared/clock.js';
 import { ConfigError, loadConfig } from '../../src/shared/config.js';
 import { addDays, localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
@@ -25,17 +26,17 @@ function dateArg(argv: string[]): LocalDate | null {
 
 async function main(dir: string): Promise<boolean> {
   const config = loadConfig(process.env);
-  const dbFile = join(dir, 'hr-bot.db');
-  const sqlite = createSqliteRepos({
-    dbFile,
-    exportsDir: join(dir, 'exports'),
-    baseUrl: config.site.baseUrl,
-    clock: systemClock,
-    create: true,
-  });
+  const db = await openMemoryDatabase();
   try {
+    const pg = await createPgRepos({
+      db,
+      exportsDir: join(dir, 'exports'),
+      baseUrl: config.site.baseUrl,
+      clock: systemClock,
+      create: true,
+    });
     const shared = stressIdentities(systemClock, config.goLiveDate);
-    const deps = stressDeps(sqlite.repos, shared, {
+    const deps = stressDeps(pg.repos, shared, {
       clock: systemClock,
       config,
       logger: {
@@ -46,13 +47,13 @@ async function main(dir: string): Promise<boolean> {
     const workDate =
       dateArg(process.argv.slice(2)) ??
       (await findFreshWorkDate(deps, addDays(localDateOf(systemClock.now()), DEFAULT_OFFSET_DAYS)));
-    console.log(`DB tạm ${dbFile}, ngày làm việc ${workDate}.`);
+    console.log(`DB tạm trong bộ nhớ, ngày làm việc ${workDate}.`);
 
     const report = await runStress([deps], workDate);
     console.log(formatReport(report));
     return report.ok;
   } finally {
-    sqlite.db.close();
+    await db.close();
   }
 }
 

@@ -1,0 +1,59 @@
+import { mkdirSync } from 'node:fs';
+import type { AppRepos } from '../../shared/ports/app-repos.js';
+import type { Clock } from '../../shared/ports/clock.js';
+import type { ExportReader } from '../../shared/ports/export-store.js';
+import type { HrDataWriter } from '../../shared/ports/hr-writer.js';
+import type { LoginStore } from '../../shared/ports/login.js';
+import type { NotificationOutbox } from '../../shared/ports/outbox.js';
+import { PgAdjustmentLogRepo } from './adjustment-log-repo.js';
+import { PgAttendanceRepo } from './attendance-repo.js';
+import { PgBotStateRepo } from './bot-state-repo.js';
+import type { Database } from './db.js';
+import { PgExportStore } from './export-store.js';
+import { PgLoginStore } from './login-store.js';
+import { migrate } from './migrations.js';
+import { PgNotificationRepo } from './notification-repo.js';
+import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo } from './reference-repos.js';
+import { PgRequestRepo } from './request-repo.js';
+
+export interface PgRepos {
+  db: Database;
+  repos: AppRepos;
+  outbox: NotificationOutbox;
+  writer: HrDataWriter;
+  exportReader: ExportReader;
+  loginStore: LoginStore;
+}
+
+/** Chạy migration (`create` chuyển cho `migrate`), tạo `exportsDir` nếu chưa có, rồi dựng mọi repo trên `db`. */
+export async function createPgRepos(o: {
+  db: Database;
+  exportsDir: string;
+  baseUrl: string;
+  clock: Clock;
+  create?: boolean;
+}): Promise<PgRepos> {
+  const { db } = o;
+  await migrate(db, { create: o.create });
+  mkdirSync(o.exportsDir, { recursive: true });
+  const notifications = new PgNotificationRepo(db, o.clock);
+  const exportStore = new PgExportStore(db, o.exportsDir, o.baseUrl, o.clock);
+  return {
+    db,
+    repos: {
+      employees: new PgEmployeeRepo(db),
+      leaves: new PgLeaveRepo(db),
+      holidays: new PgHolidayRepo(db),
+      attendance: new PgAttendanceRepo(db),
+      requests: new PgRequestRepo(db, o.clock),
+      logs: new PgAdjustmentLogRepo(db),
+      botState: new PgBotStateRepo(db, o.clock),
+      notifications,
+      exportStore,
+    },
+    outbox: notifications,
+    writer: new PgHrDataWriter(db),
+    exportReader: exportStore,
+    loginStore: new PgLoginStore(db),
+  };
+}

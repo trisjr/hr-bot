@@ -2,7 +2,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { createSqliteRepos } from '../src/data/sqlite/index.js';
+import { createPgRepos } from '../src/data/postgres/index.js';
+import { openTestDatabase } from '../src/data/testing/pglite.js';
 import { employee } from '../src/data/testing/repo-contract.js';
 import { FakeClock } from '../src/shared/fakes/fake-clock.js';
 import { createLoginService } from '../src/site/login-service.js';
@@ -12,8 +13,8 @@ const BASE = 'https://hr.example.com';
 
 async function setup() {
   const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
-  const s = createSqliteRepos({
-    dbFile: ':memory:',
+  const s = await createPgRepos({
+    db: await openTestDatabase(),
     exportsDir: mkdtempSync(join(tmpdir(), 'hr-bot-login-link-')),
     baseUrl: BASE,
     clock,
@@ -41,7 +42,7 @@ test('nhân viên Active: in URL dùng được đúng một lần', async () =>
   const token = new URL(out[0]!).searchParams.get('token')!;
   expect(await login.consume(token)).toBe(employee.email.toLowerCase());
   expect(await login.consume(token)).toBeNull();
-  s.db.close();
+  await s.db.close();
 });
 
 test('email lạ: mã 1, không in URL', async () => {
@@ -49,7 +50,7 @@ test('email lạ: mã 1, không in URL', async () => {
   expect(await runLoginLink(['la@tenomad.com'], d)).toBe(1);
   expect(out).toEqual([]);
   expect(err.join('\n')).toContain('la@tenomad.com');
-  s.db.close();
+  await s.db.close();
 });
 
 test('không đối số: mã 2', async () => {
@@ -57,5 +58,5 @@ test('không đối số: mã 2', async () => {
   expect(await runLoginLink([], d)).toBe(2);
   expect(out).toEqual([]);
   expect(err).not.toEqual([]);
-  s.db.close();
+  await s.db.close();
 });

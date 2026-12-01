@@ -5,7 +5,7 @@
  * BangCong_<tháng>_<giờ tạo VN>.xlsx; 3 sheet Tong_Hop_Cong, Chi_Tiet_Thang, Nhat_Ky_Dieu_Chinh; mỗi ô Chi_Tiet_Thang đúng
  * 1 mã; ngày trước GoLiveDate là —; cuối tuần trống; ca chờ là Chờ, không tính X cũng không tính Ro), mục 9 (/xuatcong chỉ
  * Admin, trả lời "Đang tạo…" ngay rồi gửi link), mục 7 (mã ca, OT tách loại ngày), mục 11 (người ngoài phạm vi).
- * Plan P2 Q1: "sau vài giây" chốt là ≤ 15 giây cho 25 người × 1 tháng, đo bằng đồng hồ thật, trên bộ nhớ và trên SQLite
+ * Plan P2 Q1: "sau vài giây" chốt là ≤ 15 giây cho 25 người × 1 tháng, đo bằng đồng hồ thật, trên bộ nhớ và trên Postgres (PGlite)
  * (số đo ghi ở tests/uat/README.md).
  * Spec khác design: file chốt tự động là bản nháp (design 13 #2); cột KL và Công bị trừ tách nhau, tên và thứ tự cột chờ
  * file HR (E5). Dùng `rescanLeaves` thật qua `createHarness`.
@@ -28,7 +28,7 @@ import {
   sampleEmployees,
   sampleRecords,
 } from './sample-month.js';
-import { xuatcongOnSqlite } from './xuatcong-sqlite.js';
+import { xuatcongOnPostgres } from './xuatcong-postgres.js';
 
 const FILE = 'BangCong_2026-12_20270104-090000.xlsx';
 const LIMIT_MS = 15_000;
@@ -172,8 +172,8 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     expect(summaryOf(wb, 'TNM101')).toMatchObject({ totalWork: 17, x: 17, l: 2 });
   });
 
-  it('một lần /xuatcong trên SQLite, cùng dữ liệu: file lưu trong exports/ đúng tên, trong ≤ 15 giây (README)', async () => {
-    const { result, records, elapsedMs, exportReader } = await xuatcongOnSqlite();
+  it('một lần /xuatcong trên Postgres, cùng dữ liệu: file lưu trong exports/ đúng tên, trong ≤ 15 giây (README)', async () => {
+    const { result, records, elapsedMs, exportReader } = await xuatcongOnPostgres();
 
     expect(expectView(result, 'exportReady').month).toBe('12/2026');
     expect(await exportReader.read(FILE)).not.toBeNull();

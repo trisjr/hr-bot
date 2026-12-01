@@ -1,0 +1,175 @@
+import type { Employee, Role } from '../../shared/model/employee.js';
+import type { Holiday, Leave, LeaveHalf, LeaveType } from '../../shared/model/leave.js';
+import type { HrDataWriter } from '../../shared/ports/hr-writer.js';
+import type { EmployeeRepo, HolidayRepo, LeaveRepo } from '../../shared/ports/repos.js';
+import type { LocalDate } from '../../shared/time.js';
+import type { Database } from './db.js';
+
+interface EmployeeRow {
+  id: number;
+  personnel_id: string;
+  full_name: string;
+  email: string;
+  unit: string | null;
+  role: string;
+  click_up_user_id: string | null;
+  attendance_required: boolean;
+  logwork_required: boolean;
+  active: boolean;
+  start_date: string;
+  end_date: string | null;
+  unit_history: string | null;
+}
+
+interface LeaveRow {
+  id: number;
+  personnel_id: string;
+  date: string;
+  type: string;
+  half: string;
+}
+
+interface HolidayRow {
+  id: number;
+  date: string;
+  name: string;
+}
+
+function toEmployee(r: EmployeeRow): Employee {
+  return {
+    id: String(r.id),
+    personnelId: r.personnel_id,
+    fullName: r.full_name,
+    email: r.email,
+    unit: r.unit,
+    role: r.role as Role,
+    clickUpUserId: r.click_up_user_id,
+    attendanceRequired: r.attendance_required,
+    logworkRequired: r.logwork_required,
+    active: r.active,
+    startDate: r.start_date as LocalDate,
+    endDate: r.end_date as LocalDate | null,
+    unitHistory: r.unit_history,
+  };
+}
+
+function toLeave(r: LeaveRow): Leave {
+  return {
+    id: String(r.id),
+    personnelId: r.personnel_id,
+    date: r.date as LocalDate,
+    type: r.type as LeaveType,
+    half: r.half as LeaveHalf,
+  };
+}
+
+function toHoliday(r: HolidayRow): Holiday {
+  return { id: String(r.id), date: r.date as LocalDate, name: r.name };
+}
+
+export class PgEmployeeRepo implements EmployeeRepo {
+  constructor(private readonly db: Database) {}
+
+  /** Trả cả người không `Active`. */
+  async list(): Promise<Employee[]> {
+    const { rows } = await this.db.query<EmployeeRow>('SELECT * FROM employees ORDER BY id');
+    return rows.map(toEmployee);
+  }
+}
+
+export class PgLeaveRepo implements LeaveRepo {
+  constructor(private readonly db: Database) {}
+
+  async listInRange(from: LocalDate, to: LocalDate): Promise<Leave[]> {
+    const { rows } = await this.db.query<LeaveRow>('SELECT * FROM leaves WHERE date BETWEEN $1 AND $2 ORDER BY id', [
+      from,
+      to,
+    ]);
+    return rows.map(toLeave);
+  }
+}
+
+export class PgHolidayRepo implements HolidayRepo {
+  constructor(private readonly db: Database) {}
+
+  async listInRange(from: LocalDate, to: LocalDate): Promise<Holiday[]> {
+    const { rows } = await this.db.query<HolidayRow>('SELECT * FROM holidays WHERE date BETWEEN $1 AND $2 ORDER BY id', [
+      from,
+      to,
+    ]);
+    return rows.map(toHoliday);
+  }
+}
+
+export class PgHrDataWriter implements HrDataWriter {
+  constructor(private readonly db: Database) {}
+
+  upsertEmployee(e: Omit<Employee, 'id'>): Promise<Employee> {
+    return this.db.transaction(async (tx) => {
+      const owner = await tx.query<{ personnel_id: string }>(
+        'SELECT personnel_id FROM employees WHERE lower(email) = lower($1) AND personnel_id <> $2',
+        [e.email, e.personnelId],
+      );
+      if (owner.rows[0]) throw new Error(`Email đã thuộc về ${owner.rows[0].personnel_id}`);
+      const { rows } = await tx.query<EmployeeRow>(
+        `INSERT INTO employees (personnel_id, full_name, email, unit, role, click_up_user_id,
+           attendance_required, logwork_required, active, start_date, end_date, unit_history)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ON CONFLICT (personnel_id) DO UPDATE SET
+           full_name = EXCLUDED.full_name, email = EXCLUDED.email, unit = EXCLUDED.unit,
+           role = EXCLUDED.role, click_up_user_id = EXCLUDED.click_up_user_id,
+           attendance_required = EXCLUDED.attendance_required,
+           logwork_required = EXCLUDED.logwork_required, active = EXCLUDED.active,
+           start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date,
+           unit_history = EXCLUDED.unit_history
+         RETURNING *`,
+        [
+          e.personnelId,
+          e.fullName,
+          e.email,
+          e.unit,
+          e.role,
+          e.clickUpUserId,
+          e.attendanceRequired,
+          e.logworkRequired,
+          e.active,
+          e.startDate,
+          e.endDate,
+          e.unitHistory,
+        ],
+      );
+      return toEmployee(rows[0]!);
+    });
+  }
+
+  async addLeave(l: Omit<Leave, 'id'>): Promise<Leave> {
+    const key = [l.personnelId, l.date, l.type, l.half];
+    await this.db.query('INSERT INTO leaves (personnel_id, date, type, half) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', key);
+    const { rows } = await this.db.query<LeaveRow>(
+      'SELECT * FROM leaves WHERE personnel_id = $1 AND date = $2 AND type = $3 AND half = $4',
+      key,
+    );
+    return toLeave(rows[0]!);
+  }
+
+  async addHoliday(h: Omit<Holiday, 'id'>): Promise<Holiday> {
+    const { rows } = await this.db.query<HolidayRow>(
+      'INSERT INTO holidays (date, name) VALUES ($1, $2) ON CONFLICT (date) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+      [h.date, h.name],
+    );
+    return toHoliday(rows[0]!);
+  }
+
+  async removeLeave(k: Omit<Leave, 'id'>): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      'DELETE FROM leaves WHERE personnel_id = $1 AND date = $2 AND type = $3 AND half = $4',
+      [k.personnelId, k.date, k.type, k.half],
+    );
+    return rowCount > 0;
+  }
+
+  async removeHoliday(date: LocalDate): Promise<boolean> {
+    const { rowCount } = await this.db.query('DELETE FROM holidays WHERE date = $1', [date]);
+    return rowCount > 0;
+  }
+}

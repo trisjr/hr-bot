@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { openDatabase } from '../data/sqlite/db.js';
-import { SqliteNotificationRepo } from '../data/sqlite/notification-repo.js';
+import type { Database } from '../data/postgres/db.js';
+import { PgNotificationRepo } from '../data/postgres/notification-repo.js';
+import { openTestDatabase } from '../data/testing/pglite.js';
 import type { BotLogger } from '../bot/deps.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { parseLocalDate } from '../shared/time.js';
@@ -37,17 +38,19 @@ function fakeFlow(handler: Handler = () => ({ ok: true })) {
 const fail: FlowResult = { ok: false, retryable: true, throttled: false, retryAfterMs: null, error: '502 lỗi' };
 const tooMany = (ms: number | null): FlowResult => ({ ok: false, retryable: true, throttled: true, retryAfterMs: ms, error: '429' });
 
-function setup(flows: FlowClient[], db = openDatabase(':memory:'), clock = new FakeClock(T0)) {
-  const repo = new SqliteNotificationRepo(db, clock);
+async function setup(flows: FlowClient[], existing?: Database, clock = new FakeClock(T0)) {
+  const db = existing ?? (await openTestDatabase());
+  const repo = new PgNotificationRepo(db, clock);
   const errors: unknown[] = [];
   const logger: BotLogger = { info: () => {}, error: (msg, meta) => errors.push({ msg, meta }) };
   const dispatcher = createDispatcher({ outbox: repo, flows, clock, logger });
-  const row = (key: string) =>
-    db.prepare('SELECT status, attempts, error FROM notifications WHERE key = ?').get(key) as {
-      status: string;
-      attempts: number;
-      error: string | null;
-    };
+  const row = async (key: string) =>
+    (
+      await db.query<{ status: string; attempts: number; error: string | null }>(
+        'SELECT status, attempts, error FROM notifications WHERE key = $1',
+        [key],
+      )
+    ).rows[0]!;
   const add = async (n: number, prefix = 'N') => {
     for (let i = 1; i <= n; i++) {
       await repo.enqueue({ key: prefix + i, recipient: 'a@x.com', kind: 'CHECK_IN', workDate: parseLocalDate('2026-12-07'), card });
@@ -66,17 +69,17 @@ describe('retryDelayMs', () => {
 describe('createDispatcher', () => {
   test('(a) 12 thông báo được gửi hết, tối đa 5 lời gọi song song', async () => {
     const f = fakeFlow();
-    const { dispatcher, add, row } = setup([f.flow]);
+    const { dispatcher, add, row } = await setup([f.flow]);
     await add(12);
     expect(await dispatcher.drain()).toEqual({ sent: 12, failed: 0, deferred: false });
     expect(f.calls).toHaveLength(12);
     expect(f.maxActive()).toBe(5);
-    expect(row('N12').status).toBe('Đã gửi');
+    expect((await row('N12')).status).toBe('Đã gửi');
   });
 
   test('(b) LOGIN_LINK vào sau cùng được gọi đầu tiên', async () => {
     const f = fakeFlow();
-    const { dispatcher, add, repo } = setup([f.flow]);
+    const { dispatcher, add, repo } = await setup([f.flow]);
     await add(7);
     await repo.enqueueLoginLink({ key: 'L1', recipient: 'a@x.com', card });
     await dispatcher.drain();
@@ -85,11 +88,11 @@ describe('createDispatcher', () => {
 
   test('(c) flow lỗi mãi: mỗi mốc 2, 4, 8, 16 phút thử một lần, sau lần thứ năm là Lỗi', async () => {
     const f = fakeFlow(() => fail);
-    const { dispatcher, add, row, clock } = setup([f.flow]);
+    const { dispatcher, add, row, clock } = await setup([f.flow]);
     await add(1);
     expect(await dispatcher.drain()).toEqual({ sent: 0, failed: 1, deferred: false });
     expect(f.calls).toHaveLength(1);
-    expect(row('N1')).toMatchObject({ status: 'Chờ gửi', attempts: 1 });
+    expect(await row('N1')).toMatchObject({ status: 'Chờ gửi', attempts: 1 });
     await dispatcher.drain();
     expect(f.calls).toHaveLength(1);
     for (const [i, m] of [2, 4, 8, 16].entries()) {
@@ -100,7 +103,7 @@ describe('createDispatcher', () => {
       await dispatcher.drain();
       expect(f.calls).toHaveLength(i + 2);
     }
-    expect(row('N1')).toMatchObject({ status: 'Lỗi', attempts: MAX_ATTEMPTS, error: '502 lỗi' });
+    expect(await row('N1')).toMatchObject({ status: 'Lỗi', attempts: MAX_ATTEMPTS, error: '502 lỗi' });
     clock.advance(60 * MIN);
     await dispatcher.drain();
     expect(f.calls).toHaveLength(5);
@@ -109,20 +112,20 @@ describe('createDispatcher', () => {
   test('(c2) lỗi 3 lần rồi ok: Đã gửi ở mốc thứ tư', async () => {
     let n = 0;
     const f = fakeFlow(() => (++n <= 3 ? fail : { ok: true }));
-    const { dispatcher, add, row, clock } = setup([f.flow]);
+    const { dispatcher, add, row, clock } = await setup([f.flow]);
     await add(1);
     await dispatcher.drain();
     for (const m of [2, 4, 8]) {
       clock.advance(m * MIN);
       await dispatcher.drain();
     }
-    expect(row('N1')).toMatchObject({ status: 'Đã gửi', attempts: 3 });
+    expect(await row('N1')).toMatchObject({ status: 'Đã gửi', attempts: 3 });
     expect(f.calls).toHaveLength(4);
   });
 
   test('(d) LOGIN_LINK quá 10 phút không gọi flow và thành Lỗi Hết hạn', async () => {
     const f = fakeFlow();
-    const { dispatcher, repo, row, clock } = setup([f.flow]);
+    const { dispatcher, repo, row, clock } = await setup([f.flow]);
     await repo.enqueueLoginLink({ key: 'L1', recipient: 'a@x.com', card });
     await repo.enqueueLoginLink({ key: 'L2', recipient: 'b@x.com', card });
     clock.advance(10 * MIN);
@@ -130,30 +133,30 @@ describe('createDispatcher', () => {
     clock.advance(1);
     await dispatcher.drain();
     expect(f.calls).toEqual(['L3']);
-    expect(row('L1')).toMatchObject({ status: 'Lỗi', error: 'Hết hạn' });
-    expect(row('L3').status).toBe('Đã gửi');
+    expect(await row('L1')).toMatchObject({ status: 'Lỗi', error: 'Hết hạn' });
+    expect((await row('L3')).status).toBe('Đã gửi');
   });
 
   test('(d2) LOGIN_LINK đúng 10 phút vẫn được gửi', async () => {
     const f = fakeFlow();
-    const { dispatcher, repo, row, clock } = setup([f.flow]);
+    const { dispatcher, repo, row, clock } = await setup([f.flow]);
     await repo.enqueueLoginLink({ key: 'L1', recipient: 'a@x.com', card });
     clock.advance(10 * MIN);
     await dispatcher.drain();
-    expect(row('L1').status).toBe('Đã gửi');
+    expect((await row('L1')).status).toBe('Đã gửi');
   });
 
   test('(e) một bản flow trả 429: dừng tới Retry-After, dòng còn lại giữ nguyên', async () => {
     let n = 0;
     const f = fakeFlow(() => (++n === 3 ? tooMany(30_000) : { ok: true }));
-    const { dispatcher, add, row, clock } = setup([f.flow]);
+    const { dispatcher, add, row, clock } = await setup([f.flow]);
     await add(8);
     const r = await dispatcher.drain();
     expect(r.deferred).toBe(true);
     expect(r.sent).toBe(4);
     expect(f.calls).toHaveLength(5);
-    expect(row('N3')).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
-    for (const k of ['N6', 'N7', 'N8']) expect(row(k)).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
+    expect(await row('N3')).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
+    for (const k of ['N6', 'N7', 'N8']) expect(await row(k)).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
 
     clock.advance(29_999);
     dispatcher.kick();
@@ -162,13 +165,13 @@ describe('createDispatcher', () => {
 
     clock.advance(1);
     expect(await dispatcher.drain()).toEqual({ sent: 4, failed: 0, deferred: false });
-    expect(row('N3')).toMatchObject({ status: 'Đã gửi', attempts: 0 });
+    expect(await row('N3')).toMatchObject({ status: 'Đã gửi', attempts: 0 });
   });
 
   test('(e) 429 không có Retry-After thì dừng 60 giây', async () => {
     let n = 0;
     const f = fakeFlow(() => (++n === 1 ? tooMany(null) : { ok: true }));
-    const { dispatcher, add, clock } = setup([f.flow]);
+    const { dispatcher, add, clock } = await setup([f.flow]);
     await add(1);
     expect((await dispatcher.drain()).deferred).toBe(true);
     clock.advance(59_999);
@@ -181,7 +184,7 @@ describe('createDispatcher', () => {
   test('429 với Retry-After 0 vẫn nghỉ ít nhất 1 giây', async () => {
     let n = 0;
     const f = fakeFlow(() => (++n === 1 ? tooMany(0) : { ok: true }));
-    const { dispatcher, add, clock } = setup([f.flow]);
+    const { dispatcher, add, clock } = await setup([f.flow]);
     await add(1);
     expect((await dispatcher.drain()).deferred).toBe(true);
     expect(f.calls).toHaveLength(1);
@@ -192,7 +195,7 @@ describe('createDispatcher', () => {
   test('(e3) hai bản flow chia vòng tròn: mỗi bản 5 lời gọi', async () => {
     const a = fakeFlow();
     const b = fakeFlow();
-    const { dispatcher, add } = setup([a.flow, b.flow]);
+    const { dispatcher, add } = await setup([a.flow, b.flow]);
     await add(10);
     expect(await dispatcher.drain()).toEqual({ sent: 10, failed: 0, deferred: false });
     expect(a.calls).toHaveLength(5);
@@ -209,10 +212,10 @@ describe('createDispatcher', () => {
       return { ok: true };
     });
     const b = fakeFlow();
-    const { dispatcher, add, row, clock } = setup([a.flow, b.flow]);
+    const { dispatcher, add, row, clock } = await setup([a.flow, b.flow]);
     await add(10);
     expect(await dispatcher.drain()).toEqual({ sent: 10, failed: 0, deferred: false });
-    expect(row('N1')).toMatchObject({ status: 'Đã gửi', attempts: 0 });
+    expect(await row('N1')).toMatchObject({ status: 'Đã gửi', attempts: 0 });
     expect(b.calls).toContain('N1');
     const aCalls = a.calls.length;
 
@@ -230,19 +233,19 @@ describe('createDispatcher', () => {
   test('(e3) cả A và B trả 429 thì deferred', async () => {
     const a = fakeFlow(() => tooMany(30_000));
     const b = fakeFlow(() => tooMany(30_000));
-    const { dispatcher, add, row } = setup([a.flow, b.flow]);
+    const { dispatcher, add, row } = await setup([a.flow, b.flow]);
     await add(3);
     const r = await dispatcher.drain();
     expect(r).toMatchObject({ sent: 0, failed: 0, deferred: true });
-    for (const k of ['N1', 'N2', 'N3']) expect(row(k)).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
+    for (const k of ['N1', 'N2', 'N3']) expect(await row(k)).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
   });
 
   test('(e2) 202: Lỗi ngay với attempts 1, không gọi lại', async () => {
     const f = fakeFlow(() => ({ ok: false, retryable: false, throttled: false, retryAfterMs: null, error: 'Flow trả 202' }));
-    const { dispatcher, add, row, clock } = setup([f.flow]);
+    const { dispatcher, add, row, clock } = await setup([f.flow]);
     await add(1);
     await dispatcher.drain();
-    expect(row('N1')).toMatchObject({ status: 'Lỗi', attempts: 1 });
+    expect(await row('N1')).toMatchObject({ status: 'Lỗi', attempts: 1 });
     clock.advance(60 * MIN);
     await dispatcher.drain();
     expect(f.calls).toHaveLength(1);
@@ -250,7 +253,7 @@ describe('createDispatcher', () => {
 
   test('(f) hai drain chồng nhau chỉ gọi flow một lần cho mỗi dòng', async () => {
     const f = fakeFlow();
-    const { dispatcher, add } = setup([f.flow]);
+    const { dispatcher, add } = await setup([f.flow]);
     await add(7);
     await Promise.all([dispatcher.drain(), dispatcher.drain()]);
     expect(f.calls.sort()).toEqual(['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7'].sort());
@@ -263,7 +266,7 @@ describe('createDispatcher', () => {
       if (key === 'N1') await gate;
       return { ok: true };
     });
-    const { dispatcher, add, repo, row } = setup([f.flow]);
+    const { dispatcher, add, repo, row } = await setup([f.flow]);
     await add(1);
     const running = dispatcher.drain();
     await new Promise((r) => setTimeout(r, 0));
@@ -272,24 +275,24 @@ describe('createDispatcher', () => {
     dispatcher.kick();
     release();
     await running;
-    expect(row('L1').status).toBe('Đã gửi');
+    expect((await row('L1')).status).toBe('Đã gửi');
   });
 
   test('(g) dispatcher mới trên cùng DB gửi dòng Chờ gửi còn sót', async () => {
-    const first = setup([fakeFlow(() => fail).flow]);
+    const first = await setup([fakeFlow(() => fail).flow]);
     await first.add(2);
     await first.dispatcher.stop();
     const f = fakeFlow();
-    const second = setup([f.flow], first.db, first.clock);
+    const second = await setup([f.flow], first.db, first.clock);
     expect((await second.dispatcher.drain()).sent).toBe(2);
     expect(f.calls).toEqual(['N1', 'N2']);
   });
 
   test('kick log lỗi khi drain ném', async () => {
-    const db = openDatabase(':memory:');
-    const s = setup([fakeFlow().flow], db);
+    const db = await openTestDatabase();
+    const s = await setup([fakeFlow().flow], db);
     await s.add(1);
-    db.close();
+    await db.close();
     s.dispatcher.kick();
     await new Promise((r) => setTimeout(r, 10));
     expect(s.errors).toHaveLength(1);

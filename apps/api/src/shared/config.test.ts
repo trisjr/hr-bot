@@ -9,6 +9,7 @@ const valid = {
   OWNER_EMAIL: 'owner@tenomad.com',
   CLICKUP_API_TOKEN: 'token',
   CLICKUP_TEAM_ID: 'team',
+  DATABASE_URL: 'postgres://hr:pw@localhost:5432/hr_bot',
 };
 
 const prodFlow = {
@@ -96,10 +97,16 @@ describe('loadConfig', () => {
     expect(e.message).toContain('GO_LIVE_DATE');
   });
 
-  test('DATA_DIR mặc định ./data, BACKUP_DIR mặc định theo DATA_DIR', () => {
-    expect(loadConfig(valid).data).toEqual({ dir: './data', backupDir: 'data/backups' });
-    expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr' }).data).toEqual({ dir: '/srv/hr', backupDir: '/srv/hr/backups' });
-    expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr', BACKUP_DIR: '/mnt/bk' }).data.backupDir).toBe('/mnt/bk');
+  test('DATA_DIR mặc định ./data, DATABASE_URL giữ nguyên', () => {
+    expect(loadConfig(valid).data).toEqual({ dir: './data', databaseUrl: valid.DATABASE_URL });
+    expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr' }).data.dir).toBe('/srv/hr');
+    expect(loadConfig({ ...valid, DATABASE_URL: 'postgresql://h/db' }).data.databaseUrl).toBe('postgresql://h/db');
+  });
+
+  test('DATABASE_URL bắt buộc và phải là URL postgres', () => {
+    expect(errorOf({ ...valid, DATABASE_URL: undefined }).variables).toEqual(['DATABASE_URL']);
+    expect(errorOf({ ...valid, DATABASE_URL: 'mysql://h/db' }).message).toContain('postgres://');
+    expect(errorOf({ ...valid, DATABASE_URL: 'khong-phai-url' }).variables).toEqual(['DATABASE_URL']);
   });
 
   test('development để trống NOTIFY_FLOW_URLS và NOTIFY_FLOW_SECRET vẫn nạp được', () => {

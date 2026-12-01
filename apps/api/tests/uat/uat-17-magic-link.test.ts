@@ -1,5 +1,5 @@
 /**
- * UAT #17 (plan bỏ Entra, T13). Đăng nhập magic link đầu cuối: service dựng bằng `buildService` trên file SQLite tạm,
+ * UAT #17 (plan bỏ Entra, T13). Đăng nhập magic link đầu cuối: service dựng bằng `buildService` trên Postgres (PGlite),
  * thông báo đi qua `createFlowClient` thật tới một máy chủ HTTP giả đóng vai flow Power Automate (ghi lại body, kiểm
  * `X-HR-Secret`), site qua `createServer`.
  * Spec: mục 6 (hàng đợi `notifications`, thử lại 2, 4, 8, 16 phút, tối đa 5 lần), mục 7 (magic link dùng một lần, phiên
@@ -14,7 +14,9 @@ import { join } from 'node:path';
 import type { MeDto } from '@hr-bot/contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
-import { createSqliteRepos, type SqliteRepos } from '../../src/data/sqlite/index.js';
+import type { Database } from '../../src/data/postgres/db.js';
+import { createPgRepos, type PgRepos } from '../../src/data/postgres/index.js';
+import { openTestDatabase } from '../../src/data/testing/pglite.js';
 import { createFlowClient } from '../../src/notify/flow-client.js';
 import { createServer } from '../../src/server.js';
 import { buildService, type Service } from '../../src/service.js';
@@ -40,7 +42,7 @@ const config: Config = {
   shifts: SHIFTS,
   site: { baseUrl: BASE, sessionSecret: 'uat-17-session-secret-0123456789abcdef' },
   ownerEmail: 'owner@tenomad.test',
-  data: { dir: './khong-dung', backupDir: './khong-dung/backups' },
+  data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: SECRET },
   clickup: { apiToken: 'unused', teamId: 'unused' },
   devClockStart: null,
@@ -92,18 +94,23 @@ const PEOPLE = [
   { personnelId: 'TNM020', fullName: 'Hoàng Admin', email: ADMIN, unit: null, role: 'Admin' as const },
 ];
 
-/** Service trên file DB `dir/hr-bot.db` (tạo nếu `create`), gửi thông báo tới `flowUrl`. */
-async function startService(dir: string, flowUrl: string, clock: FakeClock, create: boolean) {
-  const sqlite: SqliteRepos = createSqliteRepos({
-    dbFile: join(dir, 'hr-bot.db'),
+/**
+ * Service trên `db` (không truyền thì một DB mới, nạp sẵn nhân viên), gửi thông báo tới `flowUrl`.
+ * `stop` không đóng DB, để lần khởi động sau dùng lại đúng DB đó.
+ */
+async function startService(dir: string, flowUrl: string, clock: FakeClock, existing?: Database) {
+  const db = existing ?? (await openTestDatabase());
+  if (!existing) cleanups.push(() => db.close());
+  const pg: PgRepos = await createPgRepos({
+    db,
     exportsDir: join(dir, 'exports'),
     baseUrl: BASE,
     clock,
-    create,
+    create: !existing,
   });
-  if (create) {
+  if (!existing) {
     for (const p of PEOPLE) {
-      await sqlite.writer.upsertEmployee({
+      await pg.writer.upsertEmployee({
         ...p,
         clickUpUserId: null,
         attendanceRequired: true,
@@ -116,10 +123,10 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, crea
     }
   }
   const service: Service = await buildService(config, {
-    repos: sqlite.repos,
-    outbox: sqlite.outbox,
-    loginStore: sqlite.loginStore,
-    exportReader: sqlite.exportReader,
+    repos: pg.repos,
+    outbox: pg.outbox,
+    loginStore: pg.loginStore,
+    exportReader: pg.exportReader,
     flows: [createFlowClient({ url: flowUrl, secret: SECRET, clock })],
     logwork: new FakeLogworkSource(),
     clock,
@@ -133,17 +140,16 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, crea
     stopped = true;
     await service.jobs.stop();
     await service.dispatcher.stop();
-    sqlite.db.close();
   };
   cleanups.push(stop);
-  return { sqlite, service, app, stop };
+  return { pg, service, app, stop };
 }
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'hr-bot-uat17-'));
 const sessionOf = (res: Response) => res.headers.getSetCookie().find((c) => c.startsWith('hr_session='))?.split(';')[0];
 const verify = (app: Parameters<typeof postForm>[0], token: string) => postForm(app, '/auth/verify', { token, returnTo: '/' });
 
-describe('UAT #17: magic link qua flow giả, trên SQLite', () => {
+describe('UAT #17: magic link qua flow giả, trên Postgres', () => {
   let flow: Flow;
   let s: Awaited<ReturnType<typeof startService>>;
   let link: URL;
@@ -152,7 +158,7 @@ describe('UAT #17: magic link qua flow giả, trên SQLite', () => {
   beforeAll(async () => {
     flow = await startFlow();
     cleanups.push(flow.close);
-    s = await startService(tempDir(), flow.url, new FakeClock(vn(D, '09:00')), true);
+    s = await startService(tempDir(), flow.url, new FakeClock(vn(D, '09:00')));
   });
   afterAll(cleanup);
 
@@ -205,18 +211,20 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     const flow = await startFlow();
     await flow.close();
     const clock = new FakeClock(vn(D, '07:50'));
-    const s = await startService(tempDir(), flow.url, clock, true);
+    const s = await startService(tempDir(), flow.url, clock);
     await s.service.jobs.bootstrap();
     clock.set(vn(D, '08:00'));
     // Slot 08:00 ghi thông báo Check-in và gọi `kick`; `drain` này chờ chính lượt đó (lần thử 1).
     await s.service.jobs.tick();
     await s.service.dispatcher.drain();
 
-    const rows = () =>
-      s.sqlite.db
-        .prepare("SELECT recipient, kind, status, attempts FROM notifications WHERE kind = 'CHECK_IN' ORDER BY recipient")
-        .all() as { recipient: string; kind: string; status: string; attempts: number }[];
-    expect(rows().map((r) => [r.recipient, r.status, r.attempts])).toEqual([
+    const rows = async () =>
+      (
+        await s.pg.db.query<{ recipient: string; kind: string; status: string; attempts: number }>(
+          "SELECT recipient, kind, status, attempts FROM notifications WHERE kind = 'CHECK_IN' ORDER BY recipient COLLATE \"C\"",
+        )
+      ).rows;
+    expect((await rows()).map((r) => [r.recipient, r.status, r.attempts])).toEqual([
       [MEMBER, 'Chờ gửi', 1],
       [ADMIN, 'Chờ gửi', 1],
     ]);
@@ -225,17 +233,17 @@ describe('UAT #17: flow chết và khởi động lại', () => {
       // Chưa tới mốc thử lại thì không thử.
       clock.advance(delay * MIN - 1000);
       await s.service.dispatcher.drain();
-      expect(rows().every((r) => r.attempts === i + 1)).toBe(true);
+      expect((await rows()).every((r) => r.attempts === i + 1)).toBe(true);
       clock.advance(1000);
       await s.service.dispatcher.drain();
-      expect(rows().every((r) => r.attempts === i + 2)).toBe(true);
+      expect((await rows()).every((r) => r.attempts === i + 2)).toBe(true);
     }
-    expect(rows().map((r) => r.status)).toEqual(['Lỗi', 'Lỗi']);
+    expect((await rows()).map((r) => r.status)).toEqual(['Lỗi', 'Lỗi']);
 
     // Thêm một lượt sau mốc 32 phút: không thử lần thứ 6.
     clock.advance(32 * MIN);
     await s.service.dispatcher.drain();
-    expect(rows().every((r) => r.attempts === 5)).toBe(true);
+    expect((await rows()).every((r) => r.attempts === 5)).toBe(true);
 
     const doc = await loadReport(s.service.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: D });
     const failures = listOf(doc, 'Thông báo gửi lỗi');
@@ -245,15 +253,15 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     ]);
   });
 
-  it('(5) khởi động lại trên cùng file DB sau khi bật lại flow: drain gửi tiếp các dòng Chờ gửi còn sót', async () => {
+  it('(5) khởi động lại trên cùng DB sau khi bật lại flow: drain gửi tiếp các dòng Chờ gửi còn sót', async () => {
     const dir = tempDir();
     const clock = new FakeClock(vn(D, '09:00'));
     const dead = await startFlow();
     await dead.close();
-    const first = await startService(dir, dead.url, clock, true);
+    const first = await startService(dir, dead.url, clock);
 
     await postForm(first.app, '/auth/request', { email: MEMBER, returnTo: '/' });
-    await first.sqlite.repos.notifications.enqueue({
+    await first.pg.repos.notifications.enqueue({
       key: 'NOTI-UAT17-RESTART',
       recipient: ADMIN,
       workDate: D,
@@ -261,26 +269,28 @@ describe('UAT #17: flow chết và khởi động lại', () => {
       card: {},
     });
     await first.service.dispatcher.drain();
-    const pending = first.sqlite.db
-      .prepare('SELECT key, kind, card, status, attempts FROM notifications ORDER BY kind')
-      .all() as { key: string; kind: string; card: string; status: string; attempts: number }[];
+    const pending = (
+      await first.pg.db.query<{ key: string; kind: string; card: unknown; status: string; attempts: number }>(
+        'SELECT key, kind, card, status, attempts FROM notifications ORDER BY kind',
+      )
+    ).rows;
     expect(pending.map((r) => [r.kind, r.status, r.attempts])).toEqual([
       ['ADMIN_ALERT', 'Chờ gửi', 1],
       ['LOGIN_LINK', 'Chờ gửi', 1],
     ]);
-    const token = /token=([A-Za-z0-9_-]+)/.exec(pending.find((r) => r.kind === 'LOGIN_LINK')!.card)![1]!;
+    const token = /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(pending.find((r) => r.kind === 'LOGIN_LINK')!.card))![1]!;
     // Token thô chỉ nằm trong thẻ chờ gửi; `login_tokens` chỉ có hash.
-    expect(JSON.stringify(first.sqlite.db.prepare('SELECT * FROM login_tokens').all())).not.toContain(token);
+    expect(JSON.stringify((await first.pg.db.query('SELECT * FROM login_tokens')).rows)).not.toContain(token);
     await first.stop();
 
     const flow = await startFlow();
     cleanups.push(flow.close);
     clock.advance(2 * MIN);
-    const second = await startService(dir, flow.url, clock, false);
+    const second = await startService(dir, flow.url, clock, first.pg.db);
     await second.service.dispatcher.drain();
 
     expect(flow.calls.map((c) => c.body.key).sort()).toEqual(pending.map((r) => r.key).sort());
-    const after = second.sqlite.db.prepare('SELECT status FROM notifications').all() as { status: string }[];
+    const after = (await second.pg.db.query<{ status: string }>('SELECT status FROM notifications')).rows;
     expect(after.map((r) => r.status)).toEqual(['Đã gửi', 'Đã gửi']);
     // Link gửi sau khởi động lại vẫn dùng được (chưa quá 10 phút).
     const res = await verify(second.app, token);

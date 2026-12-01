@@ -8,7 +8,7 @@ export interface PendingNotification {
   createdAt: Date;
 }
 
-/** Hàng đợi gửi thông báo qua flow (spec mục 6). Chỉ bản SQLite cài. */
+/** Hàng đợi gửi thông báo qua flow (spec mục 6). Chỉ bản Postgres cài. */
 export interface NotificationOutbox {
   /** `kind = 'LOGIN_LINK'`, `workDate` là ngày VN hiện tại. `key` đã có thì không làm gì. */
   enqueueLoginLink(n: { key: string; recipient: string; card: unknown }): Promise<void>;

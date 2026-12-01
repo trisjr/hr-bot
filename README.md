@@ -8,7 +8,7 @@ pnpm monorepo:
 
 | Thư mục | Nội dung |
 | :--- | :--- |
-| `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu SQLite, ClickUp, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
+| `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu PostgreSQL, ClickUp, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
 | `apps/web` | Site HR: Vite + React SPA, gọi `/api/*` (xem [apps/web/DESIGN.md](apps/web/DESIGN.md)) |
 | `packages/contract` | Kiểu DTO dùng chung giữa API và web |
 | `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md) |
@@ -52,15 +52,15 @@ Từ gốc repo:
 | `pnpm lint` | ESLint mọi workspace |
 | `pnpm build` | Build web ra `apps/web/dist` (có `tsc --noEmit` trước). API chạy bằng `tsx`, không có bước build |
 | `pnpm start` | API production: `NODE_ENV=production`, phục vụ luôn bản build của web |
-| `pnpm dev:api` | API thật với `apps/api/.env`: SQLite trong `DATA_DIR` (dev tự tạo DB), ClickUp thật; để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
+| `pnpm dev:api` | API thật với `apps/api/.env`: Postgres ở `DATABASE_URL` (dev tự tạo schema), ClickUp thật; để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
 
 Lệnh riêng một workspace: `pnpm --filter @hr-bot/api <script>` hoặc `pnpm --filter @hr-bot/web <script>`. Script vận hành của API:
 
 | Lệnh | Việc |
 | :--- | :--- |
-| `pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Không `--apply` thì chỉ kiểm. Cách duy nhất tạo DB ở production |
+| `pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Không `--apply` thì chỉ kiểm. Cách duy nhất tạo schema DB ở production |
 | `pnpm --filter @hr-bot/api login-link <email>` | In link đăng nhập dùng một lần (10 phút) khi flow hoặc Teams lỗi |
-| `pnpm --filter @hr-bot/api stress` | Stress test 25 người trên file DB tạm |
+| `pnpm --filter @hr-bot/api stress` | Stress test 25 người trên Postgres tạm trong bộ nhớ (PGlite), không đụng `DATABASE_URL` |
 
 Các script chạy trong `apps/api/` (đường dẫn file tương đối tính từ đó), đọc `apps/api/.env` nếu có, không có thì lấy biến từ môi trường. Chạy trên VPS: [docs/deploy.md](docs/deploy.md#4-script-vận-hành). UAT: `apps/api/tests/uat`.
 
@@ -78,8 +78,8 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `SITE_BASE_URL` | có | Origin công khai của site, không path, ví dụ `https://hr.example.com`. Link trong thông báo, link đăng nhập và kiểm `Origin` của `POST` đều lấy từ đây |
 | `SESSION_SECRET` | có | Khóa ký cookie phiên, ít nhất 32 ký tự |
 | `OWNER_EMAIL` | có | Người vận hành, nhận cùng thông báo của Admin, đăng nhập được dù không có trong danh sách nhân viên |
-| `DATA_DIR` | không | Thư mục chứa `hr-bot.db` và `exports/`, mặc định `./data` (tính từ thư mục chạy, tức `apps/api`; production nên đặt đường dẫn tuyệt đối). Production chưa có DB thì từ chối khởi động |
-| `BACKUP_DIR` | không | Thư mục sao lưu hằng ngày (giữ 30 bản), mặc định `<DATA_DIR>/backups` |
+| `DATABASE_URL` | có | Chuỗi kết nối PostgreSQL, `postgres://user:pass@host:5432/db`. Production chưa có schema thì từ chối khởi động (tạo bằng `import:hr --apply`) |
+| `DATA_DIR` | không | Thư mục chứa `exports/` (file xuất công), mặc định `./data` (tính từ thư mục chạy, tức `apps/api`; production nên đặt đường dẫn tuyệt đối) |
 | `NOTIFY_FLOW_URLS` | production | URL các bản flow Power Automate gửi thông báo Teams, cách nhau dấu phẩy, mọi URL https. Development để trống thì chỉ ghi log |
 | `NOTIFY_FLOW_SECRET` | production | Secret gửi trong header `X-HR-Secret`, chung cho mọi bản flow |
 | `CLICKUP_API_TOKEN`, `CLICKUP_TEAM_ID` | có | Đọc logwork ClickUp |

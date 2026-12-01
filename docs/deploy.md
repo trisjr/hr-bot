@@ -1,8 +1,8 @@
 # Triển khai lên VPS
 
-> Đang triển khai bằng Dokploy: xem [deploy-dokploy.md](deploy-dokploy.md). Tài liệu này mô tả cách chạy trực tiếp bằng systemd và Caddy; các mục dữ liệu, script vận hành, sao lưu, CSP, đăng nhập vẫn dùng chung.
+> Đang triển khai bằng Dokploy: xem [deploy-dokploy.md](deploy-dokploy.md). Tài liệu này mô tả cách chạy trực tiếp bằng systemd và Caddy; các mục dữ liệu, script vận hành, CSP, đăng nhập vẫn dùng chung.
 
-Một VPS, một tiến trình Node.js (đúng 1 instance, vì jobs và dispatcher thông báo chạy trong bộ nhớ của tiến trình), Caddy đứng trước cấp HTTPS. Dữ liệu nằm trong một file SQLite trên VPS; thông báo Teams đi qua flow Power Automate ([power-automate-flow.md](power-automate-flow.md)); đăng nhập site bằng magic link gửi vào Teams. Service không dùng App registration Entra hay SharePoint.
+Một VPS, một tiến trình Node.js (đúng 1 instance, vì jobs và dispatcher thông báo chạy trong bộ nhớ của tiến trình), Caddy đứng trước cấp HTTPS. Dữ liệu nằm trong PostgreSQL (`DATABASE_URL`), file xuất công nằm trong `DATA_DIR/exports`; thông báo Teams đi qua flow Power Automate ([power-automate-flow.md](power-automate-flow.md)); đăng nhập site bằng magic link gửi vào Teams. Service không dùng App registration Entra hay SharePoint.
 
 Site HR và API cùng một origin, một cổng: API phục vụ `/api/*`, `/dang-nhap`, `/auth/*`, `/exports/*` và bản build của web (`apps/web/dist`), nên cookie phiên `hr_session` dùng chung và không có CORS. Biến môi trường: xem bảng trong [README.md](../README.md#biến-môi-trường).
 
@@ -16,7 +16,14 @@ pnpm install --frozen-lockfile      # cài đủ, không dùng --prod: API chạ
 pnpm --filter @hr-bot/web build     # tạo apps/web/dist, gồm cả font self-hosted
 ```
 
-Dữ liệu nằm trong SQLite qua module có sẵn `node:sqlite` (không cần thư viện native). Kiểm ngày 01/12/2026 trên Node `v26.11.1`: `node --input-type=module -e "import('node:sqlite').then(()=>console.log(process.version))"` không in `ExperimentalWarning`. Trên VPS chạy lại đúng lệnh này với bản Node thật; có cảnh báo thì service vẫn chạy được.
+Dữ liệu nằm trong PostgreSQL, kết nối qua driver `pg` (thuần JS, không cần thư viện native). Cần một database rỗng và một user có quyền tạo bảng trong database đó, ví dụ trên chính VPS:
+
+```bash
+sudo -u postgres createuser --pwprompt hrbot
+sudo -u postgres createdb --owner hrbot hr_bot
+```
+
+Đã kiểm với PostgreSQL 17.
 
 `pnpm build` ở gốc repo là lệnh tương đương. Bản build chỉ có file tĩnh (không script inline; font nằm trong `dist/assets`, riêng subset cyrillic-ext đủ nhỏ nên Vite nhúng thành `data:` trong CSS), nên CSP chặt ở mục 6 dùng được.
 
@@ -32,8 +39,8 @@ GO_LIVE_DATE=2026-12-07
 SITE_BASE_URL=https://<subdomain>
 SESSION_SECRET=<openssl rand -hex 32>
 OWNER_EMAIL=<email Microsoft 365 của owner>
+DATABASE_URL=postgres://hrbot:<mật khẩu>@127.0.0.1:5432/hr_bot
 DATA_DIR=/var/lib/hr-bot
-BACKUP_DIR=/var/lib/hr-bot/backups
 NOTIFY_FLOW_URLS=<URL bản 1>,<URL bản 2>,...
 NOTIFY_FLOW_SECRET=<secret của flow>
 CLICKUP_API_TOKEN=...
@@ -44,11 +51,12 @@ Các biến còn lại (giờ ca, `PORT`, `WEB_DIST_DIR`) có mặc định, xem
 
 - `SITE_BASE_URL` phải trùng đúng origin người dùng gõ vào trình duyệt: mọi `POST` phải có `Origin` khớp nó, và link trong thông báo, link đăng nhập trỏ về đó.
 - `NOTIFY_FLOW_URLS`, `NOTIFY_FLOW_SECRET`: cách dựng flow và lấy URL ở [power-automate-flow.md](power-automate-flow.md). URL flow là bí mật như secret.
-- **`DATA_DIR` dùng đường dẫn tuyệt đối, nằm trên đĩa bền** (không phải `/tmp`, không phải ổ tạm của nhà cung cấp). Mặc định `./data` tính từ thư mục chạy, mà `pnpm --filter @hr-bot/api ...` chạy trong `apps/api`, nên sẽ thành `/opt/hr-bot/apps/api/data`, lẫn với code. Thư mục chứa `hr-bot.db` (kèm `hr-bot.db-wal`, `hr-bot.db-shm`) và `exports/` (file xuất công).
-- Chỉ user `hrbot` đọc ghi được `DATA_DIR` và `BACKUP_DIR` (dữ liệu chấm công, email nhân viên):
+- `DATABASE_URL` dạng `postgres://user:pass@host:5432/db` (hoặc `postgresql://`). Mật khẩu có ký tự đặc biệt thì mã hóa URL (`@` thành `%40`).
+- **`DATA_DIR` dùng đường dẫn tuyệt đối, nằm trên đĩa bền** (không phải `/tmp`, không phải ổ tạm của nhà cung cấp). Mặc định `./data` tính từ thư mục chạy, mà `pnpm --filter @hr-bot/api ...` chạy trong `apps/api`, nên sẽ thành `/opt/hr-bot/apps/api/data`, lẫn với code. Thư mục chứa `exports/` (file xuất công).
+- Chỉ user `hrbot` đọc ghi được `DATA_DIR` (file xuất công có dữ liệu chấm công):
 
 ```bash
-sudo install -d -o hrbot -g hrbot -m 700 /var/lib/hr-bot /var/lib/hr-bot/backups
+sudo install -d -o hrbot -g hrbot -m 700 /var/lib/hr-bot
 ```
 
 ## 3. Chạy API production
@@ -82,13 +90,13 @@ journalctl -u hr-bot -f
 
 `pnpm start` chạy `NODE_ENV=production node --import tsx src/main.ts` trong `apps/api`. Service nghe `PORT` (mặc định 3978) trên mọi interface của máy; chặn cổng này ở firewall và chỉ mở 80/443 ra ngoài để Caddy là đường vào duy nhất.
 
-- **Production không tự tạo DB.** Chưa có `<DATA_DIR>/hr-bot.db` thì service in `Chưa có cơ sở dữ liệu <đường dẫn>. Tạo bằng: pnpm --filter @hr-bot/api import:hr --employees <file> --apply` rồi thoát mã 1 (systemd sẽ khởi động lại liên tục cho tới khi có DB). Làm mục 4.1 **trước** khi `enable --now`. Lý do: tránh chạy nhầm `DATA_DIR` với dữ liệu trống, rồi các bản sao lưu rỗng đẩy bản tốt ra khỏi vòng 30 bản.
+- **Production không tự tạo schema.** Database chưa có bảng thì service in `Cơ sở dữ liệu chưa có schema. Tạo bằng: pnpm --filter @hr-bot/api import:hr --employees <file> --apply` rồi thoát mã 1 (systemd sẽ khởi động lại liên tục cho tới khi có schema). Không kết nối được Postgres cũng thoát mã 1. Làm mục 4.1 **trước** khi `enable --now`. Lý do: tránh trỏ nhầm `DATABASE_URL` vào một database trống rồi chạy như thật.
 - Thiếu `apps/web/dist/index.html` thì service vẫn khởi động (jobs và `/api/*` chạy), các trang web trả 503 kèm hướng dẫn build, và log có dòng "Chưa có bản build của web".
 - Thông báo nằm trong bảng `notifications`; dispatcher gửi ngay khi có thông báo mới và quét lại mỗi 60 giây. Khởi động lại giữa chừng không mất thông báo: dòng `Chờ gửi` được gửi tiếp.
 
 ## 4. Script vận hành
 
-Các script đọc cùng `/etc/hr-bot.env` với service và phải chạy dưới user `hrbot` (file DB thuộc `hrbot`). Cách gọn nhất là `systemd-run`, cho script đúng môi trường như service:
+Các script đọc cùng `/etc/hr-bot.env` với service và phải chạy dưới user `hrbot` (`DATA_DIR` thuộc `hrbot`). Cách gọn nhất là `systemd-run`, cho script đúng môi trường như service:
 
 ```bash
 hrbot() {  # hrbot <script> [tham số...]
@@ -109,7 +117,7 @@ pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--ho
 
 - Không có `--apply`: chỉ kiểm file, in số dòng hợp lệ và lỗi, **không mở DB**. Luôn chạy thử trước.
 - Có lỗi ở bất kỳ file nào: in hết lỗi (`<số dòng>: <cột> <lý do>`, số dòng như số hàng trong Excel, hàng tiêu đề là 1), thoát mã 1 và **không ghi gì**. Không chọn file nào hoặc sai tham số: mã 2.
-- Có `--apply` và mọi file sạch: tạo `<DATA_DIR>/hr-bot.db` nếu chưa có (đây là **cách duy nhất** tạo DB ở production), rồi ghi theo thứ tự nhân viên → nghỉ phép → ngày lễ → xóa nghỉ phép → xóa ngày lễ, in số đã ghi và đã xóa.
+- Có `--apply` và mọi file sạch: chạy migration, tạo bảng nếu database chưa có (đây là **cách duy nhất** tạo schema ở production), rồi ghi theo thứ tự nhân viên → nghỉ phép → ngày lễ → xóa nghỉ phép → xóa ngày lễ, in số đã ghi và đã xóa.
 - Chạy lại cùng file không nhân đôi dữ liệu: nhân viên ghi đè theo `PersonnelID`, nghỉ phép trùng `(PersonnelID, Date, Type, Half)` bỏ qua, ngày lễ trùng `Date` cập nhật tên.
 - Email đã thuộc nhân viên khác trong DB thì dừng ở dòng đó với lỗi `Email đã thuộc về <PersonnelID>`, thoát mã 1; các dòng trước đã ghi. Sửa file rồi chạy lại.
 
@@ -147,7 +155,7 @@ Thứ tự lần đầu, trước khi bật service:
 hrbot import:hr --employees /var/lib/hr-bot/import/nhan-vien.csv --leaves /var/lib/hr-bot/import/nghi-phep.csv \
   --holidays /var/lib/hr-bot/import/ngay-le.csv            # chạy thử, đọc tóm tắt
 hrbot import:hr --employees /var/lib/hr-bot/import/nhan-vien.csv --leaves /var/lib/hr-bot/import/nghi-phep.csv \
-  --holidays /var/lib/hr-bot/import/ngay-le.csv --apply    # tạo DB và ghi
+  --holidays /var/lib/hr-bot/import/ngay-le.csv --apply    # tạo schema và ghi
 sudo systemctl enable --now hr-bot
 ```
 
@@ -177,27 +185,28 @@ hrbot login-link owner@congty.com
 ```
 
 - In ra một URL `<SITE_BASE_URL>/auth/verify?token=...`, **dùng một lần, hết hạn sau 10 phút**. Không gửi Teams, không tính giới hạn tốc độ. Link mới vô hiệu link cũ của cùng email.
-- Chỉ cấp cho nhân viên `Active` hoặc `OWNER_EMAIL`; email khác thì in lý do và thoát mã 1. Thiếu email: mã 2. Chưa có DB: báo lỗi "Chưa có cơ sở dữ liệu".
+- Chỉ cấp cho nhân viên `Active` hoặc `OWNER_EMAIL`; email khác thì in lý do và thoát mã 1. Thiếu email: mã 2. Database chưa có schema: báo lỗi "Cơ sở dữ liệu chưa có schema".
 - Link là mật khẩu dùng một lần: chỉ đưa cho đúng người, qua kênh riêng.
 - Xem thông báo nào đang lỗi: mục "Thông báo gửi lỗi" trong báo cáo ngày của Admin, hoặc `journalctl -u hr-bot`.
 
 ## 5. Sao lưu
 
-Service tự sao lưu mỗi ngày (giờ VN): kiểm lúc khởi động và mỗi giờ, ngày nào chưa có bản thì tạo `<BACKUP_DIR>/hr-bot-YYYYMMDD-HHmmss.db` (bản sao nhất quán bằng `VACUUM INTO`, chép được khi service đang chạy), và chép `exports/` sang `<BACKUP_DIR>/exports/` (không ghi đè file đã có). Giữ **30** bản `.db` mới nhất; `<BACKUP_DIR>/exports/` không bị xoay vòng. Log có dòng "Đã sao lưu cơ sở dữ liệu" hoặc "Sao lưu cơ sở dữ liệu lỗi".
+Service không tự sao lưu. Cần sao lưu hai thứ: database Postgres và thư mục `<DATA_DIR>/exports` (file xuất công đã gửi link).
 
-> **Bắt buộc trước go-live: sao chép bản sao lưu ra ngoài VPS.** Bản sao lưu nằm cùng đĩa với DB, nên VPS hỏng, bị xóa hay mất đĩa là mất cả hai. Chọn ít nhất một cách và kiểm đã có bản ở ngoài trước 07/12.
+> **Bắt buộc trước go-live: có bản sao lưu nằm ngoài VPS.** Kiểm đã có bản ở ngoài trước 07/12.
 
-Ví dụ với `rclone` (đã cấu hình remote `offsite` tới S3, Backblaze B2, Google Drive...), chạy mỗi ngày sau 01:00 giờ VN (bản sao lưu trong ngày đã có):
+Ví dụ `pg_dump` mỗi ngày sau 01:00 giờ VN, giữ 30 bản, rồi `rclone` (remote `offsite` tới S3, Backblaze B2, Google Drive...) đẩy ra ngoài:
 
 ```bash
-# /etc/cron.d/hr-bot-offsite  (giờ của cron theo múi giờ VPS; ví dụ VPS đặt Asia/Ho_Chi_Minh)
-30 1 * * * hrbot rclone copy /var/lib/hr-bot/backups offsite:hr-bot-backups --log-file /var/lib/hr-bot/rclone.log
+# /etc/cron.d/hr-bot-backup  (giờ của cron theo múi giờ VPS; ví dụ VPS đặt Asia/Ho_Chi_Minh).
+# Chạy bằng root vì chỉ root đọc được /etc/hr-bot.env; tạo trước: sudo install -d -m 700 /var/lib/hr-bot-backups
+0 1 * * * root set -a; . /etc/hr-bot.env; pg_dump -Fc "$DATABASE_URL" -f /var/lib/hr-bot-backups/hr-bot-$(date +\%Y\%m\%d).dump && ls -1t /var/lib/hr-bot-backups/*.dump | tail -n +31 | xargs -r rm
+30 1 * * * root rclone copy /var/lib/hr-bot-backups offsite:hr-bot-backups && rclone copy /var/lib/hr-bot/exports offsite:hr-bot-exports
 ```
 
-`rclone copy` không xóa ở đích, nên bản ngoài VPS giữ lâu hơn 30 ngày; tự dọn theo chính sách lưu trữ của bên lưu. Cách khác: bật snapshot đĩa hằng ngày của nhà cung cấp VPS (giữ ít nhất 7 bản).
+`pg_dump` cho bản nhất quán khi service đang chạy. `rclone copy` không xóa ở đích, nên bản ngoài VPS giữ lâu hơn 30 ngày. Nếu dùng Postgres có sẵn sao lưu (dịch vụ managed, hoặc Dokploy), dùng sao lưu đó thay cho `pg_dump`.
 
-- **Không chép thẳng `hr-bot.db` khi service đang chạy** (DB ở chế độ WAL, phần mới nằm trong `hr-bot.db-wal`): chép từ `BACKUP_DIR`.
-- **Khôi phục:** `sudo systemctl stop hr-bot`; chuyển `hr-bot.db`, `hr-bot.db-wal`, `hr-bot.db-shm` cũ sang chỗ khác; chép bản sao lưu thành `<DATA_DIR>/hr-bot.db` (chủ `hrbot`, quyền `600`); chép lại `exports/` nếu cần; `sudo systemctl start hr-bot`.
+- **Khôi phục:** `sudo systemctl stop hr-bot`; `pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" <bản .dump>`; chép lại `exports/` nếu cần; `sudo systemctl start hr-bot`.
 
 ## 6. Caddy: một origin, một cổng, header an toàn
 

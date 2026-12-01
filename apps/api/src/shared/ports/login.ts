@@ -1,4 +1,4 @@
-/** Kho token đăng nhập và bộ đếm lượt xin link (spec mục 7). Chỉ bản SQLite cài. */
+/** Kho token đăng nhập và bộ đếm lượt xin link (spec mục 7). Chỉ bản Postgres cài. */
 export interface LoginStore {
   /** Vô hiệu mọi token chưa dùng của `email` rồi lưu token mới (chỉ lưu hash). */
   replaceToken(email: string, tokenHash: string, expiresAt: Date, now: Date): Promise<void>;

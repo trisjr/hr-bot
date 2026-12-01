@@ -1,24 +1,24 @@
 import { expect, test } from 'vitest';
-import { openDatabase } from './db.js';
-import { SqliteLoginStore } from './login-store.js';
+import { openTestDatabase } from '../testing/pglite.js';
+import { PgLoginStore } from './login-store.js';
 
 const T0 = new Date('2026-12-07T01:00:00Z');
 const at = (ms: number) => new Date(T0.getTime() + ms);
 
-function setup() {
-  const db = openDatabase(':memory:');
-  return { db, store: new SqliteLoginStore(db) };
+async function setup() {
+  const db = await openTestDatabase();
+  return { db, store: new PgLoginStore(db) };
 }
 
 test('consume đúng một lần, lần hai null', async () => {
-  const { store } = setup();
+  const { store } = await setup();
   await store.replaceToken('a@x.com', 'h1', at(600_000), T0);
   expect(await store.consume('h1', at(1))).toBe('a@x.com');
   expect(await store.consume('h1', at(2))).toBeNull();
 });
 
 test('consume đúng lúc expiresAt thì null, trước đó 1 ms thì dùng được', async () => {
-  const { store } = setup();
+  const { store } = await setup();
   await store.replaceToken('a@x.com', 'h1', at(600_000), T0);
   await store.replaceToken('b@x.com', 'h2', at(600_000), T0);
   expect(await store.consume('h1', at(600_000))).toBeNull();
@@ -26,12 +26,12 @@ test('consume đúng lúc expiresAt thì null, trước đó 1 ms thì dùng đ�
 });
 
 test('consume hash lạ thì null', async () => {
-  const { store } = setup();
+  const { store } = await setup();
   expect(await store.consume('khong-co', T0)).toBeNull();
 });
 
 test('replaceToken vô hiệu token cũ chưa dùng của cùng email, không đụng email khác', async () => {
-  const { store } = setup();
+  const { store } = await setup();
   await store.replaceToken('a@x.com', 'h1', at(600_000), T0);
   await store.replaceToken('b@x.com', 'h2', at(600_000), T0);
   await store.replaceToken('a@x.com', 'h3', at(700_000), at(100_000));
@@ -41,7 +41,7 @@ test('replaceToken vô hiệu token cũ chưa dùng của cùng email, không đ
 });
 
 test('countAttempts chỉ đếm bản ghi at >= since đúng scope và key', async () => {
-  const { store } = setup();
+  const { store } = await setup();
   await store.recordAttempt('email', 'a@x.com', at(0));
   await store.recordAttempt('email', 'a@x.com', at(1_000));
   await store.recordAttempt('email', 'a@x.com', at(2_000));
@@ -54,13 +54,13 @@ test('countAttempts chỉ đếm bản ghi at >= since đúng scope và key', as
 });
 
 test('prune xóa token và lượt trước mốc, giữ phần từ mốc trở đi', async () => {
-  const { db, store } = setup();
+  const { db, store } = await setup();
   await store.replaceToken('a@x.com', 'old', at(600_000), at(0));
   await store.replaceToken('b@x.com', 'new', at(600_000), at(5_000));
   await store.recordAttempt('email', 'a@x.com', at(4_999));
   await store.recordAttempt('email', 'a@x.com', at(5_000));
   await store.prune(at(5_000));
-  const hashes = (db.prepare('SELECT token_hash FROM login_tokens').all() as { token_hash: string }[]).map((r) => r.token_hash);
+  const hashes = (await db.query<{ token_hash: string }>('SELECT token_hash FROM login_tokens')).rows.map((r) => r.token_hash);
   expect(hashes).toEqual(['new']);
   expect(await store.countAttempts('email', 'a@x.com', at(0))).toBe(1);
 });

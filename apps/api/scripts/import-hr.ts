@@ -1,7 +1,7 @@
 /**
  * Nạp nhân viên, nghỉ phép, ngày lễ từ CSV vào DB; xóa nghỉ phép, ngày lễ theo CSV.
  * Không có `--apply` thì chỉ kiểm file và in tóm tắt, không mở DB.
- * Có `--apply` thì mở (và nếu chưa có thì tạo) `<DATA_DIR>/hr-bot.db`: đây là nơi duy nhất tạo DB ở production.
+ * Có `--apply` thì kết nối `DATABASE_URL` và chạy migration (tạo schema nếu chưa có): đây là nơi duy nhất tạo schema ở production.
  *
  *   pnpm --filter @hr-bot/api import:hr --employees nv.csv --leaves nghi.csv --holidays le.csv --apply
  */
@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves, type ParseResult } from '../src/data/import/hr-csv.js';
-import { createSqliteRepos } from '../src/data/sqlite/index.js';
+import { connectPostgres } from '../src/data/postgres/db.js';
+import { createPgRepos } from '../src/data/postgres/index.js';
 import { systemClock } from '../src/shared/clock.js';
 import { loadConfig } from '../src/shared/config.js';
 
@@ -78,16 +79,15 @@ if (!opts.apply) {
 }
 
 const config = loadConfig(process.env);
-const dbFile = path.join(config.data.dir, 'hr-bot.db');
-const sqlite = createSqliteRepos({
-  dbFile,
-  exportsDir: path.join(config.data.dir, 'exports'),
-  baseUrl: config.site.baseUrl,
-  clock: systemClock,
-  create: true,
-});
+const db = connectPostgres(config.data.databaseUrl);
 try {
-  const w = sqlite.writer;
+  const { writer: w } = await createPgRepos({
+    db,
+    exportsDir: path.join(config.data.dir, 'exports'),
+    baseUrl: config.site.baseUrl,
+    clock: systemClock,
+    create: true,
+  });
   for (const e of employees) await w.upsertEmployee(e);
   for (const l of leaves) await w.addLeave(l);
   for (const h of holidays) await w.addHoliday(h);
@@ -101,7 +101,7 @@ try {
     if (await w.removeHoliday(date)) holidaysRemoved++;
     else console.warn(`Cảnh báo: không có ngày lễ ${date} để xóa`);
   }
-  console.log(`Đã ghi vào ${dbFile}:`);
+  console.log('Đã ghi vào cơ sở dữ liệu:');
   console.log(`  nhân viên: ${employees.length}, nghỉ phép: ${leaves.length}, ngày lễ: ${holidays.length}`);
   console.log(`  đã xóa nghỉ phép: ${leavesRemoved}, đã xóa ngày lễ: ${holidaysRemoved}`);
 } catch (e) {
@@ -109,5 +109,5 @@ try {
   console.error(`Lỗi khi ghi: ${e instanceof Error ? e.message : String(e)}`);
   process.exitCode = 1;
 } finally {
-  sqlite.db.close();
+  await db.close();
 }

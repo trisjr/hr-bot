@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from './bot/testing/fixtures.js';
-import { createSqliteRepos } from './data/sqlite/index.js';
+import { createPgRepos } from './data/postgres/index.js';
+import { openTestDatabase } from './data/testing/pglite.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { createServer, webDistDir } from './server.js';
 import { InMemoryExportStore } from './shared/fakes/in-memory-export-store.js';
@@ -45,7 +46,7 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function setup(distDir = dist) {
+async function setup(distDir = dist) {
   const t = makeTestDeps(NOW);
   const { deps, repos } = t;
   const siteDeps: SiteDeps = {
@@ -54,15 +55,15 @@ function setup(distDir = dist) {
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
   };
-  const sqlite = createSqliteRepos({
-    dbFile: ':memory:',
+  const pg = await createPgRepos({
+    db: await openTestDatabase(),
     exportsDir: mkdtempSync(path.join(tmpdir(), 'hr-server-exports-')),
     baseUrl: deps.config.site.baseUrl,
     clock: deps.clock,
   });
   const login = createLoginService({
-    store: sqlite.loginStore,
-    outbox: sqlite.outbox,
+    store: pg.loginStore,
+    outbox: pg.outbox,
     employees: repos.employees,
     clock: deps.clock,
     baseUrl: deps.config.site.baseUrl,
@@ -71,7 +72,7 @@ function setup(distDir = dist) {
   const app = createServer(siteDeps, login, { distDir });
   /** Token trong link đang chờ gửi cho `upn`. */
   const tokenOf = async (upn: string) => {
-    const row = (await sqlite.outbox.listPending(100, deps.clock.now())).find((r) => r.recipient === upn)!;
+    const row = (await pg.outbox.listPending(100, deps.clock.now())).find((r) => r.recipient === upn)!;
     return /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(row.card))![1]!;
   };
   const cookie = (upn = UPN) => sessionCookie(siteDeps, upn);
@@ -84,7 +85,7 @@ const loginUrl = (returnTo: string) => `/dang-nhap?returnTo=${encodeURIComponent
 
 describe('route SPA', () => {
   test('không phiên: 302 sang /dang-nhap, returnTo mã hóa đường dẫn', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     const res = await get(SANG_PATH, false);
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toBe(loginUrl('/giai-trinh/2026-12-07/MISSING_PUNCH/S%C3%A1ng'));
@@ -92,13 +93,13 @@ describe('route SPA', () => {
   });
 
   test('không phiên: returnTo giữ cả query; trang gốc về /', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     expect((await get('/duyet?x=1&y=%C3%A1', false)).headers.get('Location')).toBe(loginUrl('/duyet?x=1&y=%C3%A1'));
     expect((await get('/', false)).headers.get('Location')).toBe(loginUrl('/'));
   });
 
   test('không phiên: //evil.com bị safeReturnTo đổi thành /', async () => {
-    const { app } = setup();
+    const { app } = await setup();
     for (const url of ['https://hr.example.com//evil.com', 'https://hr.example.com//evil.com/x?y=1', 'https://hr.example.com/\\evil.com']) {
       const res = await app.request(new Request(url));
       expect(res.status, url).toBe(302);
@@ -111,7 +112,7 @@ describe('route SPA', () => {
   });
 
   test('có phiên: trả nội dung index.html, no-cache, nosniff', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     for (const target of [SANG_PATH, '/', '/duyet', '/duyet/REQ-1?x=1', '/bao-cao/ngay/2026-12-07', '/khong-co-trang-nay']) {
       const res = await get(target);
       expect(res.status, target).toBe(200);
@@ -123,13 +124,13 @@ describe('route SPA', () => {
   });
 
   test('/index.html đi qua cùng cổng đăng nhập, không lộ khi chưa có phiên', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     expect((await get('/index.html', false)).status).toBe(302);
     expect(await (await get('/index.html')).text()).toBe(INDEX);
   });
 
   test('phiên hết hạn hoặc cookie sai: về /dang-nhap', async () => {
-    const { app, deps } = setup();
+    const { app, deps } = await setup();
     const old = new Date(NOW.getTime() - 7 * 24 * 3600 * 1000 - 1000);
     const res = await app.request('/duyet', { headers: { Cookie: await sessionCookie(deps, UPN, old) } });
     expect(res.status).toBe(302);
@@ -137,7 +138,7 @@ describe('route SPA', () => {
   });
 
   test.each(['POST', 'PUT', 'PATCH', 'DELETE'])('%s tới đường dẫn SPA: 405, không trả index.html', async (method) => {
-    const { app, cookie } = setup();
+    const { app, cookie } = await setup();
     for (const target of ['/', SANG_PATH, '/duyet']) {
       const res = await app.request(target, { method, headers: { Cookie: await cookie(), Origin: TEST_ORIGIN } });
       expect(res.status, `${method} ${target}`).toBe(405);
@@ -147,7 +148,7 @@ describe('route SPA', () => {
   });
 
   test('HEAD tới đường dẫn SPA có phiên: cùng status và header như GET, không body', async () => {
-    const { app, cookie } = setup();
+    const { app, cookie } = await setup();
     for (const target of ['/', SANG_PATH, '/duyet', '/khong-co-trang-nay']) {
       const headers = { Cookie: await cookie() };
       const get = await app.request(target, { headers });
@@ -162,7 +163,7 @@ describe('route SPA', () => {
   });
 
   test('HEAD tới đường dẫn SPA không phiên: 302 sang /dang-nhap như GET, không body', async () => {
-    const { app } = setup();
+    const { app } = await setup();
     const res = await app.request('/duyet?x=1', { method: 'HEAD' });
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toBe(loginUrl('/duyet?x=1'));
@@ -172,7 +173,7 @@ describe('route SPA', () => {
 
 describe('/api và /auth không rơi vào fallback SPA', () => {
   test('GET /api/unknown có phiên: 404 JSON {error}', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     for (const target of ['/api/unknown', '/api/me/x', '/api/reports', '/api']) {
       const res = await get(target);
       expect(res.status, target).toBe(404);
@@ -182,28 +183,28 @@ describe('/api và /auth không rơi vào fallback SPA', () => {
   });
 
   test('GET /api/unknown không phiên: 401 JSON, không phải index.html', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     const res = await get('/api/unknown', false);
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: expect.any(String) as string });
   });
 
   test('POST /api/unknown có phiên: 404 JSON', async () => {
-    const { app, cookie } = setup();
+    const { app, cookie } = await setup();
     const res = await app.request('/api/unknown', { method: 'POST', headers: { Cookie: await cookie(), Origin: TEST_ORIGIN } });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: expect.any(String) as string });
   });
 
   test('/api/me vẫn là API, không phải trang', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     const res = await get('/api/me');
     expect(res.status).toBe(200);
     expect((await res.json()) as { upn: string }).toMatchObject({ upn: UPN });
   });
 
   test('/dang-nhap và /auth/verify vẫn chạy; /auth/... lạ không bị fallback nuốt', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     for (const withSession of [true, false]) {
       const login = await get('/dang-nhap?returnTo=%2Fduyet', withSession);
       expect(login.status).toBe(200);
@@ -220,7 +221,7 @@ describe('/api và /auth không rơi vào fallback SPA', () => {
   });
 
   test('luồng đăng nhập trọn vẹn: xin link, verify, rồi /api/me và trang SPA vào được', async () => {
-    const { app, tokenOf } = setup();
+    const { app, tokenOf } = await setup();
     expect((await postForm(app, '/auth/request', { email: UPN, returnTo: '/duyet' })).status).toBe(200);
     const cb = await postForm(app, '/auth/verify', { token: await tokenOf(UPN), returnTo: '/duyet' });
     expect(cb.status).toBe(302);
@@ -231,7 +232,7 @@ describe('/api và /auth không rơi vào fallback SPA', () => {
   });
 
   test('logout: POST /auth/logout vẫn chạy, GET /auth/logout không phải trang', async () => {
-    const { app, cookie } = setup();
+    const { app, cookie } = await setup();
     const out = await app.request('/auth/logout', { method: 'POST', headers: { Cookie: await cookie(), Origin: TEST_ORIGIN } });
     expect(out.status).toBe(302);
     expect(out.headers.get('Location')).toBe('/dang-nhap');
@@ -241,7 +242,7 @@ describe('/api và /auth không rơi vào fallback SPA', () => {
 
 describe('file tĩnh trong dist', () => {
   test('assets băm tên: đúng content-type, cache dài, nosniff, đúng nội dung, không cần phiên', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     const cases: [string, string, Uint8Array | string][] = [
       ['/assets/app-abc123.js', 'javascript', JS],
       ['/assets/app-def456.css', 'text/css', CSS],
@@ -258,7 +259,7 @@ describe('file tĩnh trong dist', () => {
   });
 
   test('file ngoài assets: phục vụ nhưng không cache dài', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     const res = await get('/favicon.svg', false);
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('image/svg+xml');
@@ -266,7 +267,7 @@ describe('file tĩnh trong dist', () => {
   });
 
   test('asset không có: 404, không rơi vào index.html', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     for (const target of ['/assets/missing.js', '/assets/', '/assets', '/assets/sub/none.css']) {
       for (const withSession of [true, false]) {
         const res = await get(target, withSession);
@@ -277,7 +278,7 @@ describe('file tĩnh trong dist', () => {
   });
 
   test('không đọc ra ngoài dist: .., %2e%2e, %2f, \\, %5c, symlink đều không lộ file', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     const blocked = [
       '/assets/..%2f..%2fsecret.txt',
       '/assets/%2e%2e%2f%2e%2e%2fsecret.txt',
@@ -306,7 +307,7 @@ describe('file tĩnh trong dist', () => {
   });
 
   test('dotfile trong dist (.env, .x, .well-known/...) là 404 dù có hay không có phiên, tên hợp lệ vẫn phục vụ', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     for (const target of ['/.env', '/assets/.x', '/.well-known/security.txt', '/%2eenv', '/assets/%2ex']) {
       for (const withSession of [true, false]) {
         const res = await get(target, withSession);
@@ -320,7 +321,7 @@ describe('file tĩnh trong dist', () => {
   });
 
   test('HEAD tới file tĩnh: cùng status và header như GET, không body', async () => {
-    const { app } = setup();
+    const { app } = await setup();
     const get = await app.request('/assets/app-abc123.js');
     const head = await app.request('/assets/app-abc123.js', { method: 'HEAD' });
     expect(head.status).toBe(200);
@@ -331,7 +332,7 @@ describe('file tĩnh trong dist', () => {
   });
 
   test('POST tới file tĩnh: 405', async () => {
-    const { app } = setup();
+    const { app } = await setup();
     const res = await app.request('/assets/app-abc123.js', { method: 'POST' });
     expect(res.status).toBe(405);
   });
@@ -341,14 +342,14 @@ describe('thiếu bản build', () => {
   const missing = () => path.join(root, 'khong-co-dist');
 
   test('dựng server không ném lỗi; API và đăng nhập vẫn chạy', async () => {
-    const { get } = setup(missing());
+    const { get } = await setup(missing());
     expect((await get('/api/me')).status).toBe(200);
     expect((await get('/dang-nhap', false)).status).toBe(200);
     expect((await get('/duyet', false)).status).toBe(302);
   });
 
   test('route SPA có phiên: 503 kèm hướng dẫn build, không phải trang trắng', async () => {
-    const { get } = setup(missing());
+    const { get } = await setup(missing());
     const res = await get('/duyet');
     expect(res.status).toBe(503);
     expect(res.headers.get('Content-Type')).toContain('text/plain');
@@ -356,12 +357,12 @@ describe('thiếu bản build', () => {
   });
 
   test('file tĩnh: 404', async () => {
-    const { get } = setup(missing());
+    const { get } = await setup(missing());
     expect((await get('/assets/app-abc123.js', false)).status).toBe(404);
   });
 
   test('dist là file thường thay vì thư mục: vẫn không crash', async () => {
-    const { get } = setup(path.join(root, 'secret.txt'));
+    const { get } = await setup(path.join(root, 'secret.txt'));
     expect((await get('/duyet')).status).toBe(503);
     expect((await get('/assets/x.js', false)).status).toBe(404);
   });
@@ -369,7 +370,7 @@ describe('thiếu bản build', () => {
 
 describe('header an toàn', () => {
   test('mọi response có CSP, HSTS, X-Frame-Options; /api thêm no-store', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     for (const target of ['/', '/dang-nhap', '/assets/app-abc123.js', '/api/me']) {
       const res = await get(target);
       expect(res.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
@@ -381,7 +382,7 @@ describe('header an toàn', () => {
   });
 
   test('/auth/verify giữ Referrer-Policy same-origin', async () => {
-    const { get } = setup();
+    const { get } = await setup();
     expect((await get('/auth/verify?token=x', false)).headers.get('Referrer-Policy')).toBe('same-origin');
   });
 });
@@ -401,7 +402,7 @@ describe('webDistDir', () => {
 });
 
 test('owner không có hồ sơ vào được trang SPA', async () => {
-  const { app, deps } = setup();
+  const { app, deps } = await setup();
   const res = await app.request('/bao-cao/ngay/2026-12-07', { headers: { Cookie: await sessionCookie(deps, OWNER_EMAIL) } });
   expect(res.status).toBe(200);
   expect(await res.text()).toBe(INDEX);

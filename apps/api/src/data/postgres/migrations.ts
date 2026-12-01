@@ -1,0 +1,187 @@
+import { systemClock } from '../../shared/clock.js';
+import type { Database } from './db.js';
+
+/** Phần tử i là migration version i+1. Chỉ thêm vào cuối, không sửa migration đã phát hành. */
+export const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE employees (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    personnel_id text NOT NULL,
+    full_name text NOT NULL,
+    email text NOT NULL,
+    unit text,
+    role text NOT NULL,
+    click_up_user_id text,
+    attendance_required boolean NOT NULL,
+    logwork_required boolean NOT NULL,
+    active boolean NOT NULL,
+    start_date date NOT NULL,
+    end_date date,
+    unit_history text
+  );
+  CREATE UNIQUE INDEX employees_personnel_id ON employees (personnel_id);
+  CREATE UNIQUE INDEX employees_email ON employees (lower(email));
+
+  CREATE TABLE leaves (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    personnel_id text NOT NULL,
+    date date NOT NULL,
+    type text NOT NULL,
+    half text NOT NULL
+  );
+  CREATE UNIQUE INDEX leaves_key ON leaves (personnel_id, date, type, half);
+  CREATE INDEX leaves_date ON leaves (date);
+
+  CREATE TABLE holidays (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    date date NOT NULL,
+    name text NOT NULL
+  );
+  CREATE UNIQUE INDEX holidays_date ON holidays (date);
+
+  CREATE TABLE attendance_records (
+    record_id text PRIMARY KEY,
+    work_date date NOT NULL,
+    personnel_id text NOT NULL,
+    full_name text NOT NULL,
+    unit text,
+    in_morning timestamptz,
+    out_morning timestamptz,
+    in_afternoon timestamptz,
+    out_afternoon timestamptz,
+    shift1_status text,
+    shift2_status text,
+    daily_code text,
+    late_minutes integer NOT NULL,
+    early_minutes integer NOT NULL,
+    shortfall_minutes integer NOT NULL,
+    ot_minutes integer NOT NULL,
+    is_compensated boolean NOT NULL,
+    logwork_status text,
+    click_up_tasks text,
+    source_audit jsonb NOT NULL,
+    flags jsonb NOT NULL
+  );
+  CREATE INDEX attendance_records_work_date ON attendance_records (work_date);
+  CREATE INDEX attendance_records_person_date ON attendance_records (personnel_id, work_date);
+
+  CREATE TABLE requests (
+    request_id text PRIMARY KEY,
+    type text NOT NULL,
+    personnel_id text NOT NULL,
+    work_date date NOT NULL,
+    shift text,
+    reason text NOT NULL,
+    note text,
+    pre_notified boolean NOT NULL,
+    status text NOT NULL,
+    approver text,
+    decided_by text,
+    decided_at timestamptz,
+    submit_deadline timestamptz,
+    ot_start timestamptz,
+    ot_end timestamptz,
+    created_at timestamptz NOT NULL
+  );
+  CREATE INDEX requests_work_date ON requests (work_date);
+  CREATE INDEX requests_status ON requests (status);
+
+  CREATE TABLE adjustment_logs (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL,
+    actor text NOT NULL,
+    subject text NOT NULL,
+    source text NOT NULL,
+    record_id text NOT NULL,
+    field text NOT NULL,
+    old_value text,
+    new_value text,
+    reason text
+  );
+  CREATE INDEX adjustment_logs_at ON adjustment_logs (at);
+
+  CREATE TABLE bot_state (
+    key text PRIMARY KEY,
+    work_date date NOT NULL,
+    card_kind text NOT NULL,
+    status text NOT NULL,
+    target jsonb NOT NULL,
+    intent jsonb NOT NULL,
+    conversation_id text,
+    activity_id text,
+    error text,
+    updated_at timestamptz NOT NULL
+  );
+  CREATE INDEX bot_state_work_date ON bot_state (work_date);
+
+  CREATE TABLE notifications (
+    key text PRIMARY KEY,
+    recipient text NOT NULL,
+    kind text NOT NULL,
+    work_date date NOT NULL,
+    card jsonb,
+    status text NOT NULL,
+    error text,
+    attempts integer NOT NULL DEFAULT 0,
+    next_attempt_at timestamptz NOT NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL
+  );
+  CREATE INDEX notifications_due ON notifications (status, next_attempt_at);
+  CREATE INDEX notifications_work_date ON notifications (work_date);
+
+  CREATE TABLE exports (
+    file_name text PRIMARY KEY,
+    created_at timestamptz NOT NULL
+  );
+
+  CREATE TABLE login_tokens (
+    token_hash text PRIMARY KEY,
+    email text NOT NULL,
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz,
+    created_at timestamptz NOT NULL
+  );
+  CREATE INDEX login_tokens_email ON login_tokens (email);
+
+  CREATE TABLE login_attempts (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    scope text NOT NULL CHECK (scope IN ('email', 'ip')),
+    key text NOT NULL,
+    at timestamptz NOT NULL
+  );
+  CREATE INDEX login_attempts_lookup ON login_attempts (scope, key, at);
+  `,
+];
+
+/** Khóa advisory để hai tiến trình không cùng chạy migration. */
+const MIGRATE_LOCK = 4_801_001;
+
+export const NO_SCHEMA_MESSAGE =
+  'Cơ sở dữ liệu chưa có schema. Tạo bằng: pnpm --filter @hr-bot/api import:hr --employees <file> --apply';
+
+/**
+ * Áp các migration chưa chạy trong một giao dịch. DB mới hơn code thì ném lỗi.
+ * `create: false`: DB chưa có schema thì ném lỗi thay vì tạo (production không tự tạo DB rỗng).
+ */
+export async function migrate(db: Database, opts: { create?: boolean } = {}): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock($1)', [MIGRATE_LOCK]);
+    const { rows } = await tx.query<{ t: string | null }>("SELECT to_regclass('schema_version')::text AS t");
+    if (rows[0]!.t === null) {
+      if (opts.create === false) throw new Error(NO_SCHEMA_MESSAGE);
+      await tx.exec('CREATE TABLE schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL)');
+    }
+    const max = await tx.query<{ v: number | null }>('SELECT MAX(version) AS v FROM schema_version');
+    const current = max.rows[0]!.v ?? 0;
+    if (current > MIGRATIONS.length) {
+      throw new Error(
+        `Cơ sở dữ liệu ở phiên bản mới hơn code (${current} > ${MIGRATIONS.length}); hãy cập nhật code.`,
+      );
+    }
+    for (let version = current + 1; version <= MIGRATIONS.length; version++) {
+      await tx.exec(MIGRATIONS[version - 1]!);
+      await tx.query('INSERT INTO schema_version (version, applied_at) VALUES ($1, $2)', [version, systemClock.now()]);
+    }
+  });
+}
