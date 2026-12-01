@@ -13,7 +13,7 @@ import { formatReport, runStress, STRESS_IDS } from '../../scripts/stress/stress
 import { FAKE_WORK_DATE, fakeStressWorld, statusCount } from '../../scripts/stress/testing.js';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
-import { createSite } from '../../src/site/app.js';
+import { createApi } from '../../src/api/app.js';
 import type { SiteDeps } from '../../src/site/deps.js';
 import { sessionCookie, testAuth } from '../../src/site/testing.js';
 
@@ -37,29 +37,28 @@ describe('UAT #7: 25 người bấm đồng thời, store SharePoint (giả) có
     },
   );
 
-  it('25 POST /action punch confirm song song qua createSite: đúng 25 bản ghi, không lượt nào lỗi', async () => {
+  it('25 POST /api/actions punch confirm song song qua createApi: đúng 25 bản ghi, không lượt nào lỗi', async () => {
     const { site, instances, lines } = await fakeStressWorld({ seed: 1 });
     site.clock.set(vn(FAKE_WORK_DATE, '08:00'));
     // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
     const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader };
-    const app = createSite(deps, testAuth('unused@stress.invalid'));
+    const app = createApi(deps, testAuth('unused@stress.invalid'));
     const origin = new URL(deps.config.site.baseUrl).origin;
 
     const responses = await Promise.all(
       STRESS_IDS.map(async (personnelId) => {
         const cookie = await sessionCookie(deps, `${personnelId.toLowerCase()}@stress.invalid`);
-        const res = await app.request('/action', {
+        const res = await app.request('/api/actions', {
           method: 'POST',
-          headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
-          body: new URLSearchParams({
+          headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({
             verb: 'punch',
             personnelId,
             workDate: FAKE_WORK_DATE,
             card: 'CHECK_IN',
             shift: 'Sáng',
             choice: 'confirm',
-            returnTo: '/',
-          }).toString(),
+          }),
         });
         return { status: res.status, text: await res.text() };
       }),
@@ -67,6 +66,8 @@ describe('UAT #7: 25 người bấm đồng thời, store SharePoint (giả) có
 
     expect(responses.map((r) => r.status)).toEqual(Array(25).fill(200));
     expect(responses.filter((r) => r.text.includes('Bot gặp lỗi') || r.text.includes('Chưa nhận ra bạn'))).toEqual([]);
+    // Mỗi người nhận thẻ Check-in sáng ở trạng thái đã ghi.
+    expect(responses.filter((r) => !r.text.includes('"kind":"checkIn"') || !r.text.includes('"kind":"done"'))).toEqual([]);
     expect(lines.filter((l) => l.startsWith('ERROR'))).toEqual([]);
     const records = site.fake.itemsOf('HR_Attendance_Records');
     expect(records).toHaveLength(25);

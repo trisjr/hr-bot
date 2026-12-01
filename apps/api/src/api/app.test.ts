@@ -71,6 +71,15 @@ test('phiên hết hạn: 401', async () => {
   expect(res.status).toBe(401);
 });
 
+test('phiên hết hạn đúng mốc 12 giờ theo đồng hồ', async () => {
+  const { t, app, deps } = setup();
+  const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');
+  t.clock.advance(12 * 3600 * 1000 - 1000);
+  expect((await app.request('/api/me', { headers: { Cookie: cookie } })).status).toBe(200);
+  t.clock.advance(2000);
+  expect((await app.request('/api/me', { headers: { Cookie: cookie } })).status).toBe(401);
+});
+
 test('cookie bị sửa (chữ ký sai): 401', async () => {
   const { app, deps } = setup();
   const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');

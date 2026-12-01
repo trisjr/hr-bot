@@ -179,5 +179,8 @@ export function createApi(deps: SiteDeps, auth: AuthProvider): Hono<ApiEnv> {
     return c.json(toActionDto(result));
   });
 
+  // Đường dẫn /api lạ (sau lớp phiên): 404 JSON, không để rơi sang fallback của SPA.
+  app.all('/api/*', (c) => c.json({ error: NOT_FOUND } satisfies ApiError, 404));
+
   return app;
 }

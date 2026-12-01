@@ -29,7 +29,7 @@ export interface ServicePorts {
 export interface Service {
   /** Cho handler của site; `rescanLeaves` là của `jobs`. */
   deps: BotDeps;
-  /** `deps` kèm bộ dựng báo cáo, cho `createSite`. */
+  /** `deps` kèm bộ dựng báo cáo, cho `createServer`. */
   siteDeps: SiteDeps;
   jobs: Jobs;
   /** `main.ts` chờ `cache.refresh()` đầu tiên rồi mới chạy `jobs` (Q11). */

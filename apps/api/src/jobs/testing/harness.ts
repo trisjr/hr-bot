@@ -116,7 +116,7 @@ export function createHarness(options: HarnessOptions) {
     jobs: createJobs(jobDeps),
     /** Handler dùng bản này; `rescanLeaves` luôn trỏ tới `harness.jobs` hiện tại. */
     botDeps: undefined as unknown as BotDeps,
-    /** Như `botDeps` kèm bộ dựng báo cáo: đưa cho `createSite` và `loadReport`. */
+    /** Như `botDeps` kèm bộ dựng báo cáo: đưa cho `createServer`, `createApi` và `loadReport`. */
     siteDeps: undefined as unknown as SiteDeps,
     /** Giả lập process khởi động lại: Jobs mới (`ran` rỗng) trên cùng repo và nhật ký thẻ. */
     restart(): Jobs {

@@ -2,7 +2,7 @@ import { html } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import { routeAction } from '../../bot/router.js';
 import type { SiteDeps } from '../deps.js';
-import { safeReturnTo } from '../layout.js';
+import { safeReturnTo } from '../return-to.js';
 import { renderView } from '../render/view.js';
 import type { Viewer } from '../viewer.js';
 

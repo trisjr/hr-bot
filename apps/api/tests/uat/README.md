@@ -5,7 +5,7 @@
 repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
 
 - `support.ts`: giả lập phía người dùng site (`SiteSim`): dựng màn người nhận thấy bằng `viewOfIntent`, bấm nút
-  với `data` như site gửi lên `POST /action` (`routeAction`), xuất công qua `exportMonth`; đọc file Excel.
+  với `data` như site gửi lên `POST /api/actions` (`routeAction`), xuất công qua `exportMonth`; đọc file Excel.
 - `sample-month.ts`: dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16.
 - `xuatcong-fake-site.ts`: một lần `/xuatcong` trên SharePoint giả để đếm request Graph.
 
@@ -21,7 +21,7 @@ Chạy ngày 30/11/2026, `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 77 pass
 | 4 | 13:30 Check-in chiều: bấm trên site, ghi In chiều | `uat-04-check-in-chieu.test.ts` | Xanh (3 test) |
 | 5 | 17:30 Check-out chiều trên site, trang hiện logwork | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test), 1 skip cần E3, E4 |
 | 6 | 17:30 Check-out chiều trên site, 0 logwork: cảnh báo kèm `[Kiểm tra lại]` | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (4 test) |
-| 7 | 25 `POST` chấm công đồng thời qua HTTP | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed + 1 test 25 `POST /action` qua site), 1 skip cần E1b |
+| 7 | 25 `POST` chấm công đồng thời qua HTTP | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (5 seed + 1 test 25 `POST /api/actions` qua `createApi`), 1 skip cần E1b |
 | 8 | Muộn < 30 phút: lý do lúc check-in trên site, Admin duyệt trên site; ân hạn, làm bù đủ | `uat-08-muon-an-han-lam-bu.test.ts` | Xanh (6 test) |
 | 9 | Muộn: Admin từ chối trên site, trừ công theo bảng bậc | `uat-09-muon-bi-tu-choi.test.ts` | Xanh (4 test), 1 skip cần E5 |
 | 10 | Nghỉ phép (`HR_Leaves`, như cũ): không nhận thông báo, mục Nghỉ phép | `uat-10-nghi-phep.test.ts` | Xanh (6 test) |
@@ -54,8 +54,8 @@ thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra t
 - CLI: `pnpm stress [--date YYYY-MM-DD]` (`scripts/stress/run.ts`), đọc `.env` bằng `loadConfig`, dựng `GraphClient` và repo
   SharePoint thật. **Chưa chạy trên SharePoint thật** (cần E1b). Không có `--date` thì lấy ngày làm việc đầu tiên, từ khoảng
   10 năm sau ngày chạy, chưa có bản ghi STRESS nào: mỗi lần chạy một ngày mới, xa dữ liệu thật.
-- `scripts/stress` gọi thẳng handler `routeAction` (đích của `POST /action`) trong process, người bấm lấy từ danh sách nhân viên,
-  không qua HTTP. Phần HTTP có test riêng ở `uat-07`: 25 `POST /action` `punch confirm` song song qua `createSite(...).request`
+- `scripts/stress` gọi thẳng handler `routeAction` (đích của `POST /api/actions`) trong process, người bấm lấy từ danh sách nhân viên,
+  không qua HTTP. Phần HTTP có test riêng ở `uat-07`: 25 `POST /api/actions` `punch confirm` song song qua `createApi(...).request`
   (phiên và header `Origin` như trình duyệt) cho đúng 25 bản ghi, không lượt nào lỗi. Store: `HR_Attendance_Records`,
   `HR_Requests`, `HR_Adjustment_Logs`, `HR_Leaves`, `HR_Holidays` là thật. Nhân viên `STRESS-01`..`STRESS-25` (Member, Head
   `STRESS-24`, Admin `STRESS-25`) và nhật ký thông báo của họ chỉ nằm trong bộ nhớ, không ghi `HR_Employees`, `HR_Bot_State`.
