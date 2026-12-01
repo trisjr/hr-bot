@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 
 import { api } from '@/api';
 import { FormField } from '@/components/FormField';
-import { ForbiddenState } from '@/components/ForbiddenState';
 import { ViewCard } from '@/components/ViewCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,8 +10,8 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { todayVn } from '@/lib/format';
 import { useMe } from '@/session';
+import { ADMIN_ONLY, Forbidden } from './Forbidden';
 
-const ADMIN_ONLY = 'Chỉ Admin dùng được trang này.';
 const BAD_MONTH = 'Tháng phải có dạng MM/YYYY, ví dụ 11/2026.';
 
 type Outcome = { round: number; result: ActionResultDto } | { round: number; error: string };
@@ -105,10 +104,11 @@ function ExportForm() {
 /** `/admin/xuat-cong`: chỉ Admin. FE gửi tháng tường minh `{month: 'YYYY-MM'}`; kết quả là link file hoặc câu báo lỗi. */
 export function ExportPage() {
   const me = useMe();
+  if (me.employee?.role !== 'Admin') return <Forbidden message={ADMIN_ONLY} />;
   return (
     <section>
       <PageHeader title="Xuất công" />
-      {me.employee?.role === 'Admin' ? <ExportForm /> : <ForbiddenState message={ADMIN_ONLY} />}
+      <ExportForm />
     </section>
   );
 }

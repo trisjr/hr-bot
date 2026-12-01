@@ -114,7 +114,7 @@ test('không phải Admin hiện 403, không có form', async () => {
   });
   renderRoute('/admin/xuat-cong');
   expect(await screen.findByText('Chỉ Admin dùng được trang này.')).toBeInTheDocument();
-  expect(screen.getByText('Không có quyền truy cập')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Không có quyền' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Xuất công' })).not.toBeInTheDocument();
   expect(callsTo(mock, 'POST /api/admin/export')).toHaveLength(0);
 });

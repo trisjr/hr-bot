@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 
 import { api, ApiHttpError } from '@/api';
 import { ChoiceRow, FormField } from '@/components/FormField';
-import { ForbiddenState } from '@/components/ForbiddenState';
 import { ViewCard } from '@/components/ViewCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -17,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { todayVn, formatTime } from '@/lib/format';
 import { SLOT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
+import { Forbidden } from './Forbidden';
 
 type Mode = 'one' | 'all';
 type Errors = { personnelId?: string; reason?: string };
@@ -157,25 +157,18 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
   );
 }
 
-function ProxyLoader() {
-  const { state, retry } = useApi<AdminEmployeeOptionDto[]>('/api/admin/employees');
-  switch (state.status) {
-    case 'loading':
-      return <LoadingState />;
-    case 'error':
-      if (state.error instanceof ApiHttpError && state.error.status === 403) return <ForbiddenState message={state.error.message} />;
-      return <ErrorState onRetry={retry}>{state.error.message}</ErrorState>;
-    case 'ready':
-      return <ProxyForm people={state.data} />;
-  }
-}
-
 /** `/admin/cham-ho`: chỉ Admin; server trả 403 cho người khác. Kết quả hiện ngay dưới form, không tải lại trang. */
 export function AdminProxyPage() {
+  const { state, retry } = useApi<AdminEmployeeOptionDto[]>('/api/admin/employees');
+  if (state.status === 'error' && state.error instanceof ApiHttpError && state.error.status === 403) {
+    return <Forbidden message={state.error.message} />;
+  }
   return (
     <section>
       <PageHeader title="Chấm hộ" />
-      <ProxyLoader />
+      {state.status === 'loading' && <LoadingState />}
+      {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
+      {state.status === 'ready' && <ProxyForm people={state.data} />}
     </section>
   );
 }
