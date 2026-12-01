@@ -34,7 +34,7 @@ Mở `http://localhost:5173/dev-login?as=member` để đăng nhập giả rồi
 
 Dữ liệu nằm trong bộ nhớ, tắt server là mất. Đồng hồ đứng yên ở Thứ Hai 07/12/2026 08:05 (giờ VN, trong khung check-in sáng); đặt `DEV_CLOCK_START=2026-12-07T13:40:00+07:00` để chạy ở giờ khác.
 
-> **Cảnh báo:** dev-fake chỉ dùng cho dev. Nó có route `/dev-login` cho phép chọn bất kỳ vai nào mà không cần mật khẩu. Script tôn trọng `APP_ENV` có sẵn trong môi trường (chỉ mặc định `development` khi chưa đặt) và từ chối chạy khi `APP_ENV` khác `development` hoặc khi `NODE_ENV=production`, kể cả khi chạy qua `pnpm dev` (có test chạy qua `pnpm run dev:fake`). Nó chỉ nghe `127.0.0.1` và không được import từ `src/` hay `main.ts`: server production (`createServer`) không có route này (có test kiểm). Cổng 3978 trùng cổng production nên không bao giờ chạy `pnpm dev` trên máy chủ thật.
+> **Cảnh báo:** dev-fake chỉ dùng cho dev. Nó có route `/dev-login` cho phép chọn bất kỳ vai nào mà không cần mật khẩu. Script tôn trọng `APP_ENV` có sẵn trong môi trường (chỉ mặc định `development` khi chưa đặt; đặt rỗng `APP_ENV=` thì bị từ chối) và từ chối chạy khi `APP_ENV` khác `development` hoặc khi `NODE_ENV=production`, kể cả khi chạy qua `pnpm dev` (có test chạy qua `pnpm run dev:fake`). Nó chỉ nghe `127.0.0.1` và không được import từ `src/` hay `main.ts`: server production (`createServer`) không có route này (có test kiểm). Cổng 3978 trùng cổng production nên không bao giờ chạy `pnpm dev` trên máy chủ thật.
 
 ### Vì sao `SITE_BASE_URL` là `http://localhost:5173` khi dev
 

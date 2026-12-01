@@ -55,6 +55,8 @@ describe('guard APP_ENV', () => {
     [{ APP_ENV: 'production' }, 'APP_ENV=production'],
     [{ APP_ENV: 'production', NODE_ENV: 'production' }, 'APP_ENV=production'],
     [{ APP_ENV: 'development', NODE_ENV: 'production' }, 'NODE_ENV=production'],
+    // Rỗng là đã đặt (sai), không phải chưa đặt: script không được đổi nó thành development.
+    [{ APP_ENV: '' }, 'Hiện APP_ENV=. '],
   ])(
     'pnpm run dev:fake với %j: thoát lỗi, không mở cổng',
     async (env, reason) => {
