@@ -41,7 +41,7 @@ test('migrate chạy lần hai không đổi phiên bản', () => {
 
 test('DB ở phiên bản mới hơn code thì migrate ném lỗi', () => {
   const db = openDatabase(':memory:');
-  db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (99, ?)').run(new Date().toISOString());
+  db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (99, ?)').run('2026-12-01T00:00:00.000Z');
   expect(() => migrate(db)).toThrow('phiên bản mới hơn');
 });
 

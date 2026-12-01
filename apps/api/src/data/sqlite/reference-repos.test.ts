@@ -1,0 +1,68 @@
+import { expect, test } from 'vitest';
+import { employee } from '../testing/repo-contract.js';
+import { parseLocalDate } from '../../shared/time.js';
+import { openDatabase } from './db.js';
+import { SqliteEmployeeRepo, SqliteHolidayRepo, SqliteHrDataWriter, SqliteLeaveRepo } from './reference-repos.js';
+
+const d = parseLocalDate;
+
+function setup() {
+  const db = openDatabase(':memory:');
+  return {
+    writer: new SqliteHrDataWriter(db),
+    employees: new SqliteEmployeeRepo(db),
+    leaves: new SqliteLeaveRepo(db),
+    holidays: new SqliteHolidayRepo(db),
+  };
+}
+
+test('upsertEmployee hai lần cùng personnelId không nhân đôi và ghi đè cột', async () => {
+  const { writer, employees } = setup();
+  const first = await writer.upsertEmployee(employee);
+  const second = await writer.upsertEmployee({ ...employee, fullName: 'Tên mới', unit: null, active: false });
+  expect(second.id).toBe(first.id);
+  expect(await employees.list()).toEqual([{ ...employee, id: first.id, fullName: 'Tên mới', unit: null, active: false }]);
+});
+
+test('email đã thuộc người khác thì ném lỗi, so không phân biệt hoa thường', async () => {
+  const { writer, employees } = setup();
+  await writer.upsertEmployee(employee);
+  await expect(
+    writer.upsertEmployee({ ...employee, personnelId: 'TNM002', email: 'A@Tenomad.com' }),
+  ).rejects.toThrow('Email đã thuộc về TNM001');
+  expect(await employees.list()).toHaveLength(1);
+});
+
+test('addLeave hai lần cùng một dòng trả bản đã có', async () => {
+  const { writer, leaves } = setup();
+  const l = { personnelId: 'TNM001', date: d('2026-12-07'), type: 'P' as const, half: 'Sáng' as const };
+  const a = await writer.addLeave(l);
+  const b = await writer.addLeave(l);
+  expect(b).toEqual(a);
+  expect(await leaves.listInRange(d('2026-12-07'), d('2026-12-07'))).toEqual([a]);
+});
+
+test('addHoliday trùng ngày thì đổi tên', async () => {
+  const { writer, holidays } = setup();
+  const a = await writer.addHoliday({ date: d('2027-01-01'), name: 'Tết' });
+  const b = await writer.addHoliday({ date: d('2027-01-01'), name: 'Tết Dương lịch' });
+  expect(b).toEqual({ ...a, name: 'Tết Dương lịch' });
+  expect(await holidays.listInRange(d('2027-01-01'), d('2027-01-01'))).toEqual([b]);
+});
+
+test('removeLeave và removeHoliday xóa đúng dòng, lần hai trả false', async () => {
+  const { writer, leaves, holidays } = setup();
+  const keep = { personnelId: 'TNM001', date: d('2026-12-07'), type: 'P' as const, half: 'Chiều' as const };
+  const gone = { ...keep, half: 'Sáng' as const };
+  const kept = await writer.addLeave(keep);
+  await writer.addLeave(gone);
+  expect(await writer.removeLeave(gone)).toBe(true);
+  expect(await writer.removeLeave(gone)).toBe(false);
+  expect(await leaves.listInRange(d('2026-12-07'), d('2026-12-07'))).toEqual([kept]);
+
+  const other = await writer.addHoliday({ date: d('2027-01-02'), name: 'Nghỉ bù' });
+  await writer.addHoliday({ date: d('2027-01-01'), name: 'Tết' });
+  expect(await writer.removeHoliday(d('2027-01-01'))).toBe(true);
+  expect(await writer.removeHoliday(d('2027-01-01'))).toBe(false);
+  expect(await holidays.listInRange(d('2027-01-01'), d('2027-01-02'))).toEqual([other]);
+});

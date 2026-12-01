@@ -36,12 +36,14 @@ export interface ContractHarness {
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
   /** Giả lập flow Power Automate ghi `Status = Đã gửi` cho thông báo `key`. */
-  markNotificationSent(key: string): void;
+  markNotificationSent(key: string): void | Promise<void>;
   /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía thật gọi `FakeGraph.seedItems`. */
-  seedEmployees(items: Omit<Employee, 'id'>[]): void;
-  seedLeaves(items: Omit<Leave, 'id'>[]): void;
-  seedHolidays(items: Omit<Holiday, 'id'>[]): void;
+  seedEmployees(items: Omit<Employee, 'id'>[]): void | Promise<void>;
+  seedLeaves(items: Omit<Leave, 'id'>[]): void | Promise<void>;
+  seedHolidays(items: Omit<Holiday, 'id'>[]): void | Promise<void>;
 }
+
+export type ContractGroup = 'reference' | 'attendance' | 'requests' | 'logs' | 'botState' | 'notifications' | 'exports';
 
 export const employee: Omit<Employee, 'id'> = {
   personnelId: 'TNM001',
@@ -105,20 +107,29 @@ export function record(date: LocalDate, personnelId: string, patch: Partial<Atte
   };
 }
 
-export function describeRepoContract(label: string, make: () => Promise<ContractHarness>): void {
-  describe(`${label}: employees, leaves, holidays`, () => {
+/** `only` giới hạn các nhóm được chạy (bản cài đang dựng dở); bỏ trống là chạy đủ. */
+export function describeRepoContract(
+  label: string,
+  make: () => Promise<ContractHarness>,
+  only?: ContractGroup[],
+): void {
+  const group = (name: ContractGroup, title: string, body: () => void) => {
+    if (!only || only.includes(name)) describe(title, body);
+  };
+
+  group('reference', `${label}: employees, leaves, holidays`, () => {
     test('đọc lại đúng dữ liệu HR đã nhập, kể cả người không Active', async () => {
       const h = await make();
       const inactive = { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, endDate: d('2026-11-30') };
       const noUnit = { ...employee, personnelId: 'TNM003', email: 'c@tenomad.com', role: 'CEO' as const, unit: null };
-      h.seedEmployees([employee, inactive, noUnit]);
+      await h.seedEmployees([employee, inactive, noUnit]);
       const got = await h.employees.list();
       expect(got).toEqual([employee, inactive, noUnit].map((e) => ({ ...e, id: expect.any(String) as string })));
     });
 
     test('listInRange của nghỉ phép và ngày lễ lấy cả hai đầu', async () => {
       const h = await make();
-      h.seedLeaves(
+      await h.seedLeaves(
         ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01'].map((date) => ({
           personnelId: 'TNM001',
           date: d(date),
@@ -130,7 +141,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       expect(leaves.map((l) => l.date).sort()).toEqual(['2026-12-01', '2026-12-31']);
       expect(leaves[0]).toMatchObject({ personnelId: 'TNM001', type: 'Ô', half: 'Chiều' });
 
-      h.seedHolidays([
+      await h.seedHolidays([
         { date: d('2026-12-31'), name: 'Cuối năm' },
         { date: d('2027-01-01'), name: 'Tết Dương lịch' },
         { date: d('2027-01-02'), name: 'Nghỉ bù' },
@@ -140,7 +151,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
     });
   });
 
-  describe(`${label}: attendance`, () => {
+  group('attendance', `${label}: attendance`, () => {
     const date = d('2026-12-07');
     const id = recordIdOf(date, 'TNM001');
 
@@ -216,7 +227,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
     });
   });
 
-  describe(`${label}: requests`, () => {
+  group('requests', `${label}: requests`, () => {
     test('create trùng mã đơn trả đúng đơn đã có', async () => {
       const { requests, clock } = await make();
       const first = await requests.create(request({ type: 'NO_LOGWORK', otStart: null, otEnd: null }));
@@ -277,7 +288,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
     });
   });
 
-  describe(`${label}: adjustment logs`, () => {
+  group('logs', `${label}: adjustment logs`, () => {
     test('lọc theo ngày giờ VN của thời điểm ghi', async () => {
       const { logs } = await make();
       const base = {
@@ -305,7 +316,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
     });
   });
 
-  describe(`${label}: bot state`, () => {
+  group('botState', `${label}: bot state`, () => {
     const card: Omit<CardLogEntry, 'updatedAt'> = {
       key: 'CARD-2026-12-07-CHECK_IN-Sáng-TNM001',
       workDate: d('2026-12-07'),
@@ -352,7 +363,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
 
   });
 
-  describe(`${label}: notifications`, () => {
+  group('notifications', `${label}: notifications`, () => {
     const card = { type: 'AdaptiveCard', version: '1.5', body: [{ type: 'TextBlock', text: 'Chấm công ca sáng' }] };
     const notification = (day: string) => ({
       key: `CARD-${day}-CHECK_IN-Sáng-TNM001`,
@@ -383,7 +394,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
       const otherCard = { ...card, body: [] };
       await h.notifications.enqueue(first);
       await h.notifications.enqueue({ ...first, card: otherCard });
-      h.markNotificationSent(first.key);
+      await h.markNotificationSent(first.key);
       h.clock.advance(60_000);
       await h.notifications.enqueue({ ...first, card: otherCard });
       const got = await h.notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
@@ -401,7 +412,7 @@ export function describeRepoContract(label: string, make: () => Promise<Contract
     });
   });
 
-  describe(`${label}: export store`, () => {
+  group('exports', `${label}: export store`, () => {
     const name = 'BangCong_2026-12_20261201-103000.xlsx';
 
     test('save trả url và lưu đúng nội dung', async () => {

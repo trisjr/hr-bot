@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { systemClock } from '../../shared/clock.js';
 import { transaction } from './db.js';
 
 /** Phần tử i là migration version i+1. Chỉ thêm vào cuối, không sửa migration đã phát hành. */
@@ -171,7 +172,7 @@ export function migrate(db: DatabaseSync): void {
       db.exec(MIGRATIONS[version - 1]!);
       db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (?, ?)').run(
         version,
-        new Date().toISOString(),
+        systemClock.now().toISOString(),
       );
     });
   }
