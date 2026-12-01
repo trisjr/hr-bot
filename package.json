@@ -7,6 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @hr-bot/api --filter @hr-bot/web run dev:fake",
+    "build": "pnpm --filter @hr-bot/web build",
+    "start": "pnpm --filter @hr-bot/api start",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",

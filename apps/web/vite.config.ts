@@ -11,9 +11,14 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
+    // Cố định cổng: API (dev-fake) đòi Origin khớp http://localhost:5173, Vite tự đổi cổng thì mọi POST bị 403.
+    port: 5173,
+    strictPort: true,
     proxy: {
       '/api': API_ORIGIN,
       '/auth': API_ORIGIN,
+      // Chỉ có ở dev-fake; production không có route này (SPA fallback sẽ xử lý).
+      '/dev-login': API_ORIGIN,
     },
   },
   test: {

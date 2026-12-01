@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:fake": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
