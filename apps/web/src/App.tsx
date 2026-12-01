@@ -6,12 +6,12 @@ import {
   DayReportPage,
   ExplanationPage,
   ExportPage,
-  NotFoundPage,
   ProxyPunchPage,
   ReportRedirect,
-  TodayPage,
   WeekReportPage,
 } from './pages';
+import { NotFoundPage } from './pages/NotFound';
+import { TodayPage } from './pages/Today';
 import { SessionProvider } from './session';
 
 export const routes: RouteObject[] = [
