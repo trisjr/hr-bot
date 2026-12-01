@@ -16,7 +16,7 @@ const isUnder = (prefix: string, pathname: string) => pathname === prefix || pat
 type Lookup = { kind: 'unsafe' } | { kind: 'none' } | { kind: 'file'; file: string; isIndex: boolean };
 
 /**
- * Tìm file trong `root` ứng với đường dẫn URL. `unsafe`: sau khi giải mã vẫn có `..`, `\`, NUL, mã hóa hỏng,
+ * Tìm file trong `root` ứng với đường dẫn URL. `unsafe`: sau khi giải mã có thành phần bắt đầu bằng `.`, `\`, NUL, mã hóa hỏng,
  * hoặc trỏ ra ngoài `root` (kể cả qua symlink). `none`: không có file thường nào ở đó.
  */
 async function lookup(root: string, pathname: string): Promise<Lookup> {
@@ -26,7 +26,10 @@ async function lookup(root: string, pathname: string): Promise<Lookup> {
   } catch {
     return { kind: 'unsafe' };
   }
-  if (decoded.includes('\0') || decoded.includes('\\') || decoded.split('/').includes('..')) return { kind: 'unsafe' };
+  // Thành phần bắt đầu bằng dấu chấm (`.env`, `.git`, `.DS_Store`, `..`) không bao giờ được phục vụ.
+  if (decoded.includes('\0') || decoded.includes('\\') || decoded.split('/').some((part) => part.startsWith('.'))) {
+    return { kind: 'unsafe' };
+  }
   const candidate = path.join(root, decoded);
   if (candidate !== root && !candidate.startsWith(root + path.sep)) return { kind: 'unsafe' };
   try {

@@ -30,6 +30,10 @@ beforeAll(async () => {
   await writeFile(path.join(dist, 'assets', 'app-abc123.js'), JS);
   await writeFile(path.join(dist, 'assets', 'app-def456.css'), CSS);
   await writeFile(path.join(dist, 'assets', 'font-xyz789.woff2'), FONT);
+  await writeFile(path.join(dist, '.env'), SECRET);
+  await writeFile(path.join(dist, 'assets', '.x'), SECRET);
+  await mkdir(path.join(dist, '.well-known'), { recursive: true });
+  await writeFile(path.join(dist, '.well-known', 'security.txt'), SECRET);
   await writeFile(path.join(root, 'secret.txt'), SECRET);
   await symlink(path.join(root, 'secret.txt'), path.join(dist, 'assets', 'link.txt'));
 });
@@ -253,6 +257,20 @@ describe('file tĩnh trong dist', () => {
     for (const target of ['/assets/../../secret.txt', '/../secret.txt', '/assets/%2E%2E/%2E%2E/secret.txt', '/assets/..\\..\\secret.txt']) {
       expect(await (await get(target)).text(), target).not.toContain(SECRET);
     }
+  });
+
+  test('dotfile trong dist (.env, .x, .well-known/...) là 404 dù có hay không có phiên, tên hợp lệ vẫn phục vụ', async () => {
+    const { get } = setup();
+    for (const target of ['/.env', '/assets/.x', '/.well-known/security.txt', '/%2eenv', '/assets/%2ex']) {
+      for (const withSession of [true, false]) {
+        const res = await get(target, withSession);
+        expect(res.status, `${target} session=${withSession}`).toBe(404);
+        expect(await res.text(), `${target} session=${withSession}`).not.toContain(SECRET);
+      }
+    }
+    expect((await get('/favicon.svg', false)).status).toBe(200);
+    expect((await get('/assets/app-abc123.js', false)).status).toBe(200);
+    expect(await (await get('/index.html')).text()).toBe(INDEX);
   });
 
   test('HEAD và POST tới file tĩnh: 405', async () => {
