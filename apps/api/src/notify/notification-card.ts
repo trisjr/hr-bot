@@ -83,6 +83,24 @@ function copyOf(intent: CardIntent): Copy {
   }
 }
 
+/** Thẻ gửi link đăng nhập (spec mục 7). */
+export function loginLinkCard(url: string): NotificationCard {
+  return {
+    type: 'AdaptiveCard',
+    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+    version: '1.4',
+    body: [
+      { type: 'TextBlock', text: 'Đăng nhập HR Bot', weight: 'Bolder', size: 'Medium', wrap: true },
+      {
+        type: 'TextBlock',
+        text: 'Bấm nút bên dưới để đăng nhập. Link dùng được một lần và hết hạn sau 10 phút.',
+        wrap: true,
+      },
+    ],
+    actions: [{ type: 'Action.OpenUrl', title: 'Đăng nhập', url }],
+  };
+}
+
 export function notificationCard(intent: CardIntent, baseUrl: string): NotificationCard {
   const { title, lines, button } = copyOf(intent);
   return {
