@@ -35,13 +35,19 @@ describe('loadConfig', () => {
     expect(c.shifts.onTimeWindowMinutes).toBe(15);
     expect(c.port).toBe(3978);
     expect(c.devClockStart).toBeNull();
-    expect(c.site).toEqual({ baseUrl: 'https://hr.example.com', sessionSecret: 's'.repeat(32) });
+    expect(c.site).toEqual({ baseUrl: 'https://hr.example.com', sessionSecret: 's'.repeat(32), trustPrivateProxy: false });
     expect(c.ownerEmail).toBe('owner@tenomad.com');
   });
 
   test('thiếu cả 3 biến site và owner thì báo đủ tên', () => {
     const e = errorOf({ ...valid, SITE_BASE_URL: undefined, SESSION_SECRET: undefined, OWNER_EMAIL: undefined });
     expect(e.variables).toEqual(['SITE_BASE_URL', 'SESSION_SECRET', 'OWNER_EMAIL']);
+  });
+
+  test('TRUST_PROXY nhận loopback hoặc private', () => {
+    expect(loadConfig({ ...valid, TRUST_PROXY: 'private' }).site.trustPrivateProxy).toBe(true);
+    expect(loadConfig({ ...valid, TRUST_PROXY: 'loopback' }).site.trustPrivateProxy).toBe(false);
+    expect(errorOf({ ...valid, TRUST_PROXY: 'all' }).variables).toEqual(['TRUST_PROXY']);
   });
 
   test('SESSION_SECRET 31 ký tự bị từ chối, 32 ký tự hợp lệ', () => {

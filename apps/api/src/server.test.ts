@@ -367,6 +367,25 @@ describe('thiếu bản build', () => {
   });
 });
 
+describe('header an toàn', () => {
+  test('mọi response có CSP, HSTS, X-Frame-Options; /api thêm no-store', async () => {
+    const { get } = setup();
+    for (const target of ['/', '/dang-nhap', '/assets/app-abc123.js', '/api/me']) {
+      const res = await get(target);
+      expect(res.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
+      expect(res.headers.get('Strict-Transport-Security')).toBe('max-age=31536000');
+      expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+      expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    }
+    expect((await get('/api/me')).headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  test('/auth/verify giữ Referrer-Policy same-origin', async () => {
+    const { get } = setup();
+    expect((await get('/auth/verify?token=x', false)).headers.get('Referrer-Policy')).toBe('same-origin');
+  });
+});
+
 describe('webDistDir', () => {
   test('mặc định là apps/web/dist của monorepo', () => {
     const dir = webDistDir({});

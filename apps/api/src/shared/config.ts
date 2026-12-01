@@ -9,7 +9,7 @@ export interface Config {
   goLiveDate: LocalDate;
   shifts: ShiftConfig;
   /** `baseUrl` không có `/` ở cuối. */
-  site: { baseUrl: string; sessionSecret: string };
+  site: { baseUrl: string; sessionSecret: string; trustPrivateProxy?: boolean };
   /** Người vận hành hệ thống: nhận cùng các thông báo của Admin, không cần có trong `HR_Employees`. */
   ownerEmail: string;
   /** `dir` chứa `hr-bot.db` và `exports/`; `backupDir` mặc định `<dir>/backups`. */
@@ -39,6 +39,7 @@ const DEFAULTS: Record<string, string> = {
   SHIFT_AFTERNOON_END: '17:30',
   ON_TIME_WINDOW_MINUTES: '15',
   DATA_DIR: './data',
+  TRUST_PROXY: 'loopback',
 };
 
 const ISO_WITH_OFFSET = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
@@ -108,6 +109,7 @@ const schema = z
     ON_TIME_WINDOW_MINUTES: z.coerce.number().int().min(0).max(60),
     SITE_BASE_URL: siteBaseUrl,
     SESSION_SECRET: z.string().min(32, 'phải có ít nhất 32 ký tự'),
+    TRUST_PROXY: z.enum(['loopback', 'private'], 'phải là loopback hoặc private'),
     OWNER_EMAIL: z.email('phải là địa chỉ email hợp lệ'),
     DATA_DIR: required,
     BACKUP_DIR: required.optional(),
@@ -197,7 +199,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       afternoon: { start: v.SHIFT_AFTERNOON_START, end: v.SHIFT_AFTERNOON_END },
       onTimeWindowMinutes: v.ON_TIME_WINDOW_MINUTES,
     },
-    site: { baseUrl: v.SITE_BASE_URL, sessionSecret: v.SESSION_SECRET },
+    site: {
+      baseUrl: v.SITE_BASE_URL,
+      sessionSecret: v.SESSION_SECRET,
+      trustPrivateProxy: v.TRUST_PROXY === 'private',
+    },
     ownerEmail: v.OWNER_EMAIL,
     data: { dir: v.DATA_DIR, backupDir: v.BACKUP_DIR ?? path.join(v.DATA_DIR, 'backups') },
     notify: { flowUrls: v.NOTIFY_FLOW_URLS ?? [], flowSecret: v.NOTIFY_FLOW_SECRET ?? null },
