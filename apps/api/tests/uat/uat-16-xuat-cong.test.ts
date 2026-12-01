@@ -5,8 +5,8 @@
  * BangCong_<tháng>_<giờ tạo VN>.xlsx; 3 sheet Tong_Hop_Cong, Chi_Tiet_Thang, Nhat_Ky_Dieu_Chinh; mỗi ô Chi_Tiet_Thang đúng
  * 1 mã; ngày trước GoLiveDate là —; cuối tuần trống; ca chờ là Chờ, không tính X cũng không tính Ro), mục 9 (/xuatcong chỉ
  * Admin, trả lời "Đang tạo…" ngay rồi gửi link), mục 7 (mã ca, OT tách loại ngày), mục 11 (người ngoài phạm vi).
- * Plan P2 Q1: "sau vài giây" chốt là ≤ 15 giây cho 25 người × 1 tháng, đo bằng đồng hồ thật; giai đoạn A đo trên bộ nhớ và
- * đếm số request Graph trên fake-site để dự báo giai đoạn B (số đo ghi ở tests/uat/README.md).
+ * Plan P2 Q1: "sau vài giây" chốt là ≤ 15 giây cho 25 người × 1 tháng, đo bằng đồng hồ thật, trên bộ nhớ và trên SQLite
+ * (số đo ghi ở tests/uat/README.md).
  * Spec khác design: file chốt tự động là bản nháp (design 13 #2); cột KL và Công bị trừ tách nhau, tên và thứ tự cột chờ
  * file HR (E5). Dùng `rescanLeaves` thật qua `createHarness`.
  */
@@ -28,7 +28,7 @@ import {
   sampleEmployees,
   sampleRecords,
 } from './sample-month.js';
-import { xuatcongOnFakeSite } from './xuatcong-fake-site.js';
+import { xuatcongOnSqlite } from './xuatcong-sqlite.js';
 
 const FILE = 'BangCong_2026-12_20270104-090000.xlsx';
 const LIMIT_MS = 15_000;
@@ -172,18 +172,13 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     expect(summaryOf(wb, 'TNM101')).toMatchObject({ totalWork: 17, x: 17, l: 2 });
   });
 
-  it('đếm request Graph của một lần /xuatcong trên SharePoint giả, cùng dữ liệu (dự báo cho giai đoạn B, README)', async () => {
-    const { site, result, requests, records } = await xuatcongOnFakeSite();
+  it('một lần /xuatcong trên SQLite, cùng dữ liệu: file lưu trong exports/ đúng tên, trong ≤ 15 giây (README)', async () => {
+    const { result, records, elapsedMs, exportReader } = await xuatcongOnSqlite();
 
     expect(expectView(result, 'exportReady').month).toBe('12/2026');
-    expect([...site.fake.filesOf('HR_Exports').keys()]).toEqual([FILE]);
+    expect(await exportReader.read(FILE)).not.toBeNull();
     expect(records.length).toBeGreaterThan(400);
-    expect(requests.every((r) => r.status < 400)).toBe(true);
-    // Số đo và phân loại ghi ở tests/uat/README.md; chặn trên để biết khi số request tăng bất thường.
-    expect(requests.length).toBeLessThanOrEqual(30);
+    expect(elapsedMs).toBeLessThanOrEqual(LIMIT_MS);
   });
 
-  it.skip('cần E5: tên và thứ tự cột của 3 sheet khớp file bảng công HR đang dùng', () => {});
-
-  it.skip('cần E1b: /xuatcong 25 người × 1 tháng trên SharePoint thật của HR-Bot-Dev trả link trong ≤ 15 giây, kể cả quét lại HR_Leaves và HR_Holidays', () => {});
-});
+  it.skip('cần E5: tên và thứ tự cột của 3 sheet khớp file bảng công HR đang dùng', () => {});});

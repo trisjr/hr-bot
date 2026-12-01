@@ -1,4 +1,4 @@
-// Bộ test hành vi dùng chung: chạy trên fake in-memory và trên repo thật qua FakeGraph.
+// Bộ test hành vi dùng chung: chạy trên fake in-memory và trên repo SQLite thật.
 // Chỉ dùng API của port, nên cùng một ca test chứng minh hai bản cài khớp nhau.
 import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
@@ -37,7 +37,7 @@ export interface ContractHarness {
   readExport(fileName: string): Uint8Array | undefined;
   /** Giả lập flow Power Automate ghi `Status = Đã gửi` cho thông báo `key`. */
   markNotificationSent(key: string): void | Promise<void>;
-  /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía thật gọi `FakeGraph.seedItems`. */
+  /** Giả lập HR nhập dữ liệu: phía fake gọi `seed`, phía SQLite ghi qua `HrDataWriter`. */
   seedEmployees(items: Omit<Employee, 'id'>[]): void | Promise<void>;
   seedLeaves(items: Omit<Leave, 'id'>[]): void | Promise<void>;
   seedHolidays(items: Omit<Holiday, 'id'>[]): void | Promise<void>;

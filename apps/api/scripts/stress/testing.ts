@@ -1,54 +1,43 @@
-// Chỉ test dùng: dựng các instance `BotDeps` của stress trên SharePoint giả (`fake-site`).
+// Chỉ test dùng: dựng instance `BotDeps` của stress trên SQLite `:memory:`.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { SHIFTS } from '../../src/bot/testing/fixtures.js';
-import { createSharePointRepos } from '../../src/data/index.js';
-import type { FakeGraphOptions } from '../../src/data/graph/fake-graph.js';
-import { fakeSite, graphOver, SITE_ID } from '../../src/data/testing/fake-site.js';
+import { createSqliteRepos } from '../../src/data/sqlite/index.js';
+import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { stressDeps, stressIdentities } from './stress.js';
 
 export const FAKE_WORK_DATE = parseLocalDate('2026-12-08'); // Thứ 3
 
 /**
- * `instances` > 1: mỗi instance có GraphClient và repo (hàng đợi trong bộ nhớ) riêng, cùng ghi vào một site, như nhiều
- * process. `wrapFetch` để chèn lỗi vào đường gửi request (ví dụ bỏ `If-Match`).
+ * Đúng một instance: service chạy một process (spec mục 3), nên không giả lập nhiều process cùng ghi.
+ * `instances` vẫn là mảng để `runStress`, `runCrowd`, `runSameRecord` không phải đổi. `writer` để test nạp ngày lễ.
  */
-export async function fakeStressWorld(
-  o: FakeGraphOptions & {
-    instances?: number;
-    wrapFetch?: (f: typeof globalThis.fetch) => typeof globalThis.fetch;
-  } = {},
-) {
-  const site = await fakeSite(o);
-  const shared = stressIdentities(site.clock, parseLocalDate('2026-01-01'));
+export function sqliteStressWorld() {
+  const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
+  const sqlite = createSqliteRepos({
+    dbFile: ':memory:',
+    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-stress-')), 'exports'),
+    baseUrl: 'https://stress.example.com',
+    clock,
+  });
+  const shared = stressIdentities(clock, parseLocalDate('2026-01-01'));
   const lines: string[] = [];
   const logger: BotDeps['logger'] = {
     info: (msg, meta) => lines.push(`INFO ${msg} ${JSON.stringify(meta ?? {})}`),
     error: (msg, meta) => lines.push(`ERROR ${msg} ${JSON.stringify(meta ?? {})}`),
   };
-  const fetch = o.wrapFetch ? o.wrapFetch(site.fake.fetch) : site.fake.fetch;
-  const instances = await Promise.all(
-    Array.from({ length: o.instances ?? 1 }, async () => {
-      const repos = await createSharePointRepos({
-        graph: graphOver(fetch, site.clock).graph,
-        siteId: SITE_ID,
-        clock: site.clock,
-        warn: (m) => lines.push(`WARN ${m}`),
-      });
-      return stressDeps(repos, shared, {
-        clock: site.clock,
-        logger,
-        config: {
-          shifts: SHIFTS,
-          goLiveDate: parseLocalDate('2026-12-07'),
-          site: { baseUrl: 'https://stress.example.com', sessionSecret: 'stress-session-secret-0123456789abcd' },
-          ownerEmail: 'owner@tenomad.test',
-        },
-      });
-    }),
-  );
-  return { site, instances, lines };
+  const deps = stressDeps(sqlite.repos, shared, {
+    clock,
+    logger,
+    config: {
+      shifts: SHIFTS,
+      goLiveDate: parseLocalDate('2026-12-07'),
+      site: { baseUrl: 'https://stress.example.com', sessionSecret: 'stress-session-secret-0123456789abcd' },
+      ownerEmail: 'owner@tenomad.test',
+    },
+  });
+  return Promise.resolve({ instances: [deps], lines, clock, writer: sqlite.writer });
 }
-
-export const statusCount = (site: { fake: { requests: { status: number }[] } }, status: number) =>
-  site.fake.requests.filter((r) => r.status === status).length;
