@@ -4,12 +4,12 @@ import {
   ApprovalPage,
   ApprovalsPage,
   DayReportPage,
-  ExplanationPage,
   ExportPage,
   ProxyPunchPage,
   ReportRedirect,
   WeekReportPage,
 } from './pages';
+import { ExplanationPage } from './pages/Explanation';
 import { NotFoundPage } from './pages/NotFound';
 import { TodayPage } from './pages/Today';
 import { SessionProvider } from './session';
