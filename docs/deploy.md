@@ -90,7 +90,7 @@ journalctl -u hr-bot -f
 
 `pnpm start` chạy `NODE_ENV=production node --import tsx src/main.ts` trong `apps/api`. Service nghe `PORT` (mặc định 3978) trên mọi interface của máy; chặn cổng này ở firewall và chỉ mở 80/443 ra ngoài để Caddy là đường vào duy nhất.
 
-- **Production không tự tạo schema.** Database chưa có bảng thì service in `Cơ sở dữ liệu chưa có schema. Tạo bằng: pnpm --filter @hr-bot/api import:hr --employees <file> --apply` rồi thoát mã 1 (systemd sẽ khởi động lại liên tục cho tới khi có schema). Không kết nối được Postgres cũng thoát mã 1. Làm mục 4.1 **trước** khi `enable --now`. Lý do: tránh trỏ nhầm `DATABASE_URL` vào một database trống rồi chạy như thật.
+- **Service tự tạo schema** khi database chưa có bảng (và tự chạy migration mới mỗi lần khởi động). Không kết nối được Postgres thì thoát mã 1 (systemd khởi động lại). Chưa nạp nhân viên (mục 4.1) thì service vẫn chạy nhưng không có ai để gửi thông báo; chỉ `OWNER_EMAIL` đăng nhập được. Kiểm kỹ `DATABASE_URL` trỏ đúng database: trỏ nhầm vào một database trống thì service vẫn lên bình thường.
 - Thiếu `apps/web/dist/index.html` thì service vẫn khởi động (jobs và `/api/*` chạy), các trang web trả 503 kèm hướng dẫn build, và log có dòng "Chưa có bản build của web".
 - Thông báo nằm trong bảng `notifications`; dispatcher gửi ngay khi có thông báo mới và quét lại mỗi 60 giây. Khởi động lại giữa chừng không mất thông báo: dòng `Chờ gửi` được gửi tiếp.
 
@@ -117,7 +117,7 @@ pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--ho
 
 - Không có `--apply`: chỉ kiểm file, in số dòng hợp lệ và lỗi, **không mở DB**. Luôn chạy thử trước.
 - Có lỗi ở bất kỳ file nào: in hết lỗi (`<số dòng>: <cột> <lý do>`, số dòng như số hàng trong Excel, hàng tiêu đề là 1), thoát mã 1 và **không ghi gì**. Không chọn file nào hoặc sai tham số: mã 2.
-- Có `--apply` và mọi file sạch: chạy migration, tạo bảng nếu database chưa có (đây là **cách duy nhất** tạo schema ở production), rồi ghi theo thứ tự nhân viên → nghỉ phép → ngày lễ → xóa nghỉ phép → xóa ngày lễ, in số đã ghi và đã xóa.
+- Có `--apply` và mọi file sạch: chạy migration (tạo bảng nếu database chưa có), rồi ghi theo thứ tự nhân viên → nghỉ phép → ngày lễ → xóa nghỉ phép → xóa ngày lễ, in số đã ghi và đã xóa.
 - Chạy lại cùng file không nhân đôi dữ liệu: nhân viên ghi đè theo `PersonnelID`, nghỉ phép trùng `(PersonnelID, Date, Type, Half)` bỏ qua, ngày lễ trùng `Date` cập nhật tên.
 - Email đã thuộc nhân viên khác trong DB thì dừng ở dòng đó với lỗi `Email đã thuộc về <PersonnelID>`, thoát mã 1; các dòng trước đã ghi. Sửa file rồi chạy lại.
 

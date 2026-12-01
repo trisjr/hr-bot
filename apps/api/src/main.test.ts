@@ -14,7 +14,6 @@ test('thiếu cấu hình thì service dừng với exit code 1 và báo tên bi
   expect(result.stderr).toContain('APP_ENV');
 });
 
-// DB chưa có schema thì dừng và chỉ cách tạo bằng import:hr: xem migrate với `create: false` trong data/postgres/db.test.ts.
 test('production không kết nối được Postgres thì dừng với exit code 1', { timeout: 20_000 }, () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'hr-bot-main-'));
   const result = spawnSync('node_modules/.bin/tsx', ['src/main.ts'], {

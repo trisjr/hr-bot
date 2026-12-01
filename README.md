@@ -52,13 +52,13 @@ Từ gốc repo:
 | `pnpm lint` | ESLint mọi workspace |
 | `pnpm build` | Build web ra `apps/web/dist` (có `tsc --noEmit` trước). API chạy bằng `tsx`, không có bước build |
 | `pnpm start` | API production: `NODE_ENV=production`, phục vụ luôn bản build của web |
-| `pnpm dev:api` | API thật với `apps/api/.env`: Postgres ở `DATABASE_URL` (dev tự tạo schema), ClickUp thật; để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
+| `pnpm dev:api` | API thật với `apps/api/.env`: Postgres ở `DATABASE_URL` (tự tạo schema), ClickUp thật; để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
 
 Lệnh riêng một workspace: `pnpm --filter @hr-bot/api <script>` hoặc `pnpm --filter @hr-bot/web <script>`. Script vận hành của API:
 
 | Lệnh | Việc |
 | :--- | :--- |
-| `pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Không `--apply` thì chỉ kiểm. Cách duy nhất tạo schema DB ở production |
+| `pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Không `--apply` thì chỉ kiểm |
 | `pnpm --filter @hr-bot/api login-link <email>` | In link đăng nhập dùng một lần (10 phút) khi flow hoặc Teams lỗi |
 | `pnpm --filter @hr-bot/api stress` | Stress test 25 người trên Postgres tạm trong bộ nhớ (PGlite), không đụng `DATABASE_URL` |
 
@@ -78,7 +78,7 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `SITE_BASE_URL` | có | Origin công khai của site, không path, ví dụ `https://hr.example.com`. Link trong thông báo, link đăng nhập và kiểm `Origin` của `POST` đều lấy từ đây |
 | `SESSION_SECRET` | có | Khóa ký cookie phiên, ít nhất 32 ký tự |
 | `OWNER_EMAIL` | có | Người vận hành, nhận cùng thông báo của Admin, đăng nhập được dù không có trong danh sách nhân viên |
-| `DATABASE_URL` | có | Chuỗi kết nối PostgreSQL, `postgres://user:pass@host:5432/db`. Production chưa có schema thì từ chối khởi động (tạo bằng `import:hr --apply`) |
+| `DATABASE_URL` | có | Chuỗi kết nối PostgreSQL, `postgres://user:pass@host:5432/db`. Chưa có schema thì service tự tạo khi khởi động |
 | `DATA_DIR` | không | Thư mục chứa `exports/` (file xuất công), mặc định `./data` (tính từ thư mục chạy, tức `apps/api`; production nên đặt đường dẫn tuyệt đối) |
 | `NOTIFY_FLOW_URLS` | production | URL các bản flow Power Automate gửi thông báo Teams, cách nhau dấu phẩy, mọi URL https. Development để trống thì chỉ ghi log |
 | `NOTIFY_FLOW_SECRET` | production | Secret gửi trong header `X-HR-Secret`, chung cho mọi bản flow |
