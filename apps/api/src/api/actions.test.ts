@@ -1,8 +1,9 @@
 import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
 import { describe, expect, test } from 'vitest';
+import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
-import { recordIdOf } from '../shared/model/attendance.js';
+import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, testAuth, TEST_ORIGIN } from '../site/testing.js';
@@ -219,5 +220,196 @@ describe('POST /api/admin/export', () => {
       expect(await res.json()).toEqual({ error: expect.any(String) as string });
     }
     expect([...h.exportStore.files.keys()]).toEqual([]);
+  });
+});
+
+const SANG = 'Sáng';
+const EXPLAIN = { verb: 'explain', personnelId: 'TNM001', workDate: DAY, requestType: 'MISSING_PUNCH', shift: SANG, reasonChoice: 'Quên bấm', note: 'Ra ngoài gặp khách' };
+const HEAD = 'tnm010@tenomad.test';
+const MEMBER_C = 'tnm003@tenomad.test';
+const ALL_PUNCHES = { inMorning: vn(DAY, '08:00'), inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') };
+
+/** Setup như trên, kèm seed bản ghi chấm công và hàm gửi action bằng tên người dùng. */
+function setupVerbs(at: string) {
+  const ctx = setup(at);
+  const { h } = ctx;
+  const seed = (id: string, patch: Partial<AttendanceRecord>) => {
+    const base = emptyRecord(h.people.find((p) => p.personnelId === id)!, D);
+    return h.repos.attendance.mutate(base.recordId, () => ({ ...base, ...patch }));
+  };
+  const as = (upn: string) => (body: unknown) => ctx.post(body, { upn });
+  const requests = () => h.repos.requests.listInRange(D, D);
+  const json = async (res: Response) => (await res.json()) as ActionResultDto;
+  return { ...ctx, seed, as, requests, json };
+}
+
+describe('POST /api/actions: chấm công', () => {
+  test('mở trang 11:59, bấm 12:01: hết hạn và không ghi mốc In', async () => {
+    const { h, post, recordOf, json } = setupVerbs('11:59');
+    h.clock.set(vn(DAY, '12:01'));
+    const res = await post(PUNCH);
+    expect(res.status).toBe(200);
+    expect(viewOf(await json(res))).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'expired' } } });
+    expect(await recordOf('TNM001')).toBeNull();
+  });
+
+  test('08:20 muộn: view hỏi lý do; gửi lateReason tạo đơn LATE_GRACE chờ duyệt', async () => {
+    const { h, post, requests, json } = setupVerbs('08:20');
+    const punch = viewOf(await json(await post(PUNCH)));
+    expect(punch).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'done', late: { kind: 'askReason' } } } });
+    const sent = await post({ verb: 'lateReason', personnelId: 'TNM001', workDate: DAY, shift: SANG, reason: 'Kẹt xe' });
+    expect(sent.status).toBe(200);
+    expect(await requests()).toHaveLength(1);
+    expect((await requests())[0]).toMatchObject({ type: 'LATE_GRACE', status: 'Chờ duyệt', personnelId: 'TNM001' });
+    expect(h.recorder.sent.length).toBeGreaterThan(0);
+  });
+});
+
+describe('POST /api/actions: giải trình và duyệt đơn', () => {
+  test('explain: tạo đơn giao cho Head của Unit, gửi thẻ APPROVAL cho Head, trả state submitted', async () => {
+    const { h, post, seed, requests, json } = setupVerbs('18:05');
+    await seed('TNM001', ALL_PUNCHES);
+    const res = await post(EXPLAIN);
+    expect(res.status).toBe(200);
+    expect(viewOf(await json(res))).toMatchObject({
+      kind: 'explanation',
+      view: { state: { kind: 'submitted', status: 'Chờ duyệt' } },
+    });
+    const [request] = await requests();
+    expect(request).toMatchObject({ type: 'MISSING_PUNCH', personnelId: 'TNM001', approver: 'TNM010', status: 'Chờ duyệt' });
+    const approvals = h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL');
+    expect(approvals).toHaveLength(1);
+    expect(approvals[0]!.target).toEqual({ kind: 'person', personnelId: 'TNM010' });
+  });
+
+  test('ngày tương lai: từ chối bằng thông báo mở lúc 18:00, không tạo đơn', async () => {
+    const { h, post } = setupVerbs('18:05');
+    const future = '2026-12-14';
+    const res = await post({ ...EXPLAIN, workDate: future });
+    expect(JSON.stringify(await res.json())).toContain('Giải trình mở lúc 18:00 ngày 14/12/2026.');
+    expect(await h.repos.requests.listInRange(parseLocalDate(future), parseLocalDate(future))).toEqual([]);
+  });
+
+  test('Head duyệt: Đã duyệt, mốc điền giờ chuẩn, có log Giải trình duyệt', async () => {
+    const { h, post, as, seed, requests, json } = setupVerbs('18:05');
+    await seed('TNM001', ALL_PUNCHES);
+    await post(EXPLAIN);
+    const [request] = await requests();
+    const res = await as(HEAD)({ verb: 'decide', requestId: request!.requestId, decision: 'approve', from: 'approval', note: '' });
+    expect(res.status).toBe(200);
+    expect(viewOf(await json(res))).toMatchObject({
+      kind: 'approval',
+      view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Phạm Head Ocean' } },
+    });
+    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Đã duyệt');
+    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.outMorning).toEqual(vn(DAY, '12:00'));
+    expect((await h.repos.logs.listInRange(D, D)).some((l) => l.source === 'Giải trình duyệt')).toBe(true);
+  });
+
+  test('Member decide đơn đã quyết của đồng nghiệp: chỉ nhận từ chối, không lộ chi tiết đơn', async () => {
+    const { h, as } = setupVerbs('09:00');
+    const decided = await h.repos.requests.create({
+      type: 'LATE_GRACE', personnelId: 'TNM001', workDate: D, shift: 'Sáng', reason: 'Lý do riêng tư XYZ', note: 'Ghi chú kín ABC',
+      preNotified: false, status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00'),
+      submitDeadline: null, otStart: null, otEnd: null,
+    });
+    const res = await as(MEMBER_C)({ verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '' });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain('Bạn không có quyền quyết đơn này.');
+    expect(text).not.toContain('Lý do riêng tư XYZ');
+    expect(text).not.toContain('Ghi chú kín ABC');
+    expect(text).not.toContain('Nguyễn Văn A');
+  });
+
+  test('tuần đã dùng ân hạn: duyệt LATE_GRACE bị từ chối, đơn vẫn Chờ duyệt', async () => {
+    const { h, as } = setupVerbs('09:00');
+    const make = (workDate: string, status: 'Đã duyệt' | 'Chờ duyệt') =>
+      h.repos.requests.create({
+        type: 'LATE_GRACE', personnelId: 'TNM001', workDate: parseLocalDate(workDate), shift: 'Sáng', reason: 'x', note: null,
+        preNotified: false, status, approver: 'TNM020', decidedBy: status === 'Đã duyệt' ? 'TNM020' : null,
+        decidedAt: status === 'Đã duyệt' ? vn(workDate, '09:00') : null, submitDeadline: null, otStart: null, otEnd: null,
+      });
+    await make('2026-12-08', 'Đã duyệt');
+    const pending = await make(DAY, 'Chờ duyệt');
+    const res = await as(ADMIN)({ verb: 'decide', requestId: pending.requestId, decision: 'approve', from: 'approval', note: '' });
+    // Từ chối bằng cách trả lại view còn chờ, nút Duyệt bị khóa; FE dựng cảnh báo từ `approveBlocked`.
+    expect(viewOf(await res.json() as ActionResultDto)).toMatchObject({
+      kind: 'approval',
+      view: { state: { kind: 'pending', approveBlocked: 'WEEK_USED' } },
+    });
+    expect((await h.repos.requests.get(pending.requestId))?.status).toBe('Chờ duyệt');
+  });
+});
+
+describe('POST /api/actions: chấm hộ', () => {
+  const proxy = (patch: Record<string, string> = {}) => ({
+    verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'lỗi mạng sáng nay', ...patch,
+  });
+  const recordOfAll = async (h: ReturnType<typeof setup>['h'], id: string) =>
+    (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === id);
+
+  test('one: ghi đè mốc đã có và tạo log ADMIN_PROXY', async () => {
+    const { h, as, seed, json } = setupVerbs('15:00');
+    await seed('TNM001', { inMorning: vn(DAY, '08:40'), sourceAudit: ['Tự bấm Teams'] });
+    const res = await as(ADMIN)(proxy());
+    expect(res.status).toBe(200);
+    expect(viewOf(await json(res))).toEqual({
+      kind: 'notice',
+      title: 'Chấm công hộ',
+      lines: ['Đã ghi In sáng 08:00 ngày 07/12/2026 cho Nguyễn Văn A (TNM001).'],
+    });
+    const r = await recordOfAll(h, 'TNM001');
+    expect(r?.inMorning).toEqual(vn(DAY, '08:00'));
+    expect(r?.sourceAudit).toEqual(['Tự bấm Teams', 'ADMIN_PROXY']);
+    const rows = await h.repos.logs.listInRange(D, D);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actor: 'TNM020', subject: 'TNM001', source: 'ADMIN_PROXY', field: 'InMorning' });
+  });
+
+  test('all: chỉ điền mốc còn trống', async () => {
+    const { h, as, seed, json } = setupVerbs('15:00');
+    for (const id of ['TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021']) {
+      h.repos.employees.update(h.people.find((p) => p.personnelId === id)!.id, { attendanceRequired: false });
+    }
+    await h.cache.refresh();
+    await seed('TNM001', { inMorning: vn(DAY, '08:10') });
+    const res = await as(ADMIN)(proxy({ mode: 'all', personnelId: '' }));
+    expect(JSON.stringify(viewOf(await json(res)))).toContain('Đã ghi: 2 người');
+    expect((await recordOfAll(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:10'));
+    expect((await recordOfAll(h, 'TNM002'))?.inMorning).toEqual(vn(DAY, '08:00'));
+    expect((await h.repos.logs.listInRange(D, D)).map((l) => l.subject).sort()).toEqual(['TNM002', 'TNM003']);
+  });
+
+  test('reason rỗng: Lý do là bắt buộc., không ghi', async () => {
+    const { h, as } = setupVerbs('15:00');
+    expect(await (await as(ADMIN)(proxy({ reason: '' }))).text()).toContain('Lý do là bắt buộc.');
+    expect(await recordOfAll(h, 'TNM001')).toBeUndefined();
+  });
+
+  test('Member bấm proxy: bị từ chối, không ghi', async () => {
+    const { h, post } = setupVerbs('15:00');
+    expect(await (await post(proxy())).text()).toContain('Chỉ Admin dùng được trang Chấm hộ.');
+    expect(await recordOfAll(h, 'TNM001')).toBeUndefined();
+  });
+});
+
+describe('POST /api/admin/export: đồng thời', () => {
+  test('hai lượt cùng tháng song song: 2 file khác tên', async () => {
+    const { h, deps, postTo } = setup();
+    // Đồng hồ giả đứng yên; mỗi lượt xuất sang giây mới như đồng hồ thật.
+    const rescan = deps.rescanLeaves;
+    deps.rescanLeaves = async () => {
+      h.clock.set(new Date(h.clock.now().getTime() + 1000));
+      await rescan();
+    };
+    const [a, b] = await Promise.all([
+      postTo('/api/admin/export', { month: '2026-12' }, { upn: ADMIN }),
+      postTo('/api/admin/export', { month: '2026-12' }, { upn: ADMIN }),
+    ]);
+    const urls = (await Promise.all([a, b].map((r) => r.json()))).map((d) => viewOf(d as ActionResultDto));
+    expect(urls[0]).toMatchObject({ kind: 'exportReady' });
+    expect(urls[0]).not.toEqual(urls[1]);
+    expect(h.exportStore.files.size).toBe(2);
   });
 });

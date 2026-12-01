@@ -27,8 +27,8 @@ const ADMIN = 'tnm020@tenomad.test';
 const CEO = 'tnm030@tenomad.test';
 const STRANGER = 'la@tenomad.test';
 
-function setup(at = '09:00', employees = FIXTURE_EMPLOYEES) {
-  const h = createHarness({ now: vn(DAY, at), employees, ownerEmail: OWNER_EMAIL });
+function setup(at = '09:00', employees = FIXTURE_EMPLOYEES, ownerEmail = OWNER_EMAIL) {
+  const h = createHarness({ now: vn(DAY, at), employees, ownerEmail });
   const deps = h.siteDeps;
   const app = createApi(deps, testAuth(MEMBER));
   const get = async (path: string, upn = MEMBER) =>
@@ -58,6 +58,15 @@ function setup(at = '09:00', employees = FIXTURE_EMPLOYEES) {
       ...patch,
     });
   return { h, get, seed, seedMissingOut, newRequest };
+}
+
+/** Ảnh chụp các store mà một request GET không được đổi. */
+async function stored(h: ReturnType<typeof createHarness>) {
+  return {
+    attendance: await h.repos.attendance.listInRange(D, D),
+    requests: await h.repos.requests.listInRange(D, D),
+    logs: await h.repos.logs.listInRange(D, D),
+  };
 }
 
 const SANG = encodeURIComponent('Sáng');
@@ -151,6 +160,48 @@ describe('GET /api/today', () => {
     expect(text).not.toContain('@tenomad.test');
     expect(text).not.toContain('clickUp');
   });
+
+  test('GET không ghi dữ liệu', async () => {
+    const { h, get } = setup('08:05');
+    await get('/api/today');
+    expect(await stored(h)).toEqual({ attendance: [], requests: [], logs: [] });
+  });
+
+  test('17:35 Check-out chiều đang mở, chưa đọc logwork: state open, logwork null', async () => {
+    const { get } = setup('17:35');
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    const last = today.punches[3]!.view;
+    expect(last.kind === 'checkOut' && last.view).toMatchObject({ shift: 'Chiều', logwork: null, state: { kind: 'open' } });
+  });
+
+  test('nghỉ phép ca Sáng: chỉ có khối ca chiều', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'Sáng' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.punches.map((p) => p.view.kind === 'checkIn' || p.view.kind === 'checkOut' ? p.view.view.shift : null)).toEqual([
+      'Chiều',
+      'Chiều',
+    ]);
+  });
+
+  test('nghỉ cả ngày hoặc cuối tuần: không có khối chấm công', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' }]);
+    await h.cache.refresh();
+    expect(((await (await get('/api/today')).json()) as TodayDto).punches).toEqual([]);
+    const weekend = createHarness({ now: vn('2026-12-06', '09:00'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+    const res = await createApi(weekend.siteDeps, testAuth(MEMBER)).request('/api/today', {
+      headers: { Cookie: await sessionCookie(weekend.siteDeps, MEMBER) },
+    });
+    expect(((await res.json()) as TodayDto).punches).toEqual([]);
+  });
+
+  test('Admin có đơn chờ duyệt: pendingCount 1', async () => {
+    const { get, newRequest } = setup();
+    await newRequest({ approver: 'TNM020' });
+    expect(((await (await get('/api/today', ADMIN)).json()) as TodayDto).pendingCount).toBe(1);
+  });
 });
 
 describe('GET /api/explanations/:date/:type/:shift?', () => {
@@ -207,6 +258,37 @@ describe('GET /api/explanations/:date/:type/:shift?', () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: expect.any(String) as string });
   });
+
+  test('GET không ghi dữ liệu', async () => {
+    const { h, get, seedMissingOut } = setup('18:05');
+    await seedMissingOut();
+    const before = await stored(h);
+    expect((await get(EXPLAIN)).status).toBe(200);
+    expect(await stored(h)).toEqual(before);
+  });
+
+  test('đúng 18:00 mở form, 17:59 mới chỉ có thông báo', async () => {
+    const { h, get, seedMissingOut } = setup('17:59');
+    await seedMissingOut();
+    expect(((await (await get(EXPLAIN)).json()) as ViewDto).kind).toBe('notice');
+    h.clock.set(vn(DAY, '18:00'));
+    expect(((await (await get(EXPLAIN)).json()) as ViewDto).kind).toBe('explanation');
+  });
+
+  test('TNM002 mở link giải trình của TNM001: chỉ thấy view của chính mình', async () => {
+    const { get, seedMissingOut, seed } = setup('18:05');
+    await seedMissingOut();
+    await seed('TNM002', {
+      inMorning: vn(DAY, '08:00'),
+      outMorning: vn(DAY, '12:00'),
+      inAfternoon: vn(DAY, '13:30'),
+      outAfternoon: vn(DAY, '17:30'),
+    });
+    const text = await (await get(EXPLAIN, 'tnm002@tenomad.test')).text();
+    const dto = JSON.parse(text) as ViewDto;
+    expect(dto.kind === 'explanation' && dto.view).toMatchObject({ personnelId: 'TNM002', state: { kind: 'resolved' } });
+    expect(text).not.toContain('TNM001');
+  });
 });
 
 describe('GET /api/approvals', () => {
@@ -238,6 +320,13 @@ describe('GET /api/approvals', () => {
   test('người không nhận ra: danh sách rỗng', async () => {
     const { get } = setup();
     expect(await (await get('/api/approvals', STRANGER)).json()).toEqual({ items: [] });
+  });
+
+  test('Admin không thấy đơn giao cho CEO hay đơn của chính mình', async () => {
+    const { get, newRequest } = setup();
+    await newRequest({ personnelId: 'TNM021', approver: 'TNM030' });
+    await newRequest({ personnelId: 'TNM020', approver: 'TNM020' });
+    expect(await (await get('/api/approvals', ADMIN)).json()).toEqual({ items: [] });
   });
 });
 
@@ -276,6 +365,24 @@ describe('GET /api/approvals/:id', () => {
     const path = `/api/approvals/${encodeURIComponent(request.requestId)}`;
     expect((await get(path, MEMBER_C)).status).toBe(404);
     expect((await get(path, STRANGER)).status).toBe(404);
+    expect((await get(path, 'tnm011@tenomad.test')).status).toBe(404); // Head của Unit khác
+  });
+
+  test('GET không ghi dữ liệu: đơn vẫn Chờ duyệt', async () => {
+    const { h, get, newRequest } = setup();
+    const request = await newRequest();
+    const before = await stored(h);
+    expect((await get(`/api/approvals/${encodeURIComponent(request.requestId)}`, HEAD)).status).toBe(200);
+    expect(await stored(h)).toEqual(before);
+    expect((await h.repos.requests.get(request.requestId))?.status).toBe('Chờ duyệt');
+  });
+
+  test('tuần đã dùng ân hạn: LATE_GRACE đang chờ có approveBlocked WEEK_USED', async () => {
+    const { get, newRequest } = setup();
+    await newRequest({ type: 'LATE_GRACE', approver: 'TNM020', workDate: parseLocalDate('2026-12-08'), status: 'Đã duyệt', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00') });
+    const pending = await newRequest({ type: 'LATE_GRACE', approver: 'TNM020' });
+    const dto = (await (await get(`/api/approvals/${encodeURIComponent(pending.requestId)}`, ADMIN)).json()) as ViewDto;
+    expect(dto.kind === 'approval' && dto.view.state).toEqual({ kind: 'pending', approveBlocked: 'WEEK_USED' });
   });
 });
 
@@ -390,6 +497,78 @@ describe('GET /api/reports/:period/:date', () => {
       expect(text).toContain('Ocean');
       expect(text).toContain('Pixel');
     });
+  });
+
+  describe('owner thắng vai nhân viên (audienceFor)', () => {
+    const titleOf = async (get: ReturnType<typeof setup>['get'], upn: string, period: 'ngay' | 'tuan') =>
+      ((await (await get(`/api/reports/${period}/${DAY}`, upn)).json()) as ReportDto).title;
+
+    test('owner có hồ sơ Member: xem báo cáo Admin thay vì 403', async () => {
+      const { get } = setup('18:05', FIXTURE_EMPLOYEES, MEMBER);
+      const res = await get(`/api/reports/ngay/${DAY}`, MEMBER);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as ReportDto).title).toBe(LABELS.adminDaily.title(formatDate(D)));
+      expect(await titleOf(get, MEMBER, 'tuan')).toContain('(Admin)');
+    });
+
+    test('owner có hồ sơ Head: báo cáo Admin toàn công ty, không phải báo cáo Unit', async () => {
+      const { get } = setup('18:05', FIXTURE_EMPLOYEES, HEAD);
+      expect(await titleOf(get, HEAD, 'ngay')).toBe(LABELS.adminDaily.title(formatDate(D)));
+      expect(await titleOf(get, HEAD, 'tuan')).toContain('(Admin)');
+    });
+
+    test('owner có hồ sơ CEO: vẫn báo cáo Admin', async () => {
+      const { get } = setup('18:05', FIXTURE_EMPLOYEES, CEO);
+      expect(await titleOf(get, CEO, 'ngay')).toBe(LABELS.adminDaily.title(formatDate(D)));
+    });
+  });
+
+  describe('báo cáo tuần và ClickUp', () => {
+    test('Admin và owner: không gọi ClickUp, không có thông báo lỗi ClickUp', async () => {
+      const { h, get } = setup('18:05');
+      h.logwork.getWeeklyTaskCounts = () => Promise.reject(new Error('ClickUp 500'));
+      for (const upn of [ADMIN, OWNER_EMAIL]) {
+        const res = await get(`/api/reports/tuan/${DAY}`, upn);
+        expect(res.status, upn).toBe(200);
+        expect(await res.text(), upn).not.toContain('không đọc được ClickUp');
+      }
+      expect(h.logger.lines.some((l) => l.includes('Không đếm được task ClickUp'))).toBe(false);
+      const ok = setup('18:05');
+      await ok.get(`/api/reports/tuan/${DAY}`, ADMIN);
+      await ok.get(`/api/reports/tuan/${DAY}`, OWNER_EMAIL);
+      expect(ok.h.logwork.calls).toEqual([]);
+    });
+
+    test('CEO: có gọi ClickUp; ClickUp lỗi thì báo cáo vẫn 200, ghi không đọc được ClickUp và log ERROR', async () => {
+      const calls = setup('18:05');
+      await calls.get(`/api/reports/tuan/${DAY}`, CEO);
+      expect(calls.h.logwork.calls.map((c) => c.method)).toEqual(['getWeeklyTaskCounts']);
+
+      const { h, get } = setup('18:05');
+      h.logwork.getWeeklyTaskCounts = () => Promise.reject(new Error('ClickUp 500'));
+      const res = await get(`/api/reports/tuan/${DAY}`, CEO);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain('không đọc được ClickUp');
+      expect(h.logger.lines.some((l) => l.startsWith('ERROR Không đếm được task ClickUp'))).toBe(true);
+    });
+  });
+
+  test('GET không ghi dữ liệu (kể cả khi có đơn chờ trong báo cáo)', async () => {
+    const { h, get, seedMissingOut, newRequest } = setup('18:05');
+    await seedMissingOut();
+    await newRequest();
+    const before = await stored(h);
+    for (const upn of [ADMIN, HEAD, CEO]) {
+      for (const period of ['ngay', 'tuan']) expect((await get(`/api/reports/${period}/${DAY}`, upn)).status).toBe(200);
+    }
+    expect(await stored(h)).toEqual(before);
+  });
+
+  test('đơn chờ trong báo cáo Head mang requestId để FE dựng link /duyet/<id>', async () => {
+    const { get, newRequest } = setup('18:05');
+    const request = await newRequest();
+    const daily = (await (await get(`/api/reports/ngay/${DAY}`, HEAD)).json()) as ReportDto;
+    expect(JSON.stringify(daily)).toContain(`"approvalRequestId":${JSON.stringify(request.requestId)}`);
   });
 
   test('ngày sai định dạng hoặc period lạ: 404', async () => {

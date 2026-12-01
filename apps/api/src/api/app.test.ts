@@ -9,13 +9,14 @@ import { createApi } from './app.js';
 const NOW = vn('2026-12-07', '09:00');
 
 function setup() {
-  const { deps, repos } = makeTestDeps(NOW);
+  const t = makeTestDeps(NOW);
+  const { deps, repos } = t;
   const siteDeps: SiteDeps = {
     ...deps,
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
   };
-  return { deps: siteDeps, app: createApi(siteDeps, testAuth('tnm001@tenomad.test')) };
+  return { t, deps: siteDeps, app: createApi(siteDeps, testAuth('tnm001@tenomad.test')) };
 }
 
 test('GET /api/me không có phiên: 401 JSON, không redirect', async () => {
@@ -43,6 +44,24 @@ test('GET /api/me với owner không có trong HR_Employees: isOwner true, emplo
   const res = await app.request('/api/me', { headers: { Cookie: await sessionCookie(deps, OWNER_EMAIL) } });
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ upn: OWNER_EMAIL, isOwner: true, employee: null });
+});
+
+test('owner nhận ra không phân biệt hoa thường', async () => {
+  const { app, deps } = setup();
+  const res = await app.request('/api/me', { headers: { Cookie: await sessionCookie(deps, OWNER_EMAIL.toUpperCase()) } });
+  expect(await res.json()).toMatchObject({ isOwner: true, employee: null });
+});
+
+test('UPN lạ được ghi log, nhân viên và owner thì không', async () => {
+  const { t, app, deps } = setup();
+  const me = async (upn: string) => app.request('/api/me', { headers: { Cookie: await sessionCookie(deps, upn) } });
+  await me('la@tenomad.test');
+  expect(t.logger.lines.filter((l) => l.includes('UPN không khớp nhân viên'))).toEqual([
+    'INFO UPN không khớp nhân viên {"upn":"la@tenomad.test"}',
+  ]);
+  await me('tnm001@tenomad.test');
+  await me(OWNER_EMAIL);
+  expect(t.logger.lines.filter((l) => l.includes('UPN không khớp'))).toHaveLength(1);
 });
 
 test('phiên hết hạn: 401', async () => {
