@@ -19,6 +19,11 @@ export interface ViewCardProps {
   returnTo: string;
   /** Gọi sau mỗi lượt gửi thành công (kết quả `view` hoặc `message`). */
   onResult: (result: ActionResultDto) => void;
+  /**
+   * Gọi khi lượt gửi báo lỗi. Server có thể đã ghi một phần trước khi lỗi (ví dụ mốc check-in đã ghi
+   * rồi bước sau ném lỗi), nên trang cần tải lại; alert lỗi vẫn giữ trên thẻ.
+   */
+  onError?: () => void;
 }
 
 function errorText(e: unknown): string {
@@ -29,7 +34,7 @@ function errorText(e: unknown): string {
  * Dựng một `ViewDto`. Form gửi `POST /api/actions` rồi thay thẻ bằng `view` trả về (hoặc hiện `message`),
  * không tải lại trang. Khi `view` từ ngoài đổi (trang tải lại dữ liệu), bản mới là bản đúng và thay kết quả đã giữ.
  */
-export function ViewCard({ view, onResult }: ViewCardProps) {
+export function ViewCard({ view, onResult, onError }: ViewCardProps) {
   const [kept, setKept] = useState<{ from: ViewDto; view: ViewDto } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +59,7 @@ export function ViewCard({ view, onResult }: ViewCardProps) {
         (e: unknown) => {
           setBusy(null);
           setError(errorText(e));
+          onError?.();
         },
       );
     },

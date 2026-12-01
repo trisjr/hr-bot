@@ -252,12 +252,19 @@ test('inAt null không hiện Invalid Date', async () => {
   expect(document.body).not.toHaveTextContent('Invalid Date');
 });
 
-test('lỗi khi gửi hiện câu báo lỗi của API, không tải lại trang', async () => {
-  const mock = setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }), memberMe, {
-    'POST /api/actions': () => json({ error: 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.' }, 500),
-  });
+test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi một phần) và giữ alert lỗi', async () => {
+  const ERROR = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
+  // Server ghi mốc check-in rồi bước sau ném lỗi: POST trả 500 nhưng lần tải lại thấy đã check-in.
+  let n = 0;
+  const mock = setup(
+    () => json(today({ punches: [checkIn('Sáng', n++ === 0 ? { kind: 'open' } : doneIn('Sáng'))] })),
+    memberMe,
+    { 'POST /api/actions': () => json({ error: ERROR }, 500) },
+  );
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText('Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.')).toBeInTheDocument();
-  expect(callsTo(mock, 'GET /api/today')).toHaveLength(1);
+  expect(await screen.findByText(/Đã check-in lúc/)).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
+  expect(screen.queryByRole('button', { name: 'Check-in' })).not.toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
 });

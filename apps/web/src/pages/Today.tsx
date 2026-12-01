@@ -46,7 +46,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
           opensAt !== null && (view.kind === 'checkIn' || view.kind === 'checkOut') ? (
             <NotOpenCard key={i} view={view} opensAt={opensAt} />
           ) : (
-            <ViewCard key={i} view={view} returnTo="/" onResult={onChanged} />
+            <ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />
           ),
         )
       )}

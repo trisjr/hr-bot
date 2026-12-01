@@ -21,10 +21,12 @@ function postedBody(mock: ReturnType<typeof vi.fn>, call = 0): unknown {
 }
 
 const onResult = vi.fn<(r: ActionResultDto) => void>();
+const onError = vi.fn<() => void>();
 
 function renderCard(view: ViewDto) {
   onResult.mockClear();
-  return render(<ViewCard view={view} returnTo="/" onResult={onResult} />);
+  onError.mockClear();
+  return render(<ViewCard view={view} returnTo="/" onResult={onResult} onError={onError} />);
 }
 
 /** Dòng chữ (thẻ p) có đúng nội dung, kể cả khi giờ nằm trong thẻ con. */
@@ -295,6 +297,7 @@ test('lỗi gửi hiện alert', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.');
   expect(onResult).not.toHaveBeenCalled();
+  expect(onError).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: 'Check-in' })).toBeEnabled();
 });
 
