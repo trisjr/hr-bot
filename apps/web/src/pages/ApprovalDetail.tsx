@@ -17,6 +17,7 @@ function Layout({ children }: { children: ReactNode }) {
     <section>
       <PageHeader
         title="Chi tiết đơn"
+        documentTitle="Duyệt đơn"
         actions={
           <Button asChild variant="secondary" size="sm">
             <Link to="/duyet">Đơn chờ duyệt</Link>
