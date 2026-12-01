@@ -41,6 +41,10 @@ test('Admin thấy đủ năm mục', async () => {
   expect(await renderShell(employee('Admin'))).toEqual(['Hôm nay', 'Duyệt đơn', 'Chấm hộ', 'Xuất công', 'Báo cáo']);
 });
 
+test('CEO không có Unit thấy Duyệt đơn và Báo cáo, không thấy trang Admin', async () => {
+  expect(await renderShell(employee('CEO', null))).toEqual(['Hôm nay', 'Duyệt đơn', 'Báo cáo']);
+});
+
 test('owner không có employee vẫn thấy Báo cáo, hiện UPN thay tên', async () => {
   const names = await renderShell({ upn: 'owner@x.vn', isOwner: true, employee: null });
   expect(names).toEqual(['Hôm nay', 'Báo cáo']);
