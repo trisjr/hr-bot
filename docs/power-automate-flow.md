@@ -8,6 +8,8 @@ Tài liệu cho owner. HR bot không còn dùng App registration trong Entra ID,
 
 Flow quyết định cả hướng làm của bản này: nếu tenant chặn trigger HTTP hoặc chặn app Workflows thì cách gửi này không dùng được. Vì vậy owner làm theo thứ tự: hỏi quản trị tenant (mục 1), dựng flow (mục 2), lưu URL và secret (mục 3), chạy thử và gửi lại bảng kết quả (mục 4, 5).
 
+Teams chỉ cho mỗi connection Flow bot gửi khoảng **25 tin mỗi 5 phút** (đo ngày 01/12: tin thứ 24-25 trong 5 phút bị từ chối với lỗi 429). Lúc 08:00 có khoảng 120 thông báo, nên cần **nhiều bản flow giống hệt nhau, mỗi bản một connection Teams riêng** (mục 2.7); service chia tin cho các bản.
+
 > Tên nút và tên màn hình dưới đây lấy theo tài liệu Microsoft Learn và giao diện designer mới (2025-2026). Giao diện Power Automate đổi khá thường xuyên. Chỗ nào đánh dấu **[cần kiểm]** là chỗ tài liệu Microsoft không ghi rõ: owner làm theo tên gần nhất trên màn hình và ghi lại tên thật vào bảng ở mục 5.
 
 ## 1. Hỏi quản trị tenant trước
@@ -34,7 +36,9 @@ When an HTTP request is received
    ├─ True
    │  ├─ Post card in a chat or channel   (Flow bot, chat 1-1 với recipient)
    │  ├─ Response 200                     (chạy khi Post card thành công)
-   │  └─ Response 502                     (chạy khi Post card "has failed" / "has timed out")
+   │  └─ Condition: Teams báo 429?        (chạy khi Post card "has failed" / "has timed out")
+   │     ├─ True:  Response 429 + Retry-After
+   │     └─ False: Response 502
    └─ False
       └─ Response 401
 ```
@@ -141,11 +145,41 @@ Thêm action **Response**:
 
 Giữ **Run after** mặc định (chạy khi bước trước **is successful**).
 
-**b) Response 502** (gửi thẻ lỗi)
+**b) Nhánh lỗi: Condition "Teams báo 429?"**
 
-Thêm thêm một action **Response** song song với Response 200, cùng nằm ngay dưới Post card. **[cần kiểm]** Trong designer mới: di chuột vào mũi tên giữa Post card và Response 200, bấm **+** → **Add a parallel branch**. Nếu không tìm thấy, có thể đặt Response 502 ngay dưới Response 200 rồi sửa Run after như sau, kết quả vẫn đúng vì chỉ một trong hai Response chạy.
+Thêm một action **Condition** song song với Response 200, cùng nằm ngay dưới Post card. **[cần kiểm]** Trong designer mới: di chuột vào mũi tên giữa Post card và Response 200, bấm **+** → **Add a parallel branch**. Nếu không tìm thấy, có thể đặt Condition ngay dưới Response 200 rồi sửa Run after như sau, kết quả vẫn đúng vì khi Post card thành công thì Condition bị bỏ qua, khi Post card lỗi thì Response 200 bị bỏ qua.
 
-- Mở **Settings** của action này → **Run after**: chọn **Post card in a chat or channel**, tích **has failed** và **has timed out**, bỏ tích **is successful**.
+- Mở **Settings** của Condition → **Run after**: chọn **Post card in a chat or channel**, tích **has failed** và **has timed out**, bỏ tích **is successful**.
+- Ô bên trái, chọn **Expression** (*fx*):
+
+  ```
+  outputs('Post_card_in_a_chat_or_channel')?['statusCode']
+  ```
+
+- Toán tử **is equal to**. Ô bên phải **cũng nhập bằng *fx***: `429`. Gõ thẳng `429` vào ô thì designer có thể coi là chuỗi, so với số 429 không bao giờ bằng, và mọi lỗi 429 thành 502 (đã gặp khi thử ngày 01/12).
+
+Khi bị giới hạn tốc độ, Post card lỗi với body dạng `{"statusCode":429,"message":"Rate limit is exceeded. Try again in 16 seconds. ..."}` (đã thấy khi chạy thử ngày 01/12).
+
+**c) Nhánh True của Condition: Response 429**
+
+Thêm action **Response**:
+
+- **Status Code**: `429`
+- **Headers**: `Retry-After` = expression
+
+  ```
+  if(contains(string(outputs('Post_card_in_a_chat_or_channel')?['body']?['message']), 'Try again in '), first(split(last(split(string(outputs('Post_card_in_a_chat_or_channel')?['body']?['message']), 'Try again in ')), ' ')), '60')
+  ```
+
+  Lấy số giây trong câu "Try again in N seconds", không có thì `60`.
+- **Body**: `{"error":"Teams rate limit"}`
+
+Nhờ bước này service biết là bị giới hạn: tạm ngừng gọi riêng bản flow này tới hết `Retry-After`, chuyển tin sang bản flow khác, và **không tính** là một lần gửi lỗi. Thiếu bước này thì 429 thành 502, mỗi lần bị giới hạn bị tính là một lần thử, dồn nhiều có thể hết 5 lần thử và thông báo thành `Lỗi`.
+
+**d) Nhánh False của Condition: Response 502** (gửi thẻ lỗi vì lý do khác)
+
+Thêm action **Response**:
+
 - **Status Code**: `502`
 - **Headers**: `Content-Type` = `application/json`
 - **Body**: chọn **Expression** và nhập:
@@ -156,9 +190,9 @@ Thêm thêm một action **Response** song song với Response 200, cùng nằm 
 
   Kết quả là body dạng `{"error":"<lỗi>"}`. Dùng expression thay cho gõ tay `{"error":"..."}` để lỗi có dấu ngoặc kép không làm hỏng JSON.
 
-- **[cần kiểm]** `Post_card_in_a_chat_or_channel` là tên nội bộ của action (tên hiển thị, dấu cách thành `_`). Đổi tên action thì phải sửa theo. Nếu expression báo lỗi khi lưu, xóa hai đoạn `outputs(...)` và để `addProperty(json('{}'), 'error', 'Post card failed')`: service vẫn hiểu là lỗi, chỉ mất chi tiết.
+- `Post_card_in_a_chat_or_channel` là tên nội bộ của action (tên hiển thị, dấu cách thành `_`). Đổi tên action thì phải sửa theo trong cả ba expression của mục này. Expression body 502 đã chạy đúng khi thử ngày 01/12.
 
-Khi Post card lỗi, lịch sử chạy (run history) của flow vẫn hiện **Failed** dù Response 502 đã chạy. Đó là bình thường.
+Khi Post card lỗi, lịch sử chạy (run history) của flow vẫn hiện **Failed** dù Response 429 hoặc 502 đã chạy. Đó là bình thường.
 
 ### 2.6 Lưu và lấy URL
 
@@ -167,6 +201,19 @@ Khi Post card lỗi, lịch sử chạy (run history) của flow vẫn hiện **
 3. URL đúng có dạng `https://<...>.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/<id>/triggers/manual/paths/invoke?...`. Từ cuối 2025, Microsoft chuyển URL trigger HTTP từ domain `logic.azure.com` sang `environment.api.powerplatform.com`; URL có `logic.azure.com` là dạng cũ, đã ngừng hoạt động. Nếu thấy URL dạng cũ thì lưu lại flow và copy lại; vẫn dạng cũ thì báo lại.
 4. Phần sau dấu `?` chứa chữ ký (`sig`) cho phép gọi flow. Copy nguyên cả chuỗi.
 
+### 2.7 Nhân bản flow cho đủ tốc độ
+
+Mỗi connection Teams gửi được khoảng 25 tin mỗi 5 phút. Cần khoảng **5 bản flow** để 120 tin lúc 08:00 đi hết trong khoảng 5 phút (ít bản hơn vẫn chạy, chỉ chậm hơn: 1 bản mất khoảng 24 phút).
+
+1. Dựng xong và chạy thử đạt bản đầu tiên (mục 4).
+2. Ở danh sách **My flows**, mở menu **...** của flow → **Save As** (tạo bản sao). Đặt tên `HR Bot - Notify 2`, `3`, ... **[cần kiểm]** tên lệnh; bản sao thường ở trạng thái tắt, bật lên (**Turn on**).
+3. Trong bản sao, mở action **Post card in a chat or channel** → đổi connection (menu **...** của action hoặc mục **Connections** **[cần kiểm]**) sang **một connection Microsoft Teams mới**. Mỗi bản flow một connection riêng, không dùng chung.
+   - Nên đăng nhập connection mới bằng **tài khoản khác** (ví dụ tài khoản dịch vụ hoặc của người khác trong công ty có Teams). Tin vẫn hiện là từ **Workflows**, người nhận không thấy khác biệt.
+   - **[cần kiểm]** Chưa rõ giới hạn 25 tin tính theo connection hay theo tài khoản. Nếu tạo thêm connection bằng chính tài khoản owner, bài thử (f) ở mục 4 sẽ cho biết có tăng được tốc độ không.
+4. Giữ nguyên secret ở bước Condition: mọi bản dùng **cùng một secret**.
+5. Lưu, copy URL của từng bản (mục 2.6). Mỗi bản có URL khác nhau.
+6. Sửa flow sau này (đổi secret, sửa bước) thì sửa **tất cả** các bản.
+
 ## 3. Lưu URL và secret
 
 **URL của trigger là bí mật.** Ai có URL và secret là gửi được tin Teams tới bất kỳ ai trong công ty dưới danh nghĩa Flow bot của owner.
@@ -174,9 +221,11 @@ Khi Post card lỗi, lịch sử chạy (run history) của flow vẫn hiện **
 Chỉ lưu ở **một chỗ**: file `/etc/hr-bot.env` trên VPS (quyền `600`, như các biến khác trong [deploy.md](deploy.md)):
 
 ```bash
-NOTIFY_FLOW_URL=https://...environment.api.powerplatform.com:443/powerautomate/...&sig=...
+NOTIFY_FLOW_URLS=https://...bản 1...&sig=...,https://...bản 2...&sig=...
 NOTIFY_FLOW_SECRET=<chuỗi ở mục 2.0>
 ```
+
+`NOTIFY_FLOW_URLS` là URL của các bản flow, cách nhau bằng dấu phẩy, không có dấu cách.
 
 - Không commit, không dán vào chat, email, ticket, log. Gửi bảng kết quả (mục 5) thì **không** kèm URL và secret.
 - Bị lộ: đổi secret ở Condition (mục 2.2) và trong `/etc/hr-bot.env`, rồi khởi động lại service. Nếu lộ URL, tạo lại URL bằng cách tạo lại trigger (xóa trigger, thêm lại, lưu). **[cần kiểm]** Microsoft có hướng dẫn "Regenerate the SAS key used in HTTP trigger flows", owner xem cách đó có làm được trên tenant không.
@@ -276,7 +325,22 @@ Lúc 08:00 service gửi khoảng 120 thông báo cùng lúc. Tài liệu connec
 for i in $(seq 1 30); do send "$OWNER" "$FLOW_SECRET" "Dồn $i" | grep '^HTTP'; done
 ```
 
-Ghi lại: bao nhiêu lệnh ra 200, bao nhiêu ra mã khác (502, 429, ...), và bao nhiêu tin thật sự đến Teams.
+Mong đợi (sau khi có bước 429 ở mục 2.5): khoảng 23-25 lệnh đầu ra `200`, các lệnh sau ra `429` (không phải 502). Xem header `Retry-After` bằng cách thêm `-D -` vào lệnh `curl` trong hàm `send`. Ghi lại số lệnh 200, số lệnh 429, và số tin đến Teams.
+
+Kết quả ngày 01/12 trên bản flow đầu: chưa có bước 429 thì 23 lệnh 200, 7 lệnh 502 với lỗi `Rate limit is exceeded. Try again in 16 seconds`; sau khi có bước 429 thì 25 lệnh 200, lệnh thứ 26 và 27 ra `429` với `Retry-After: 242` và `240`, body `{"error":"Teams rate limit"}`. Giới hạn là 25 tin trong cửa sổ trượt 5 phút.
+
+### (f) Hai bản flow có giới hạn riêng không
+
+Làm sau khi có bản thứ hai (mục 2.7), và **chờ 5 phút** sau bài (e) để giới hạn của bản 1 hết. Nạp URL bản 2 vào `FLOW_URL2` (`read -rs FLOW_URL2`), rồi gửi 20 tin qua bản 1 và 20 tin qua bản 2:
+
+```bash
+for i in $(seq 1 20); do send "$OWNER" "$FLOW_SECRET" "Bản 1 - $i" | grep '^HTTP'; done
+FLOW_URL1=$FLOW_URL; FLOW_URL=$FLOW_URL2
+for i in $(seq 1 20); do send "$OWNER" "$FLOW_SECRET" "Bản 2 - $i" | grep '^HTTP'; done
+FLOW_URL=$FLOW_URL1
+```
+
+Mong đợi: cả 40 lệnh ra `200`. Nếu bản 2 ra `429` sớm (trước khoảng 25 tin cộng dồn của cả hai) thì giới hạn tính chung, nhân bản flow không tăng tốc độ: báo lại.
 
 Xong thì đóng shell (hoặc `unset FLOW_URL FLOW_SECRET`).
 
@@ -291,6 +355,7 @@ Xong thì đóng shell (hoặc `unset FLOW_URL FLOW_SECRET`).
 | Domain của URL trigger | `...environment.api.powerplatform.com` / khác: ... |
 | Ô Adaptive Card dùng expression nào | `triggerBody()?['card']` / `string(triggerBody()?['card'])` |
 | Retry policy của Post card đã đặt None | Có / Không tìm thấy |
+| Số bản flow đã dựng (mục 2.7) | ... |
 | Tên màn hình, tên ô khác với tài liệu | ... |
 
 | Lệnh | Mã HTTP | Body | Tin đến Teams? | Ghi chú |
@@ -298,7 +363,8 @@ Xong thì đóng shell (hoặc `unset FLOW_URL FLOW_SECRET`).
 | (a) Thẻ tới owner | | | | Nút mở đúng link? |
 | (b) Recipient không tồn tại | | | | Nội dung `error` |
 | (c) Sai secret | | | | |
-| (e) Gửi dồn 30 thẻ | Số lệnh 200: ... / mã khác: ... | | Số tin đến: ... | |
+| (e) Gửi dồn 30 thẻ | Số lệnh 200: ... / 429: ... / mã khác: ... | | Số tin đến: ... | `Retry-After` = ... |
+| (f) 20 tin mỗi bản, 2 bản | Bản 1: ... lệnh 200 / Bản 2: ... lệnh 200 | | | Connection bản 2 dùng tài khoản nào |
 
 | Lần đo (d) | Giờ gửi | Flow trả lời sau (giây) | Giờ tin đến |
 | :--- | :--- | :--- | :--- |
@@ -313,7 +379,7 @@ Xong thì đóng shell (hoặc `unset FLOW_URL FLOW_SECRET`).
 | **200** | Teams đã nhận thẻ | Ghi `Đã gửi` |
 | **202** | Flow thiếu bước Response, không biết thẻ đã đi chưa | Ghi `Lỗi` ngay, **không gửi lại** |
 | **401** | Sai secret | Lỗi, thử lại theo lịch (sai secret thì cả 5 lần đều lỗi: sửa `NOTIFY_FLOW_SECRET`) |
-| **429** | Power Automate giới hạn tốc độ | Tạm dừng gọi flow tới mốc `Retry-After` (không có header thì 60 giây), không tính là một lần thử |
+| **429** | Teams hoặc Power Automate giới hạn tốc độ | Tạm dừng gọi **bản flow đó** tới mốc `Retry-After` (không có header thì 60 giây), gửi tin qua bản khác, không tính là một lần thử |
 | **502** | Gửi thẻ vào Teams lỗi | Thử lại sau 2, 4, 8, 16 phút; hết 5 lần thì `Lỗi` |
 | Mã khác, timeout 30 giây, lỗi mạng | | Thử lại như 502 |
 

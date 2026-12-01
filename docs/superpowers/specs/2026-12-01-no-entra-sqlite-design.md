@@ -106,7 +106,7 @@ Sao lưu cùng đĩa chưa chống được hỏng VPS. Việc sao chép ra ngo�
 
 1. Nơi gọi vẫn dùng `CardSender.send(target, intent)` (qua `LoggingCardSender`, `sendOnce`, gửi bù khi khởi động): không đổi.
 2. `NotificationSender` tìm email người nhận rồi ghi một dòng `notifications` với `status = 'Chờ gửi'` (`key = cardKey`, unique; trùng `key` thì coi là đã gửi, như hiện nay) và gọi bộ gửi ngay.
-3. **Bộ gửi (dispatcher)** `POST` tới `NOTIFY_FLOW_URL` với header `X-HR-Secret: <NOTIFY_FLOW_SECRET>` và body JSON `{ key, recipient, kind, card }`; `card` là Adaptive Card đã có (`notification-card.ts`).
+3. **Bộ gửi (dispatcher)** `POST` tới một trong các URL của `NOTIFY_FLOW_URLS` với header `X-HR-Secret: <NOTIFY_FLOW_SECRET>` và body JSON `{ key, recipient, kind, card }`; `card` là Adaptive Card đã có (`notification-card.ts`).
 4. Flow gửi thẻ, rồi **trả response 200** khi Teams nhận, hoặc **502 kèm lỗi** khi không gửi được (bước "Post card" lỗi chạy nhánh run-after).
 5. Service ghi `Đã gửi`, hoặc `Lỗi` kèm lý do, vào dòng `notifications`.
 
@@ -115,7 +115,8 @@ Sao lưu cùng đĩa chưa chống được hỏng VPS. Việc sao chép ra ngo�
 - Lỗi (timeout, lỗi mạng, mã khác 200) được thử lại tối đa 5 lần, **giãn dần**: lần sau cách lần trước 2, 4, 8, 16 phút (cột `next_attempt_at`), nên flow chậm hay chết khoảng 30 phút vẫn không mất thông báo. Một job mỗi phút gửi các dòng `Chờ gửi` đã tới hạn; mỗi lượt gửi mỗi dòng tối đa một lần. Hết 5 lần thì `Lỗi`. Mỗi lần thử ghi lại số lần và lỗi cuối. *(đề xuất)*
 - Flow trả **202** nghĩa là flow thiếu bước `Response`, không biết thẻ đã đi chưa: ghi `Lỗi` ngay với lý do đó, **không thử lại** (tránh một thông báo đến 5 lần).
 - Gửi **ít nhất một lần**: nếu flow đã gửi mà response bị mất thì thông báo có thể đến hai lần. Chấp nhận với thông báo nhắc việc; flow nhận `key` để người build flow có thể tự chống trùng nếu muốn.
-- 08:00 có khoảng 120 thông báo cùng lúc. Dispatcher gửi với tối đa **5 request song song** *(đề xuất)*. Flow trả 429 thì dispatcher dừng gọi flow tới mốc `Retry-After` (không có header thì 60 giây), kể cả khi có thông báo mới vào; lần bị 429 không tính là một lần thử.
+- 08:00 có khoảng 120 thông báo cùng lúc. Dispatcher gửi với tối đa **5 request song song** *(đề xuất)*.
+- **Giới hạn của Flow bot** (đo ngày 01/12): mỗi connection Teams chỉ gửi được khoảng **25 tin mỗi 5 phút**; vượt thì "Post card" lỗi 429. Vì vậy owner dựng **nhiều bản flow giống hệt nhau, mỗi bản một connection Teams riêng** (khoảng 5 bản cho 120 tin), URL các bản nằm trong `NOTIFY_FLOW_URLS`; dispatcher chia tin vòng tròn cho các bản. Flow chuyển lỗi 429 của Teams thành response **429 kèm `Retry-After`**. Flow trả 429 thì dispatcher dừng gọi **riêng bản đó** tới mốc `Retry-After` (không có header thì 60 giây), kể cả khi có thông báo mới vào, và gửi dòng đó qua bản khác; lần bị 429 không tính là một lần thử. Mọi bản đều tạm dừng thì chờ. *(anh Đức chọn 01/12)*
 - `LOGIN_LINK` được **ưu tiên** (dispatcher gửi trước các thông báo khác; mỗi lượt chỉ lấy tối đa 5 dòng nên link mới vào không phải chờ cả lô; thông báo vào giữa lúc dispatcher đang chạy được gửi ngay trong lượt nối tiếp, không chờ chu kỳ 1 phút) và `/auth/request` trả lời ngay, không chờ flow gửi xong, để người đăng nhập lúc cao điểm 08:00 không phải chờ sau hàng đợi. `key` của `LOGIN_LINK` có thêm một thành phần ngẫu nhiên, nên yêu cầu link thứ hai trong cùng ngày không bị coi là trùng. *(quyết định của người viết)*
 - Mục "Thông báo gửi lỗi" trong báo cáo ngày của Admin vẫn đọc từ `notifications`: `Lỗi`, hoặc `Chờ gửi` quá 15 phút.
 - Thông báo `LOGIN_LINK` (mục 7) không ghi `bot_state`; sau khi gửi xong (hoặc hết hạn) xóa phần `card` chứa link khỏi dòng của nó. Trong lúc chờ gửi (tối đa 10 phút), link thô nằm ở cột `card`: chấp nhận. Yêu cầu link mới thì các `LOGIN_LINK` còn `Chờ gửi` của cùng email bị hủy (`Lỗi`, "Đã thay bằng link mới"), không gửi link đã chết.
@@ -123,7 +124,7 @@ Sao lưu cùng đĩa chưa chống được hỏng VPS. Việc sao chép ra ngo�
 ### 6.3 Bảo mật của flow
 
 URL của trigger HTTP là một bí mật: ai có URL và secret có thể bắt flow gửi tin Teams tới bất kỳ ai dưới danh nghĩa chủ flow. Vì vậy:
-- `NOTIFY_FLOW_URL` và `NOTIFY_FLOW_SECRET` chỉ nằm trong `/etc/hr-bot.env`, không log, không commit.
+- `NOTIFY_FLOW_URLS` và `NOTIFY_FLOW_SECRET` chỉ nằm trong `/etc/hr-bot.env`, không log, không commit.
 - Flow kiểm header `X-HR-Secret` ở bước đầu và trả 401 nếu sai.
 - Thay đổi flow phải có tài liệu hướng dẫn dựng (mục 10).
 
@@ -180,10 +181,10 @@ Thay các list SharePoint do HR nhập. Chỉ Admin (và owner) vào được; m
 | | |
 | :--- | :--- |
 | **Bỏ** | `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `SHAREPOINT_SITE_ID` |
-| **Thêm** | `DATA_DIR` (mặc định `./data`), `BACKUP_DIR`, `NOTIFY_FLOW_URL`, `NOTIFY_FLOW_SECRET` |
+| **Thêm** | `DATA_DIR` (mặc định `./data`), `BACKUP_DIR`, `NOTIFY_FLOW_URLS` (URL các bản flow, cách nhau dấu phẩy), `NOTIFY_FLOW_SECRET` (chung cho mọi bản) |
 | **Giữ** | `APP_ENV`, `PORT`, `GO_LIVE_DATE`, `SHIFT_*`, `ON_TIME_WINDOW_MINUTES`, `SITE_BASE_URL`, `SESSION_SECRET`, `WEB_DIST_DIR`, `OWNER_EMAIL`, `CLICKUP_*`, `DEV_CLOCK_START` |
 
-Ở `APP_ENV=development`, `NOTIFY_FLOW_URL` và `NOTIFY_FLOW_SECRET` được phép để trống: thông báo chỉ ghi `notifications` và in ra log, không gọi mạng. Ở production thì bắt buộc (`config.ts` từ chối khởi động).
+Ở `APP_ENV=development`, `NOTIFY_FLOW_URLS` và `NOTIFY_FLOW_SECRET` được phép để trống: thông báo chỉ ghi `notifications` và in ra log, không gọi mạng. Ở production thì bắt buộc (`config.ts` từ chối khởi động).
 
 ## 10. Việc phải chuẩn bị ngoài code
 
@@ -192,7 +193,8 @@ Thay các list SharePoint do HR nhập. Chỉ Admin (và owner) vào được; m
 | **Làm trước tiên (01/12), song song bước 1:** xác nhận với quản trị tenant rằng chính sách DLP của Power Platform cho phép trigger HTTP "Anyone" và app Workflows được dùng trong Teams. Bị chặn thì dừng và chọn lại hướng trước khi làm bước 2 | Owner |
 | **Làm trước tiên (01/12):** dựng flow: trigger HTTP, kiểm `X-HR-Secret`, "Post card in a chat or channel" (Flow bot, chat 1-1), `Response` 200 hoặc 502 (**bắt buộc có bước `Response`**, thiếu thì trigger trả 202). Hướng dẫn tối thiểu kèm lệnh `curl` thử ở `docs/power-automate-flow.md` | Owner (người build soạn hướng dẫn) |
 | Chạy thử: một thẻ có nút mở link tới đúng một tài khoản; một thẻ gửi tới email không tồn tại để kiểm nhánh 502 | Owner |
-| Đo độ trễ từ lúc `POST` tới lúc tin nhắn đến, và hành vi khi bị giới hạn tốc độ | Owner |
+| Đo độ trễ từ lúc `POST` tới lúc tin nhắn đến, và hành vi khi bị giới hạn tốc độ (đã đo 01/12: flow trả lời 2,5-3,1 giây; giới hạn khoảng 25 tin mỗi 5 phút mỗi connection) | Owner |
+| Thêm bước trả 429 vào flow; dựng thêm các bản flow, mỗi bản một connection Teams riêng; kiểm hai bản có giới hạn riêng (bài (f) trong `docs/power-automate-flow.md`) | Owner |
 | Sao chép sao lưu ra ngoài VPS | Tech |
 | Cập nhật `docs/deploy.md`, `README.md`: bỏ Entra, thêm biến mới và đường dẫn dữ liệu | Người build |
 
