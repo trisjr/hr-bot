@@ -8,6 +8,8 @@ export interface NotificationSenderDeps {
   notifications: NotificationRepo;
   /** Không có `/` ở cuối. */
   baseUrl: string;
+  /** Báo dispatcher gửi ngay, gọi sau khi `enqueue` xong. */
+  kick?: () => void;
 }
 
 /**
@@ -26,6 +28,7 @@ export class NotificationSender implements CardSender {
       workDate: intent.workDate,
       card: notificationCard(intent, this.deps.baseUrl),
     });
+    this.deps.kick?.();
   }
 
   private async recipientOf(target: CardTarget): Promise<string> {
