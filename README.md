@@ -8,10 +8,10 @@ pnpm monorepo:
 
 | Thư mục | Nội dung |
 | :--- | :--- |
-| `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, SharePoint, ClickUp, jobs, báo cáo, JSON `/api/*`, đăng nhập Entra `/auth/*`, và phục vụ bản build của web |
+| `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu SQLite, ClickUp, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
 | `apps/web` | Site HR: Vite + React SPA, gọi `/api/*` (xem [apps/web/DESIGN.md](apps/web/DESIGN.md)) |
 | `packages/contract` | Kiểu DTO dùng chung giữa API và web |
-| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md) |
+| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md) |
 
 ## Yêu cầu
 
@@ -25,12 +25,12 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` chạy song song hai tiến trình, không cần `.env` thật (không cần Entra, SharePoint, ClickUp):
+`pnpm dev` chạy song song hai tiến trình, không cần `.env` thật (không cần flow Power Automate, ClickUp):
 
 - API dữ liệu giả (`apps/api/scripts/dev-fake.ts`) ở `http://127.0.0.1:3978`.
 - Vite ở `http://localhost:5173`, proxy `/api`, `/auth`, `/dev-login` sang API.
 
-Mở `http://localhost:5173/dev-login?as=member` để đăng nhập giả rồi vào trang Hôm nay. `as` nhận `member`, `head`, `admin`, `ceo`, `owner`, `unknown` (người không có trong danh sách nhân viên). Phiên hết hạn hoặc bấm Đăng xuất thì FE chuyển tới `/auth/login`, ở dev-fake đường này đưa thẳng về `/dev-login` (vai Member).
+Mở `http://localhost:5173/dev-login?as=member` để đăng nhập giả rồi vào trang Hôm nay. `as` nhận `member`, `head`, `admin`, `ceo`, `owner`, `unknown` (người không có trong danh sách nhân viên). Phiên hết hạn hoặc bấm Đăng xuất thì FE chuyển tới `/dang-nhap`. Dev-fake không gửi link đăng nhập, nên mở lại `/dev-login` để vào tiếp.
 
 Dữ liệu nằm trong bộ nhớ, tắt server là mất. Đồng hồ đứng yên ở Thứ Hai 07/12/2026 08:05 (giờ VN, trong khung check-in sáng); đặt `DEV_CLOCK_START=2026-12-07T13:40:00+07:00` để chạy ở giờ khác.
 
@@ -52,9 +52,17 @@ Từ gốc repo:
 | `pnpm lint` | ESLint mọi workspace |
 | `pnpm build` | Build web ra `apps/web/dist` (có `tsc --noEmit` trước). API chạy bằng `tsx`, không có bước build |
 | `pnpm start` | API production: `NODE_ENV=production`, phục vụ luôn bản build của web |
-| `pnpm dev:api` | API thật với `apps/api/.env` (cần Entra, SharePoint, ClickUp thật) |
+| `pnpm dev:api` | API thật với `apps/api/.env`: SQLite trong `DATA_DIR` (dev tự tạo DB), ClickUp thật; để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
 
-Lệnh riêng một workspace: `pnpm --filter @hr-bot/api <script>` hoặc `pnpm --filter @hr-bot/web <script>`. Script của API (`provision`, `stress`, UAT) chạy từ `apps/api/`, xem README trong `apps/api/scripts/provision` và `apps/api/tests/uat`.
+Lệnh riêng một workspace: `pnpm --filter @hr-bot/api <script>` hoặc `pnpm --filter @hr-bot/web <script>`. Script vận hành của API:
+
+| Lệnh | Việc |
+| :--- | :--- |
+| `pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Không `--apply` thì chỉ kiểm. Cách duy nhất tạo DB ở production |
+| `pnpm --filter @hr-bot/api login-link <email>` | In link đăng nhập dùng một lần (10 phút) khi flow hoặc Teams lỗi |
+| `pnpm --filter @hr-bot/api stress` | Stress test 25 người trên file DB tạm |
+
+Các script chạy trong `apps/api/` (đường dẫn file tương đối tính từ đó), đọc `apps/api/.env` nếu có, không có thì lấy biến từ môi trường. Chạy trên VPS: [docs/deploy.md](docs/deploy.md#4-script-vận-hành). UAT: `apps/api/tests/uat`.
 
 ## Biến môi trường
 
@@ -67,11 +75,13 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `GO_LIVE_DATE` | có | Ngày chạy thật đầu tiên (`YYYY-MM-DD`) |
 | `SHIFT_MORNING_START`, `SHIFT_MORNING_END`, `SHIFT_AFTERNOON_START`, `SHIFT_AFTERNOON_END` | không | Giờ các ca, `HH:MM` giờ VN. Mặc định 08:00, 12:00, 13:30, 17:30 |
 | `ON_TIME_WINDOW_MINUTES` | không | Khung đúng giờ (phút), mặc định 15 |
-| `SITE_BASE_URL` | có | Origin công khai của site, không path, ví dụ `https://hr.example.com`. Link trong thông báo, redirect URI Entra (`<SITE_BASE_URL>/auth/callback`) và kiểm `Origin` của `POST` đều lấy từ đây |
+| `SITE_BASE_URL` | có | Origin công khai của site, không path, ví dụ `https://hr.example.com`. Link trong thông báo, link đăng nhập và kiểm `Origin` của `POST` đều lấy từ đây |
 | `SESSION_SECRET` | có | Khóa ký cookie phiên, ít nhất 32 ký tự |
-| `OWNER_EMAIL` | có | Người vận hành, nhận cùng thông báo của Admin |
-| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | có | App registration Entra (đăng nhập site và Microsoft Graph) |
-| `SHAREPOINT_SITE_ID` | có | Site chứa các list dữ liệu |
+| `OWNER_EMAIL` | có | Người vận hành, nhận cùng thông báo của Admin, đăng nhập được dù không có trong danh sách nhân viên |
+| `DATA_DIR` | không | Thư mục chứa `hr-bot.db` và `exports/`, mặc định `./data` (tính từ thư mục chạy, tức `apps/api`; production nên đặt đường dẫn tuyệt đối). Production chưa có DB thì từ chối khởi động |
+| `BACKUP_DIR` | không | Thư mục sao lưu hằng ngày (giữ 30 bản), mặc định `<DATA_DIR>/backups` |
+| `NOTIFY_FLOW_URLS` | production | URL các bản flow Power Automate gửi thông báo Teams, cách nhau dấu phẩy, mọi URL https. Development để trống thì chỉ ghi log |
+| `NOTIFY_FLOW_SECRET` | production | Secret gửi trong header `X-HR-Secret`, chung cho mọi bản flow |
 | `CLICKUP_API_TOKEN`, `CLICKUP_TEAM_ID` | có | Đọc logwork ClickUp |
 | `DEV_CLOCK_START` | không | Chỉ dev: coi như service khởi động tại mốc ISO này. Dev-fake cũng nhận biến này |
 | `WEB_DIST_DIR` | không | Thư mục bản build của web. Bỏ trống thì dùng `apps/web/dist`; đường dẫn tương đối tính từ thư mục chạy API. Không có `index.html` thì service vẫn chạy, các trang web trả 503 |
@@ -86,6 +96,6 @@ pnpm build   # tạo apps/web/dist
 pnpm start   # NODE_ENV=production, nghe PORT (mặc định 3978)
 ```
 
-Kiểm nhanh: `GET /` không phiên trả 302 `/auth/login?returnTo=…`, `GET /api/me` không phiên trả 401 JSON, file dưới `/assets/` có `Cache-Control: immutable`. `HEAD` tới route của web trả cùng status và header như `GET`, không body.
+Kiểm nhanh: `GET /` không phiên trả 302 `/dang-nhap?returnTo=…`, `GET /dang-nhap` trả 200, `GET /api/me` không phiên trả 401 JSON, file dưới `/assets/` có `Cache-Control: immutable`. `HEAD` tới route của web trả cùng status và header như `GET`, không body.
 
-Triển khai thật (systemd, Caddy, header an toàn, health check): [docs/deploy.md](docs/deploy.md).
+Triển khai thật (thư mục dữ liệu, nạp dữ liệu lần đầu, systemd, sao lưu, Caddy, header an toàn, health check): [docs/deploy.md](docs/deploy.md).

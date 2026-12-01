@@ -6,43 +6,36 @@
  * mục 16 (UAT #7 ↔ mục 5).
  * Spec khác design: không. Ngoài 25 người bấm cùng lúc, roadmap P2 thêm "25 lượt cùng lúc vào cùng 1 bản ghi"; định nghĩa
  * "lượt" và thước đo ở tests/uat/README.md. Lõi stress (`scripts/stress/stress.ts`) gọi thẳng handler `routeAction`,
- * ở đây trên SharePoint giả (`fake-site`) có chèn lỗi 412 và 429; chạy trên SharePoint thật là `pnpm stress` (cần E1b).
+ * ở đây trên SQLite `:memory:`; `pnpm stress` chạy cùng lõi trên file DB tạm.
  */
 import { describe, expect, it } from 'vitest';
 import { formatReport, runStress, STRESS_IDS } from '../../scripts/stress/stress.js';
-import { FAKE_WORK_DATE, fakeStressWorld, statusCount } from '../../scripts/stress/testing.js';
+import { FAKE_WORK_DATE, sqliteStressWorld } from '../../scripts/stress/testing.js';
 import { vn } from '../../src/bot/testing/fixtures.js';
+import type { ExportReader } from '../../src/shared/ports/export-store.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
 import { createApi } from '../../src/api/app.js';
 import type { SiteDeps } from '../../src/site/deps.js';
-import { sessionCookie, testAuth } from '../../src/site/testing.js';
+import { sessionCookie } from '../../src/site/testing.js';
 
-describe('UAT #7: 25 người bấm đồng thời, store SharePoint (giả) có lỗi 412 và 429', () => {
-  it.each([1, 2, 3, 4, 5])(
-    'seed %i: 25 bản ghi mới đủ In sáng; 25 lượt vào 1 bản ghi đủ mốc, đủ 24 dòng log; 0 reject, 0 notice',
-    async (seed) => {
-      const { site, instances } = await fakeStressWorld({ seed });
-      site.fake.failNext({ method: 'PATCH' }, { status: 412 }, 5);
-      site.fake.failNext({ method: 'POST' }, { status: 429, retryAfter: 1 }, 10);
+describe('UAT #7: 25 người bấm đồng thời, store SQLite', () => {
+  it('25 bản ghi mới đủ In sáng; 25 lượt vào 1 bản ghi đủ mốc, đủ 24 dòng log; 0 reject, 0 notice', async () => {
+    const { instances } = await sqliteStressWorld();
 
-      const r = await runStress(instances, FAKE_WORK_DATE);
+    const r = await runStress(instances, FAKE_WORK_DATE);
 
-      expect(r.ok, formatReport(r)).toBe(true);
-      expect(r.crowd).toMatchObject({ turns: 25, rejected: [], notices: [], problems: [], logLines: { actual: 0, expected: 0 } });
-      expect(r.sameRecord).toMatchObject({ turns: 25, rejected: [], notices: [], problems: [], logLines: { actual: 24, expected: 24 } });
-      expect(site.fake.itemsOf('HR_Attendance_Records')).toHaveLength(25);
-      // Lỗi chèn vào đã thật sự xảy ra, nên đường thử lại của repo đã chạy.
-      expect(statusCount(site, 412)).toBe(5);
-      expect(statusCount(site, 429)).toBe(10);
-    },
-  );
+    expect(r.ok, formatReport(r)).toBe(true);
+    expect(r.crowd).toMatchObject({ turns: 25, rejected: [], notices: [], problems: [], logLines: { actual: 0, expected: 0 } });
+    expect(r.sameRecord).toMatchObject({ turns: 25, rejected: [], notices: [], problems: [], logLines: { actual: 24, expected: 24 } });
+    expect(await instances[0]!.attendance.listInRange(FAKE_WORK_DATE, FAKE_WORK_DATE)).toHaveLength(25);
+  });
 
   it('25 POST /api/actions punch confirm song song qua createApi: đúng 25 bản ghi, không lượt nào lỗi', async () => {
-    const { site, instances, lines } = await fakeStressWorld({ seed: 1 });
-    site.clock.set(vn(FAKE_WORK_DATE, '08:00'));
+    const { instances, lines, clock } = await sqliteStressWorld();
+    clock.set(vn(FAKE_WORK_DATE, '08:00'));
     // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
-    const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader };
-    const app = createApi(deps, testAuth('unused@stress.invalid'));
+    const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader, exportReader: {} as ExportReader };
+    const app = createApi(deps);
     const origin = new URL(deps.config.site.baseUrl).origin;
 
     const responses = await Promise.all(
@@ -69,12 +62,8 @@ describe('UAT #7: 25 người bấm đồng thời, store SharePoint (giả) có
     // Mỗi người nhận thẻ Check-in sáng ở trạng thái đã ghi.
     expect(responses.filter((r) => !r.text.includes('"kind":"checkIn"') || !r.text.includes('"kind":"done"'))).toEqual([]);
     expect(lines.filter((l) => l.startsWith('ERROR'))).toEqual([]);
-    const records = site.fake.itemsOf('HR_Attendance_Records');
-    expect(records).toHaveLength(25);
     const stored = await deps.attendance.listInRange(FAKE_WORK_DATE, FAKE_WORK_DATE);
     expect(stored.map((r) => r.personnelId).sort()).toEqual([...STRESS_IDS].sort());
     expect(stored.every((r) => r.inMorning?.getTime() === vn(FAKE_WORK_DATE, '08:00').getTime())).toBe(true);
   });
-
-  it.skip('cần E1b: pnpm stress trên SharePoint thật của HR-Bot-Dev (Sites.Selected), 0 reject, 0 notice, không mất lượt nào', () => {});
 });

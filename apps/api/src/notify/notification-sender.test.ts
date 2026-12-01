@@ -9,9 +9,15 @@ const INTENT: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
 
 function setup() {
   const t = makeTestDeps(vn('2026-12-07', '08:00'));
-  const sender = new NotificationSender({ employees: t.repos.employees, notifications: t.repos.notifications, baseUrl: BASE });
+  let kicks = 0;
+  const sender = new NotificationSender({
+    employees: t.repos.employees,
+    notifications: t.repos.notifications,
+    baseUrl: BASE,
+    kick: () => kicks++,
+  });
   const items = () => t.repos.notifications.listInRange(D, D);
-  return { t, sender, items };
+  return { t, sender, items, kicks: () => kicks };
 }
 
 describe('NotificationSender', () => {
@@ -49,6 +55,22 @@ describe('NotificationSender', () => {
     t.repos.employees.seed([{ ...t.employee('TNM001'), personnelId: 'TNM090', email: '  ' }]);
     await expect(sender.send({ kind: 'person', personnelId: 'TNM090' }, INTENT)).rejects.toThrow('TNM090');
     expect(await items()).toEqual([]);
+  });
+
+  test('kick được gọi đúng một lần sau mỗi send thành công', async () => {
+    const { sender, kicks } = setup();
+    await sender.send({ kind: 'person', personnelId: 'TNM001' }, INTENT);
+    expect(kicks()).toBe(1);
+    await sender.send({ kind: 'email', email: 'a@x.com' }, INTENT);
+    expect(kicks()).toBe(2);
+  });
+
+  test('enqueue ném lỗi thì không kick', async () => {
+    const { t, sender, kicks } = setup();
+    t.repos.notifications.enqueue = () => Promise.reject(new Error('hỏng'));
+    await expect(sender.send({ kind: 'person', personnelId: 'TNM001' }, INTENT)).rejects.toThrow('hỏng');
+    await expect(sender.send({ kind: 'person', personnelId: 'TNM999' }, INTENT)).rejects.toThrow();
+    expect(kicks()).toBe(0);
   });
 
   test('gửi hai lần cùng intent thì chỉ có 1 item', async () => {

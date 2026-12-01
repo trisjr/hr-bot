@@ -15,7 +15,7 @@ import { formatDate } from '../shared/format.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
-import { sessionCookie, testAuth } from '../site/testing.js';
+import { sessionCookie } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const DAY = '2026-12-07';
@@ -30,7 +30,7 @@ const STRANGER = 'la@tenomad.test';
 function setup(at = '09:00', employees = FIXTURE_EMPLOYEES, ownerEmail = OWNER_EMAIL) {
   const h = createHarness({ now: vn(DAY, at), employees, ownerEmail });
   const deps = h.siteDeps;
-  const app = createApi(deps, testAuth(MEMBER));
+  const app = createApi(deps);
   const get = async (path: string, upn = MEMBER) =>
     app.request(path, { headers: { Cookie: await sessionCookie(deps, upn) } });
   const seed = (id: string, patch: Partial<AttendanceRecord>) => {
@@ -82,7 +82,7 @@ describe('mọi route đọc yêu cầu phiên', () => {
     '/api/admin/employees',
   ])('%s không có phiên: 401', async (path) => {
     const { h } = setup();
-    const app = createApi(h.siteDeps, testAuth(MEMBER));
+    const app = createApi(h.siteDeps);
     expect((await app.request(path)).status).toBe(401);
   });
 });
@@ -191,7 +191,7 @@ describe('GET /api/today', () => {
     await h.cache.refresh();
     expect(((await (await get('/api/today')).json()) as TodayDto).punches).toEqual([]);
     const weekend = createHarness({ now: vn('2026-12-06', '09:00'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
-    const res = await createApi(weekend.siteDeps, testAuth(MEMBER)).request('/api/today', {
+    const res = await createApi(weekend.siteDeps).request('/api/today', {
       headers: { Cookie: await sessionCookie(weekend.siteDeps, MEMBER) },
     });
     expect(((await res.json()) as TodayDto).punches).toEqual([]);

@@ -13,17 +13,17 @@
     "test": "TZ=UTC vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "stress": "node --env-file=.env --import tsx scripts/stress/run.ts"
+    "stress": "node --env-file-if-exists=.env --import tsx scripts/stress/run.ts",
+    "import:hr": "node --env-file-if-exists=.env --import tsx scripts/import-hr.ts",
+    "login-link": "node --env-file-if-exists=.env --import tsx scripts/login-link.ts"
   },
   "dependencies": {
-    "@azure/identity": "^4.14.1",
     "@date-fns/tz": "^1.5.0",
     "@hono/node-server": "^1.19.19",
     "@hr-bot/contract": "workspace:*",
     "date-fns": "^4.4.0",
     "exceljs": "^4.4.0",
     "hono": "^4.13.23",
-    "openid-client": "^6.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

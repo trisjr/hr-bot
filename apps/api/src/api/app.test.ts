@@ -2,8 +2,9 @@ import type { MeDto } from '@hr-bot/contract';
 import { expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
+import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../site/deps.js';
-import { sessionCookie, testAuth, TEST_ORIGIN } from '../site/testing.js';
+import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const NOW = vn('2026-12-07', '09:00');
@@ -15,8 +16,9 @@ function setup() {
     ...deps,
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
+    exportReader: new InMemoryExportStore(),
   };
-  return { t, deps: siteDeps, app: createApi(siteDeps, testAuth('tnm001@tenomad.test')) };
+  return { t, deps: siteDeps, app: createApi(siteDeps) };
 }
 
 test('GET /api/me không có phiên: 401 JSON, không redirect', async () => {
@@ -66,15 +68,15 @@ test('UPN lạ được ghi log, nhân viên và owner thì không', async () =>
 
 test('phiên hết hạn: 401', async () => {
   const { app, deps } = setup();
-  const old = new Date(NOW.getTime() - 13 * 60 * 60 * 1000);
+  const old = new Date(NOW.getTime() - 7 * 24 * 60 * 60 * 1000 - 1000);
   const res = await app.request('/api/me', { headers: { Cookie: await sessionCookie(deps, 'tnm001@tenomad.test', old) } });
   expect(res.status).toBe(401);
 });
 
-test('phiên hết hạn đúng mốc 12 giờ theo đồng hồ', async () => {
+test('phiên hết hạn đúng mốc 7 ngày theo đồng hồ', async () => {
   const { t, app, deps } = setup();
   const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');
-  t.clock.advance(12 * 3600 * 1000 - 1000);
+  t.clock.advance(7 * 24 * 3600 * 1000 - 1000);
   expect((await app.request('/api/me', { headers: { Cookie: cookie } })).status).toBe(200);
   t.clock.advance(2000);
   expect((await app.request('/api/me', { headers: { Cookie: cookie } })).status).toBe(401);

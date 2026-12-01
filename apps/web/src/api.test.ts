@@ -35,12 +35,12 @@ test('post: gửi JSON kèm Content-Type và credentials same-origin', async () 
   });
 });
 
-test('401: chuyển sang /auth/login kèm returnTo đã encode, promise không resolve', async () => {
+test('401: chuyển sang /dang-nhap kèm returnTo đã encode, promise không resolve', async () => {
   fetchMock.mockResolvedValue(json({ error: 'unauthenticated' }, 401));
   const settled = vi.fn();
   void api.get('/api/me').then(settled, settled);
   await vi.waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-  expect(assign).toHaveBeenCalledWith('/auth/login?returnTo=' + encodeURIComponent('/duyet/abc?x=1&y=a b'));
+  expect(assign).toHaveBeenCalledWith('/dang-nhap?returnTo=' + encodeURIComponent('/duyet/abc?x=1&y=a b'));
   await new Promise((r) => setTimeout(r, 20));
   expect(settled).not.toHaveBeenCalled();
 });

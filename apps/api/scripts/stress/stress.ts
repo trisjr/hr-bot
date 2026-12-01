@@ -2,7 +2,7 @@
 // mục 5: mọi lượt ghi một bản ghi đi qua hàng đợi theo RecordID và ETag.
 //
 // Gọi thẳng handler bấm thẻ (`routeAction`) trong process. Store nào là do nơi gọi dựng `BotDeps`:
-// `run.ts` dùng SharePoint thật, test dùng Graph giả (`fake-site`). Định nghĩa "lượt" và thước đo: tests/uat/README.md.
+// `run.ts` dùng file SQLite tạm, test dùng SQLite `:memory:`. Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { loadDayContext } from '../../src/bot/day-write.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { routeAction } from '../../src/bot/router.js';
@@ -65,7 +65,7 @@ export interface StressStores {
 }
 
 /**
- * `BotDeps` cho stress: bản ghi, đơn, log, nghỉ phép, ngày lễ đi qua `stores` (SharePoint thật hoặc Graph giả);
+ * `BotDeps` cho stress: bản ghi, đơn, log, nghỉ phép, ngày lễ đi qua `stores` (repo SQLite);
  * nhân viên STRESS và nhật ký thẻ nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
  * bộ nhớ, không gửi đi đâu; logwork không gọi ClickUp (người STRESS không phải logwork).
  */

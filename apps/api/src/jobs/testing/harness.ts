@@ -129,7 +129,7 @@ export function createHarness(options: HarnessOptions) {
     faults,
   };
   harness.botDeps = { ...jobDeps, rescanLeaves: () => harness.jobs.rescanLeaves() };
-  harness.siteDeps = { ...harness.botDeps, reports: harness.reportBuilder, loader };
+  harness.siteDeps = { ...harness.botDeps, reports: harness.reportBuilder, loader, exportReader: exportStore };
   return harness;
 }
 

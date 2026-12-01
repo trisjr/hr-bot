@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { getMimeType } from 'hono/utils/mime';
 import type { SiteDeps } from './deps.js';
 import { pathOf } from './return-to.js';
-import { readSession } from './session.js';
+import { readSessionAndRenew } from './session.js';
 
 const NOT_FOUND = 'Không tìm thấy.';
 const NO_BUILD = 'Chưa có bản build của web. Chạy `pnpm --filter @hr-bot/web build` (hoặc đặt WEB_DIST_DIR) rồi thử lại.';
@@ -44,7 +44,7 @@ async function lookup(root: string, pathname: string): Promise<Lookup> {
 
 /**
  * Bản build của web (`distDir`): file tĩnh công khai, mọi `GET` còn lại (trừ `/api` và `/auth`) là route của SPA,
- * trả `index.html` khi có phiên và đẩy sang `/auth/login?returnTo=…` khi chưa. Thiếu `distDir` thì dựng vẫn được,
+ * trả `index.html` khi có phiên và đẩy sang `/dang-nhap?returnTo=…` khi chưa. Thiếu `distDir` thì dựng vẫn được,
  * route SPA trả 503 kèm cách build.
  */
 export function createWeb(deps: SiteDeps, { distDir }: { distDir: string }): Hono {
@@ -73,8 +73,8 @@ export function createWeb(deps: SiteDeps, { distDir }: { distDir: string }): Hon
     // Dưới /assets mà không có file là 404 thật, không trả trang để lỗi thiếu bundle không bị che.
     if (isUnder(ASSETS, pathname)) return c.text(NOT_FOUND, 404);
 
-    if ((await readSession(c, site, deps.clock)) === null) {
-      return c.redirect(`/auth/login?returnTo=${encodeURIComponent(pathOf(c.req.url))}`, 302);
+    if ((await readSessionAndRenew(c, site, deps.clock)) === null) {
+      return c.redirect(`/dang-nhap?returnTo=${encodeURIComponent(pathOf(c.req.url))}`, 302);
     }
     try {
       const index = await readFile(path.join(root, 'index.html'), 'utf8');

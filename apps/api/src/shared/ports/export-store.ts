@@ -14,3 +14,9 @@ export interface ExportStore {
    */
   save(fileName: string, content: Uint8Array): Promise<{ url: string }>;
 }
+
+/** Đọc file xuất công đã lưu, cho route tải file. */
+export interface ExportReader {
+  /** File chưa có thì trả `null`. */
+  read(fileName: string): Promise<Uint8Array | null>;
+}

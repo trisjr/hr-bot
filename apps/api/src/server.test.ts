@@ -1,13 +1,16 @@
+import { mkdtempSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from './bot/testing/fixtures.js';
+import { createSqliteRepos } from './data/sqlite/index.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { createServer, webDistDir } from './server.js';
-import type { AuthProvider } from './site/auth.js';
+import { InMemoryExportStore } from './shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from './site/deps.js';
-import { sessionCookie, testAuth, TEST_ORIGIN } from './site/testing.js';
+import { createLoginService } from './site/login-service.js';
+import { postForm, sessionCookie, TEST_ORIGIN } from './site/testing.js';
 
 const NOW = vn('2026-12-07', '09:00');
 const UPN = 'tnm001@tenomad.test';
@@ -42,25 +45,45 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function setup(distDir = dist, auth: AuthProvider = testAuth(UPN)) {
+function setup(distDir = dist) {
   const t = makeTestDeps(NOW);
   const { deps, repos } = t;
   const siteDeps: SiteDeps = {
     ...deps,
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
+    exportReader: new InMemoryExportStore(),
   };
-  const app = createServer(siteDeps, auth, { distDir });
+  const sqlite = createSqliteRepos({
+    dbFile: ':memory:',
+    exportsDir: mkdtempSync(path.join(tmpdir(), 'hr-server-exports-')),
+    baseUrl: deps.config.site.baseUrl,
+    clock: deps.clock,
+  });
+  const login = createLoginService({
+    store: sqlite.loginStore,
+    outbox: sqlite.outbox,
+    employees: repos.employees,
+    clock: deps.clock,
+    baseUrl: deps.config.site.baseUrl,
+    ownerEmail: deps.config.ownerEmail,
+  });
+  const app = createServer(siteDeps, login, { distDir });
+  /** Token trong link đang chờ gửi cho `upn`. */
+  const tokenOf = async (upn: string) => {
+    const row = (await sqlite.outbox.listPending(100, deps.clock.now())).find((r) => r.recipient === upn)!;
+    return /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(row.card))![1]!;
+  };
   const cookie = (upn = UPN) => sessionCookie(siteDeps, upn);
   const get = async (target: string, withSession = true) =>
     app.request(target, withSession ? { headers: { Cookie: await cookie() } } : {});
-  return { t, deps: siteDeps, app, cookie, get };
+  return { t, deps: siteDeps, app, cookie, get, tokenOf };
 }
 
-const loginUrl = (returnTo: string) => `/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
+const loginUrl = (returnTo: string) => `/dang-nhap?returnTo=${encodeURIComponent(returnTo)}`;
 
 describe('route SPA', () => {
-  test('không phiên: 302 sang /auth/login, returnTo mã hóa đường dẫn', async () => {
+  test('không phiên: 302 sang /dang-nhap, returnTo mã hóa đường dẫn', async () => {
     const { get } = setup();
     const res = await get(SANG_PATH, false);
     expect(res.status).toBe(302);
@@ -80,8 +103,8 @@ describe('route SPA', () => {
       const res = await app.request(new Request(url));
       expect(res.status, url).toBe(302);
       const location = res.headers.get('Location')!;
-      expect(location.startsWith('/auth/login?returnTo='), location).toBe(true);
-      expect(decodeURIComponent(location.slice('/auth/login?returnTo='.length)), url).not.toMatch(/^\/[\\/]/);
+      expect(location.startsWith('/dang-nhap?returnTo='), location).toBe(true);
+      expect(decodeURIComponent(location.slice('/dang-nhap?returnTo='.length)), url).not.toMatch(/^\/[\\/]/);
     }
     const res = await app.request(new Request('https://hr.example.com//evil.com'));
     expect(res.headers.get('Location')).toBe(loginUrl('/'));
@@ -105,9 +128,9 @@ describe('route SPA', () => {
     expect(await (await get('/index.html')).text()).toBe(INDEX);
   });
 
-  test('phiên hết hạn hoặc cookie sai: về /auth/login', async () => {
+  test('phiên hết hạn hoặc cookie sai: về /dang-nhap', async () => {
     const { app, deps } = setup();
-    const old = new Date(NOW.getTime() - 13 * 3600 * 1000);
+    const old = new Date(NOW.getTime() - 7 * 24 * 3600 * 1000 - 1000);
     const res = await app.request('/duyet', { headers: { Cookie: await sessionCookie(deps, UPN, old) } });
     expect(res.status).toBe(302);
     expect((await app.request('/duyet', { headers: { Cookie: 'hr_session=bay' } })).status).toBe(302);
@@ -138,7 +161,7 @@ describe('route SPA', () => {
     }
   });
 
-  test('HEAD tới đường dẫn SPA không phiên: 302 sang /auth/login như GET, không body', async () => {
+  test('HEAD tới đường dẫn SPA không phiên: 302 sang /dang-nhap như GET, không body', async () => {
     const { app } = setup();
     const res = await app.request('/duyet?x=1', { method: 'HEAD' });
     expect(res.status).toBe(302);
@@ -179,27 +202,27 @@ describe('/api và /auth không rơi vào fallback SPA', () => {
     expect((await res.json()) as { upn: string }).toMatchObject({ upn: UPN });
   });
 
-  test('/auth/login và callback vẫn chạy; /auth/... lạ không bị fallback nuốt', async () => {
+  test('/dang-nhap và /auth/verify vẫn chạy; /auth/... lạ không bị fallback nuốt', async () => {
     const { get } = setup();
-    const login = await get('/auth/login?returnTo=%2Fduyet', false);
-    expect(login.status).toBe(302);
-    expect(login.headers.get('Location')).toContain('https://login.test/authorize');
     for (const withSession of [true, false]) {
-      for (const target of ['/auth/unknown', '/auth/login/extra', '/auth']) {
+      const login = await get('/dang-nhap?returnTo=%2Fduyet', withSession);
+      expect(login.status).toBe(200);
+      expect(await login.text()).not.toContain('spa-shell');
+      const verify = await get('/auth/verify?token=x', withSession);
+      expect(verify.status).toBe(200);
+      expect(await verify.text()).not.toContain('spa-shell');
+      for (const target of ['/auth/unknown', '/auth/verify/extra', '/auth/request', '/auth']) {
         const res = await get(target, withSession);
         expect(res.status, target).toBe(404);
         expect(await res.text(), target).not.toContain('spa-shell');
       }
     }
-    const callback = await get('/auth/callback?code=abc&state=s', false);
-    expect(callback.status).toBe(400);
   });
 
-  test('luồng đăng nhập trọn vẹn: login, callback, rồi /api/me và trang SPA vào được', async () => {
-    const { app } = setup();
-    const start = await app.request('/auth/login?returnTo=%2Fduyet');
-    const oidc = start.headers.getSetCookie().find((c) => c.startsWith('hr_oidc='))!.split(';')[0]!;
-    const cb = await app.request('/auth/callback?code=abc&state=s', { headers: { Cookie: oidc } });
+  test('luồng đăng nhập trọn vẹn: xin link, verify, rồi /api/me và trang SPA vào được', async () => {
+    const { app, tokenOf } = setup();
+    expect((await postForm(app, '/auth/request', { email: UPN, returnTo: '/duyet' })).status).toBe(200);
+    const cb = await postForm(app, '/auth/verify', { token: await tokenOf(UPN), returnTo: '/duyet' });
     expect(cb.status).toBe(302);
     expect(cb.headers.get('Location')).toBe('/duyet');
     const session = cb.headers.getSetCookie().find((c) => c.startsWith('hr_session='))!.split(';')[0]!;
@@ -211,7 +234,7 @@ describe('/api và /auth không rơi vào fallback SPA', () => {
     const { app, cookie } = setup();
     const out = await app.request('/auth/logout', { method: 'POST', headers: { Cookie: await cookie(), Origin: TEST_ORIGIN } });
     expect(out.status).toBe(302);
-    expect(out.headers.get('Location')).toBe('/auth/login');
+    expect(out.headers.get('Location')).toBe('/dang-nhap');
     expect((await app.request('/auth/logout', { headers: { Cookie: await cookie() } })).status).toBe(404);
   });
 });
@@ -320,7 +343,7 @@ describe('thiếu bản build', () => {
   test('dựng server không ném lỗi; API và đăng nhập vẫn chạy', async () => {
     const { get } = setup(missing());
     expect((await get('/api/me')).status).toBe(200);
-    expect((await get('/auth/login', false)).status).toBe(302);
+    expect((await get('/dang-nhap', false)).status).toBe(200);
     expect((await get('/duyet', false)).status).toBe(302);
   });
 

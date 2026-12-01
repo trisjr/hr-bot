@@ -1,25 +1,19 @@
 // Chỉ test dùng.
 import type { Hono } from 'hono';
 import { serializeSigned } from 'hono/utils/cookie';
-import type { AuthProvider } from './auth.js';
+import type { LoginService } from '../shared/ports/login.js';
 import type { SiteDeps } from './deps.js';
 import { SESSION_COOKIE, sessionValue } from './session.js';
 
 /** Origin của `SITE_BASE_URL` trong `makeTestDeps`. */
 export const TEST_ORIGIN = 'https://hr.example.com';
 
-/** Entra giả: `begin` trả URL cố định; `complete` trả `upn` khi callback có `code` và `pending` đúng. */
-export function testAuth(upn: string): AuthProvider {
-  return {
-    begin: () => Promise.resolve({ url: 'https://login.test/authorize?state=s', pending: 'pending-token' }),
-    complete: (callbackUrl, pending) => {
-      if (pending !== 'pending-token' || !callbackUrl.searchParams.get('code')) {
-        return Promise.reject(new Error('callback không hợp lệ'));
-      }
-      return Promise.resolve(upn);
-    },
-  };
-}
+/** `LoginService` không làm gì: không gửi link, mọi token đều không hợp lệ. */
+export const stubLogin: LoginService = {
+  requestLink: () => Promise.resolve(),
+  consume: () => Promise.resolve(null),
+  issueLink: () => Promise.resolve(null),
+};
 
 /** Giá trị cho header `Cookie` của một phiên mới lập tại `now`; hết hạn theo `deps.clock`. */
 export async function sessionCookie(deps: SiteDeps, upn: string, now: Date = deps.clock.now()): Promise<string> {

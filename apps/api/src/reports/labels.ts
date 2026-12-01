@@ -1,4 +1,4 @@
-import { CARD_KIND_LABELS } from '../data/schema.js';
+import { CARD_KIND_LABELS } from '../shared/model/enums.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 
 /**

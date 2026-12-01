@@ -7,12 +7,14 @@ const valid = {
   SITE_BASE_URL: 'https://hr.example.com',
   SESSION_SECRET: 's'.repeat(32),
   OWNER_EMAIL: 'owner@tenomad.com',
-  ENTRA_TENANT_ID: 'tenant',
-  ENTRA_CLIENT_ID: 'client',
-  ENTRA_CLIENT_SECRET: 'secret',
-  SHAREPOINT_SITE_ID: 'site',
   CLICKUP_API_TOKEN: 'token',
   CLICKUP_TEAM_ID: 'team',
+};
+
+const prodFlow = {
+  APP_ENV: 'production',
+  NOTIFY_FLOW_URLS: 'https://flow.example.com/a',
+  NOTIFY_FLOW_SECRET: 'flow-secret',
 };
 
 function errorOf(env: Record<string, string | undefined>): ConfigError {
@@ -67,9 +69,9 @@ describe('loadConfig', () => {
   });
 
   test('production bắt buộc SITE_BASE_URL dùng https, development được dùng http', () => {
-    const e = errorOf({ ...valid, APP_ENV: 'production', SITE_BASE_URL: 'http://hr.example.com' });
+    const e = errorOf({ ...valid, ...prodFlow, SITE_BASE_URL: 'http://hr.example.com' });
     expect(e.variables).toEqual(['SITE_BASE_URL']);
-    expect(loadConfig({ ...valid, APP_ENV: 'production' }).appEnv).toBe('production');
+    expect(loadConfig({ ...valid, ...prodFlow }).appEnv).toBe('production');
     expect(loadConfig({ ...valid, SITE_BASE_URL: 'http://localhost:3978' }).site.baseUrl).toBe('http://localhost:3978');
   });
 
@@ -82,10 +84,43 @@ describe('loadConfig', () => {
   });
 
   test('thiếu biến bắt buộc thì báo đủ tên biến', () => {
-    const e = errorOf({ ...valid, ENTRA_CLIENT_SECRET: undefined, GO_LIVE_DATE: undefined });
-    expect(e.variables).toEqual(expect.arrayContaining(['ENTRA_CLIENT_SECRET', 'GO_LIVE_DATE']));
-    expect(e.message).toContain('ENTRA_CLIENT_SECRET');
+    const e = errorOf({ ...valid, CLICKUP_API_TOKEN: undefined, GO_LIVE_DATE: undefined });
+    expect(e.variables).toEqual(expect.arrayContaining(['CLICKUP_API_TOKEN', 'GO_LIVE_DATE']));
+    expect(e.message).toContain('CLICKUP_API_TOKEN');
     expect(e.message).toContain('GO_LIVE_DATE');
+  });
+
+  test('DATA_DIR mặc định ./data, BACKUP_DIR mặc định theo DATA_DIR', () => {
+    expect(loadConfig(valid).data).toEqual({ dir: './data', backupDir: 'data/backups' });
+    expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr' }).data).toEqual({ dir: '/srv/hr', backupDir: '/srv/hr/backups' });
+    expect(loadConfig({ ...valid, DATA_DIR: '/srv/hr', BACKUP_DIR: '/mnt/bk' }).data.backupDir).toBe('/mnt/bk');
+  });
+
+  test('development để trống NOTIFY_FLOW_URLS và NOTIFY_FLOW_SECRET vẫn nạp được', () => {
+    expect(loadConfig(valid).notify).toEqual({ flowUrls: [], flowSecret: null });
+  });
+
+  test('NOTIFY_FLOW_URLS tách theo dấu phẩy, bỏ phần tử rỗng', () => {
+    const c = loadConfig({ ...valid, ...prodFlow, NOTIFY_FLOW_URLS: 'https://flow.example.com/a, https://flow.example.com/b,' });
+    expect(c.notify).toEqual({
+      flowUrls: ['https://flow.example.com/a', 'https://flow.example.com/b'],
+      flowSecret: 'flow-secret',
+    });
+  });
+
+  test.each(['NOTIFY_FLOW_URLS', 'NOTIFY_FLOW_SECRET'])('production thiếu %s thì báo đúng tên biến', (name) => {
+    const e = errorOf({ ...valid, ...prodFlow, [name]: undefined });
+    expect(e.variables).toEqual([name]);
+    expect(e.message).toContain(name);
+  });
+
+  test('production có một URL flow http thì bị từ chối', () => {
+    const e = errorOf({ ...valid, ...prodFlow, NOTIFY_FLOW_URLS: 'https://flow.example.com/a,http://flow.example.com/b' });
+    expect(e.variables).toEqual(['NOTIFY_FLOW_URLS']);
+  });
+
+  test('ENTRA_* và SHAREPOINT_SITE_ID còn trong env thì bị bỏ qua', () => {
+    expect(() => loadConfig({ ...valid, ENTRA_CLIENT_ID: 'x', SHAREPOINT_SITE_ID: 'y' })).not.toThrow();
   });
 
   test('giờ sai định dạng', () => {
@@ -97,7 +132,7 @@ describe('loadConfig', () => {
   });
 
   test('production không được đặt DEV_CLOCK_START', () => {
-    const e = errorOf({ ...valid, APP_ENV: 'production', DEV_CLOCK_START: '2026-12-07T07:55:00+07:00' });
+    const e = errorOf({ ...valid, ...prodFlow, DEV_CLOCK_START: '2026-12-07T07:55:00+07:00' });
     expect(e.variables).toEqual(['DEV_CLOCK_START']);
   });
 
