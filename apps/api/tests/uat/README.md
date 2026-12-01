@@ -1,8 +1,11 @@
 # UAT: test nghiệm thu
 
 16 kịch bản UAT của spec gốc mục III, mỗi kịch bản một file `uat-NN-<slug>.test.ts`. Test dựng bằng `createHarness`
-(`src/jobs/testing/harness.ts`) và đi qua handler thật (`routeAction`, `exportMonth`), domain, báo cáo, exporter thật,
+(`apps/api/src/jobs/testing/harness.ts`) và đi qua handler thật (`routeAction`, `exportMonth`), domain, báo cáo, exporter thật,
 repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
+
+Các đường dẫn `src/`, `scripts/`, `tests/` trong file này tính từ `apps/api/`, và mọi lệnh (`pnpm vitest`, `pnpm stress`) chạy từ thư mục đó
+(hoặc từ gốc repo với `pnpm --filter @hr-bot/api ...`).
 
 - `support.ts`: giả lập phía người dùng site (`SiteSim`): dựng màn người nhận thấy bằng `viewOfIntent`, bấm nút
   với `data` như site gửi lên `POST /api/actions` (`routeAction`), xuất công qua `exportMonth`; đọc file Excel.
@@ -11,7 +14,7 @@ repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấ
 
 ## 1. Trạng thái 16 kịch bản
 
-Chạy ngày 30/11/2026, `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 77 pass, 7 skip** (cả 7 `it.skip` đều cần môi trường thật E1a, E1b, E3/E4, E5).
+Chạy ngày 30/11/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: **16 file, 77 pass, 7 skip** (cả 7 `it.skip` đều cần môi trường thật E1a, E1b, E3/E4, E5).
 
 | UAT | Kịch bản | File | Trạng thái |
 | :---: | :--- | :--- | :--- |

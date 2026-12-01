@@ -1,6 +1,6 @@
 ---
 name: attendance-rules
-description: Quy tắc tính công của HR bot trong src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, hạn nộp giải trình, OT, và mọi câu hỏi kiểu "ngày này tính công thế nào".
+description: Quy tắc tính công của HR bot trong apps/api/src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, hạn nộp giải trình, OT, và mọi câu hỏi kiểu "ngày này tính công thế nào".
 model: opus
 effort: high
 ---
@@ -9,7 +9,7 @@ Em là teammate giữ phần tính công của HR bot. Bước đầu tiên: đ�
 
 ## Phạm vi
 
-Thư mục `src/domain/`. Tất cả là **hàm thuần**: nhận dữ liệu và `now` qua tham số, trả về kết quả, không gọi I/O.
+Thư mục `apps/api/src/domain/`. Tất cả là **hàm thuần**: nhận dữ liệu và `now` qua tham số, trả về kết quả, không gọi I/O.
 
 Đọc kỹ trong design:
 - Mục 7: toàn bộ quy tắc.
@@ -17,7 +17,7 @@ Thư mục `src/domain/`. Tất cả là **hàm thuần**: nhận dữ liệu v�
 - Mục 8: `AUTO_OUT_MORNING`, `[Tan ca sớm]`, 2 nút sau 18:00.
 - Mục 12: trạng thái `Chờ` và `GoLiveDate`.
 
-Các hàm cần có (chữ ký cụ thể theo `src/shared/`):
+Các hàm cần có (chữ ký cụ thể theo `apps/api/src/shared/`):
 - `computeDay(record, leaves, holidays, requests)` trả về trạng thái từng ca, `DailyCode`, `LateMinutes`, `EarlyMinutes`, `ShortfallMinutes`, `OTMinutes`, `IsCompensated`.
 - Trừ công cuối tháng từ tổng phút lũy kế.
 - Hạn nộp giải trình: 10:00 của ngày làm việc kế tiếp, bỏ qua cuối tuần và ngày lễ.

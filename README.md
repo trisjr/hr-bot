@@ -1,0 +1,91 @@
+# HR Bot
+
+Chấm công 2 ca mỗi ngày, kiểm tra logwork ClickUp, báo cáo và bảng công tháng cho Tenomad. Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md), thiết kế ở [docs/superpowers/specs/](docs/superpowers/specs/).
+
+## Cấu trúc
+
+pnpm monorepo:
+
+| Thư mục | Nội dung |
+| :--- | :--- |
+| `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, SharePoint, ClickUp, jobs, báo cáo, JSON `/api/*`, đăng nhập Entra `/auth/*`, và phục vụ bản build của web |
+| `apps/web` | Site HR: Vite + React SPA, gọi `/api/*` (xem [apps/web/DESIGN.md](apps/web/DESIGN.md)) |
+| `packages/contract` | Kiểu DTO dùng chung giữa API và web |
+| `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md) |
+
+## Yêu cầu
+
+- Node `>=24` (`.nvmrc`).
+- pnpm 10.
+
+## Bắt đầu
+
+```bash
+pnpm install
+pnpm dev
+```
+
+`pnpm dev` chạy song song hai tiến trình, không cần `.env` thật (không cần Entra, SharePoint, ClickUp):
+
+- API dữ liệu giả (`apps/api/scripts/dev-fake.ts`) ở `http://127.0.0.1:3978`.
+- Vite ở `http://localhost:5173`, proxy `/api`, `/auth`, `/dev-login` sang API.
+
+Mở `http://localhost:5173/dev-login?as=member` để đăng nhập giả rồi vào trang Hôm nay. `as` nhận `member`, `head`, `admin`, `ceo`, `owner`, `unknown` (người không có trong danh sách nhân viên). Phiên hết hạn hoặc bấm Đăng xuất thì FE chuyển tới `/auth/login`, ở dev-fake đường này đưa thẳng về `/dev-login` (vai Member).
+
+Dữ liệu nằm trong bộ nhớ, tắt server là mất. Đồng hồ đứng yên ở Thứ Hai 07/12/2026 08:05 (giờ VN, trong khung check-in sáng); đặt `DEV_CLOCK_START=2026-12-07T13:40:00+07:00` để chạy ở giờ khác.
+
+> **Cảnh báo:** dev-fake chỉ dùng cho dev. Nó có route `/dev-login` cho phép chọn bất kỳ vai nào mà không cần mật khẩu. Script từ chối chạy nếu `APP_ENV` khác `development`, chỉ nghe `127.0.0.1`, và không được import từ `src/` hay `main.ts`: server production (`createServer`) không có route này (có test kiểm). Không bao giờ chạy nó trên máy chủ thật.
+
+### Vì sao `SITE_BASE_URL` là `http://localhost:5173` khi dev
+
+Mọi `POST` tới API phải có header `Origin` khớp origin của `SITE_BASE_URL` (chống CSRF). Trình duyệt ở dev đứng ở `http://localhost:5173` và proxy của Vite chuyển nguyên `Origin`, nên dev-fake đặt `SITE_BASE_URL=http://localhost:5173` (đổi bằng biến môi trường cùng tên). Cách này đơn giản hơn viết lại `Origin` trong proxy và không nới kiểm tra nào ở production. Vite đặt `strictPort` ở 5173: đổi sang cổng khác thì mọi `POST` bị 403.
+
+## Lệnh
+
+Từ gốc repo:
+
+| Lệnh | Việc |
+| :--- | :--- |
+| `pnpm dev` | API giả + Vite (như trên) |
+| `pnpm test` | Test của mọi workspace (`pnpm -r test`) |
+| `pnpm typecheck` | `tsc --noEmit` mọi workspace |
+| `pnpm lint` | ESLint mọi workspace |
+| `pnpm build` | Build web ra `apps/web/dist` (có `tsc --noEmit` trước). API chạy bằng `tsx`, không có bước build |
+| `pnpm start` | API production: `NODE_ENV=production`, phục vụ luôn bản build của web |
+| `pnpm dev:api` | API thật với `apps/api/.env` (cần Entra, SharePoint, ClickUp thật) |
+
+Lệnh riêng một workspace: `pnpm --filter @hr-bot/api <script>` hoặc `pnpm --filter @hr-bot/web <script>`. Script của API (`provision`, `stress`, UAT) chạy từ `apps/api/`, xem README trong `apps/api/scripts/provision` và `apps/api/tests/uat`.
+
+## Biến môi trường
+
+Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.example`), hoặc từ môi trường của tiến trình khi `pnpm start`. API đọc và kiểm bằng `apps/api/src/shared/config.ts`, thiếu hoặc sai thì từ chối khởi động và in biến nào sai.
+
+| Biến | Bắt buộc | Ý nghĩa |
+| :--- | :---: | :--- |
+| `APP_ENV` | có | `development` hoặc `production`. Production bắt buộc `SITE_BASE_URL` là https và cấm `DEV_CLOCK_START` |
+| `PORT` | không | Cổng nghe, mặc định `3978` |
+| `GO_LIVE_DATE` | có | Ngày chạy thật đầu tiên (`YYYY-MM-DD`) |
+| `SHIFT_MORNING_START`, `SHIFT_MORNING_END`, `SHIFT_AFTERNOON_START`, `SHIFT_AFTERNOON_END` | không | Giờ các ca, `HH:MM` giờ VN. Mặc định 08:00, 12:00, 13:30, 17:30 |
+| `ON_TIME_WINDOW_MINUTES` | không | Khung đúng giờ (phút), mặc định 15 |
+| `SITE_BASE_URL` | có | Origin công khai của site, không path, ví dụ `https://hr.example.com`. Link trong thông báo, redirect URI Entra (`<SITE_BASE_URL>/auth/callback`) và kiểm `Origin` của `POST` đều lấy từ đây |
+| `SESSION_SECRET` | có | Khóa ký cookie phiên, ít nhất 32 ký tự |
+| `OWNER_EMAIL` | có | Người vận hành, nhận cùng thông báo của Admin |
+| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | có | App registration Entra (đăng nhập site và Microsoft Graph) |
+| `SHAREPOINT_SITE_ID` | có | Site chứa các list dữ liệu |
+| `CLICKUP_API_TOKEN`, `CLICKUP_TEAM_ID` | có | Đọc logwork ClickUp |
+| `DEV_CLOCK_START` | không | Chỉ dev: coi như service khởi động tại mốc ISO này. Dev-fake cũng nhận biến này |
+| `WEB_DIST_DIR` | không | Thư mục bản build của web. Bỏ trống thì dùng `apps/web/dist`; đường dẫn tương đối tính từ thư mục chạy API. Không có `index.html` thì service vẫn chạy, các trang web trả 503 |
+
+## Chạy production: một origin, một cổng
+
+API phục vụ cả `/api/*`, `/auth/*` và bản build của web trên một cổng, nên cookie phiên `hr_session` dùng chung và không cần CORS:
+
+```bash
+pnpm install
+pnpm build   # tạo apps/web/dist
+pnpm start   # NODE_ENV=production, nghe PORT (mặc định 3978)
+```
+
+Kiểm nhanh: `GET /` không phiên trả 302 `/auth/login?returnTo=…`, `GET /api/me` không phiên trả 401 JSON, file dưới `/assets/` có `Cache-Control: immutable`. Dùng `GET` để kiểm; `HEAD` tới route của web trả 405.
+
+Triển khai thật (systemd, Caddy, header an toàn, health check): [docs/deploy.md](docs/deploy.md).

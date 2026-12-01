@@ -18,14 +18,14 @@ Mỗi teammate chỉ sửa thư mục mình sở hữu. Cần thay đổi ở th
 
 | Thư mục | Người sở hữu |
 | :--- | :--- |
-| `src/shared/` (kiểu dữ liệu, interface, config) | lead |
-| `src/jobs/` (lịch chạy, chuỗi việc theo giờ, gửi bù, chốt công tháng) | lead |
-| `src/domain/` | `attendance-rules` |
-| `src/data/`, `scripts/provision/` | `sharepoint-store` |
-| `src/bot/`, `src/cards/` | `teams-bot` |
-| `src/integrations/clickup/` | `clickup-logwork` |
-| `src/reports/`, `src/export/` | `reports-export` |
-| `tests/uat/`, `scripts/stress/` | `uat-qa` |
+| `apps/api/src/shared/` (kiểu dữ liệu, interface, config) | lead |
+| `apps/api/src/jobs/` (lịch chạy, chuỗi việc theo giờ, gửi bù, chốt công tháng) | lead |
+| `apps/api/src/domain/` | `attendance-rules` |
+| `apps/api/src/data/`, `apps/api/scripts/provision/` | `sharepoint-store` |
+| `apps/api/src/bot/`, `apps/api/src/cards/` | `teams-bot` |
+| `apps/api/src/integrations/clickup/` | `clickup-logwork` |
+| `apps/api/src/reports/`, `apps/api/src/export/` | `reports-export` |
+| `apps/api/tests/uat/`, `apps/api/scripts/stress/` | `uat-qa` |
 | `docs/superpowers/plans/p1-<tên agent>.md` | teammate có tên đó |
 
 Unit test của module nào đặt cạnh module đó, thuộc người sở hữu module.
@@ -39,7 +39,7 @@ Unit test của module nào đặt cạnh module đó, thuộc người sở h�
 
 ## Contract
 
-- `src/shared/` là contract giữa các module. Gọi module khác qua interface trong đó và dùng fake khi cần test.
+- `apps/api/src/shared/` là contract giữa các module. Gọi module khác qua interface trong đó và dùng fake khi cần test.
 - Contract thiếu hoặc sai: nhắn lead, kèm chữ ký (signature) muốn đổi và lý do. Trong lúc chờ, tiếp tục với phần không bị chặn.
 
 ## Thời gian

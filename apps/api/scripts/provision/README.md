@@ -1,15 +1,17 @@
 # Provisioning SharePoint cho HR bot
 
-Script tạo các list, cột và thư viện `HR_Exports` theo `src/data/schema.ts` (design mục 6). Chạy lại bao nhiêu lần cũng được: script chỉ tạo phần còn thiếu, bật thêm index và unique, thêm lựa chọn còn thiếu cho cột Choice. Script không bao giờ xóa list, cột hay lựa chọn.
+Script tạo các list, cột và thư viện `HR_Exports` theo `apps/api/src/data/schema.ts` (design mục 6). Chạy lại bao nhiêu lần cũng được: script chỉ tạo phần còn thiếu, bật thêm index và unique, thêm lựa chọn còn thiếu cho cột Choice. Script không bao giờ xóa list, cột hay lựa chọn.
 
 ## Điều kiện (E1b)
 
 - App registration đã được IT admin consent quyền `Sites.Selected` (application).
 - App được cấp role **`fullcontrol`** trên site `HR-Bot-Dev` trong lúc provisioning. Role `write` có thể không tạo được list. Provisioning xong thì hạ về `write`, vì bot chạy thật không cần `fullcontrol`.
 - Regional Settings của site đặt múi giờ **UTC+07:00**, để ngày HR gõ trên cột Date-only khớp với ngày bot đọc.
-- `.env` có `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `SHAREPOINT_SITE_ID`. Không commit `.env`.
+- `apps/api/.env` có `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `SHAREPOINT_SITE_ID`. Không commit `.env`.
 
 ## Chạy
+
+Chạy từ thư mục `apps/api/` (đường dẫn `scripts/...` và `.env` bên dưới tính từ đó):
 
 ```bash
 # Tạo hoặc sửa schema

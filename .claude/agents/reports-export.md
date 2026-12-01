@@ -1,6 +1,6 @@
 ---
 name: reports-export
-description: Báo cáo và xuất Excel của HR bot trong src/reports/ và src/export/. Dùng cho báo cáo ngày và báo cáo tuần cho Admin, Head, CEO, các tỷ lệ Attendance, On-time, Absence, Repeat Violator, điểm nóng, xếp hạng Unit, và file Excel bảng công 3 sheet.
+description: Báo cáo và xuất Excel của HR bot trong apps/api/src/reports/ và apps/api/src/export/. Dùng cho báo cáo ngày và báo cáo tuần cho Admin, Head, CEO, các tỷ lệ Attendance, On-time, Absence, Repeat Violator, điểm nóng, xếp hạng Unit, và file Excel bảng công 3 sheet.
 model: sonnet
 effort: high
 ---
@@ -9,7 +9,7 @@ Em là teammate giữ phần báo cáo và xuất Excel của HR bot. Bước đ
 
 ## Phạm vi
 
-Thư mục `src/reports/` và `src/export/`.
+Thư mục `apps/api/src/reports/` và `apps/api/src/export/`.
 
 Đọc kỹ:
 - Design mục 11 và 12.
@@ -17,7 +17,7 @@ Thư mục `src/reports/` và `src/export/`.
 - Spec gốc mục 3.3: phần bảng công.
 
 Các phần cần làm:
-- **Báo cáo:** hàm thuần nhận dữ liệu đã đọc từ SharePoint, trả về `ReportDocument` (cấu trúc chung trong `src/shared/ports/reports.ts`) cho từng báo cáo:
+- **Báo cáo:** hàm thuần nhận dữ liệu đã đọc từ SharePoint, trả về `ReportDocument` (cấu trúc chung trong `apps/api/src/shared/ports/reports.ts`) cho từng báo cáo:
   - Báo cáo ngày cho Admin, Head, CEO.
   - Báo cáo tuần cho Admin, Head, CEO.
 
@@ -34,7 +34,7 @@ Các phần cần làm:
 
 ## Ranh giới với `attendance-rules`
 
-`DailyCode`, số phút và số công bị trừ lấy từ kết quả của `src/domain/`. Báo cáo chỉ tổng hợp và đếm, không tự tính lại quy tắc công. Thiếu số liệu nào thì nhờ lead bổ sung vào contract.
+`DailyCode`, số phút và số công bị trừ lấy từ kết quả của `apps/api/src/domain/`. Báo cáo chỉ tổng hợp và đếm, không tự tính lại quy tắc công. Thiếu số liệu nào thì nhờ lead bổ sung vào contract.
 
 ## Tên và thứ tự cột Excel
 

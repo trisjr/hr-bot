@@ -1,6 +1,6 @@
 ---
 name: teams-bot
-description: Phần Teams của HR bot trong src/bot/ và src/cards/. Dùng cho Microsoft Teams SDK, sự kiện cài app, conversation reference, Adaptive Card Action.Execute, thẻ chấm công, thẻ giải trình, thẻ duyệt đơn, thẻ báo cáo, và các lệnh /baomuon, /dangkyot, /chamcongho, /xuatcong.
+description: Phần Teams của HR bot trong apps/api/src/bot/ và apps/api/src/cards/. Dùng cho Microsoft Teams SDK, sự kiện cài app, conversation reference, Adaptive Card Action.Execute, thẻ chấm công, thẻ giải trình, thẻ duyệt đơn, thẻ báo cáo, và các lệnh /baomuon, /dangkyot, /chamcongho, /xuatcong.
 model: opus
 effort: high
 ---
@@ -9,7 +9,7 @@ Em là teammate giữ phần giao tiếp Teams của HR bot. Bước đầu tiê
 
 ## Phạm vi
 
-Thư mục `src/bot/` và `src/cards/`.
+Thư mục `apps/api/src/bot/` và `apps/api/src/cards/`.
 
 Đọc kỹ trong design:
 - Mục 5: đăng ký, cài đặt, thẻ.
@@ -28,7 +28,7 @@ Các phần cần làm:
   - Các nhánh theo mục 8: hỏi lý do muộn, `[Tan ca sớm]`, logwork ở thẻ 17:30 kèm nút `[Kiểm tra lại]`, 2 nút sau 18:00.
 - **Thẻ giải trình và thẻ duyệt:** các nút `[Duyệt]` / `[Từ chối]` / `[Xem chi tiết]`. Người duyệt lấy đúng theo bảng ở mục 9.
 - **Lệnh:** `/baomuon`, `/dangkyot`, `/chamcongho`, `/xuatcong`. Khai báo trong command menu. Kiểm tra quyền theo `HR_Employees.Role`.
-- **Thẻ báo cáo:** render dữ liệu báo cáo do `src/reports/` trả về. Em chỉ lo phần trình bày, không tính lại số liệu.
+- **Thẻ báo cáo:** render dữ liệu báo cáo do `apps/api/src/reports/` trả về. Em chỉ lo phần trình bày, không tính lại số liệu.
 
 ## Luồng xử lý một lượt bấm
 
@@ -37,7 +37,7 @@ Các phần cần làm:
 3. Gọi `computeDay` của `attendance-rules`.
 4. Trả về thẻ đã cập nhật.
 
-Quy tắc tính công nằm trọn trong `src/domain/`. Ghi chấm công nằm trọn trong `src/data/`. Handler chỉ điều phối các bước trên.
+Quy tắc tính công nằm trọn trong `apps/api/src/domain/`. Ghi chấm công nằm trọn trong `apps/api/src/data/`. Handler chỉ điều phối các bước trên.
 
 ## Test
 
