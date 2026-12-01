@@ -1,4 +1,6 @@
 // Gọi một bản flow Power Automate (trigger HTTP) để gửi một thông báo vào Teams (spec mục 6).
+import { systemClock } from '../shared/clock.js';
+import type { Clock } from '../shared/ports/clock.js';
 
 /** `throttled` chỉ `true` khi flow trả 429: dispatcher cho bản đó nghỉ, không tính lần thử. */
 export type FlowResult =
@@ -18,12 +20,12 @@ function masker(secrets: string[]): (text: string) => string {
 }
 
 /** `Retry-After` là số giây hoặc HTTP-date; không đọc được thì `null`. */
-function retryAfterMs(header: string | null): number | null {
+function retryAfterMs(header: string | null, now: Date): number | null {
   if (header === null || header.trim() === '') return null;
   const value = header.trim();
   if (/^\d+$/.test(value)) return Number(value) * 1000;
   const at = Date.parse(value);
-  return Number.isNaN(at) ? null : Math.max(0, at - Date.now());
+  return Number.isNaN(at) ? null : Math.max(0, at - now.getTime());
 }
 
 export function createFlowClient(o: {
@@ -31,7 +33,10 @@ export function createFlowClient(o: {
   secret: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Chỉ dùng để đổi `Retry-After` dạng HTTP-date ra số mili giây. */
+  clock?: Clock;
 }): FlowClient {
+  const clock = o.clock ?? systemClock;
   const doFetch = o.fetch ?? fetch;
   const timeoutMs = o.timeoutMs ?? 30_000;
   const mask = masker([o.url, o.secret]);
@@ -75,7 +80,7 @@ export function createFlowClient(o: {
           ok: false,
           retryable: true,
           throttled: true,
-          retryAfterMs: retryAfterMs(res.headers.get('Retry-After')),
+          retryAfterMs: retryAfterMs(res.headers.get('Retry-After'), clock.now()),
           error: mask(error),
         };
       }

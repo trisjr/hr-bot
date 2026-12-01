@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { createFlowClient } from './flow-client.js';
 
 const URL_ = 'https://prod.example.com/workflows/abc/triggers/manual/run?sig=SIGSECRET';
@@ -29,7 +30,7 @@ describe('createFlowClient', () => {
     const headers = new Headers(call!.init.headers);
     expect(headers.get('X-HR-Secret')).toBe(SECRET);
     expect(headers.get('Content-Type')).toBe('application/json');
-    expect(JSON.parse(String(call!.init.body))).toEqual(N);
+    expect(JSON.parse(call!.init.body as string)).toEqual(N);
   });
 
   test('429 có Retry-After giây', async () => {
@@ -38,12 +39,11 @@ describe('createFlowClient', () => {
   });
 
   test('429 có Retry-After dạng HTTP-date', async () => {
-    const at = new Date(Date.now() + 20_000).toUTCString();
-    const { c } = client(() => new Response('', { status: 429, headers: { 'Retry-After': at } }));
-    const r = await c.post(N);
-    if (r.ok) throw new Error('phải lỗi');
-    expect(r.retryAfterMs).toBeGreaterThan(15_000);
-    expect(r.retryAfterMs).toBeLessThanOrEqual(20_000);
+    const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
+    const at = new Date('2026-12-07T01:00:20Z').toUTCString();
+    const f = fakeFetch(() => new Response('', { status: 429, headers: { 'Retry-After': at } }));
+    const c = createFlowClient({ url: URL_, secret: SECRET, fetch: f.fetch, clock });
+    expect(await c.post(N)).toMatchObject({ ok: false, throttled: true, retryAfterMs: 20_000 });
   });
 
   test('429 không có Retry-After thì retryAfterMs null', async () => {
