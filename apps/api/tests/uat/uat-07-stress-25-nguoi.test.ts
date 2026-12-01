@@ -15,7 +15,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
 import { createApi } from '../../src/api/app.js';
 import type { SiteDeps } from '../../src/site/deps.js';
-import { sessionCookie, testAuth } from '../../src/site/testing.js';
+import { sessionCookie } from '../../src/site/testing.js';
 
 describe('UAT #7: 25 người bấm đồng thời, store SharePoint (giả) có lỗi 412 và 429', () => {
   it.each([1, 2, 3, 4, 5])(
@@ -42,7 +42,7 @@ describe('UAT #7: 25 người bấm đồng thời, store SharePoint (giả) có
     site.clock.set(vn(FAKE_WORK_DATE, '08:00'));
     // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
     const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader };
-    const app = createApi(deps, testAuth('unused@stress.invalid'));
+    const app = createApi(deps);
     const origin = new URL(deps.config.site.baseUrl).origin;
 
     const responses = await Promise.all(

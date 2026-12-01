@@ -11,7 +11,8 @@ import { recordIdOf } from '../src/shared/model/attendance.js';
 import { parseLocalDate } from '../src/shared/time.js';
 import { createServer } from '../src/server.js';
 import type { SiteDeps } from '../src/site/deps.js';
-import { testAuth } from '../src/site/testing.js';
+import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
+import { stubLogin } from '../src/site/testing.js';
 import { assertDevelopment, createDevFakeApp, DEV_ROLES } from './dev-fake-app.js';
 
 const exec = promisify(execFile);
@@ -86,7 +87,7 @@ describe('/dev-login', () => {
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Lax');
     expect(cookie).toContain('Path=/');
-    expect(cookie).toContain('Max-Age=43200');
+    expect(cookie).toContain('Max-Age=604800');
     // baseUrl dev là http nên không đặt Secure; production (https) có Secure qua cookieOptions.
     expect(cookie).not.toContain('Secure');
   });
@@ -159,11 +160,11 @@ describe('production không có /dev-login', () => {
       reports: createReportBuilder({ rules: t.deps.rules, shifts: t.deps.config.shifts }),
       loader: createReportDatasetLoader(t.repos),
     };
-    const app = createServer(deps, testAuth('tnm001@tenomad.test'), { distDir: path.join(API_DIR, 'không-có-dist') });
+    const app = createServer({ ...deps, exportReader: new InMemoryExportStore() }, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });
     for (const as of ['admin', 'member']) {
       const res = await app.request(`/dev-login?as=${as}`);
       expect(res.status).toBe(302);
-      expect(res.headers.get('Location')).toMatch(/^\/auth\/login\?returnTo=/);
+      expect(res.headers.get('Location')).toMatch(/^\/dang-nhap\?returnTo=/);
       expect(res.headers.get('Set-Cookie')).toBeNull();
     }
   });

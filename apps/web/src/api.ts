@@ -14,7 +14,7 @@ export class ApiHttpError extends Error {
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   const res = await fetch(path, { ...init, credentials: 'same-origin' });
   if (res.status === 401) {
-    window.location.assign('/auth/login?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search));
+    window.location.assign('/dang-nhap?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search));
     // Trang sắp rời đi: giữ promise treo để caller không render trạng thái lỗi.
     return new Promise<T>(() => undefined);
   }

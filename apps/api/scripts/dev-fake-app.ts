@@ -6,9 +6,10 @@ import { Hono } from 'hono';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { createServer, webDistDir } from '../src/server.js';
-import type { AuthProvider } from '../src/site/auth.js';
+import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../src/site/deps.js';
 import { startSession } from '../src/site/session.js';
+import { stubLogin } from '../src/site/testing.js';
 
 /** Origin của Vite dev server: API đòi `Origin` của mọi POST khớp `SITE_BASE_URL`, mà proxy của Vite giữ nguyên `Origin`. */
 export const DEFAULT_SITE_BASE_URL = 'http://localhost:5173';
@@ -33,12 +34,6 @@ export const DEV_ROLES = ['member', 'head', 'admin', 'ceo', 'owner', 'unknown'] 
 export type DevRole = (typeof DEV_ROLES)[number];
 
 const isDevRole = (value: string): value is DevRole => (DEV_ROLES as readonly string[]).includes(value);
-
-/** Entra giả: đăng nhập lại là vào thẳng `/dev-login` (vai Member). */
-const devAuth: AuthProvider = {
-  begin: () => Promise.resolve({ url: '/dev-login', pending: 'dev' }),
-  complete: () => Promise.reject(new Error('Đăng nhập Entra không có ở dev-fake')),
-};
 
 export function createDevFakeApp(env: Record<string, string | undefined>): { app: Hono; deps: SiteDeps; baseUrl: string } {
   assertDevelopment(env);
@@ -73,6 +68,6 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     await startSession(c, siteDeps.config.site, siteDeps.clock, upns[role]);
     return c.redirect('/', 302);
   });
-  app.route('/', createServer(siteDeps, devAuth, { distDir: webDistDir(env) }));
+  app.route('/', createServer({ ...siteDeps, exportReader: new InMemoryExportStore() }, stubLogin, { distDir: webDistDir(env) }));
   return { app, deps: siteDeps, baseUrl };
 }

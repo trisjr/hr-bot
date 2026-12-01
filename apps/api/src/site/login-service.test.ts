@@ -32,9 +32,10 @@ async function setup() {
     if (!m) throw new Error('Thẻ không có link đăng nhập');
     return new URL(m[0]);
   };
-  const lastToken = async () => {
-    const all = await pending();
-    return urlOf(all.at(-1)!.card).searchParams.get('token')!;
+  /** Token của link đang chờ gửi cho `email` (link mới hủy link cũ nên chỉ có một). */
+  const lastToken = async (email = 'a@tenomad.com') => {
+    const row = (await pending()).find((r) => r.recipient === email)!;
+    return urlOf(row.card).searchParams.get('token')!;
   };
   const addStaff = async (n: number) => {
     for (let i = 1; i <= n; i++) {
@@ -174,7 +175,7 @@ describe('LoginService.consume', () => {
     expect(await login.consume(t1)).toBeNull();
 
     await login.requestLink({ email: 'owner@tenomad.com', ip: '1.1.1.1' });
-    const t2 = await lastToken();
+    const t2 = await lastToken(OWNER);
     clock.advance(10 * MIN + 1);
     expect(await login.consume(t2)).toBeNull();
     expect(await login.consume('rác')).toBeNull();

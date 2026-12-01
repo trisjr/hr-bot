@@ -4,9 +4,8 @@ import { exportMonth } from '../bot/commands/export.js';
 import { routeAction } from '../bot/router.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
 import { audienceFor, loadReport } from '../site/reports.js';
-import type { AuthProvider } from '../site/auth.js';
 import type { SiteDeps } from '../site/deps.js';
-import { readSession } from '../site/session.js';
+import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { approvalDetailView, pendingWithNames } from './approvals.js';
@@ -38,8 +37,7 @@ async function readJsonObject(req: HonoRequest): Promise<Record<string, unknown>
  * Tầng JSON `/api/*`, cùng phiên `hr_session` với site. Khác site: không phiên → 401 JSON
  * (không redirect), POST sai `Origin` → 403 JSON. Đăng nhập vẫn qua `/auth/*` của site.
  */
-export function createApi(deps: SiteDeps, auth: AuthProvider): Hono<ApiEnv> {
-  void auth; // chưa dùng: đăng nhập còn ở `/auth/*` của site; giữ chữ ký để main.ts nối dây một lần.
+export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   const { site } = deps.config;
   const origin = new URL(site.baseUrl).origin;
   const app = new Hono<ApiEnv>();
@@ -48,7 +46,7 @@ export function createApi(deps: SiteDeps, auth: AuthProvider): Hono<ApiEnv> {
     if (c.req.method === 'POST' && c.req.header('Origin') !== origin) {
       return c.json({ error: BAD_ORIGIN } satisfies ApiError, 403);
     }
-    const upn = await readSession(c, site, deps.clock);
+    const upn = await readSessionAndRenew(c, site, deps.clock);
     if (upn === null) return c.json({ error: UNAUTHENTICATED } satisfies ApiError, 401);
     c.set('viewer', await resolveViewer(deps, upn));
     await next();

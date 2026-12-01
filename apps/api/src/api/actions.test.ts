@@ -6,7 +6,7 @@ import { createHarness } from '../jobs/testing/harness.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { sessionCookie, testAuth, TEST_ORIGIN } from '../site/testing.js';
+import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const DAY = '2026-12-07';
@@ -20,7 +20,7 @@ const PUNCH = { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHEC
 function setup(at = '08:05') {
   const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
   const deps = h.siteDeps;
-  const appFor = (d: SiteDeps) => createApi(d, testAuth(MEMBER));
+  const appFor = (d: SiteDeps) => createApi(d);
   const postTo = async (
     path: string,
     body: unknown,
@@ -134,7 +134,7 @@ describe('POST /api/actions', () => {
     expect(evil.status).toBe(403);
     expect(await evil.json()).toEqual({ error: expect.any(String) as string });
     const { deps } = setup();
-    const missing = await createApi(deps, testAuth(MEMBER)).request('/api/actions', {
+    const missing = await createApi(deps).request('/api/actions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: await sessionCookie(deps, MEMBER) },
       body: JSON.stringify(PUNCH),
@@ -145,7 +145,7 @@ describe('POST /api/actions', () => {
 
   test('không có phiên: 401', async () => {
     const { deps } = setup();
-    const res = await createApi(deps, testAuth(MEMBER)).request('/api/actions', {
+    const res = await createApi(deps).request('/api/actions', {
       method: 'POST',
       headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json' },
       body: JSON.stringify(PUNCH),
