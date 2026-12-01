@@ -135,7 +135,8 @@ test('chưa mở hiện text của API', async () => {
 test('tham số sai vào 404', async () => {
   setup(() => json({ error: 'Không tìm thấy.' }, 404), {}, 'GET /api/explanations/2026-13-40/NO_LOGWORK');
   renderRoute('/giai-trinh/2026-13-40/NO_LOGWORK');
-  expect(await screen.findByRole('heading', { name: 'Không tìm thấy trang' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Không tìm thấy' })).toBeInTheDocument();
+  expect(screen.getByText('Không tìm thấy trang.')).toBeInTheDocument();
 });
 
 test('chưa nhận ra hiện lời nhắn liên hệ HR, không gọi API', async () => {

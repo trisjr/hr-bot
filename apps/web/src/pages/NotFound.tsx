@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/states';
 
-/** 404 dùng chung (đường dẫn lạ, tham số sai). Task 7d hoàn thiện cùng `Forbidden`. */
+/** 404 dùng chung cho mọi route: đường dẫn lạ và tham số sai (ngày, mã đơn, loại giải trình). Câu chính là câu của SSR. */
 export function NotFoundPage() {
   return (
     <section>
-      <PageHeader title="Không tìm thấy trang" />
+      <PageHeader title="Không tìm thấy" />
       <ErrorState
-        title="Trang này không có"
+        title="Không tìm thấy trang."
         action={
           <Button asChild>
             <Link to="/">Về trang Hôm nay</Link>

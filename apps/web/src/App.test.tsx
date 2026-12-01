@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { routes } from './App';
+import { todayVn } from './lib/format';
 import { SessionProvider } from './session';
+import { callsTo, json, mockApi, renderRoute } from './test-utils';
 
 const me = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null } };
 
@@ -28,10 +30,17 @@ test('khung hiển thị tên người xem và form Đăng xuất POST /auth/log
 
 test('route lạ vào NotFound', async () => {
   renderAt('/khong-co');
-  expect(await screen.findByRole('heading', { name: 'Không tìm thấy trang' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Không tìm thấy' })).toBeInTheDocument();
+  expect(screen.getByText('Không tìm thấy trang.')).toBeInTheDocument();
 });
 
 test('/bao-cao redirect sang /bao-cao/ngay/<hôm nay>', async () => {
-  renderAt('/bao-cao');
-  expect(await screen.findByRole('heading', { name: 'Báo cáo ngày' })).toBeInTheDocument();
+  const today = todayVn();
+  const mock = mockApi({
+    'GET /api/me': () => json(me),
+    [`GET /api/reports/ngay/${today}`]: () => json({ title: 'Báo cáo hôm nay', sections: [] }),
+  });
+  renderRoute('/bao-cao');
+  expect(await screen.findByRole('heading', { name: 'Báo cáo hôm nay' })).toBeInTheDocument();
+  expect(callsTo(mock, `GET /api/reports/ngay/${today}`)).toHaveLength(1);
 });

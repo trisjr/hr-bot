@@ -229,7 +229,7 @@ test('forbidden không có nút', async () => {
 test('404 vào trang không tìm thấy', async () => {
   mockApi({ 'GET /api/me': () => json(headMe), [GET]: () => json({ error: 'Không tìm thấy.' }, 404) });
   renderRoute(PATH);
-  expect(await screen.findByText('Không tìm thấy trang')).toBeInTheDocument();
+  expect(await screen.findByText('Không tìm thấy trang.')).toBeInTheDocument();
 });
 
 test('lỗi tải khác hiện Thử lại', async () => {
