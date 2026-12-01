@@ -1,5 +1,16 @@
 import type { ApiError } from '@hr-bot/contract';
 
+/** Lỗi HTTP của API: `message` là câu `error` server trả, `status` để trang phân biệt 403/404. */
+export class ApiHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiHttpError';
+  }
+}
+
 async function request<T>(path: string, init: RequestInit): Promise<T> {
   const res = await fetch(path, { ...init, credentials: 'same-origin' });
   if (res.status === 401) {
@@ -9,7 +20,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as Partial<ApiError> | null;
-    throw new Error(typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`);
+    throw new ApiHttpError(typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`, res.status);
   }
   return (await res.json()) as T;
 }
