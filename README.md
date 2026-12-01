@@ -84,6 +84,7 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `NOTIFY_FLOW_SECRET` | production | Secret gửi trong header `X-HR-Secret`, chung cho mọi bản flow |
 | `CLICKUP_API_TOKEN`, `CLICKUP_TEAM_ID` | có | Đọc logwork ClickUp |
 | `DEV_CLOCK_START` | không | Chỉ dev: coi như service khởi động tại mốc ISO này. Dev-fake cũng nhận biến này |
+| `TRUST_PROXY` | không | `loopback` (mặc định): chỉ tin `X-Forwarded-For` khi kết nối từ loopback (Caddy cùng máy). `private`: tin cả kết nối từ mạng nội bộ (10/8, 172.16/12, 192.168/16, fc00::/7), dùng sau Traefik của Dokploy; image Docker đặt sẵn. Không mở cổng API ra ngoài khi dùng `private` |
 | `WEB_DIST_DIR` | không | Thư mục bản build của web. Bỏ trống thì dùng `apps/web/dist`; đường dẫn tương đối tính từ thư mục chạy API. Không có `index.html` thì service vẫn chạy, các trang web trả 503 |
 
 ## Chạy production: một origin, một cổng
@@ -98,4 +99,4 @@ pnpm start   # NODE_ENV=production, nghe PORT (mặc định 3978)
 
 Kiểm nhanh: `GET /` không phiên trả 302 `/dang-nhap?returnTo=…`, `GET /dang-nhap` trả 200, `GET /api/me` không phiên trả 401 JSON, file dưới `/assets/` có `Cache-Control: immutable`. `HEAD` tới route của web trả cùng status và header như `GET`, không body.
 
-Triển khai thật (thư mục dữ liệu, nạp dữ liệu lần đầu, systemd, sao lưu, Caddy, header an toàn, health check): [docs/deploy.md](docs/deploy.md).
+Triển khai bằng Dokploy (đang dùng): [docs/deploy-dokploy.md](docs/deploy-dokploy.md). Triển khai bằng systemd (thư mục dữ liệu, nạp dữ liệu lần đầu, systemd, sao lưu, Caddy, header an toàn, health check): [docs/deploy.md](docs/deploy.md).

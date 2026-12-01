@@ -14,6 +14,26 @@ export function webDistDir(env: Record<string, string | undefined>): string {
   return fileURLToPath(new URL('../../web/dist', import.meta.url));
 }
 
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+].join('; ');
+
+/** Header an toàn cho mọi response (lý do từng chỉ thị: docs/deploy.md mục 6). Đặt ở app để không phụ thuộc proxy đứng trước. */
+const SECURITY_HEADERS: Record<string, string> = {
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': CSP,
+};
+
 /**
  * Một origin cho mọi phần: `/api/*` (JSON), `/dang-nhap` và `/auth/*` (đăng nhập), `/exports/*` (tải file xuất công)
  * và phần còn lại là SPA đã build. Thứ tự quan trọng: các router riêng được khớp trước nên fallback SPA không nuốt chúng.
@@ -24,6 +44,15 @@ export function createServer(
   opts: { distDir: string },
 ): Hono {
   const app = new Hono();
+  // Đặt trước handler (không sửa `c.res` sau `next()`): @hono/node-server làm mất header thêm sau với request HEAD.
+  // Handler đặt lại cùng header thì giá trị của handler thắng, như `Referrer-Policy: same-origin` của /auth/verify.
+  app.use('*', async (c, next) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.header(name, value);
+    c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    // Dữ liệu cá nhân: không để trình duyệt hay proxy giữ lại.
+    if (c.req.path.startsWith('/api/')) c.header('Cache-Control', 'no-store');
+    await next();
+  });
   app.route('/', createApi(deps));
   app.route('/', createLoginApp(deps, login));
   app.route('/', createExportsApp(deps));

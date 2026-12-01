@@ -30,7 +30,7 @@ export function createLoginApp(deps: SiteDeps, login: LoginService): Hono {
     if (c.req.header('Origin') !== origin) return c.text(BAD_REQUEST, 403);
     const body = await c.req.parseBody();
     const returnTo = field(body, 'returnTo');
-    await login.requestLink({ email: field(body, 'email'), ip: clientIp(c), returnTo: returnTo === '' ? undefined : returnTo });
+    await login.requestLink({ email: field(body, 'email'), ip: clientIp(c, site.trustPrivateProxy), returnTo: returnTo === '' ? undefined : returnTo });
     return c.html(requestedPage());
   });
 

@@ -1,5 +1,7 @@
 # Triển khai lên VPS
 
+> Đang triển khai bằng Dokploy: xem [deploy-dokploy.md](deploy-dokploy.md). Tài liệu này mô tả cách chạy trực tiếp bằng systemd và Caddy; các mục dữ liệu, script vận hành, sao lưu, CSP, đăng nhập vẫn dùng chung.
+
 Một VPS, một tiến trình Node.js (đúng 1 instance, vì jobs và dispatcher thông báo chạy trong bộ nhớ của tiến trình), Caddy đứng trước cấp HTTPS. Dữ liệu nằm trong một file SQLite trên VPS; thông báo Teams đi qua flow Power Automate ([power-automate-flow.md](power-automate-flow.md)); đăng nhập site bằng magic link gửi vào Teams. Service không dùng App registration Entra hay SharePoint.
 
 Site HR và API cùng một origin, một cổng: API phục vụ `/api/*`, `/dang-nhap`, `/auth/*`, `/exports/*` và bản build của web (`apps/web/dist`), nên cookie phiên `hr_session` dùng chung và không có CORS. Biến môi trường: xem bảng trong [README.md](../README.md#biến-môi-trường).
@@ -201,25 +203,12 @@ Ví dụ với `rclone` (đã cấu hình remote `offsite` tới S3, Backblaze B
 
 Toàn bộ lưu lượng đi qua một `reverse_proxy` tới API. Không tách `/api` và file tĩnh sang hai nơi, kẻo cookie và kiểm `Origin` lệch. Caddy giữ nguyên header `Origin` của trình duyệt, đúng thứ API cần, và đặt `X-Forwarded-For` có IP client ở cuối (giới hạn tốc độ xin link đăng nhập đọc phần tử cuối này, chỉ khi kết nối tới từ loopback).
 
-API tự đặt `X-Content-Type-Options: nosniff`, `Cache-Control` cho file tĩnh, và `Cache-Control: no-store`, `Referrer-Policy: same-origin` cho trang `/auth/verify`. Các header an toàn còn lại đặt ở Caddy. Ví dụ `/etc/caddy/Caddyfile`:
+API tự đặt mọi header an toàn (`apps/api/src/server.ts`): CSP, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `Referrer-Policy` (riêng `/auth/verify` là `same-origin`), `Cache-Control: no-store` cho `/api/*`, cùng `X-Content-Type-Options: nosniff` và `Cache-Control` cho file tĩnh. Caddy chỉ cần cấp HTTPS và proxy. Ví dụ `/etc/caddy/Caddyfile`:
 
 ```caddyfile
 hr.example.com {
 	encode zstd gzip
-
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		X-Frame-Options "DENY"
-		# "?" chỉ đặt khi API chưa đặt: giữ "same-origin" của /auth/verify.
-		?Referrer-Policy "strict-origin-when-cross-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
-		-Server
-	}
-
-	# Dữ liệu cá nhân: không để trình duyệt hay proxy giữ lại.
-	@api path /api/*
-	header @api Cache-Control "no-store"
-
+	header -Server
 	reverse_proxy 127.0.0.1:3978
 }
 ```
