@@ -1,24 +1,34 @@
-// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với Graph và ClickUp thật; test gọi trên
-// `src/data/testing/fake-site.ts`.
+// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với SQLite, flow và ClickUp thật; test gọi trên
+// SQLite `:memory:` và flow giả.
 import type { BotDeps, BotLogger } from './bot/deps.js';
 import { LoggingCardSender } from './bot/logging-card-sender.js';
 import type { ViewDeps } from './bot/views.js';
-import type { GraphClient } from './data/graph/graph-client.js';
-import { createSharePointRepos } from './data/index.js';
 import { attendanceRules } from './domain/index.js';
 import { createMonthlyExporter } from './export/index.js';
 import { createClickUpLogworkSource } from './integrations/clickup/index.js';
 import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/index.js';
+import { createDispatcher, type Dispatcher } from './notify/dispatcher.js';
+import type { FlowClient } from './notify/flow-client.js';
 import { NotificationSender } from './notify/notification-sender.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { clockFromConfig } from './shared/clock.js';
 import type { Config } from './shared/config.js';
+import type { AppRepos } from './shared/ports/app-repos.js';
 import type { Clock } from './shared/ports/clock.js';
+import type { ExportReader } from './shared/ports/export-store.js';
+import type { LoginService, LoginStore } from './shared/ports/login.js';
 import type { LogworkSource } from './shared/ports/logwork.js';
+import type { NotificationOutbox } from './shared/ports/outbox.js';
 import type { SiteDeps } from './site/deps.js';
+import { createLoginService } from './site/login-service.js';
 
 export interface ServicePorts {
-  graph: GraphClient;
+  repos: AppRepos;
+  outbox: NotificationOutbox;
+  loginStore: LoginStore;
+  exportReader: ExportReader;
+  /** Các bản flow gửi thông báo; ít nhất một. */
+  flows: FlowClient[];
   /** Mặc định: ClickUp thật theo `config.clickup`. */
   logwork?: LogworkSource;
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
@@ -32,6 +42,9 @@ export interface Service {
   /** `deps` kèm bộ dựng báo cáo, cho `createServer`. */
   siteDeps: SiteDeps;
   jobs: Jobs;
+  /** `main.ts` gọi `start()` lúc khởi động và chờ `stop()` lúc tắt. */
+  dispatcher: Dispatcher;
+  login: LoginService;
   /** `main.ts` chờ `cache.refresh()` đầu tiên rồi mới chạy `jobs` (Q11). */
   cache: RepoCache;
   clock: Clock;
@@ -44,19 +57,14 @@ export const consoleLogger: BotLogger = {
 };
 
 /**
- * Graph → repo SharePoint → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain →
+ * Repo (SQLite) → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain →
  * ClickUp → báo cáo, exporter → `NotificationSender` bọc bởi `LoggingCardSender` → `createJobs` →
- * `BotDeps.rescanLeaves = jobs.rescanLeaves`. Site thiếu list thì reject (service không khởi động).
+ * `BotDeps.rescanLeaves = jobs.rescanLeaves`. `NotificationSender` báo `dispatcher` gửi ngay sau mỗi lần ghi.
  */
-export async function buildService(config: Config, ports: ServicePorts): Promise<Service> {
+export function buildService(config: Config, ports: ServicePorts): Promise<Service> {
   const clock = ports.clock ?? clockFromConfig(config);
   const logger = ports.logger ?? consoleLogger;
-  const repos = await createSharePointRepos({
-    graph: ports.graph,
-    siteId: config.sharepoint.siteId,
-    clock,
-    warn: (message) => logger.error('Dữ liệu HR nhập sai', { message }),
-  });
+  const { repos } = ports;
   const cache = createRepoCache(repos, clock);
   const rules = attendanceRules;
   const { shifts, goLiveDate } = config;
@@ -89,14 +97,28 @@ export async function buildService(config: Config, ports: ServicePorts): Promise
     ...data,
     config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail },
   };
+  const dispatcher = createDispatcher({ outbox: ports.outbox, flows: ports.flows, clock, logger });
   const cards = new LoggingCardSender(
-    new NotificationSender({ employees: data.employees, notifications: repos.notifications, baseUrl: config.site.baseUrl }),
+    new NotificationSender({
+      employees: data.employees,
+      notifications: repos.notifications,
+      baseUrl: config.site.baseUrl,
+      kick: () => dispatcher.kick(),
+    }),
     data.botState,
   );
 
   const jobs = createJobs({ ...viewDeps, cards, exporter, refreshCache: () => cache.refresh() });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
   const reports = createReportBuilder({ rules, shifts });
-  const siteDeps: SiteDeps = { ...deps, reports, loader };
-  return { deps, siteDeps, jobs, cache, clock, logger };
+  const siteDeps: SiteDeps = { ...deps, reports, loader, exportReader: ports.exportReader };
+  const login = createLoginService({
+    store: ports.loginStore,
+    outbox: ports.outbox,
+    employees: repos.employees,
+    clock,
+    baseUrl: config.site.baseUrl,
+    ownerEmail: config.ownerEmail,
+  });
+  return Promise.resolve({ deps, siteDeps, jobs, dispatcher, login, cache, clock, logger });
 }

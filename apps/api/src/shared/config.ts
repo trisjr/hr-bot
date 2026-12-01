@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 import type { ShiftConfig } from './ports/attendance-rules.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from './time.js';
@@ -11,8 +12,10 @@ export interface Config {
   site: { baseUrl: string; sessionSecret: string };
   /** Người vận hành hệ thống: nhận cùng các thông báo của Admin, không cần có trong `HR_Employees`. */
   ownerEmail: string;
-  entra: { tenantId: string; clientId: string; clientSecret: string };
-  sharepoint: { siteId: string };
+  /** `dir` chứa `hr-bot.db` và `exports/`; `backupDir` mặc định `<dir>/backups`. */
+  data: { dir: string; backupDir: string };
+  /** `flowUrls` rỗng và `flowSecret = null` chỉ được ở development. */
+  notify: { flowUrls: string[]; flowSecret: string | null };
   clickup: { apiToken: string; teamId: string };
   /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
   devClockStart: Date | null;
@@ -35,6 +38,7 @@ const DEFAULTS: Record<string, string> = {
   SHIFT_AFTERNOON_START: '13:30',
   SHIFT_AFTERNOON_END: '17:30',
   ON_TIME_WINDOW_MINUTES: '15',
+  DATA_DIR: './data',
 };
 
 const ISO_WITH_OFFSET = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
@@ -73,6 +77,14 @@ function parsed<T>(parse: (s: string) => T, hint: string) {
   });
 }
 
+function isHttps(s: string): boolean {
+  try {
+    return new URL(s).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 const localTime = parsed(parseLocalTime, 'phải có dạng HH:MM');
 
 const siteBaseUrl = parsed((s) => {
@@ -81,6 +93,8 @@ const siteBaseUrl = parsed((s) => {
   if (!/^\/*$/.test(url.pathname) || url.search !== '' || url.hash !== '') throw new Error('not root');
   return url.origin;
 }, 'phải là URL http hoặc https gốc (không path, query, hash), ví dụ https://hr.example.com');
+
+const flowUrls = z.string().transform((s) => s.split(',').map((u) => u.trim()).filter((u) => u !== ''));
 
 const schema = z
   .object({
@@ -95,10 +109,10 @@ const schema = z
     SITE_BASE_URL: siteBaseUrl,
     SESSION_SECRET: z.string().min(32, 'phải có ít nhất 32 ký tự'),
     OWNER_EMAIL: z.email('phải là địa chỉ email hợp lệ'),
-    ENTRA_TENANT_ID: required,
-    ENTRA_CLIENT_ID: required,
-    ENTRA_CLIENT_SECRET: required,
-    SHAREPOINT_SITE_ID: required,
+    DATA_DIR: required,
+    BACKUP_DIR: required.optional(),
+    NOTIFY_FLOW_URLS: flowUrls.optional(),
+    NOTIFY_FLOW_SECRET: required.optional(),
     CLICKUP_API_TOKEN: required,
     CLICKUP_TEAM_ID: required,
     DEV_CLOCK_START: parsed(
@@ -130,6 +144,21 @@ const schema = z
         path: ['SITE_BASE_URL'],
         message: 'phải dùng https khi APP_ENV=production',
       });
+    }
+    if (v.APP_ENV === 'production') {
+      const urls = v.NOTIFY_FLOW_URLS ?? [];
+      if (urls.length === 0) {
+        ctx.addIssue({ code: 'custom', path: ['NOTIFY_FLOW_URLS'], message: 'bắt buộc khi APP_ENV=production' });
+      } else if (!urls.every(isHttps)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['NOTIFY_FLOW_URLS'],
+          message: 'mọi URL phải là https khi APP_ENV=production',
+        });
+      }
+      if (v.NOTIFY_FLOW_SECRET === undefined) {
+        ctx.addIssue({ code: 'custom', path: ['NOTIFY_FLOW_SECRET'], message: 'bắt buộc khi APP_ENV=production' });
+      }
     }
     if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
       ctx.addIssue({
@@ -170,12 +199,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     site: { baseUrl: v.SITE_BASE_URL, sessionSecret: v.SESSION_SECRET },
     ownerEmail: v.OWNER_EMAIL,
-    entra: {
-      tenantId: v.ENTRA_TENANT_ID,
-      clientId: v.ENTRA_CLIENT_ID,
-      clientSecret: v.ENTRA_CLIENT_SECRET,
-    },
-    sharepoint: { siteId: v.SHAREPOINT_SITE_ID },
+    data: { dir: v.DATA_DIR, backupDir: v.BACKUP_DIR ?? path.join(v.DATA_DIR, 'backups') },
+    notify: { flowUrls: v.NOTIFY_FLOW_URLS ?? [], flowSecret: v.NOTIFY_FLOW_SECRET ?? null },
     clickup: { apiToken: v.CLICKUP_API_TOKEN, teamId: v.CLICKUP_TEAM_ID },
     devClockStart: v.DEV_CLOCK_START ?? null,
   };

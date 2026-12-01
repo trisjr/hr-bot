@@ -1,16 +1,19 @@
-// Một ngày làm việc đầy đủ qua `buildService` trên SharePoint giả (`fake-site`), ClickUp giả: lộ lỗi nối
-// dây (cache bọc sai repo, payload, `Title` unique) ngay ở giai đoạn A. Đọc lại nhật ký `CARD`, `HR_Notifications` và
-// `HR_Attendance_Records` qua repo và codec thật.
+// Một ngày làm việc đầy đủ qua `buildService` trên SQLite `:memory:`, ClickUp giả, flow giả: lộ lỗi nối dây
+// (cache bọc sai repo, `key` unique, dispatcher) ở mức service. Đọc lại nhật ký `CARD`, `notifications` và
+// bản ghi chấm công qua repo SQLite thật.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { handlePunch } from './bot/handlers/punch.js';
 import { SHIFTS, vn } from './bot/testing/fixtures.js';
-import { createSharePointRepos } from './data/index.js';
-import { encodeFields } from './data/list-store.js';
-import { SCHEMA } from './data/schema.js';
-import { fakeSite, SITE_ID } from './data/testing/fake-site.js';
+import { createSqliteRepos } from './data/sqlite/index.js';
+import type { FlowClient } from './notify/flow-client.js';
 import { buildService } from './service.js';
+import { FakeClock } from './shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from './shared/fakes/fake-logwork-source.js';
 import type { Config } from './shared/config.js';
+import type { Employee } from './shared/model/employee.js';
 import { recordIdOf } from './shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime } from './shared/time.js';
 import { cardLabel, recipient, vnClock } from './jobs/testing/day.js';
@@ -26,62 +29,114 @@ const config: Config = {
   shifts: SHIFTS,
   site: { baseUrl: BASE_URL, sessionSecret: 'service-test-session-secret-0123456789' },
   ownerEmail: OWNER,
-  entra: { tenantId: 't', clientId: 'c', clientSecret: 's' },
-  sharepoint: { siteId: SITE_ID },
+  data: { dir: './data', backupDir: './data/backups' },
+  notify: { flowUrls: [], flowSecret: null },
   clickup: { apiToken: 'unused', teamId: 'unused' },
   devClockStart: null,
 };
 
-const PEOPLE = [
-  { PersonnelID: 'TNM001', FullName: 'Nguyễn Văn A', Unit: 'Ocean', Role: 'Member', ClickUpUserId: '101' },
-  { PersonnelID: 'TNM002', FullName: 'Trần Thị B', Unit: 'Ocean', Role: 'Member' },
-  { PersonnelID: 'TNM010', FullName: 'Phạm Head Ocean', Unit: 'Ocean', Role: 'Head' },
-  { PersonnelID: 'TNM020', FullName: 'Hoàng Admin', Role: 'Admin', LogworkRequired: false },
-  { PersonnelID: 'TNM030', FullName: 'Ngô CEO', Role: 'CEO', AttendanceRequired: false, LogworkRequired: false },
+const PEOPLE: Partial<Omit<Employee, 'id'>>[] = [
+  { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', unit: 'Ocean', role: 'Member', clickUpUserId: '101' },
+  { personnelId: 'TNM002', fullName: 'Trần Thị B', unit: 'Ocean', role: 'Member' },
+  { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', unit: 'Ocean', role: 'Head' },
+  { personnelId: 'TNM020', fullName: 'Hoàng Admin', role: 'Admin', logworkRequired: false },
+  { personnelId: 'TNM030', fullName: 'Ngô CEO', role: 'CEO', attendanceRequired: false, logworkRequired: false },
 ];
 
-async function siteWithPeople() {
-  const site = await fakeSite();
-  site.clock.set(vn(D, '07:50'));
-  site.fake.seedItems(
-    'HR_Employees',
-    PEOPLE.map((p) =>
-      encodeFields(SCHEMA.HR_Employees, {
-        AttendanceRequired: true,
-        LogworkRequired: true,
-        Active: true,
-        StartDate: parseLocalDate('2026-01-01'),
-        Email: `${p.PersonnelID.toLowerCase()}@tenomad.test`,
-        ...p,
-      }),
-    ),
-  );
-  return site;
+/** Flow giả ghi lại `key` của mỗi lời gọi; chưa `open()` thì chưa trả lời, nên dòng còn `Chờ gửi`. */
+function heldFlow() {
+  const calls: string[] = [];
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const client: FlowClient = {
+    async post(n) {
+      calls.push(n.key);
+      await gate;
+      return { ok: true };
+    },
+  };
+  return { calls, open, client };
 }
 
-test('slot CHECK_IN_AM: HR_Notifications có đúng một item cho mỗi người nhận, Recipient là email của họ', async () => {
-  const site = await siteWithPeople();
+async function sqliteWithPeople() {
+  const clock = new FakeClock(vn(D, '07:50'));
+  const sqlite = createSqliteRepos({
+    dbFile: ':memory:',
+    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-service-')), 'exports'),
+    baseUrl: BASE_URL,
+    clock,
+  });
+  for (const p of PEOPLE) {
+    await sqlite.writer.upsertEmployee({
+      personnelId: p.personnelId!,
+      fullName: p.fullName!,
+      email: `${p.personnelId!.toLowerCase()}@tenomad.test`,
+      unit: p.unit ?? null,
+      role: p.role!,
+      clickUpUserId: p.clickUpUserId ?? null,
+      attendanceRequired: p.attendanceRequired ?? true,
+      logworkRequired: p.logworkRequired ?? true,
+      active: true,
+      startDate: parseLocalDate('2026-01-01'),
+      endDate: null,
+      unitHistory: null,
+    });
+  }
+  const flow = heldFlow();
+  const ports = {
+    repos: sqlite.repos,
+    outbox: sqlite.outbox,
+    loginStore: sqlite.loginStore,
+    exportReader: sqlite.exportReader,
+    flows: [flow.client],
+  };
+  return { clock, sqlite, flow, ports };
+}
+
+test('slot CHECK_IN_AM: notifications có đúng một dòng cho mỗi người nhận, recipient là email của họ', async () => {
+  const { clock, sqlite, ports } = await sqliteWithPeople();
   const service = await buildService(config, {
-    graph: site.graph,
+    ...ports,
     logwork: new FakeLogworkSource(),
-    clock: site.clock,
+    clock,
     logger: { info: () => undefined, error: () => undefined },
   });
   await service.cache.refresh();
   await service.jobs.bootstrap();
-  site.clock.set(vn(D, '08:00'));
+  clock.set(vn(D, '08:00'));
   await service.jobs.tick();
 
-  const fresh = await createSharePointRepos({ graph: site.graph, siteId: SITE_ID, clock: site.clock, warn: () => undefined });
-  const items = (await fresh.notifications.listInRange(D, D)).filter((i) => i.kind === 'CHECK_IN');
+  const items = (await sqlite.repos.notifications.listInRange(D, D)).filter((i) => i.kind === 'CHECK_IN');
   expect(items.map((i) => i.recipient).sort()).toEqual(
     ['tnm001@tenomad.test', 'tnm002@tenomad.test', 'tnm010@tenomad.test', 'tnm020@tenomad.test'],
   );
   expect(items.every((i) => i.status === 'Chờ gửi')).toBe(true);
 });
 
-test('buildService chạy trọn một ngày trên fake-site: thông báo đúng giờ, nhật ký CARD, HR_Notifications và bản ghi chấm công đọc lại được qua codec thật', async () => {
-  const site = await siteWithPeople();
+test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dòng và dòng thành Đã gửi', async () => {
+  const { clock, sqlite, flow, ports } = await sqliteWithPeople();
+  const service = await buildService(config, {
+    ...ports,
+    logwork: new FakeLogworkSource(),
+    clock,
+    logger: { info: () => undefined, error: () => undefined },
+  });
+  await service.cache.refresh();
+  await service.jobs.bootstrap();
+  clock.set(vn(D, '08:00'));
+  await service.jobs.tick();
+
+  flow.open();
+  await service.dispatcher.drain();
+
+  const items = await sqlite.repos.notifications.listInRange(D, D);
+  expect(items).toHaveLength(4);
+  expect([...flow.calls].sort()).toEqual(items.map((i) => i.key).sort());
+  expect(items.every((i) => i.status === 'Đã gửi')).toBe(true);
+});
+
+test('buildService chạy trọn một ngày trên SQLite: thông báo đúng giờ, nhật ký CARD, notifications và bản ghi chấm công đọc lại được', async () => {
+  const { clock, sqlite, ports } = await sqliteWithPeople();
   const logwork = new FakeLogworkSource();
   logwork.setDaily('101', D, {
     status: 'Có',
@@ -90,9 +145,9 @@ test('buildService chạy trọn một ngày trên fake-site: thông báo đúng
   });
   const errors: string[] = [];
   const service = await buildService(config, {
-    graph: site.graph,
+    ...ports,
     logwork,
-    clock: site.clock,
+    clock,
     logger: { info: () => undefined, error: (msg, meta) => errors.push(`${msg} ${JSON.stringify(meta)}`) },
   });
 
@@ -113,23 +168,23 @@ test('buildService chạy trọn một ngày trên fake-site: thông báo đúng
 
   await service.jobs.bootstrap();
   const until = vn('2026-12-09', '00:00').getTime();
-  while (site.clock.now().getTime() < until) {
-    const next = site.clock.now().getTime() + 30_000;
+  while (clock.now().getTime() < until) {
+    const next = clock.now().getTime() + 30_000;
     while (events.length > 0 && events[0]!.at.getTime() <= next) {
       const ev = events.shift()!;
-      site.clock.set(ev.at);
+      clock.set(ev.at);
       await ev.run();
     }
-    site.clock.set(new Date(next));
+    clock.set(new Date(next));
     await service.jobs.tick();
     events.sort((a, b) => a.at.getTime() - b.at.getTime());
   }
 
   expect(errors).toEqual([]);
-  // Đọc lại bằng repo mới trên cùng site: dữ liệu đi qua codec thật của SharePoint.
-  const fresh = await createSharePointRepos({ graph: site.graph, siteId: SITE_ID, clock: site.clock, warn: () => undefined });
+  // Đọc lại thẳng từ repo SQLite, không qua cache của service.
+  const fresh = sqlite.repos;
 
-  // Mỗi thông báo là một item `HR_Notifications` gửi tới email của người nhận; CEO và Head không nhận báo cáo.
+  // Mỗi thông báo là một dòng `notifications` gửi tới email của người nhận; CEO và Head không nhận báo cáo.
   const items = await fresh.notifications.listInRange(D, D);
   const byRecipient = (email: string) => items.filter((i) => i.recipient === email).length;
   expect(byRecipient('tnm001@tenomad.test')).toBe(4);
@@ -169,7 +224,4 @@ test('buildService chạy trọn một ngày trên fake-site: thông báo đúng
   expect(records.get('TNM002')).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Chờ giải trình' });
   expect(records.get('TNM020')?.logworkStatus).toBe('Không áp dụng');
   expect(await fresh.attendance.get(recordIdOf(D, 'TNM030'))).toBeNull();
-
-  // Không request Graph nào lỗi.
-  expect(site.fake.requests.filter((r) => r.status >= 400)).toEqual([]);
 });

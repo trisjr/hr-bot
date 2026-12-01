@@ -22,10 +22,12 @@ const XLSX = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
 function setup() {
   const t = makeTestDeps(NOW);
   const { deps, repos } = t;
+  const exportReader = new InMemoryExportStore();
   const siteDeps: SiteDeps = {
     ...deps,
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
+    exportReader,
   };
   const sqlite = createSqliteRepos({
     dbFile: ':memory:',
@@ -41,8 +43,7 @@ function setup() {
     baseUrl: deps.config.site.baseUrl,
     ownerEmail: deps.config.ownerEmail,
   });
-  const exportReader = new InMemoryExportStore();
-  const app = createServer({ ...siteDeps, exportReader }, login, { distDir: path.join(tmpdir(), 'khong-co-dist-login') });
+  const app = createServer(siteDeps, login, { distDir: path.join(tmpdir(), 'khong-co-dist-login') });
   const pending = () => sqlite.outbox.listPending(1000, deps.clock.now());
   /** Token trong link đang chờ gửi của `email` (mỗi email chỉ còn một dòng: link mới hủy link cũ). */
   const lastToken = async (email = MEMBER) => {

@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { formatReport, runStress, STRESS_IDS } from '../../scripts/stress/stress.js';
 import { FAKE_WORK_DATE, fakeStressWorld, statusCount } from '../../scripts/stress/testing.js';
 import { vn } from '../../src/bot/testing/fixtures.js';
+import type { ExportReader } from '../../src/shared/ports/export-store.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
 import { createApi } from '../../src/api/app.js';
 import type { SiteDeps } from '../../src/site/deps.js';
@@ -41,7 +42,7 @@ describe('UAT #7: 25 người bấm đồng thời, store SharePoint (giả) có
     const { site, instances, lines } = await fakeStressWorld({ seed: 1 });
     site.clock.set(vn(FAKE_WORK_DATE, '08:00'));
     // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
-    const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader };
+    const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader, exportReader: {} as ExportReader };
     const app = createApi(deps);
     const origin = new URL(deps.config.site.baseUrl).origin;
 

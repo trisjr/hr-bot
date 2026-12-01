@@ -2,7 +2,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
 import { createApi } from './api/app.js';
-import type { ExportReader } from './shared/ports/export-store.js';
 import type { LoginService } from './shared/ports/login.js';
 import type { SiteDeps } from './site/deps.js';
 import { createExportsApp, createLoginApp } from './site/login-app.js';
@@ -20,7 +19,7 @@ export function webDistDir(env: Record<string, string | undefined>): string {
  * và phần còn lại là SPA đã build. Thứ tự quan trọng: các router riêng được khớp trước nên fallback SPA không nuốt chúng.
  */
 export function createServer(
-  deps: SiteDeps & { exportReader: ExportReader },
+  deps: SiteDeps,
   login: LoginService,
   opts: { distDir: string },
 ): Hono {

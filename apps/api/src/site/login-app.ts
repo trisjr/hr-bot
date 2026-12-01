@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import type { ExportReader } from '../shared/ports/export-store.js';
 import type { LoginService } from '../shared/ports/login.js';
 import { clientIp } from './client-ip.js';
 import type { SiteDeps } from './deps.js';
@@ -65,7 +64,7 @@ export function createLoginApp(deps: SiteDeps, login: LoginService): Hono {
 }
 
 /** `GET /exports/:name`: tải file xuất công, chỉ Admin hoặc owner. */
-export function createExportsApp(deps: SiteDeps & { exportReader: ExportReader }): Hono {
+export function createExportsApp(deps: SiteDeps): Hono {
   const { site } = deps.config;
   const app = new Hono();
 

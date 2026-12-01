@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
-import { createGraphClient } from './data/index.js';
+import { startBackups } from './data/sqlite/backup.js';
+import { createSqliteRepos } from './data/sqlite/index.js';
+import { createFlowClient, createLogOnlyFlowClient, type FlowClient } from './notify/flow-client.js';
 import { createServer, webDistDir } from './server.js';
-import { buildService } from './service.js';
+import { buildService, consoleLogger } from './service.js';
 import { clockFromConfig } from './shared/clock.js';
 import { ConfigError, loadConfig, type Config } from './shared/config.js';
-import { createEntraAuth } from './site/auth.js';
 
 function readConfig(): Config {
   try {
@@ -22,7 +23,42 @@ function readConfig(): Config {
 
 const config = readConfig();
 const clock = clockFromConfig(config);
-const service = await buildService(config, { graph: createGraphClient(config, clock), clock });
+const logger = consoleLogger;
+
+const dbFile = path.join(config.data.dir, 'hr-bot.db');
+const exportsDir = path.join(config.data.dir, 'exports');
+// Production không tự tạo DB rỗng: chỉ `import:hr --apply` tạo file DB.
+if (config.appEnv === 'production' && !existsSync(dbFile)) {
+  console.error(
+    `Chưa có cơ sở dữ liệu ${dbFile}. Tạo bằng: pnpm --filter @hr-bot/api import:hr --employees <file> --apply`,
+  );
+  process.exit(1);
+}
+const sqlite = createSqliteRepos({
+  dbFile,
+  exportsDir,
+  baseUrl: config.site.baseUrl,
+  clock,
+  create: config.appEnv === 'development',
+});
+
+const flows: FlowClient[] = config.notify.flowUrls.map((url) =>
+  createFlowClient({ url, secret: config.notify.flowSecret ?? '', clock }),
+);
+if (flows.length === 0) {
+  logger.info('dev: không gọi flow');
+  flows.push(createLogOnlyFlowClient((message, meta) => logger.info(message, { ...meta })));
+}
+
+const service = await buildService(config, {
+  repos: sqlite.repos,
+  outbox: sqlite.outbox,
+  loginStore: sqlite.loginStore,
+  exportReader: sqlite.exportReader,
+  flows,
+  clock,
+  logger,
+});
 
 // Cache phải đầy trước slot đầu tiên (Q11) và trước khi site nhận request.
 await service.cache.refresh();
@@ -32,11 +68,13 @@ if (!existsSync(path.join(distDir, 'index.html'))) {
   service.logger.error('Chưa có bản build của web, các trang sẽ trả 503', { distDir });
 }
 const server = serve({
-  fetch: createServer(service.siteDeps, createEntraAuth(config.entra), { distDir }).fetch,
+  fetch: createServer(service.siteDeps, service.login, { distDir }).fetch,
   port: config.port,
 });
 service.logger.info('Service đã khởi động', { appEnv: config.appEnv, now: clock.now().toISOString() });
 
+service.dispatcher.start();
+const backups = startBackups({ db: sqlite.db, backupDir: config.data.backupDir, exportsDir, clock, logger });
 await service.jobs.bootstrap();
 service.jobs.start();
 
@@ -54,7 +92,11 @@ async function shutdown(signal: string): Promise<void> {
       resolve();
     });
   });
+  // Dừng job trước dispatcher: lượt job đang chạy có thể còn ghi thông báo và gọi `kick`.
   await service.jobs.stop();
+  await service.dispatcher.stop();
+  backups.stop();
+  sqlite.db.close();
   process.exit(0);
 }
 process.once('SIGTERM', () => void shutdown('SIGTERM'));

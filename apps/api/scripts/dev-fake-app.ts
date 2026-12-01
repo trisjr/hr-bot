@@ -49,6 +49,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(t.repos),
+    exportReader: new InMemoryExportStore(),
   };
 
   const upns: Record<DevRole, string> = {
@@ -68,6 +69,6 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     await startSession(c, siteDeps.config.site, siteDeps.clock, upns[role]);
     return c.redirect('/', 302);
   });
-  app.route('/', createServer({ ...siteDeps, exportReader: new InMemoryExportStore() }, stubLogin, { distDir: webDistDir(env) }));
+  app.route('/', createServer(siteDeps, stubLogin, { distDir: webDistDir(env) }));
   return { app, deps: siteDeps, baseUrl };
 }

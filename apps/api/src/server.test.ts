@@ -52,6 +52,7 @@ function setup(distDir = dist) {
     ...deps,
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
+    exportReader: new InMemoryExportStore(),
   };
   const sqlite = createSqliteRepos({
     dbFile: ':memory:',
@@ -67,7 +68,7 @@ function setup(distDir = dist) {
     baseUrl: deps.config.site.baseUrl,
     ownerEmail: deps.config.ownerEmail,
   });
-  const app = createServer({ ...siteDeps, exportReader: new InMemoryExportStore() }, login, { distDir });
+  const app = createServer(siteDeps, login, { distDir });
   /** Token trong link đang chờ gửi cho `upn`. */
   const tokenOf = async (upn: string) => {
     const row = (await sqlite.outbox.listPending(100, deps.clock.now())).find((r) => r.recipient === upn)!;

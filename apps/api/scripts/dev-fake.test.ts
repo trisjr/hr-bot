@@ -159,8 +159,9 @@ describe('production không có /dev-login', () => {
       ...t.deps,
       reports: createReportBuilder({ rules: t.deps.rules, shifts: t.deps.config.shifts }),
       loader: createReportDatasetLoader(t.repos),
+      exportReader: new InMemoryExportStore(),
     };
-    const app = createServer({ ...deps, exportReader: new InMemoryExportStore() }, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });
+    const app = createServer(deps, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });
     for (const as of ['admin', 'member']) {
       const res = await app.request(`/dev-login?as=${as}`);
       expect(res.status).toBe(302);

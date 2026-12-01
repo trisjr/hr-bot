@@ -2,6 +2,7 @@ import type { MeDto } from '@hr-bot/contract';
 import { expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
+import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../site/deps.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
@@ -15,6 +16,7 @@ function setup() {
     ...deps,
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
+    exportReader: new InMemoryExportStore(),
   };
   return { t, deps: siteDeps, app: createApi(siteDeps) };
 }
