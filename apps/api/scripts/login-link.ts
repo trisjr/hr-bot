@@ -6,7 +6,8 @@
  */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createSqliteRepos } from '../src/data/sqlite/index.js';
+import { connectPostgres } from '../src/data/postgres/db.js';
+import { createPgRepos } from '../src/data/postgres/index.js';
 import { systemClock } from '../src/shared/clock.js';
 import { loadConfig } from '../src/shared/config.js';
 import type { LoginService } from '../src/shared/ports/login.js';
@@ -33,18 +34,19 @@ export async function runLoginLink(
 
 async function main(): Promise<number> {
   const config = loadConfig(process.env);
-  const sqlite = createSqliteRepos({
-    dbFile: path.join(config.data.dir, 'hr-bot.db'),
-    exportsDir: path.join(config.data.dir, 'exports'),
-    baseUrl: config.site.baseUrl,
-    clock: systemClock,
-    create: false,
-  });
+  const db = connectPostgres(config.data.databaseUrl);
   try {
+    const pg = await createPgRepos({
+      db,
+      exportsDir: path.join(config.data.dir, 'exports'),
+      baseUrl: config.site.baseUrl,
+      clock: systemClock,
+      create: false,
+    });
     const login = createLoginService({
-      store: sqlite.loginStore,
-      outbox: sqlite.outbox,
-      employees: sqlite.repos.employees,
+      store: pg.loginStore,
+      outbox: pg.outbox,
+      employees: pg.repos.employees,
       clock: systemClock,
       baseUrl: config.site.baseUrl,
       ownerEmail: config.ownerEmail,
@@ -55,7 +57,7 @@ async function main(): Promise<number> {
       err: (s) => console.error(s),
     });
   } finally {
-    sqlite.db.close();
+    await db.close();
   }
 }
 

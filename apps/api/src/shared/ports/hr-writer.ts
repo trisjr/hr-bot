@@ -2,7 +2,7 @@ import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
 import type { LocalDate } from '../time.js';
 
-/** Ghi dữ liệu HR (nhân viên, nghỉ phép, ngày lễ). Chỉ bản SQLite cài. */
+/** Ghi dữ liệu HR (nhân viên, nghỉ phép, ngày lễ). Chỉ bản Postgres cài. */
 export interface HrDataWriter {
   /**
    * Theo `personnelId`: chưa có thì thêm, có rồi thì ghi đè mọi cột.

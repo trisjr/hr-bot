@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -14,7 +14,8 @@ test('thiếu cấu hình thì service dừng với exit code 1 và báo tên bi
   expect(result.stderr).toContain('APP_ENV');
 });
 
-test('production chưa có hr-bot.db thì dừng với exit code 1, chỉ cách tạo bằng import:hr, không tạo DB', { timeout: 20_000 }, () => {
+// DB chưa có schema thì dừng và chỉ cách tạo bằng import:hr: xem migrate với `create: false` trong data/postgres/db.test.ts.
+test('production không kết nối được Postgres thì dừng với exit code 1', { timeout: 20_000 }, () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'hr-bot-main-'));
   const result = spawnSync('node_modules/.bin/tsx', ['src/main.ts'], {
     env: {
@@ -29,10 +30,10 @@ test('production chưa có hr-bot.db thì dừng với exit code 1, chỉ cách 
       NOTIFY_FLOW_URLS: 'https://flow.example.com/a',
       NOTIFY_FLOW_SECRET: 'flow-secret',
       DATA_DIR: dataDir,
+      DATABASE_URL: 'postgres://hr:pw@127.0.0.1:1/hr_bot',
     },
     encoding: 'utf8',
   });
   expect(result.status).toBe(1);
-  expect(result.stderr).toContain('import:hr');
-  expect(existsSync(path.join(dataDir, 'hr-bot.db'))).toBe(false);
+  expect(result.stderr).toContain('ECONNREFUSED');
 });

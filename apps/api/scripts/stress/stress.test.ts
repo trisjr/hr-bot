@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { recordIdOf } from '../../src/shared/model/attendance.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { findFreshWorkDate, formatReport, runSameRecord, runStress, STRESS_IDS } from './stress.js';
-import { FAKE_WORK_DATE, sqliteStressWorld } from './testing.js';
+import { FAKE_WORK_DATE, pgStressWorld } from './testing.js';
 
-describe('stress: chạy trên SQLite', () => {
+describe('stress: chạy trên Postgres', () => {
   test('25 người bấm cùng lúc và 25 lượt vào 1 bản ghi: đủ 25 bản ghi, không lượt nào lỗi', async () => {
-    const { instances } = await sqliteStressWorld();
+    const { instances } = await pgStressWorld();
     const r = await runStress(instances, FAKE_WORK_DATE);
     expect(formatReport(r)).toContain('ĐẠT');
     expect(r.crowd).toMatchObject({ ok: true, rejected: [], notices: [], problems: [] });
@@ -16,13 +16,13 @@ describe('stress: chạy trên SQLite', () => {
   });
 
   test('runSameRecord trên một instance: đủ mốc và log', async () => {
-    const { instances } = await sqliteStressWorld();
+    const { instances } = await pgStressWorld();
     const r = await runSameRecord(instances, FAKE_WORK_DATE);
     expect(r).toMatchObject({ ok: true, rejected: [], notices: [], problems: [] });
   });
 
   test('báo cáo liệt kê dữ liệu đã tạo: 25 bản ghi, 1 đơn giải trình, log của 1 bản ghi', async () => {
-    const { instances } = await sqliteStressWorld();
+    const { instances } = await pgStressWorld();
     const r = await runStress(instances, FAKE_WORK_DATE);
     expect(r.created.recordIds).toEqual(STRESS_IDS.map((p) => recordIdOf(FAKE_WORK_DATE, p)).sort());
     expect(r.created.requestIds).toEqual(['REQ-20261208-STRESS-01-MISSING_PUNCH-Sáng']);
@@ -31,7 +31,7 @@ describe('stress: chạy trên SQLite', () => {
   });
 
   test('chạy lại trên cùng ngày: báo đã có bản ghi, không coi là đạt', async () => {
-    const { instances } = await sqliteStressWorld();
+    const { instances } = await pgStressWorld();
     await runStress(instances, FAKE_WORK_DATE);
     const again = await runStress(instances, FAKE_WORK_DATE);
     expect(again.ok).toBe(false);
@@ -39,7 +39,7 @@ describe('stress: chạy trên SQLite', () => {
   });
 
   test('findFreshWorkDate: bỏ cuối tuần, ngày lễ và ngày đã có bản ghi STRESS', async () => {
-    const { instances, writer } = await sqliteStressWorld();
+    const { instances, writer } = await pgStressWorld();
     const deps = instances[0]!;
     await runStress(instances, FAKE_WORK_DATE); // Thứ 3 08/12 đã có bản ghi
     await writer.addHoliday({ date: parseLocalDate('2026-12-09'), name: 'Lễ giả' });

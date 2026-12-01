@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { employee } from '../data/testing/repo-contract.js';
-import { createSqliteRepos } from '../data/sqlite/index.js';
+import { createPgRepos } from '../data/postgres/index.js';
+import { openTestDatabase } from '../data/testing/pglite.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { createLoginService } from './login-service.js';
 
@@ -14,7 +15,7 @@ const MIN = 60_000;
 
 async function setup() {
   const clock = new FakeClock(T0);
-  const s = createSqliteRepos({ dbFile: ':memory:', exportsDir: mkdtempSync(join(tmpdir(), 'hr-bot-login-')), baseUrl: BASE, clock });
+  const s = await createPgRepos({ db: await openTestDatabase(), exportsDir: mkdtempSync(join(tmpdir(), 'hr-bot-login-')), baseUrl: BASE, clock });
   await s.writer.upsertEmployee(employee);
   await s.writer.upsertEmployee({ ...employee, personnelId: 'TNM002', email: 'off@tenomad.com', active: false });
   const kick = vi.fn();
@@ -65,7 +66,7 @@ describe('LoginService.requestLink', () => {
     const { login, s, lastToken } = await setup();
     await login.requestLink({ email: 'a@tenomad.com', ip: '1.1.1.1' });
     const token = await lastToken();
-    const rows = s.db.prepare('SELECT * FROM login_tokens').all() as Record<string, unknown>[];
+    const { rows } = await s.db.query('SELECT * FROM login_tokens');
     expect(rows).toHaveLength(1);
     expect(rows[0]!.token_hash).not.toBe(token);
     for (const v of Object.values(rows[0]!)) expect(String(v)).not.toContain(token);
@@ -105,15 +106,16 @@ describe('LoginService.requestLink', () => {
 
   test('(f) yêu cầu thứ 4 trong 15 phút bị chặn; sau 15 phút 1 ms lại được', async () => {
     const { login, s, clock } = await setup();
-    const count = () => (s.db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'LOGIN_LINK'").get() as { n: number }).n;
+    const count = async () =>
+      (await s.db.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM notifications WHERE kind = 'LOGIN_LINK'")).rows[0]!.n;
     for (let i = 0; i < 4; i++) {
       await login.requestLink({ email: 'a@tenomad.com', ip: '1.1.1.1' });
       clock.advance(1_000);
     }
-    expect(count()).toBe(3);
+    expect(await count()).toBe(3);
     clock.set(new Date(T0.getTime() + 15 * MIN + 1));
     await login.requestLink({ email: 'a@tenomad.com', ip: '1.1.1.1' });
-    expect(count()).toBe(4);
+    expect(await count()).toBe(4);
   });
 
   test('(g) văn phòng chung IP: 30 nhân viên cùng IP đều nhận', async () => {
@@ -152,7 +154,7 @@ describe('LoginService.requestLink', () => {
     const rows = await pending();
     expect(rows).toHaveLength(1);
     expect(rows[0]!.key).not.toBe(first!.key);
-    expect(s.db.prepare('SELECT status, error FROM notifications WHERE key = ?').get(first!.key)).toEqual({
+    expect((await s.db.query('SELECT status, error FROM notifications WHERE key = $1', [first!.key])).rows[0]).toEqual({
       status: 'Lỗi',
       error: 'Đã thay bằng link mới',
     });
@@ -164,8 +166,8 @@ describe('LoginService.requestLink', () => {
     await login.requestLink({ email: 'la@x.com', ip: '1.1.1.1' });
     clock.advance(24 * 60 * MIN + 1);
     await login.requestLink({ email: 'owner@tenomad.com', ip: '1.1.1.1' });
-    const tokens = s.db.prepare('SELECT email FROM login_tokens').all() as { email: string }[];
-    const attempts = s.db.prepare('SELECT key FROM login_attempts').all() as { key: string }[];
+    const tokens = (await s.db.query<{ email: string }>('SELECT email FROM login_tokens')).rows;
+    const attempts = (await s.db.query<{ key: string }>('SELECT key FROM login_attempts')).rows;
     expect(tokens.map((t) => t.email)).toEqual([OWNER]);
     expect(attempts.map((a) => a.key)).toEqual([OWNER]);
   });
@@ -207,7 +209,7 @@ describe('LoginService.issueLink', () => {
     expect(u.searchParams.get('returnTo')).toBe('/duyet/REQ-1');
     expect(await login.issueLink('la@x.com')).toBeNull();
     expect(await pending()).toEqual([]);
-    expect((s.db.prepare('SELECT COUNT(*) AS n FROM login_attempts').get() as { n: number }).n).toBe(0);
+    expect((await s.db.query('SELECT COUNT(*)::int AS n FROM login_attempts')).rows).toEqual([{ n: 0 }]);
     expect(await login.consume(u.searchParams.get('token')!)).toBe('a@tenomad.com');
   });
 });

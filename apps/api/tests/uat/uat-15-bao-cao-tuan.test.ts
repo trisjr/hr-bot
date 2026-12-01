@@ -29,9 +29,10 @@ const weeklyDoc = (audience: ReportAudience): Promise<ReportDocument> => {
   return loadReport(h.siteDeps, { period: 'Tuần', audience, date: d(FRIDAY) });
 };
 
+// Mô phỏng cả tuần mất ~5 giây khi chạy riêng; cả bộ test chạy song song (kèm các file dựng PGlite) thì quá 10 giây mặc định.
 beforeAll(async () => {
   ({ h } = await reportWeek());
-});
+}, 30_000);
 
 describe('UAT #15: Thứ 6 báo cáo tuần', () => {
   // Design Power Automate mục 5.4, 7: chỉ Admin và owner nhận link báo cáo tuần; Head, CEO tự mở trang.

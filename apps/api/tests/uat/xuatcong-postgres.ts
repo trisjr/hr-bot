@@ -1,4 +1,4 @@
-// Một lần xuất công 12/2026 trên SQLite `:memory:` với dữ liệu mẫu của UAT #16: mọi repo là repo SQLite thật,
+// Một lần xuất công 12/2026 trên Postgres (PGlite) với dữ liệu mẫu của UAT #16: mọi repo là repo Postgres thật,
 // bọc bởi RepoCache thật và jobs (`rescanLeaves`) thật như service đang chạy (plan P2 Q1).
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,8 @@ import { exportMonth } from '../../src/bot/commands/export.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { LoggingCardSender } from '../../src/bot/logging-card-sender.js';
 import { SHIFTS } from '../../src/bot/testing/fixtures.js';
-import { createSqliteRepos } from '../../src/data/sqlite/index.js';
+import { createPgRepos } from '../../src/data/postgres/index.js';
+import { openTestDatabase } from '../../src/data/testing/pglite.js';
 import { attendanceRules } from '../../src/domain/index.js';
 import { createMonthlyExporter } from '../../src/export/index.js';
 import { createJobs, createRepoCache } from '../../src/jobs/index.js';
@@ -28,21 +29,21 @@ import {
   sampleRecords,
 } from './sample-month.js';
 
-export async function xuatcongOnSqlite() {
+export async function xuatcongOnPostgres() {
   const clock = new FakeClock(EXPORT_AT);
-  const sqlite = createSqliteRepos({
-    dbFile: ':memory:',
+  const pg = await createPgRepos({
+    db: await openTestDatabase(),
     exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-uat16-')), 'exports'),
     baseUrl: 'https://hr.example.com',
     clock,
   });
-  const db = sqlite.repos;
+  const db = pg.repos;
 
   // Dữ liệu nạp sẵn (như đã có trong DB), không tính vào thời gian của lệnh.
   const employees = [];
-  for (const e of sampleEmployees()) employees.push(await sqlite.writer.upsertEmployee(e));
-  for (const l of SAMPLE_LEAVES) await sqlite.writer.addLeave(l);
-  for (const h of SAMPLE_HOLIDAYS) await sqlite.writer.addHoliday(h);
+  for (const e of sampleEmployees()) employees.push(await pg.writer.upsertEmployee(e));
+  for (const l of SAMPLE_LEAVES) await pg.writer.addLeave(l);
+  for (const h of SAMPLE_HOLIDAYS) await pg.writer.addHoliday(h);
   const records = sampleRecords(employees);
   for (const r of records) await db.attendance.mutate(r.recordId, () => r);
   for (const r of SAMPLE_REQUESTS) {
@@ -106,5 +107,5 @@ export async function xuatcongOnSqlite() {
   const started = performance.now();
   const result = await exportMonth(deps, actor, '12/2026');
   const elapsedMs = performance.now() - started;
-  return { result, records, elapsedMs, exportReader: sqlite.exportReader };
+  return { result, records, elapsedMs, exportReader: pg.exportReader };
 }

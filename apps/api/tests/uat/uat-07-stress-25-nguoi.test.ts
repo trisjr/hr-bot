@@ -6,11 +6,11 @@
  * mục 16 (UAT #7 ↔ mục 5).
  * Spec khác design: không. Ngoài 25 người bấm cùng lúc, roadmap P2 thêm "25 lượt cùng lúc vào cùng 1 bản ghi"; định nghĩa
  * "lượt" và thước đo ở tests/uat/README.md. Lõi stress (`scripts/stress/stress.ts`) gọi thẳng handler `routeAction`,
- * ở đây trên SQLite `:memory:`; `pnpm stress` chạy cùng lõi trên file DB tạm.
+ * ở đây trên Postgres (PGlite); `pnpm stress` chạy cùng lõi trên một PGlite trong bộ nhớ.
  */
 import { describe, expect, it } from 'vitest';
 import { formatReport, runStress, STRESS_IDS } from '../../scripts/stress/stress.js';
-import { FAKE_WORK_DATE, sqliteStressWorld } from '../../scripts/stress/testing.js';
+import { FAKE_WORK_DATE, pgStressWorld } from '../../scripts/stress/testing.js';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import type { ExportReader } from '../../src/shared/ports/export-store.js';
 import type { ReportBuilder, ReportDatasetLoader } from '../../src/shared/ports/reports.js';
@@ -18,9 +18,9 @@ import { createApi } from '../../src/api/app.js';
 import type { SiteDeps } from '../../src/site/deps.js';
 import { sessionCookie } from '../../src/site/testing.js';
 
-describe('UAT #7: 25 người bấm đồng thời, store SQLite', () => {
+describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
   it('25 bản ghi mới đủ In sáng; 25 lượt vào 1 bản ghi đủ mốc, đủ 24 dòng log; 0 reject, 0 notice', async () => {
-    const { instances } = await sqliteStressWorld();
+    const { instances } = await pgStressWorld();
 
     const r = await runStress(instances, FAKE_WORK_DATE);
 
@@ -31,7 +31,7 @@ describe('UAT #7: 25 người bấm đồng thời, store SQLite', () => {
   });
 
   it('25 POST /api/actions punch confirm song song qua createApi: đúng 25 bản ghi, không lượt nào lỗi', async () => {
-    const { instances, lines, clock } = await sqliteStressWorld();
+    const { instances, lines, clock } = await pgStressWorld();
     clock.set(vn(FAKE_WORK_DATE, '08:00'));
     // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
     const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader, exportReader: {} as ExportReader };

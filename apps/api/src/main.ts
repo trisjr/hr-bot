@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
-import { startBackups } from './data/sqlite/backup.js';
-import { createSqliteRepos } from './data/sqlite/index.js';
+import { connectPostgres } from './data/postgres/db.js';
+import { createPgRepos, type PgRepos } from './data/postgres/index.js';
 import { createFlowClient, createLogOnlyFlowClient, type FlowClient } from './notify/flow-client.js';
 import { createServer, webDistDir } from './server.js';
 import { buildService, consoleLogger } from './service.js';
@@ -25,22 +25,23 @@ const config = readConfig();
 const clock = clockFromConfig(config);
 const logger = consoleLogger;
 
-const dbFile = path.join(config.data.dir, 'hr-bot.db');
 const exportsDir = path.join(config.data.dir, 'exports');
-// Production không tự tạo DB rỗng: chỉ `import:hr --apply` tạo file DB.
-if (config.appEnv === 'production' && !existsSync(dbFile)) {
-  console.error(
-    `Chưa có cơ sở dữ liệu ${dbFile}. Tạo bằng: pnpm --filter @hr-bot/api import:hr --employees <file> --apply`,
-  );
+const db = connectPostgres(config.data.databaseUrl);
+let pg: PgRepos;
+try {
+  // Production không tự tạo schema: chỉ `import:hr --apply` tạo.
+  pg = await createPgRepos({
+    db,
+    exportsDir,
+    baseUrl: config.site.baseUrl,
+    clock,
+    create: config.appEnv === 'development',
+  });
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e));
+  await db.close();
   process.exit(1);
 }
-const sqlite = createSqliteRepos({
-  dbFile,
-  exportsDir,
-  baseUrl: config.site.baseUrl,
-  clock,
-  create: config.appEnv === 'development',
-});
 
 const flows: FlowClient[] = config.notify.flowUrls.map((url) =>
   createFlowClient({ url, secret: config.notify.flowSecret ?? '', clock }),
@@ -51,10 +52,10 @@ if (flows.length === 0) {
 }
 
 const service = await buildService(config, {
-  repos: sqlite.repos,
-  outbox: sqlite.outbox,
-  loginStore: sqlite.loginStore,
-  exportReader: sqlite.exportReader,
+  repos: pg.repos,
+  outbox: pg.outbox,
+  loginStore: pg.loginStore,
+  exportReader: pg.exportReader,
   flows,
   clock,
   logger,
@@ -74,7 +75,6 @@ const server = serve({
 service.logger.info('Service đã khởi động', { appEnv: config.appEnv, now: clock.now().toISOString() });
 
 service.dispatcher.start();
-const backups = startBackups({ db: sqlite.db, backupDir: config.data.backupDir, exportsDir, clock, logger });
 await service.jobs.bootstrap();
 service.jobs.start();
 
@@ -95,8 +95,7 @@ async function shutdown(signal: string): Promise<void> {
   // Dừng job trước dispatcher: lượt job đang chạy có thể còn ghi thông báo và gọi `kick`.
   await service.jobs.stop();
   await service.dispatcher.stop();
-  backups.stop();
-  sqlite.db.close();
+  await db.close();
   process.exit(0);
 }
 process.once('SIGTERM', () => void shutdown('SIGTERM'));

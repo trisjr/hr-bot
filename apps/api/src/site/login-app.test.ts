@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
-import { createSqliteRepos } from '../data/sqlite/index.js';
+import { createPgRepos } from '../data/postgres/index.js';
+import { openTestDatabase } from '../data/testing/pglite.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';
 import { createServer } from '../server.js';
 import { InMemoryExportStore } from '../shared/fakes/in-memory-export-store.js';
@@ -19,7 +20,7 @@ const ADMIN = 'tnm020@tenomad.test';
 const HOUR = 3600 * 1000;
 const XLSX = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
 
-function setup() {
+async function setup() {
   const t = makeTestDeps(NOW);
   const { deps, repos } = t;
   const exportReader = new InMemoryExportStore();
@@ -29,22 +30,22 @@ function setup() {
     loader: createReportDatasetLoader(repos),
     exportReader,
   };
-  const sqlite = createSqliteRepos({
-    dbFile: ':memory:',
+  const pg = await createPgRepos({
+    db: await openTestDatabase(),
     exportsDir: mkdtempSync(path.join(tmpdir(), 'hr-login-app-')),
     baseUrl: deps.config.site.baseUrl,
     clock: deps.clock,
   });
   const login = createLoginService({
-    store: sqlite.loginStore,
-    outbox: sqlite.outbox,
+    store: pg.loginStore,
+    outbox: pg.outbox,
     employees: repos.employees,
     clock: deps.clock,
     baseUrl: deps.config.site.baseUrl,
     ownerEmail: deps.config.ownerEmail,
   });
   const app = createServer(siteDeps, login, { distDir: path.join(tmpdir(), 'khong-co-dist-login') });
-  const pending = () => sqlite.outbox.listPending(1000, deps.clock.now());
+  const pending = () => pg.outbox.listPending(1000, deps.clock.now());
   /** Token trong link đang chờ gửi của `email` (mỗi email chỉ còn một dòng: link mới hủy link cũ). */
   const lastToken = async (email = MEMBER) => {
     const row = (await pending()).find((r) => r.recipient === email)!;
@@ -56,14 +57,14 @@ function setup() {
       headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ token, returnTo }).toString(),
     });
-  return { t, deps: siteDeps, sqlite, app, exportReader, pending, lastToken, verify };
+  return { t, deps: siteDeps, pg, app, exportReader, pending, lastToken, verify };
 }
 
 const cookieNamed = (res: Response, name: string) => res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
 
 describe('/dang-nhap và /auth/request', () => {
   test('(a) GET /dang-nhap: 200 có ô email, returnTo đã lọc', async () => {
-    const { app } = setup();
+    const { app } = await setup();
     const res = await app.request('/dang-nhap?returnTo=%2Fduyet%2FREQ-1');
     expect(res.status).toBe(200);
     const html = await res.text();
@@ -75,7 +76,7 @@ describe('/dang-nhap và /auth/request', () => {
   });
 
   test('(b) cùng phản hồi cho email hợp lệ, email lạ, không Active và vượt giới hạn', async () => {
-    const { app, t, pending } = setup();
+    const { app, t, pending } = await setup();
     t.repos.employees.seed([{ ...t.employee('TNM001'), personnelId: 'TNM099', email: 'off@tenomad.test', active: false }]);
     const ask = (email: string) => postForm(app, '/auth/request', { email, returnTo: '/' });
 
@@ -98,7 +99,7 @@ describe('/dang-nhap và /auth/request', () => {
   });
 
   test('(c) POST /auth/request sai hoặc thiếu Origin: 403, không có dòng mới', async () => {
-    const { app, pending } = setup();
+    const { app, pending } = await setup();
     for (const headers of [{ Origin: 'https://evil.com' }, {}]) {
       const res = await app.request('/auth/request', {
         method: 'POST',
@@ -113,7 +114,7 @@ describe('/dang-nhap và /auth/request', () => {
 
 describe('/auth/verify', () => {
   test('(d) trình xem trước link mở GET hai lần, POST vẫn đăng nhập được đúng một lần', async () => {
-    const { app, lastToken, verify } = setup();
+    const { app, lastToken, verify } = await setup();
     await postForm(app, '/auth/request', { email: MEMBER });
     const token = await lastToken();
     for (let i = 0; i < 2; i++) {
@@ -138,7 +139,7 @@ describe('/auth/verify', () => {
   });
 
   test('(e) POST /auth/verify sai Origin: 403 và token chưa bị dùng', async () => {
-    const { app, lastToken, verify } = setup();
+    const { app, lastToken, verify } = await setup();
     await postForm(app, '/auth/request', { email: MEMBER });
     const token = await lastToken();
     expect((await verify(token, '/', 'https://evil.com')).status).toBe(403);
@@ -147,7 +148,7 @@ describe('/auth/verify', () => {
   });
 
   test('(f) token rác và token hết hạn: cùng 400', async () => {
-    const { app, lastToken, verify, t } = setup();
+    const { app, lastToken, verify, t } = await setup();
     await postForm(app, '/auth/request', { email: MEMBER });
     const token = await lastToken();
     t.clock.advance(10 * 60 * 1000 + 1);
@@ -161,7 +162,7 @@ describe('/auth/verify', () => {
   });
 
   test('(g) returnTo: //evil.com thành /, path nội bộ được giữ', async () => {
-    const { app, lastToken, verify } = setup();
+    const { app, lastToken, verify } = await setup();
     // Mỗi ca một email: một email chỉ xin được 3 link trong 15 phút.
     const cases: [string, string, string][] = [
       [MEMBER, '//evil.com', '/'],
@@ -178,7 +179,7 @@ describe('/auth/verify', () => {
   });
 
   test('(h) token chứa ký tự HTML được escape', async () => {
-    const { app } = setup();
+    const { app } = await setup();
     const res = await app.request(`/auth/verify?token=${encodeURIComponent('"><script>alert(1)</script>')}&returnTo=%2Fa`);
     const html = await res.text();
     expect(html).not.toContain('<script>');
@@ -186,7 +187,7 @@ describe('/auth/verify', () => {
   });
 
   test('(i) POST /auth/logout: 302 /dang-nhap và xóa cookie; Origin lạ thì 403', async () => {
-    const { app, deps } = setup();
+    const { app, deps } = await setup();
     const cookie = await sessionCookie(deps, MEMBER);
     const res = await postForm(app, '/auth/logout', {}, cookie);
     expect(res.status).toBe(302);
@@ -199,7 +200,7 @@ describe('/auth/verify', () => {
 
 describe('(j) /exports/:name', () => {
   test('Admin và owner tải được; Member, Head, CEO 403; không phiên 302', async () => {
-    const { app, deps, exportReader } = setup();
+    const { app, deps, exportReader } = await setup();
     await exportReader.save('BangCong_2026-11.xlsx', XLSX);
     const get = async (upn: string | null, name = 'BangCong_2026-11.xlsx') =>
       app.request(`/exports/${name}`, upn === null ? {} : { headers: { Cookie: await sessionCookie(deps, upn) } });
@@ -218,7 +219,7 @@ describe('(j) /exports/:name', () => {
   });
 
   test('tên có .. hoặc /, không đuôi .xlsx, hoặc không có file: 404', async () => {
-    const { app, deps, exportReader } = setup();
+    const { app, deps, exportReader } = await setup();
     await exportReader.save('BangCong_2026-11.xlsx', XLSX);
     const cookie = await sessionCookie(deps, ADMIN);
     for (const name of ['..%2fhr-bot.db', '..%2F..%2Fsecret.xlsx', 'BangCong_2026-11', 'hr-bot.db', 'Khong_co.xlsx']) {
@@ -229,7 +230,7 @@ describe('(j) /exports/:name', () => {
 
 describe('(k) gia hạn phiên', () => {
   test('cấp 25 giờ trước: 200 và cấp lại cookie 7 ngày; 1 giờ trước: không cấp lại; quá 7 ngày: 401', async () => {
-    const { app, deps } = setup();
+    const { app, deps } = await setup();
     const at = (msAgo: number) => sessionCookie(deps, MEMBER, new Date(NOW.getTime() - msAgo));
 
     const old = await app.request('/api/me', { headers: { Cookie: await at(25 * HOUR) } });
@@ -245,7 +246,7 @@ describe('(k) gia hạn phiên', () => {
   });
 
   test('trang SPA cũng gia hạn', async () => {
-    const { app, deps } = setup();
+    const { app, deps } = await setup();
     const res = await app.request('/duyet', { headers: { Cookie: await sessionCookie(deps, MEMBER, new Date(NOW.getTime() - 25 * HOUR)) } });
     expect(cookieNamed(res, 'hr_session')).toContain('Max-Age=604800');
   });
@@ -253,7 +254,7 @@ describe('(k) gia hạn phiên', () => {
 
 describe('(l) chuyển hướng khi chưa đăng nhập', () => {
   test('GET /duyet/REQ-1 không phiên: 302 /dang-nhap?returnTo=...; /dang-nhap không bị fallback SPA nuốt', async () => {
-    const { app } = setup();
+    const { app } = await setup();
     const res = await app.request('/duyet/REQ-1');
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toBe('/dang-nhap?returnTo=%2Fduyet%2FREQ-1');

@@ -1,13 +1,14 @@
-// Một ngày làm việc đầy đủ qua `buildService` trên SQLite `:memory:`, ClickUp giả, flow giả: lộ lỗi nối dây
+// Một ngày làm việc đầy đủ qua `buildService` trên Postgres (PGlite), ClickUp giả, flow giả: lộ lỗi nối dây
 // (cache bọc sai repo, `key` unique, dispatcher) ở mức service. Đọc lại nhật ký `CARD`, `notifications` và
-// bản ghi chấm công qua repo SQLite thật.
+// bản ghi chấm công qua repo Postgres thật.
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { handlePunch } from './bot/handlers/punch.js';
 import { SHIFTS, vn } from './bot/testing/fixtures.js';
-import { createSqliteRepos } from './data/sqlite/index.js';
+import { createPgRepos } from './data/postgres/index.js';
+import { openTestDatabase } from './data/testing/pglite.js';
 import type { FlowClient } from './notify/flow-client.js';
 import { buildService } from './service.js';
 import { FakeClock } from './shared/fakes/fake-clock.js';
@@ -29,7 +30,7 @@ const config: Config = {
   shifts: SHIFTS,
   site: { baseUrl: BASE_URL, sessionSecret: 'service-test-session-secret-0123456789' },
   ownerEmail: OWNER,
-  data: { dir: './data', backupDir: './data/backups' },
+  data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: null },
   clickup: { apiToken: 'unused', teamId: 'unused' },
   devClockStart: null,
@@ -58,16 +59,16 @@ function heldFlow() {
   return { calls, open, client };
 }
 
-async function sqliteWithPeople() {
+async function pgWithPeople() {
   const clock = new FakeClock(vn(D, '07:50'));
-  const sqlite = createSqliteRepos({
-    dbFile: ':memory:',
+  const pg = await createPgRepos({
+    db: await openTestDatabase(),
     exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-service-')), 'exports'),
     baseUrl: BASE_URL,
     clock,
   });
   for (const p of PEOPLE) {
-    await sqlite.writer.upsertEmployee({
+    await pg.writer.upsertEmployee({
       personnelId: p.personnelId!,
       fullName: p.fullName!,
       email: `${p.personnelId!.toLowerCase()}@tenomad.test`,
@@ -84,17 +85,17 @@ async function sqliteWithPeople() {
   }
   const flow = heldFlow();
   const ports = {
-    repos: sqlite.repos,
-    outbox: sqlite.outbox,
-    loginStore: sqlite.loginStore,
-    exportReader: sqlite.exportReader,
+    repos: pg.repos,
+    outbox: pg.outbox,
+    loginStore: pg.loginStore,
+    exportReader: pg.exportReader,
     flows: [flow.client],
   };
-  return { clock, sqlite, flow, ports };
+  return { clock, pg, flow, ports };
 }
 
 test('slot CHECK_IN_AM: notifications có đúng một dòng cho mỗi người nhận, recipient là email của họ', async () => {
-  const { clock, sqlite, ports } = await sqliteWithPeople();
+  const { clock, pg, ports } = await pgWithPeople();
   const service = await buildService(config, {
     ...ports,
     logwork: new FakeLogworkSource(),
@@ -106,7 +107,7 @@ test('slot CHECK_IN_AM: notifications có đúng một dòng cho mỗi người 
   clock.set(vn(D, '08:00'));
   await service.jobs.tick();
 
-  const items = (await sqlite.repos.notifications.listInRange(D, D)).filter((i) => i.kind === 'CHECK_IN');
+  const items = (await pg.repos.notifications.listInRange(D, D)).filter((i) => i.kind === 'CHECK_IN');
   expect(items.map((i) => i.recipient).sort()).toEqual(
     ['tnm001@tenomad.test', 'tnm002@tenomad.test', 'tnm010@tenomad.test', 'tnm020@tenomad.test'],
   );
@@ -114,7 +115,7 @@ test('slot CHECK_IN_AM: notifications có đúng một dòng cho mỗi người 
 });
 
 test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dòng và dòng thành Đã gửi', async () => {
-  const { clock, sqlite, flow, ports } = await sqliteWithPeople();
+  const { clock, pg, flow, ports } = await pgWithPeople();
   const service = await buildService(config, {
     ...ports,
     logwork: new FakeLogworkSource(),
@@ -129,14 +130,14 @@ test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dò
   flow.open();
   await service.dispatcher.drain();
 
-  const items = await sqlite.repos.notifications.listInRange(D, D);
+  const items = await pg.repos.notifications.listInRange(D, D);
   expect(items).toHaveLength(4);
   expect([...flow.calls].sort()).toEqual(items.map((i) => i.key).sort());
   expect(items.every((i) => i.status === 'Đã gửi')).toBe(true);
 });
 
-test('buildService chạy trọn một ngày trên SQLite: thông báo đúng giờ, nhật ký CARD, notifications và bản ghi chấm công đọc lại được', async () => {
-  const { clock, sqlite, ports } = await sqliteWithPeople();
+test('buildService chạy trọn một ngày trên Postgres: thông báo đúng giờ, nhật ký CARD, notifications và bản ghi chấm công đọc lại được', async () => {
+  const { clock, pg, ports } = await pgWithPeople();
   const logwork = new FakeLogworkSource();
   logwork.setDaily('101', D, {
     status: 'Có',
@@ -181,8 +182,8 @@ test('buildService chạy trọn một ngày trên SQLite: thông báo đúng gi
   }
 
   expect(errors).toEqual([]);
-  // Đọc lại thẳng từ repo SQLite, không qua cache của service.
-  const fresh = sqlite.repos;
+  // Đọc lại thẳng từ repo Postgres, không qua cache của service.
+  const fresh = pg.repos;
 
   // Mỗi thông báo là một dòng `notifications` gửi tới email của người nhận; CEO và Head không nhận báo cáo.
   const items = await fresh.notifications.listInRange(D, D);

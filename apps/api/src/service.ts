@@ -1,5 +1,5 @@
-// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với SQLite, flow và ClickUp thật; test gọi trên
-// SQLite `:memory:` và flow giả.
+// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với Postgres, flow và ClickUp thật; test gọi trên
+// Postgres trong bộ nhớ (PGlite) và flow giả.
 import type { BotDeps, BotLogger } from './bot/deps.js';
 import { LoggingCardSender } from './bot/logging-card-sender.js';
 import type { ViewDeps } from './bot/views.js';
@@ -57,7 +57,7 @@ export const consoleLogger: BotLogger = {
 };
 
 /**
- * Repo (SQLite) → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain →
+ * Repo (Postgres) → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain →
  * ClickUp → báo cáo, exporter → `NotificationSender` bọc bởi `LoggingCardSender` → `createJobs` →
  * `BotDeps.rescanLeaves = jobs.rescanLeaves`. `NotificationSender` báo `dispatcher` gửi ngay sau mỗi lần ghi.
  */
