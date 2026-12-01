@@ -31,14 +31,42 @@ describe('guard APP_ENV', () => {
     expect(() => assertDevelopment(DEV_ENV)).not.toThrow();
   });
 
-  test.each([{ APP_ENV: 'production' }, {}])('chạy script với %j: thoát mã 1, báo rõ lý do, không nghe cổng', async (env) => {
-    const run = exec(process.execPath, ['--import', 'tsx', 'scripts/dev-fake.ts'], {
-      cwd: API_DIR,
-      env: { PATH: process.env.PATH, ...env },
-      timeout: 20_000,
-    });
-    await expect(run).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('APP_ENV=development') as unknown });
+  test('NODE_ENV=production: từ chối kể cả khi APP_ENV=development', () => {
+    expect(() => assertDevelopment({ APP_ENV: 'development', NODE_ENV: 'production' })).toThrow(/NODE_ENV=production/);
+    expect(() => createDevFakeApp({ APP_ENV: 'development', NODE_ENV: 'production' })).toThrow(/NODE_ENV=production/);
+    expect(() => assertDevelopment({ APP_ENV: 'development', NODE_ENV: 'test' })).not.toThrow();
   });
+
+  test.each([{ APP_ENV: 'production' }, {}])(
+    'chạy thẳng script với %j: thoát mã 1, báo rõ lý do',
+    async (env) => {
+      const run = exec(process.execPath, ['--import', 'tsx', 'scripts/dev-fake.ts'], {
+        cwd: API_DIR,
+        env: { PATH: process.env.PATH, ...env },
+        timeout: 20_000,
+      });
+      await expect(run).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('APP_ENV=development') as unknown });
+    },
+    30_000,
+  );
+
+  // Đi qua đúng npm script (`pnpm dev` ở gốc chạy script này): script không được ghi đè APP_ENV có sẵn.
+  test.each([
+    [{ APP_ENV: 'production' }, 'APP_ENV=production'],
+    [{ APP_ENV: 'production', NODE_ENV: 'production' }, 'APP_ENV=production'],
+    [{ APP_ENV: 'development', NODE_ENV: 'production' }, 'NODE_ENV=production'],
+  ])(
+    'pnpm run dev:fake với %j: thoát lỗi, không mở cổng',
+    async (env, reason) => {
+      const run = exec('pnpm', ['run', 'dev:fake'], { cwd: API_DIR, env: { ...process.env, PORT: '0', ...env }, timeout: 25_000 });
+      await expect(run).rejects.toMatchObject({
+        code: 1,
+        stdout: expect.not.stringContaining('nghe ở') as unknown,
+        stderr: expect.stringContaining(reason) as unknown,
+      });
+    },
+    30_000,
+  );
 });
 
 describe('/dev-login', () => {

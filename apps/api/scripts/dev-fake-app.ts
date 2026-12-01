@@ -18,9 +18,13 @@ const DEFAULT_NOW = vn('2026-12-07', '08:05');
 
 export const DEV_ONLY = 'dev-fake chỉ chạy khi APP_ENV=development.';
 
+/** Fail-closed: cần `APP_ENV=development` và không được có `NODE_ENV=production` (máy chủ thật thường đặt một trong hai). */
 export function assertDevelopment(env: Record<string, string | undefined>): void {
   if (env.APP_ENV !== 'development') {
     throw new Error(`${DEV_ONLY} Hiện APP_ENV=${env.APP_ENV ?? '(chưa đặt)'}. Dữ liệu giả và /dev-login không được dùng ngoài dev.`);
+  }
+  if (env.NODE_ENV === 'production') {
+    throw new Error(`${DEV_ONLY} NODE_ENV=production: đây là môi trường chạy thật, từ chối mở /dev-login.`);
   }
 }
 
