@@ -7,28 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "TZ=UTC vitest run",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "stress": "node --env-file=.env --import tsx scripts/stress/run.ts"
-  },
-  "dependencies": {
-    "@azure/identity": "^4.14.1",
-    "@date-fns/tz": "^1.5.0",
-    "@hono/node-server": "^1.19.19",
-    "date-fns": "^4.4.0",
-    "exceljs": "^4.4.0",
-    "hono": "^4.13.23",
-    "openid-client": "^6.9.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^24.19.4",
-    "eslint": "^10.15.0",
-    "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0",
-    "vitest": "^5.1.2"
+    "dev": "pnpm --parallel --filter @hr-bot/api --filter @hr-bot/web run dev:fake",
+    "build": "pnpm --filter @hr-bot/web build",
+    "start": "pnpm --filter @hr-bot/api start",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "dev:api": "pnpm --filter @hr-bot/api dev"
   }
 }

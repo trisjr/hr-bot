@@ -1,0 +1,148 @@
+/*
+ * Design tokens, theo tên vai trò của shadcn/ui (background, card, primary, muted, destructive...) cộng thêm vai trò
+ * trạng thái (success, warning, info) và bản "soft" cho nền huy hiệu/cảnh báo.
+ * Màu: nền sổ công xám lục, mực ngả lục, mực dấu chấm công xanh cobalt.
+ * Mọi cặp chữ/nền dưới đây đã kiểm tỉ lệ tương phản >= 4.5:1; viền ô nhập (--input) >= 3:1.
+ * Chế độ tối theo prefers-color-scheme (không có nút chuyển tay).
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --background: #edf0ee;
+  --foreground: #161d1a;
+  --card: #fafbfa;
+  --card-foreground: #161d1a;
+  --popover: #fafbfa;
+  --popover-foreground: #161d1a;
+
+  --primary: #2b3fc4;
+  --primary-hover: #2233a6;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e0e5fb;
+  --primary-ink: #1f2e94;
+
+  --secondary: #fafbfa;
+  --secondary-foreground: #161d1a;
+  --muted: #e2e7e4;
+  --muted-foreground: #5a675f;
+  --accent: #e2e7e4;
+  --accent-foreground: #161d1a;
+
+  --destructive: #b3261e;
+  --destructive-hover: #961f18;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fbe0dd;
+  --success: #17683a;
+  --success-soft: #daf0e2;
+  --warning: #7f4d00;
+  --warning-soft: #faebc9;
+  --info: #0a5f70;
+  --info-soft: #d6edf1;
+
+  --border: #c3ccc7;
+  --input: #74827b;
+  --ring: #2b3fc4;
+  --scrim: rgb(22 29 26 / 0.45);
+
+  /* Bóng cứng của nút chấm công, như con dấu: mỗi biến thể một màu. */
+  --stamp-primary: #1b2a8c;
+  --stamp-secondary: #74827b;
+  --stamp-destructive: #7a1812;
+
+  --radius: 0.625rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1412;
+    --foreground: #e8eeea;
+    --card: #171e1b;
+    --card-foreground: #e8eeea;
+    --popover: #171e1b;
+    --popover-foreground: #e8eeea;
+
+    --primary: #8e9eff;
+    --primary-hover: #a5b1ff;
+    --primary-foreground: #0a1033;
+    --primary-soft: #1b2252;
+    --primary-ink: #b2bdff;
+
+    --secondary: #171e1b;
+    --secondary-foreground: #e8eeea;
+    --muted: #1f2824;
+    --muted-foreground: #8f9c95;
+    --accent: #1f2824;
+    --accent-foreground: #e8eeea;
+
+    --destructive: #ff8f86;
+    --destructive-hover: #ffa8a1;
+    --destructive-foreground: #2b0a08;
+    --destructive-soft: #3f1815;
+    --success: #6fd39a;
+    --success-soft: #123222;
+    --warning: #f0b44c;
+    --warning-soft: #3a2a0b;
+    --info: #6ccbdc;
+    --info-soft: #0f2f36;
+
+    --border: #33403a;
+    --input: #6e7c75;
+    --ring: #b2bdff;
+    --scrim: rgb(0 0 0 / 0.6);
+
+    --stamp-primary: #5666d6;
+    --stamp-secondary: #6e7c75;
+    --stamp-destructive: #b25c55;
+  }
+}
+
+/* Chữ: Bricolage Grotesque cho tiêu đề và con số giờ, Hanken Grotesk cho nội dung. Cả hai có glyph tiếng Việt, tự host qua fontsource. */
+@theme inline {
+  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
+
+  /* Cỡ chữ của con số giờ trên thẻ chấm công. Các cỡ còn lại dùng thang mặc định của Tailwind. */
+  --text-time: clamp(2.5rem, 11vw, 3.5rem);
+  --text-time--line-height: 1;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-ink: var(--primary-ink);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-scrim: var(--scrim);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

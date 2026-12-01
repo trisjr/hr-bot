@@ -1,0 +1,39 @@
+import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router';
+import { AppShell } from '@/components/ui/app-shell';
+import { ExportPage } from './pages/AdminExport';
+import { AdminProxyPage } from './pages/AdminProxy';
+import { ApprovalPage } from './pages/ApprovalDetail';
+import { ApprovalsPage } from './pages/Approvals';
+import { ExplanationPage } from './pages/Explanation';
+import { NotFoundPage } from './pages/NotFound';
+import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
+import { TodayPage } from './pages/Today';
+import { SessionProvider } from './session';
+
+export const routes: RouteObject[] = [
+  {
+    element: <AppShell />,
+    children: [
+      { path: '/', element: <TodayPage /> },
+      { path: '/giai-trinh/:date/:type/:shift?', element: <ExplanationPage /> },
+      { path: '/duyet', element: <ApprovalsPage /> },
+      { path: '/duyet/:id', element: <ApprovalPage /> },
+      { path: '/admin/cham-ho', element: <AdminProxyPage /> },
+      { path: '/admin/xuat-cong', element: <ExportPage /> },
+      { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
+      { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },
+      { path: '/bao-cao', element: <ReportRedirect /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+];
+
+const router = createBrowserRouter(routes);
+
+export function App() {
+  return (
+    <SessionProvider>
+      <RouterProvider router={router} />
+    </SessionProvider>
+  );
+}

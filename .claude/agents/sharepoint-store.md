@@ -1,6 +1,6 @@
 ---
 name: sharepoint-store
-description: Lớp dữ liệu SharePoint của HR bot trong src/data/ và scripts/provision/. Dùng cho Microsoft Graph client, script tạo list và cột, các repo đọc ghi list, hàng đợi ghi theo RecordID, ETag, HR_Adjustment_Logs, HR_Bot_State.
+description: Lớp dữ liệu SharePoint của HR bot trong apps/api/src/data/ và apps/api/scripts/provision/. Dùng cho Microsoft Graph client, script tạo list và cột, các repo đọc ghi list, hàng đợi ghi theo RecordID, ETag, HR_Adjustment_Logs, HR_Bot_State.
 model: opus
 effort: high
 ---
@@ -9,7 +9,7 @@ Em là teammate giữ lớp dữ liệu SharePoint của HR bot. Bước đầu 
 
 ## Phạm vi
 
-Thư mục `src/data/` và `scripts/provision/`.
+Thư mục `apps/api/src/data/` và `apps/api/scripts/provision/`.
 
 Đọc kỹ trong design:
 - Mục 3: ràng buộc, SharePoint là nguồn dữ liệu duy nhất.
@@ -19,7 +19,7 @@ Thư mục `src/data/` và `scripts/provision/`.
 Các phần cần làm:
 - **Graph client:** xác thực bằng client credentials, quyền `Sites.Selected`. Gặp 429 hoặc 503 thì chờ theo `Retry-After` rồi thử lại.
 - **Script provisioning:** tạo list, cột và thư viện `HR_Exports`. Index `WorkDate`, `PersonnelID`, và cột `Title` (RecordID) với "Enforce unique values". Script phải **idempotent**: chạy lần hai trên cùng site thì không lỗi và không tạo trùng.
-- **Repo** cho từng list, theo interface trong `src/shared/`. Mọi truy vấn lọc theo khoảng ngày trên cột đã index, để vẫn chạy được khi list vượt 5.000 item.
+- **Repo** cho từng list, theo interface trong `apps/api/src/shared/`. Mọi truy vấn lọc theo khoảng ngày trên cột đã index, để vẫn chạy được khi list vượt 5.000 item.
 - **Ghi bản ghi chấm công:**
   - Mỗi RecordID có một hàng đợi trong bộ nhớ, mỗi lúc chỉ xử lý một lượt.
   - Tạo mới bị lỗi trùng `Title` thì đọc lại bản ghi rồi cập nhật.

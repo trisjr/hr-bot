@@ -1,0 +1,56 @@
+import type { MeDto } from '@hr-bot/contract';
+import { render, screen, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { vi } from 'vitest';
+import { routes } from './App';
+import { SessionProvider } from './session';
+
+export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+export const memberMe: MeDto = {
+  upn: 'a@x.vn',
+  isOwner: false,
+  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Member', unit: null },
+};
+
+type Handler = (init: RequestInit | undefined) => Response | Promise<Response>;
+
+const keyOf = (input: RequestInfo | URL, init?: RequestInit) =>
+  `${init?.method ?? 'GET'} ${typeof input === 'string' ? input : input instanceof URL ? input.href : input.url}`;
+
+/**
+ * Giả `fetch` theo khóa `"METHOD /đường/dẫn"` (GET là mặc định). Mỗi handler tạo Response mới cho mỗi lần gọi.
+ * Gọi tới đường dẫn chưa khai báo sẽ ném lỗi để test không âm thầm gọi nhầm.
+ */
+export function mockApi(handlers: Record<string, Handler>) {
+  const mock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const key = keyOf(input, init);
+    const handler = handlers[key];
+    if (handler === undefined) return Promise.reject(new Error(`Chưa khai báo ${key}`));
+    return Promise.resolve(handler(init));
+  });
+  vi.stubGlobal('fetch', mock);
+  return mock;
+}
+
+/** Số lần `fetch` đã gọi tới khóa `"METHOD /đường/dẫn"`. */
+export function callsTo(mock: ReturnType<typeof mockApi>, key: string) {
+  return mock.mock.calls.filter(([url, init]) => keyOf(url, init) === key);
+}
+
+/** Body JSON của một lượt gọi. */
+export function bodyOf(call: [input: RequestInfo | URL, init?: RequestInit | undefined]): unknown {
+  return JSON.parse(call[1]?.body as string);
+}
+
+/** Nút trong vùng nội dung chính, không tính nút Đăng xuất của khung. */
+export const mainButtons = () => within(screen.getByRole('main')).queryAllByRole('button');
+
+/** Dựng toàn bộ route thật của app tại `path`, với `/api/me` trả `me`. */
+export function renderRoute(path: string) {
+  return render(
+    <SessionProvider>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+    </SessionProvider>,
+  );
+}
