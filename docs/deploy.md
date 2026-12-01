@@ -12,11 +12,13 @@ pnpm install --frozen-lockfile      # cài đủ, không dùng --prod: API chạ
 pnpm --filter @hr-bot/web build     # tạo apps/web/dist, gồm cả font self-hosted
 ```
 
-`pnpm build` ở gốc repo là lệnh tương đương. Bản build chỉ có file tĩnh (không script hay style inline, font nằm trong `dist/assets`), nên CSP chặt ở mục 3 dùng được.
+`pnpm build` ở gốc repo là lệnh tương đương. Bản build chỉ có file tĩnh (không script inline; font nằm trong `dist/assets`, riêng subset cyrillic-ext đủ nhỏ nên Vite nhúng thành `data:` trong CSS), nên CSP chặt ở mục 3 dùng được.
+
+> **Không chạy `pnpm dev` trên VPS.** `dev-fake` nghe `127.0.0.1:3978`, đúng cổng Caddy proxy tới, và có `/dev-login` đăng nhập không cần mật khẩu. Script đã từ chối khi `APP_ENV` khác `development` hoặc `NODE_ENV=production`, nhưng đừng dựa vào đó: trên máy chủ chỉ chạy qua systemd (`hr-bot`).
 
 ## 2. Chạy API production
 
-Đặt biến môi trường trong `/etc/hr-bot.env` (quyền 600, không commit): `APP_ENV=production`, `SITE_BASE_URL=https://<subdomain>`, `SESSION_SECRET`, các biến Entra, SharePoint, ClickUp. `WEB_DIST_DIR` bỏ trống thì API dùng `apps/web/dist` trong repo; đặt khi dist nằm chỗ khác (đường dẫn tương đối tính từ thư mục chạy).
+Đặt biến môi trường trong `/etc/hr-bot.env` (quyền 600, không commit): `APP_ENV=production`, `GO_LIVE_DATE`, `SITE_BASE_URL=https://<subdomain>`, `SESSION_SECRET`, `OWNER_EMAIL`, các biến Entra (`ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`), `SHAREPOINT_SITE_ID`, ClickUp (`CLICKUP_API_TOKEN`, `CLICKUP_TEAM_ID`). Các biến còn lại (giờ ca, `PORT`...) có mặc định, xem README. `WEB_DIST_DIR` bỏ trống thì API dùng `apps/web/dist` trong repo; đặt khi dist nằm chỗ khác (đường dẫn tương đối tính từ thư mục chạy).
 
 `SITE_BASE_URL` phải trùng đúng origin người dùng gõ vào trình duyệt, vì mọi `POST` phải có `Origin` khớp nó và link trong thông báo trỏ về đó. Redirect URI của app Entra: `<SITE_BASE_URL>/auth/callback`.
 
@@ -65,7 +67,7 @@ hr.example.com {
 		Strict-Transport-Security "max-age=31536000"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://login.microsoftonline.com"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://login.microsoftonline.com"
 		-Server
 	}
 
@@ -79,7 +81,7 @@ hr.example.com {
 
 Vì sao CSP như vậy:
 
-- `script-src 'self'`, `font-src 'self'`: bản build không có script inline và dùng font self-hosted (`@fontsource-variable`), không gọi CDN hay Google Fonts.
+- `script-src 'self'`, `font-src 'self' data:`: bản build không có script inline và dùng font self-hosted (`@fontsource-variable`), không gọi CDN hay Google Fonts. `data:` cần vì Vite nhúng subset font nhỏ (Hanken Grotesk cyrillic-ext) thành `url(data:font/woff2;base64,...)` trong CSS; thiếu thì khi trang có ký tự Cyrillic mở rộng, trình duyệt báo "Refused to load the font".
 - `style-src 'self' 'unsafe-inline'`: React và Radix gắn `style="..."` lên phần tử (vị trí popover, độ rộng), CSP chặn thuộc tính này nếu thiếu `'unsafe-inline'`. Script vẫn bị khóa chặt.
 - `connect-src 'self'`: FE chỉ gọi `/api/*` cùng origin.
 - `frame-ancestors 'none'` cùng `X-Frame-Options: DENY`: không cho nhúng site vào iframe (clickjacking); header cũ giữ cho trình duyệt đời cũ.
