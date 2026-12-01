@@ -4,7 +4,7 @@ import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
-import { todayPage } from '../site/pages/today.js';
+import { todayPage } from './today.js';
 
 const DAY = '2026-12-07';
 const TUE = '2026-12-08';

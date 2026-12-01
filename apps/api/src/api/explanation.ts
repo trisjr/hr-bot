@@ -1,14 +1,11 @@
-import { html } from 'hono/html';
-import type { HtmlEscapedString } from 'hono/utils/html';
-import { explanationNotOpenText } from '../../bot/handlers/explanation.js';
-import type { View } from '../../bot/view.js';
-import { viewOfIntent } from '../../bot/views.js';
-import { explanationOpensAt } from '../../bot/windows.js';
-import type { ShiftName } from '../../shared/model/attendance.js';
-import { addDays, parseLocalDate, type LocalDate } from '../../shared/time.js';
-import type { SiteDeps } from '../deps.js';
-import { renderView } from '../render/view.js';
-import type { Viewer } from '../viewer.js';
+import { explanationNotOpenText } from '../bot/handlers/explanation.js';
+import type { View } from '../bot/view.js';
+import { viewOfIntent } from '../bot/views.js';
+import { explanationOpensAt } from '../bot/windows.js';
+import type { ShiftName } from '../shared/model/attendance.js';
+import { addDays, parseLocalDate, type LocalDate } from '../shared/time.js';
+import type { SiteDeps } from '../site/deps.js';
+import type { Viewer } from '../site/viewer.js';
 
 const HOLIDAY_LOOKAHEAD_DAYS = 31;
 
@@ -57,24 +54,4 @@ export async function explanationData(
     deps.clock.now(),
   );
   return { kind: 'view', view };
-}
-
-/** Trang giải trình; `null` khi tham số sai (404). */
-export async function explanationHtml(
-  deps: SiteDeps,
-  viewer: Viewer,
-  params: { date: string; type: string; shift: string | undefined },
-  returnTo: string,
-): Promise<HtmlEscapedString | null> {
-  const data = await explanationData(deps, viewer, params);
-  switch (data.kind) {
-    case 'invalid':
-      return null;
-    case 'unrecognized':
-      return html`<p>Chưa nhận ra bạn, liên hệ HR.</p>`;
-    case 'notOpen':
-      return html`<section class="block"><p>${data.text}</p></section>`;
-    case 'view':
-      return renderView(data.view, returnTo);
-  }
 }
