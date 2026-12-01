@@ -1,0 +1,151 @@
+import { execFile } from 'node:child_process';
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import type { ActionResultDto, MeDto } from '@hr-bot/contract';
+import { describe, expect, test } from 'vitest';
+import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
+import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
+import { recordIdOf } from '../src/shared/model/attendance.js';
+import { parseLocalDate } from '../src/shared/time.js';
+import { createServer } from '../src/server.js';
+import type { SiteDeps } from '../src/site/deps.js';
+import { testAuth } from '../src/site/testing.js';
+import { assertDevelopment, createDevFakeApp, DEV_ROLES } from './dev-fake-app.js';
+
+const exec = promisify(execFile);
+const API_DIR = fileURLToPath(new URL('..', import.meta.url));
+const DEV_ENV = { APP_ENV: 'development' };
+const ORIGIN = 'http://localhost:5173';
+
+const sessionOf = (res: Response) => res.headers.get('Set-Cookie')?.split(';')[0] ?? '';
+
+describe('guard APP_ENV', () => {
+  test.each([undefined, '', 'production', 'staging'])('APP_ENV=%s: từ chối', (appEnv) => {
+    expect(() => assertDevelopment({ APP_ENV: appEnv })).toThrow(/APP_ENV=development/);
+    expect(() => createDevFakeApp({ APP_ENV: appEnv })).toThrow(/APP_ENV=development/);
+  });
+
+  test('APP_ENV=development: cho chạy', () => {
+    expect(() => assertDevelopment(DEV_ENV)).not.toThrow();
+  });
+
+  test.each([{ APP_ENV: 'production' }, {}])('chạy script với %j: thoát mã 1, báo rõ lý do, không nghe cổng', async (env) => {
+    const run = exec(process.execPath, ['--import', 'tsx', 'scripts/dev-fake.ts'], {
+      cwd: API_DIR,
+      env: { PATH: process.env.PATH, ...env },
+      timeout: 20_000,
+    });
+    await expect(run).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('APP_ENV=development') as unknown });
+  });
+});
+
+describe('/dev-login', () => {
+  const login = (as?: string) => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    return { app, res: app.request(as === undefined ? '/dev-login' : `/dev-login?as=${as}`) };
+  };
+
+  test('đặt cookie phiên như production (HttpOnly, SameSite=Lax) và chuyển về /', async () => {
+    const res = await login('admin').res;
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('/');
+    const cookie = res.headers.get('Set-Cookie') ?? '';
+    expect(cookie).toMatch(/^hr_session=/);
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+    expect(cookie).toContain('Path=/');
+    expect(cookie).toContain('Max-Age=43200');
+    // baseUrl dev là http nên không đặt Secure; production (https) có Secure qua cookieOptions.
+    expect(cookie).not.toContain('Secure');
+  });
+
+  test.each([
+    ['member', 'TNM001', 'Member', false],
+    ['head', 'TNM010', 'Head', false],
+    ['admin', 'TNM020', 'Admin', false],
+    ['ceo', 'TNM030', 'CEO', false],
+    ['owner', null, null, true],
+    ['unknown', null, null, false],
+  ] as const)('as=%s chọn đúng vai', async (as, personnelId, role, isOwner) => {
+    const { app, res } = login(as);
+    const cookie = sessionOf(await res);
+    const me = await app.request('/api/me', { headers: { Cookie: cookie } });
+    expect(me.status).toBe(200);
+    const dto = (await me.json()) as MeDto;
+    expect(dto.isOwner).toBe(isOwner);
+    expect(dto.employee?.personnelId ?? null).toBe(personnelId);
+    expect(dto.employee?.role ?? null).toBe(role);
+  });
+
+  test('thiếu as thì là Member, không phân biệt hoa thường', async () => {
+    for (const as of [undefined, 'MEMBER']) {
+      const { app, res } = login(as);
+      const me = await app.request('/api/me', { headers: { Cookie: sessionOf(await res) } });
+      expect(((await me.json()) as MeDto).employee?.role).toBe('Member');
+    }
+    expect(DEV_ROLES).toContain('unknown');
+  });
+
+  test('vai lạ: 400, không đặt cookie', async () => {
+    const res = await login('hacker').res;
+    expect(res.status).toBe(400);
+    expect(res.headers.get('Set-Cookie')).toBeNull();
+    expect(await res.text()).toContain('member, head, admin, ceo, owner, unknown');
+  });
+
+  test('POST /api/actions với Origin của Vite (http://localhost:5173) qua được kiểm Origin', async () => {
+    const { app, deps, baseUrl } = createDevFakeApp(DEV_ENV);
+    expect(baseUrl).toBe(ORIGIN);
+    const cookie = sessionOf(await app.request('/dev-login?as=member'));
+    const day = '2026-12-07';
+    const post = (origin: string) =>
+      app.request('/api/actions', {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ verb: 'punch', personnelId: 'TNM001', workDate: day, card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' }),
+      });
+    expect((await post('https://evil.example.com')).status).toBe(403);
+    const ok = await post(ORIGIN);
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as ActionResultDto).kind).toBe('view');
+    expect((await deps.attendance.get(recordIdOf(parseLocalDate(day), 'TNM001')))?.inMorning).toEqual(vn(day, '08:05'));
+  });
+
+  test('SITE_BASE_URL đặt sẵn thì dùng; DEV_CLOCK_START đặt giờ', () => {
+    const { baseUrl, deps } = createDevFakeApp({ ...DEV_ENV, SITE_BASE_URL: 'http://localhost:4000/', DEV_CLOCK_START: '2026-12-07T13:40:00+07:00' });
+    expect(baseUrl).toBe('http://localhost:4000');
+    expect(deps.clock.now()).toEqual(vn('2026-12-07', '13:40'));
+    expect(() => createDevFakeApp({ ...DEV_ENV, DEV_CLOCK_START: 'không phải ngày' })).toThrow(/DEV_CLOCK_START/);
+  });
+});
+
+describe('production không có /dev-login', () => {
+  test('createServer thật: /dev-login là route SPA (chưa phiên thì 302 sang đăng nhập), không đặt cookie', async () => {
+    const t = makeTestDeps(vn('2026-12-07', '09:00'));
+    const deps: SiteDeps = {
+      ...t.deps,
+      reports: createReportBuilder({ rules: t.deps.rules, shifts: t.deps.config.shifts }),
+      loader: createReportDatasetLoader(t.repos),
+    };
+    const app = createServer(deps, testAuth('tnm001@tenomad.test'), { distDir: path.join(API_DIR, 'không-có-dist') });
+    for (const as of ['admin', 'member']) {
+      const res = await app.request(`/dev-login?as=${as}`);
+      expect(res.status).toBe(302);
+      expect(res.headers.get('Location')).toMatch(/^\/auth\/login\?returnTo=/);
+      expect(res.headers.get('Set-Cookie')).toBeNull();
+    }
+  });
+
+  test('không file nào trong src (ngoài test) nhắc tới dev-login hoặc dev-fake', async () => {
+    const src = path.join(API_DIR, 'src');
+    const files = (await readdir(src, { recursive: true })).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+    expect(files.length).toBeGreaterThan(50);
+    const offenders: string[] = [];
+    for (const f of files) {
+      if (/dev-login|dev-fake/.test(await readFile(path.join(src, f), 'utf8'))) offenders.push(f);
+    }
+    expect(offenders).toEqual([]);
+  });
+});
