@@ -214,6 +214,14 @@ Mỗi connection Teams gửi được khoảng 25 tin mỗi 5 phút. Cần kho�
 5. Lưu, copy URL của từng bản (mục 2.6). Mỗi bản có URL khác nhau.
 6. Sửa flow sau này (đổi secret, sửa bước) thì sửa **tất cả** các bản.
 
+### 2.8 Giới hạn đồng thời của trigger
+
+Service gọi tối đa **5 request cùng lúc** (cộng mọi bản flow), chia vòng tròn cho các bản đang không bị tạm dừng, và chờ mỗi request tối đa **30 giây**. Vì vậy:
+
+- **Để mặc định** phần **Concurrency control** trong **Settings** của trigger **When an HTTP request is received** (tắt, flow chạy song song không giới hạn). **[cần kiểm]** tên mục trên designer mới.
+- Nếu bật thì đặt **Degree of parallelism** ít nhất là **5**. Đặt thấp hơn thì các lần gọi dư phải xếp hàng trong Power Automate; xếp quá 30 giây là service tính hết giờ và gửi lại sau, tin có thể đến hai lần.
+- Giới hạn đồng thời không giúp né giới hạn 25 tin mỗi 5 phút của Teams: muốn nhanh hơn thì thêm bản flow (mục 2.7).
+
 ## 3. Lưu URL và secret
 
 **URL của trigger là bí mật.** Ai có URL và secret là gửi được tin Teams tới bất kỳ ai trong công ty dưới danh nghĩa Flow bot của owner.
@@ -384,3 +392,22 @@ Xong thì đóng shell (hoặc `unset FLOW_URL FLOW_SECRET`).
 | Mã khác, timeout 30 giây, lỗi mạng | | Thử lại như 502 |
 
 Thông báo `Lỗi` hoặc `Chờ gửi` quá 15 phút hiện ở mục "Thông báo gửi lỗi" trong báo cáo ngày của Admin.
+
+Service đã kiểm các mã này bằng test với máy chủ HTTP giả (`apps/api/src/notify/`, `apps/api/tests/uat/uat-17-magic-link.test.ts`): 200 ghi `Đã gửi`; flow chết thì thử đủ 5 lần ở các mốc 2, 4, 8, 16 phút rồi `Lỗi` và lên báo cáo ngày Admin; khởi động lại service vẫn gửi tiếp dòng `Chờ gửi`.
+
+## 7. Kết quả chạy thử thật
+
+Tổng hợp từ bảng mục 5 do owner gửi lại. Ô "Chưa có" là chưa nhận kết quả; điền khi có rồi cập nhật cấu hình nếu cần.
+
+| Mục | Kết quả |
+| :--- | :--- |
+| DLP cho trigger HTTP "Anyone", app Workflows trong Teams | Chưa có (flow đã chạy được ngày 01/12 nên không bị chặn ở môi trường thử; chưa có xác nhận bằng văn bản của quản trị tenant) |
+| (a) thẻ tới owner, (b) recipient không tồn tại, (c) sai secret | Chưa có |
+| (d) độ trễ: flow trả lời sau / tin đến Teams sau | Chưa có |
+| (e) gửi dồn 30 thẻ, một bản flow | 01/12: chưa có bước 429 thì 23 lệnh `200`, 7 lệnh `502` (`Rate limit is exceeded. Try again in 16 seconds`); có bước 429 thì 25 lệnh `200`, lệnh 26 và 27 ra `429` với `Retry-After` 242 và 240 giây. Giới hạn: **25 tin trong cửa sổ trượt 5 phút mỗi connection** |
+| (f) hai bản flow có giới hạn riêng không | Chưa có. Chưa có kết quả này thì chưa biết thêm bản flow có tăng tốc độ không |
+| Số bản flow đã dựng (`NOTIFY_FLOW_URLS`) | Chưa có. Cần khoảng 5 bản để ~120 thông báo lúc 08:00 đi hết trong ~5 phút; 1 bản mất ~24 phút |
+| Concurrency control của trigger (mục 2.8) | Chưa có |
+| Tên màn hình, tên ô khác tài liệu (các chỗ **[cần kiểm]**) | Chưa có |
+
+Hành vi khi bị giới hạn tốc độ (theo (e) và code): flow trả `429` kèm `Retry-After`, service ngừng gọi riêng bản đó tới hết thời gian chờ, gửi tin qua bản khác ngay trong lượt, không tính là một lần thử. Mọi bản đều bị tạm dừng thì lượt gửi dừng, các tin còn `Chờ gửi` và đi tiếp khi một bản hết tạm dừng.
