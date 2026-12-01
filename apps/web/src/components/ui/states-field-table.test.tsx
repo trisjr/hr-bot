@@ -1,8 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { DataTable } from './data-table';
-import { Field } from './field';
-import { Input } from './input';
 import { EmptyState, ErrorState, LoadingState } from './states';
 
 test('ErrorState là alert và Thử lại gọi onRetry', () => {
@@ -34,26 +32,6 @@ test('EmptyState hiện tiêu đề, mô tả và hành động', () => {
 test('LoadingState là status đọc "Đang tải"', () => {
   render(<LoadingState variant="text" />);
   expect(screen.getByRole('status')).toHaveTextContent('Đang tải');
-});
-
-test('Field gắn nhãn, gợi ý và lỗi vào ô nhập', () => {
-  render(
-    <Field label="Lý do" hint="Tối đa 500 ký tự" error="Bắt buộc">
-      <Input />
-    </Field>,
-  );
-  const input = screen.getByLabelText('Lý do');
-  expect(input).toHaveAttribute('aria-invalid', 'true');
-  expect(input).toHaveAccessibleDescription('Tối đa 500 ký tự Bắt buộc');
-});
-
-test('Field không lỗi thì không đánh dấu invalid', () => {
-  render(
-    <Field label="Tháng">
-      <Input />
-    </Field>,
-  );
-  expect(screen.getByLabelText('Tháng')).not.toHaveAttribute('aria-invalid');
 });
 
 test('DataTable: vùng cuộn có tên, tiêu đề cột và ô có nhãn cột', () => {

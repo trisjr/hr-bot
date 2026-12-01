@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
@@ -12,19 +13,17 @@ interface StateProps {
   className?: string
 }
 
-function State({ title, children, action, className }: StateProps) {
+/** Trống: mời làm việc tiếp theo thay vì chỉ báo "không có gì". Ghép từ `empty` của shadcn. */
+export function EmptyState({ title, children, action, className }: StateProps) {
   return (
-    <div className={cn("flex flex-col items-center gap-2 rounded-lg px-4 py-8 text-center", className)}>
-      <p className="font-display text-lg font-bold">{title}</p>
-      {children !== undefined && <p className="max-w-md text-muted-foreground">{children}</p>}
-      {action !== undefined && <div className="mt-3 flex flex-wrap justify-center gap-3">{action}</div>}
-    </div>
+    <Empty className={className}>
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        {children !== undefined && <EmptyDescription>{children}</EmptyDescription>}
+      </EmptyHeader>
+      {action !== undefined && <EmptyContent className="flex-row flex-wrap justify-center">{action}</EmptyContent>}
+    </Empty>
   )
-}
-
-/** Trống: mời làm việc tiếp theo thay vì chỉ báo "không có gì". */
-export function EmptyState(props: StateProps) {
-  return <State {...props} className={cn("border-[1.5px] border-dashed border-input", props.className)} />
 }
 
 export interface ErrorStateProps extends Omit<StateProps, "title"> {
@@ -35,23 +34,24 @@ export interface ErrorStateProps extends Omit<StateProps, "title"> {
 
 /** Lỗi tải hoặc 403/404: `role="alert"`, tùy chọn nút "Thử lại" và hành động khác (ví dụ link về trang chủ). */
 export function ErrorState({ title = "Không tải được dữ liệu", children, onRetry, action, className }: ErrorStateProps) {
-  const actions =
-    onRetry !== undefined || action !== undefined ? (
-      <>
-        {onRetry !== undefined && (
-          <Button variant="secondary" onClick={onRetry}>
-            Thử lại
-          </Button>
-        )}
-        {action}
-      </>
-    ) : undefined
+  const hasActions = onRetry !== undefined || action !== undefined
   return (
-    <div role="alert" className="rounded-lg border-[1.5px] border-destructive bg-destructive-soft">
-      <State title={title} action={actions} className={cn("[&>p:first-child]:text-destructive", className)}>
-        {children}
-      </State>
-    </div>
+    <Empty role="alert" className={cn("border-solid border-destructive bg-destructive-soft", className)}>
+      <EmptyHeader>
+        <EmptyTitle className="text-destructive">{title}</EmptyTitle>
+        {children !== undefined && <EmptyDescription>{children}</EmptyDescription>}
+      </EmptyHeader>
+      {hasActions && (
+        <EmptyContent className="flex-row flex-wrap justify-center">
+          {onRetry !== undefined && (
+            <Button variant="secondary" onClick={onRetry}>
+              Thử lại
+            </Button>
+          )}
+          {action}
+        </EmptyContent>
+      )}
+    </Empty>
   )
 }
 

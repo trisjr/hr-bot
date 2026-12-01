@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataTable } from "@/components/ui/data-table"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { ChoiceRow, Field } from "@/components/ui/field"
+import { ChoiceRow, FormField } from "@/components/FormField"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { PageHeader } from "@/components/ui/page-header"
@@ -68,9 +68,9 @@ export function UiShowcase() {
             <Alert variant="warning" role="status">
               <AlertDescription>Bạn vào muộn 12 phút. Nhập lý do để gửi Admin xin ân hạn (có thể để trống).</AlertDescription>
             </Alert>
-            <Field label="Lý do đi muộn">
+            <FormField label="Lý do đi muộn">
               <Textarea placeholder="Lý do đi muộn" />
-            </Field>
+            </FormField>
           </CardContent>
           <CardFooter>
             <Button variant="secondary">Gửi lý do</Button>
@@ -141,15 +141,15 @@ export function UiShowcase() {
                 <RadioGroupItem value="all" />
               </ChoiceRow>
             </RadioGroup>
-            <Field label="Nhân viên" hint="Bỏ trống khi chọn toàn bộ công ty">
+            <FormField label="Nhân viên" hint="Bỏ trống khi chọn toàn bộ công ty">
               <NativeSelect>
                 <NativeSelectOption value="">Chọn nhân viên</NativeSelectOption>
                 <NativeSelectOption value="E1">E001 - Nguyễn Văn Ánh (Kỹ thuật)</NativeSelectOption>
               </NativeSelect>
-            </Field>
-            <Field label="Giờ ghi nhận" error="Chọn giờ không muộn hơn hiện tại">
+            </FormField>
+            <FormField label="Giờ ghi nhận" error="Chọn giờ không muộn hơn hiện tại">
               <Input type="time" defaultValue="08:12" />
-            </Field>
+            </FormField>
           </CardContent>
           <CardFooter>
             <Button>Chấm hộ</Button>
@@ -208,9 +208,9 @@ export function UiShowcase() {
             <DialogTitle>Từ chối đơn</DialogTitle>
             <DialogDescription>Ghi chú sẽ gửi cho người nộp (không bắt buộc).</DialogDescription>
           </DialogHeader>
-          <Field label="Ghi chú khi từ chối">
+          <FormField label="Ghi chú khi từ chối">
             <Textarea />
-          </Field>
+          </FormField>
           <DialogFooter>
             <Button variant="destructive">Từ chối</Button>
           </DialogFooter>

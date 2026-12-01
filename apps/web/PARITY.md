@@ -18,7 +18,7 @@ Task 8 chỉ được xóa SSR khi mọi dòng đã tích. Chữ hiển thị gi
 | Trạng thái đang tải, lỗi (có Thử lại) của trang | `Today.tsx` dùng `LoadingState`, `ErrorState` | `Today.test.tsx › lỗi tải hiện Thử lại` | [ ] |
 | **6.1 Giải trình** (`/giai-trinh/<ngày>/<loại>[/<ca>]`) | | | |
 | Dữ kiện: Ngày, Vấn đề, Hạn chót (ngày giờ) | `pages/Explanation.tsx` + `ViewCard.tsx` (explanation) | `Explanation.test.tsx › hiện ngày, vấn đề, hạn chót` | [ ] |
-| Form: Lý do (select, bắt buộc, danh sách theo `MISSING_PUNCH`/`NO_LOGWORK`), Ghi chú chi tiết (tối đa 1000), nút "Gửi giải trình" | `ViewCard.tsx` (explanation `open`) dùng `Field`, `NativeSelect`, `Textarea` | `Explanation.test.tsx › gửi form gọi POST /api/actions đúng body` | [ ] |
+| Form: Lý do (select, bắt buộc, danh sách theo `MISSING_PUNCH`/`NO_LOGWORK`), Ghi chú chi tiết (tối đa 1000), nút "Gửi giải trình" | `ViewCard.tsx` (explanation `open`) dùng `FormField`, `NativeSelect`, `Textarea` | `Explanation.test.tsx › gửi form gọi POST /api/actions đúng body` | [ ] |
 | Gợi ý `hint` của trạng thái open | `ViewCard.tsx` | `ViewCard.test.tsx › hint hiện cảnh báo` | [ ] |
 | Đã gửi: "Đã gửi giải trình. Trạng thái: <trạng thái>." không còn form | `ViewCard.tsx` (`submitted`) | `Explanation.test.tsx › đơn đã nộp hiện trạng thái, không còn nút` | [ ] |
 | Quá hạn: "Đã quá hạn nộp giải trình." | `ViewCard.tsx` (`expired`) | `ViewCard.test.tsx › giải trình quá hạn` | [ ] |
@@ -40,7 +40,7 @@ Task 8 chỉ được xóa SSR khi mọi dòng đã tích. Chữ hiển thị gi
 | **6.1 Chấm hộ** (`/admin/cham-ho`) | | | |
 | Phạm vi: "1 nhân viên (ghi đè mốc đã có)" hoặc "Toàn bộ công ty (chỉ điền mốc còn trống)" | `pages/AdminProxy.tsx` dùng `RadioGroup`, `ChoiceRow` | `AdminProxy.test.tsx › chọn phạm vi toàn công ty gửi mode=all` | [ ] |
 | Nhân viên (select "mã - tên (Unit)", bỏ trống khi toàn công ty), Mốc (4 mốc `SLOT_LABELS`) | `AdminProxy.tsx` dùng `NativeSelect` | `AdminProxy.test.tsx › chấm hộ 1 người gửi đúng body` | [ ] |
-| Ngày (mặc định hôm nay), Giờ ghi nhận (mặc định bây giờ), Lý do bắt buộc tối đa 500 | `AdminProxy.tsx` dùng `Field`, `Input`, `Textarea` | `AdminProxy.test.tsx › lý do bắt buộc` | [ ] |
+| Ngày (mặc định hôm nay), Giờ ghi nhận (mặc định bây giờ), Lý do bắt buộc tối đa 500 | `AdminProxy.tsx` dùng `FormField`, `Input`, `Textarea` | `AdminProxy.test.tsx › lý do bắt buộc` | [ ] |
 | Kết quả hiện ngay trên trang (message hoặc view), không tải lại | `AdminProxy.tsx` | `AdminProxy.test.tsx › hiện message trả về` | [ ] |
 | Không phải Admin: "Chỉ Admin dùng được trang này." (403) | `Forbidden` dùng chung | `AdminProxy.test.tsx › không phải Admin hiện 403` | [ ] |
 | **6.1 Xuất công** (`/admin/xuat-cong`) | | | |
@@ -60,6 +60,7 @@ Task 8 chỉ được xóa SSR khi mọi dòng đã tích. Chữ hiển thị gi
 | **Khung chung và điều hướng** | | | |
 | Tên người xem (UPN nếu không có employee), nút Đăng xuất (form POST `/auth/logout`) | `components/ui/app-shell.tsx` | `app-shell.test.tsx` (đã có ở 7a) | [ ] |
 | Điều hướng theo vai: Hôm nay; Duyệt đơn (Head/Admin/CEO); Chấm hộ, Xuất công (Admin); Báo cáo (owner, Admin, CEO, Head có Unit) | `app-shell.tsx` | `app-shell.test.tsx` (đã có ở 7a) | [ ] |
+| Chưa đăng nhập (API trả 401): chuyển sang `/auth/login?returnTo=<đường dẫn + query>` để đăng nhập xong về đúng trang (link trong thông báo Teams) | `api.ts` (`request`) | `api.test.ts › 401: chuyển sang /auth/login kèm returnTo đã encode, promise không resolve` (đã có từ Task 6) | [x] |
 | Trang 403 `Forbidden` và 404 `NotFound` dùng chung mọi route | `pages/Forbidden.tsx`, `pages/NotFound.tsx` | `App.test.tsx › route lạ vào NotFound` | [ ] |
 | **6.2 Chấm công** | | | |
 | Check-in mở: "Bấm để ghi giờ vào ca.", nút Check-in; ngày của thao tác lấy từ `view.workDate`, không phải hôm nay | `ViewCard.tsx` (checkIn `open`) | `ViewCard.test.tsx › bấm Check-in gọi POST /api/actions với workDate của view` | [ ] |
@@ -78,7 +79,9 @@ Task 8 chỉ được xóa SSR khi mọi dòng đã tích. Chữ hiển thị gi
 | Thông báo hết hạn: "Đã hết hạn, vui lòng giải trình", bỏ mọi nút, giữ các mốc đã ghi ("Đã check-in lúc", "Đã tan ca sớm lúc", "Đã check-out lúc") | `ViewCard.tsx` (`expired` của checkIn/checkOut) | `ViewCard.test.tsx › hết hạn giữ mốc đã ghi, không nút` | [ ] |
 | Bấm khi khung vừa đóng: server từ chối, thẻ thay bằng trạng thái hết hạn kèm các mốc đã ghi | `ViewCard.tsx` (`onResult` thay view) | `Today.test.tsx › bấm khi khung vừa đóng hiện hết hạn` | [ ] |
 | Gửi form: `POST /api/actions`, thay card bằng `view` mới hoặc hiện `message`, không tải lại trang; nút khóa lúc đang gửi | `ViewCard.tsx`, `useAction` hook | `Today.test.tsx › bấm Check-in gọi POST /api/actions đúng body và hiện view trả về` | [ ] |
+| Sau một lượt bấm, tải lại các thẻ khác và việc cần làm: SSR dựng lại cả trang sau mỗi action, SPA không được chỉ thay thẻ vừa bấm. Ví dụ Check-in chiều khiến server tự điền Out sáng 12:00 (`AUTO_OUT_MORNING`), thẻ Check-out sáng phải hiện "Đã check-out lúc 12:00" thay vì "Đã hết hạn"; `todo` và `pendingCount` cũng làm mới | `Today.tsx` (sau `onResult` gọi lại `/api/today`) | `Today.test.tsx › check-in chiều xong thì tải lại /api/today và thẻ Check-out sáng hiện 12:00` | [ ] |
 | Lỗi khi gửi: hiện câu báo lỗi của API (ví dụ "Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.") | `ViewCard.tsx` (`Alert`) | `ViewCard.test.tsx › lỗi gửi hiện alert` | [ ] |
+| Thẻ không hợp lệ hoặc không còn dùng được: "Thẻ không hợp lệ hoặc không còn dùng được." (`UNKNOWN_ACTION`, verb ngoài giai đoạn 1) | `ViewCard.tsx` (`Alert`) | `ViewCard.test.tsx › verb lạ hiện thẻ không hợp lệ` | [ ] |
 | View `notice`: tiêu đề và các dòng | `ViewCard.tsx` | `ViewCard.test.tsx › notice` | [ ] |
 | View `exportReady`: link "Mở file bảng công tháng <tháng>" | `ViewCard.tsx` | `AdminExport.test.tsx › hiện link file khi xong` | [ ] |
 | View `otPunch`: "Màn này chưa có trên site." (OT là giai đoạn 2) | `ViewCard.tsx` | `ViewCard.test.tsx › otPunch chưa có giao diện` | [ ] |
