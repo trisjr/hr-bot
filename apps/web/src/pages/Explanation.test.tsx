@@ -102,7 +102,7 @@ test('chưa chọn lý do thì báo lỗi cạnh ô và không gửi', async () 
   const mock = setup(explanation({ kind: 'open' }));
   renderRoute(SANG_PATH);
   fireEvent.click(await screen.findByRole('button', { name: 'Gửi giải trình' }));
-  expect(await screen.findByText('Chọn một lý do.')).toBeInTheDocument();
+  expect(await screen.findByText('Chọn lý do trước khi gửi.')).toBeInTheDocument();
   expect(screen.getByLabelText('Lý do')).toBeInvalid();
   expect(callsTo(mock, 'POST /api/actions')).toHaveLength(0);
 });
@@ -152,7 +152,7 @@ test('đang tải hiện trạng thái đang tải', async () => {
     [SANG_API]: () => new Promise<Response>(() => undefined),
   });
   renderRoute(SANG_PATH);
-  expect(await screen.findByRole('status')).toHaveTextContent('Đang tải');
+  expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Đang tải');
 });
 
 test('lỗi tải hiện Thử lại', async () => {

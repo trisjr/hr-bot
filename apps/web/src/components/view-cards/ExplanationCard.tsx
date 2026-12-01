@@ -20,7 +20,7 @@ function ExplanationForm({ v, act }: { v: ExplanationViewDto; act: Act }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (reasonChoice === '') {
-      setError('Chọn một lý do.');
+      setError('Chọn lý do trước khi gửi.');
       return;
     }
     setError(null);

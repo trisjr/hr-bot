@@ -108,7 +108,7 @@ test('hiện báo cáo API trả, theo đường dẫn ngày hoặc tuần', asy
 test('đang tải hiện trạng thái đang tải và tiêu đề tạm theo loại báo cáo', async () => {
   setup(adminMe, { [DAY_KEY]: () => new Promise<Response>(() => undefined) });
   renderRoute(`/bao-cao/ngay/${DAY}`);
-  expect(await screen.findByRole('status')).toHaveTextContent('Đang tải');
+  expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Đang tải');
   expect(screen.getByRole('heading', { level: 1, name: 'Báo cáo ngày' })).toBeInTheDocument();
 });
 

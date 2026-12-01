@@ -80,7 +80,7 @@ test('lỗi tải hiện Thử lại và tải lại được', async () => {
 test('đang tải hiện trạng thái đang tải', async () => {
   mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/approvals': () => new Promise<Response>(() => undefined) });
   renderRoute('/duyet');
-  expect(await screen.findByText('Đang tải')).toBeInTheDocument();
+  expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Đang tải');
 });
 
 test('người xem không có hồ sơ nhân viên hiện lời nhắn liên hệ HR, không gọi API', async () => {

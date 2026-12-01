@@ -142,7 +142,7 @@ test('đang tải hiện trạng thái đang tải', async () => {
     'GET /api/today': () => new Promise<Response>(() => undefined),
   });
   renderRoute('/');
-  expect(await screen.findByRole('status')).toHaveTextContent('Đang tải');
+  expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Đang tải');
 });
 
 test('lỗi tải hiện Thử lại', async () => {

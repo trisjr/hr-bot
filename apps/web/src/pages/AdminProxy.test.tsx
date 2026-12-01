@@ -170,5 +170,5 @@ test('đang tải, rồi lỗi tải có Thử lại', async () => {
 test('đang tải hiện trạng thái đang tải', async () => {
   mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/admin/employees': () => new Promise<Response>(() => undefined) });
   renderRoute('/admin/cham-ho');
-  expect(await screen.findByText('Đang tải')).toBeInTheDocument();
+  expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Đang tải');
 });
