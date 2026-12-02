@@ -73,20 +73,21 @@ Hạn chế (Restrained): neutral ngả navy cùng một màu hành động là 
 
 Cả ba có glyph tiếng Việt và tự host qua fontsource; tên nhân viên luôn có dấu.
 
-**Character:** Chakra Petch vuông vức như chữ "SEE COLLISIONS" của ảnh, dành cho tiêu đề và con số giờ lớn. Be Vietnam Pro đọc êm ở cỡ nhỏ trên điện thoại. JetBrains Mono là giọng của thiết bị đo: nhãn, mã, cột số, đồng hồ.
+**Character:** Chakra Petch vuông vức như chữ "SEE COLLISIONS" của ảnh, dành cho tiêu đề, con số giờ lớn và nav. Be Vietnam Pro đọc êm ở cỡ nhỏ trên điện thoại. JetBrains Mono là giọng của thiết bị đo: nhãn, mã, cột số, đồng hồ.
 
 ### Hierarchy
-- **Display** (Chakra Petch 600, cỡ lớn, line-height chặt): con số giờ trên thẻ chấm công, số liệu chính của báo cáo. Sentence case nếu là chữ.
-- **Headline** (Chakra Petch 600): tiêu đề trang, sentence case.
+- **Display** (Chakra Petch 700, cỡ lớn, line-height chặt): con số giờ trên thẻ chấm công, số liệu chính của báo cáo. Sentence case nếu là chữ.
+- **Headline** (Chakra Petch 700): tiêu đề trang, sentence case.
+- **Nav** (Chakra Petch 500, 13px, in hoa, letter-spacing khoảng 0.16em): mục điều hướng và tên sản phẩm, như cột nav của ảnh.
 - **Title** (Be Vietnam Pro 600): tiêu đề card, tên người.
 - **Body** (Be Vietnam Pro 400, 15–16px, dòng tối đa khoảng 70ch): nội dung, mô tả, lý do giải trình.
-- **Label** (JetBrains Mono 500, 11–12px, in hoa, letter-spacing khoảng 0.12em): nhãn mục, nav, tiêu đề cột bảng, mã trạng thái, kicker.
+- **Label** (JetBrains Mono 500, 11–12px, in hoa, letter-spacing khoảng 0.12em): nhãn nhóm, nhãn mục, tiêu đề cột bảng, mã trạng thái.
 - **Data** (JetBrains Mono 400–500, `tabular-nums`): giờ trong bảng, đồng hồ đang chạy, phút, tỷ lệ.
 
 Cỡ và scale cụ thể: [to be resolved during implementation].
 
 ### Named Rules
-**The Selective Caps Rule.** In hoa giãn chữ chỉ dành cho Label: nav, nhãn mục, tiêu đề cột, mã trạng thái. Nút, tiêu đề trang, nội dung và tên người luôn sentence case. Tên tiếng Việt không bao giờ in hoa.
+**The Selective Caps Rule.** In hoa giãn chữ chỉ dành cho Nav và Label: mục điều hướng, nhãn mục, tiêu đề cột, mã trạng thái. Nút, tiêu đề trang, nội dung và tên người luôn sentence case. Tên tiếng Việt không bao giờ in hoa.
 
 **The Instrument Numerals Rule.** Giờ đang chạy và giờ trong bảng dùng JetBrains Mono để căn cột và không nhảy chữ khi đổi số. Chakra Petch chỉ cho con số tĩnh cỡ display.
 
@@ -94,7 +95,7 @@ Cỡ và scale cụ thể: [to be resolved during implementation].
 
 Điện thoại là chuẩn, như PRODUCT.md quy định. Một cột; thao tác chính (bấm mốc, gửi giải trình, duyệt) nằm trong tầm ngón cái, vùng chạm ≥44px. Trang Hôm nay của Member chỉ có một việc chính trên màn hình đầu tiên.
 
-Desktop (`lg`) chỉ mở rộng: sidebar trái cố định như cột nav của ảnh (logo, nav nhãn mono in hoa, mục đang chọn có icon và gạch chân amber, khối trạng thái nhỏ ở đáy, đồng hồ GMT+7 ở góc dưới). Form và thẻ chấm công giới hạn bề rộng vừa đọc; bảng và báo cáo dùng hết bề rộng, có thể chia lưới panel như hàng "RUN SNAPSHOT" và "ACTIVE ALERTS" của ảnh.
+Desktop (`lg`) chỉ mở rộng: sidebar trái cố định như cột nav của ảnh (dấu vòng detector nét steel làm logo, nav Chakra Petch in hoa giãn chữ, mục đang chọn có icon và gạch chân amber, khối trạng thái nhỏ ở đáy, đồng hồ GMT+7 ở góc dưới). Form và thẻ chấm công giới hạn bề rộng vừa đọc; bảng và báo cáo dùng hết bề rộng, có thể chia lưới panel như hàng "RUN SNAPSHOT" và "ACTIVE ALERTS" của ảnh.
 
 Nhịp khoảng cách theo bội số 4px; panel cách nhau đều, nhãn mục đặt ngay trên panel nó gọi tên. Giá trị cụ thể: [to be resolved during implementation].
 

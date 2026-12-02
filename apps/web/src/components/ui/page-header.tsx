@@ -23,7 +23,7 @@ export function PageHeader({ title, documentTitle, badge, description, actions }
     <div className="mb-6 flex flex-col gap-3 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-display text-2xl font-semibold text-foreground lg:text-3xl">{title}</h1>
+          <h1 className="font-display text-2xl font-bold text-foreground lg:text-3xl">{title}</h1>
           {badge}
         </div>
         {description !== undefined && <p className="text-sm text-muted-foreground">{description}</p>}

@@ -18,6 +18,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { BrandMark } from '@/components/ui/brand-mark';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -160,7 +161,7 @@ function SidebarNav({ items }: { items: NavItem[] }) {
                       isActive={active}
                       tooltip={item.label}
                       className={cn(
-                        'relative h-10 font-mono text-xs font-medium tracking-[0.12em] text-sidebar-foreground uppercase transition-colors',
+                        'relative h-10 font-display text-[0.8125rem] font-medium tracking-[0.16em] text-sidebar-foreground uppercase transition-colors',
                         active &&
                           'font-semibold text-primary-ink after:absolute after:inset-x-2 after:bottom-0.5 after:h-px after:bg-primary-ink hover:text-primary-ink data-[active=true]:bg-transparent data-[active=true]:text-primary-ink data-[active=true]:hover:bg-sidebar-accent',
                       )}
@@ -302,11 +303,9 @@ function ShellLayout() {
             to="/"
             className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-primary-edge bg-primary text-primary-foreground">
-              <Clock3Icon className="size-4.5" aria-hidden="true" />
-            </div>
+            <BrandMark />
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-display text-sm font-semibold tracking-[0.18em] text-foreground uppercase">HR Portal</span>
+              <span className="truncate font-display text-sm font-bold tracking-[0.3em] text-foreground uppercase">HR Portal</span>
               <span className="label-caps truncate text-muted-foreground">Attendance Management</span>
             </div>
           </Link>

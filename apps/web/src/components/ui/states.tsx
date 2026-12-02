@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { AlertCircleIcon, Clock3Icon, InboxIcon, RefreshCwIcon } from 'lucide-react';
+import { AlertCircleIcon, InboxIcon, RefreshCwIcon } from 'lucide-react';
 
+import { BrandMark } from '@/components/ui/brand-mark';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -108,9 +109,7 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       {variant === 'session' && (
         <div className="flex min-h-dvh items-center justify-center bg-background p-6">
           <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border bg-card p-8">
-            <div className="flex size-11 items-center justify-center rounded-md border border-primary-edge bg-primary text-primary-foreground">
-              <Clock3Icon className="size-6" aria-hidden="true" />
-            </div>
+            <BrandMark className="size-11" />
             <div className="w-full space-y-2 text-center">
               <Skeleton className="mx-auto h-5 w-40" />
               <Skeleton className="mx-auto h-3.5 w-56" />
