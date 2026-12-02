@@ -9,6 +9,7 @@ import { createReportBuilder, createReportDatasetLoader } from '../../reports/in
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
 import { InMemoryExportStore } from '../../shared/fakes/in-memory-export-store.js';
+import { InMemoryEmployeeWriter } from '../../shared/fakes/in-memory-employee-writer.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import type { Employee } from '../../shared/model/employee.js';
@@ -129,7 +130,14 @@ export function createHarness(options: HarnessOptions) {
     faults,
   };
   harness.botDeps = { ...jobDeps, rescanLeaves: () => harness.jobs.rescanLeaves() };
-  harness.siteDeps = { ...harness.botDeps, reports: harness.reportBuilder, loader, exportReader: exportStore };
+  harness.siteDeps = {
+    ...harness.botDeps,
+    reports: harness.reportBuilder,
+    loader,
+    exportReader: exportStore,
+    hrWriter: new InMemoryEmployeeWriter(repos.employees),
+    refreshCache: () => cache.refresh(),
+  };
   return harness;
 }
 

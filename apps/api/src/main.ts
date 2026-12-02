@@ -56,6 +56,7 @@ const service = await buildService(config, {
   outbox: pg.outbox,
   loginStore: pg.loginStore,
   exportReader: pg.exportReader,
+  hrWriter: pg.writer,
   flows,
   clock,
   logger,

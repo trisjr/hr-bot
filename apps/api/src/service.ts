@@ -16,6 +16,7 @@ import type { Config } from './shared/config.js';
 import type { AppRepos } from './shared/ports/app-repos.js';
 import type { Clock } from './shared/ports/clock.js';
 import type { ExportReader } from './shared/ports/export-store.js';
+import type { HrDataWriter } from './shared/ports/hr-writer.js';
 import type { LoginService, LoginStore } from './shared/ports/login.js';
 import type { LogworkSource } from './shared/ports/logwork.js';
 import type { NotificationOutbox } from './shared/ports/outbox.js';
@@ -27,6 +28,8 @@ export interface ServicePorts {
   outbox: NotificationOutbox;
   loginStore: LoginStore;
   exportReader: ExportReader;
+  /** Trang Nhân viên ghi qua đây. */
+  hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   /** Các bản flow gửi thông báo; ít nhất một. */
   flows: FlowClient[];
   /** Mặc định: ClickUp thật theo `config.clickup`. */
@@ -111,7 +114,14 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
   const jobs = createJobs({ ...viewDeps, cards, exporter, refreshCache: () => cache.refresh() });
   const deps: BotDeps = { ...viewDeps, cards, exporter, rescanLeaves: jobs.rescanLeaves };
   const reports = createReportBuilder({ rules, shifts });
-  const siteDeps: SiteDeps = { ...deps, reports, loader, exportReader: ports.exportReader };
+  const siteDeps: SiteDeps = {
+    ...deps,
+    reports,
+    loader,
+    exportReader: ports.exportReader,
+    hrWriter: ports.hrWriter,
+    refreshCache: () => cache.refresh(),
+  };
   const login = createLoginService({
     store: ports.loginStore,
     outbox: ports.outbox,

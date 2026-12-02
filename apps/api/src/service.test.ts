@@ -89,6 +89,7 @@ async function pgWithPeople() {
     outbox: pg.outbox,
     loginStore: pg.loginStore,
     exportReader: pg.exportReader,
+    hrWriter: pg.writer,
     flows: [flow.client],
   };
   return { clock, pg, flow, ports };

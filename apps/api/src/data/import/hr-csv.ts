@@ -80,8 +80,8 @@ class Row {
  * Đọc bảng có tiêu đề: thiếu cột bắt buộc thì chỉ báo lỗi ở dòng 1. Hàng nào lỗi thì bỏ hàng đó,
  * ghi lỗi và đọc tiếp, để người nhập thấy hết lỗi một lần.
  */
-function parseTable<T>(text: string, requiredCols: string[], read: (r: Row, line: number) => T): ParseResult<T> {
-  const [head = [], ...body] = parseCsv(text);
+function parseTable<T>(table: string[][], requiredCols: string[], read: (r: Row, line: number) => T): ParseResult<T> {
+  const [head = [], ...body] = table;
   const header = new Map(head.map((h, i) => [h.trim(), i]));
   const missing = requiredCols.filter((c) => !header.has(c));
   if (missing.length > 0) return { rows: [], errors: missing.map((c) => `1: ${c} thiếu cột tiêu đề`) };
@@ -100,9 +100,14 @@ function parseTable<T>(text: string, requiredCols: string[], read: (r: Row, line
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
 
 export function parseEmployees(text: string): ParseResult<Omit<Employee, 'id'>> {
+  return parseEmployeeRows(parseCsv(text));
+}
+
+/** Như `parseEmployees` nhưng nhận bảng đã tách ô (hàng đầu là tiêu đề), ví dụ đọc từ file Excel. */
+export function parseEmployeeRows(table: string[][]): ParseResult<Omit<Employee, 'id'>> {
   const seen = new Map<string, number>();
   const seenEmail = new Map<string, number>();
-  return parseTable(text, ['PersonnelID', 'FullName', 'Email', 'Role', 'StartDate'], (r, line) => {
+  return parseTable(table, ['PersonnelID', 'FullName', 'Email', 'Role', 'StartDate'], (r, line) => {
     const personnelId = r.required('PersonnelID');
     const email = r.required('Email');
     if (email !== '' && !EMAIL_RE.test(email)) r.errors.push(`Email "${email}" không hợp lệ`);
@@ -132,7 +137,7 @@ export function parseEmployees(text: string): ParseResult<Omit<Employee, 'id'>> 
 }
 
 export function parseLeaves(text: string): ParseResult<Omit<Leave, 'id'>> {
-  return parseTable(text, ['PersonnelID', 'Date', 'Type', 'Half'], (r) => ({
+  return parseTable(parseCsv(text), ['PersonnelID', 'Date', 'Type', 'Half'], (r) => ({
     personnelId: r.required('PersonnelID'),
     date: r.date('Date'),
     type: r.oneOf<LeaveType>('Type', LEAVE_TYPES),
@@ -141,10 +146,10 @@ export function parseLeaves(text: string): ParseResult<Omit<Leave, 'id'>> {
 }
 
 export function parseHolidays(text: string): ParseResult<Omit<Holiday, 'id'>> {
-  return parseTable(text, ['Date', 'Name'], (r) => ({ date: r.date('Date'), name: r.required('Name') }));
+  return parseTable(parseCsv(text), ['Date', 'Name'], (r) => ({ date: r.date('Date'), name: r.required('Name') }));
 }
 
 /** Chỉ cần cột `Date`; dùng cho xóa ngày lễ. */
 export function parseHolidayDates(text: string): ParseResult<LocalDate> {
-  return parseTable(text, ['Date'], (r) => r.date('Date'));
+  return parseTable(parseCsv(text), ['Date'], (r) => r.date('Date'));
 }

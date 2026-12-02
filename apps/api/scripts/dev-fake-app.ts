@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { createServer, webDistDir } from '../src/server.js';
+import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from '../src/shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from '../src/site/deps.js';
 import { startSession } from '../src/site/session.js';
@@ -50,6 +51,9 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(t.repos),
     exportReader: new InMemoryExportStore(),
+    hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
+    // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
+    refreshCache: () => Promise.resolve(),
   };
 
   const upns: Record<DevRole, string> = {
