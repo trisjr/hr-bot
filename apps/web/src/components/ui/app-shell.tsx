@@ -146,7 +146,7 @@ function SidebarNav({ items }: { items: NavItem[] }) {
   return (
     <nav aria-label={isMobile ? 'Navigation menu' : 'Primary navigation'} className="flex flex-1 flex-col gap-1">
       {grouped.map(({ group, items: groupItems }) => (
-        <SidebarGroup key={group} className="py-1.5">
+        <SidebarGroup key={group} className="py-1.5 group-data-[collapsible=icon]:px-3">
           <SidebarGroupLabel className="label-caps text-label">
             {group}
           </SidebarGroupLabel>
@@ -370,10 +370,10 @@ function ShellLayout() {
       </a>
 
       <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-        <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
+        <SidebarHeader className="border-b border-sidebar-border px-3 py-3 group-data-[collapsible=icon]:px-2">
           <Link
             to="/"
-            className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-foreground no-underline outline-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark />
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
@@ -383,7 +383,7 @@ function ShellLayout() {
           </Link>
         </SidebarHeader>
 
-        <SidebarContent className="px-1 py-2">
+        <SidebarContent className="px-1 py-2 group-data-[collapsible=icon]:px-0">
           <SidebarNav items={items} />
         </SidebarContent>
 
