@@ -1,5 +1,6 @@
 import type {
   ActionResultDto,
+  ApprovalListItemDto,
   CheckInViewDto,
   CheckOutViewDto,
   DailyLogworkDto,
@@ -62,11 +63,23 @@ const TODO = [
   { text: 'Submit explanation for missing logwork on 03/12, due 10:00 07/12', href: '/giai-trinh/2026-12-03/NO_LOGWORK' },
 ];
 
+const PENDING: ApprovalListItemDto[] = [
+  { requestId: 'R1', requesterName: 'Trần Thị Bích', type: 'LATE_GRACE', date: '2026-12-01', shift: 'Sáng' },
+  { requestId: 'R2', requesterName: 'Lê Văn Cường', type: 'MISSING_PUNCH', date: '2026-12-01', shift: 'Chiều' },
+  { requestId: 'R3', requesterName: 'Phạm Minh Đức', type: 'NO_LOGWORK', date: '2026-12-02', shift: null },
+  { requestId: 'R4', requesterName: 'Võ Thị Hà', type: 'OT', date: '2026-12-02', shift: null },
+  { requestId: 'R5', requesterName: 'Đỗ Quang Huy', type: 'LATE_NOTICE', date: '2026-12-03', shift: 'Sáng' },
+  { requestId: 'R6', requesterName: 'Bùi Thu Lan', type: 'MISSING_PUNCH', date: '2026-12-03', shift: 'Sáng' },
+];
+
 interface Scene {
   now: string;
   punches: TodayPunchDto[];
   todo?: TodayDto['todo'];
-  pendingCount?: number;
+  pending?: ApprovalListItemDto[];
+  shiftsOnLeave?: TodayDto['shiftsOnLeave'];
+  dayOff?: TodayDto['dayOff'];
+  sources?: TodayDto['sources'];
   role?: 'Member' | 'Head';
 }
 
@@ -141,8 +154,22 @@ const SCENES: Record<string, Scene> = {
   halfday: {
     now: '13:42',
     punches: [checkIn('Chiều', OPEN), checkOut('Chiều', OPEN, at('17:30'))],
+    shiftsOnLeave: [{ shift: 'Sáng', type: 'P' }],
+  },
+  'auto-filled': {
+    now: '13:42',
+    punches: [
+      checkIn('Sáng', doneIn('08:04')),
+      checkOut('Sáng', doneOut('12:00')),
+      checkIn('Chiều', doneIn('13:35')),
+      checkOut('Chiều', OPEN, at('17:30')),
+    ],
+    sources: { autoFilledMorningOut: true, hasProxyPunch: true },
   },
   empty: { now: '09:00', punches: [], todo: TODO.slice(1) },
+  holiday: { now: '09:00', punches: [], dayOff: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' } },
+  weekend: { now: '09:00', punches: [], dayOff: { kind: 'weekend' } },
+  leave: { now: '09:00', punches: [], dayOff: { kind: 'leave', type: 'P' } },
   head: {
     now: '13:42',
     role: 'Head',
@@ -153,23 +180,24 @@ const SCENES: Record<string, Scene> = {
       checkOut('Chiều', OPEN, at('17:30')),
     ],
     todo: TODO,
-    pendingCount: 3,
+    pending: PENDING,
   },
 };
 
 const scene = SCENES[state] ?? SCENES.afternoon!;
 const employee = { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh', role: scene.role ?? 'Member', unit: 'Kỹ thuật' } as const;
 const me: MeDto =
-  state === 'owner'
-    ? { upn: 'owner@tenomad.vn', isOwner: true, employee: null }
-    : state === 'unknown'
-      ? { upn: 'la@tenomad.vn', isOwner: false, employee: null }
-      : { upn: 'anh@tenomad.vn', isOwner: false, employee };
+  state === 'unknown'
+    ? { upn: 'la@tenomad.vn', isOwner: false, employee: null }
+    : { upn: 'anh@tenomad.vn', isOwner: false, employee };
 
 const today = (): TodayDto => ({
   punches: scene.punches,
   todo: scene.todo ?? [],
-  pendingCount: scene.pendingCount ?? 0,
+  pending: scene.pending ?? [],
+  dayOff: scene.dayOff ?? null,
+  shiftsOnLeave: scene.shiftsOnLeave ?? [],
+  sources: scene.sources ?? { autoFilledMorningOut: false, hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: at(scene.now),
 });

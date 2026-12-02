@@ -2,6 +2,7 @@ import type {
   AdminEmployeeOptionDto,
   ApiError,
   ApprovalListDto,
+  ApprovalListItemDto,
   EmployeeErrorDto,
   MeDto,
   ReportDto,
@@ -12,13 +13,15 @@ import { Hono, type HonoRequest } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { exportMonth } from '../bot/commands/export.js';
 import { routeAction } from '../bot/router.js';
-import { parseLocalDate, type LocalDate } from '../shared/time.js';
+import type { HrRequest } from '../shared/model/request.js';
+import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import { audienceFor, loadReport } from '../site/reports.js';
 import type { SiteDeps } from '../site/deps.js';
+import { pendingForViewer } from '../site/pending.js';
 import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
-import { approvalDetailView, pendingWithNames } from './approvals.js';
+import { approvalDetailView } from './approvals.js';
 import {
   addEmployee,
   canManageEmployees,
@@ -49,6 +52,15 @@ const invalid = (errors: string[]): EmployeeErrorDto => ({
 });
 
 export type ApiEnv = { Variables: { viewer: Viewer } };
+
+// Chọn trường tường minh: không đưa nguyên `HrRequest` hay `Employee` ra JSON.
+const listItem = ({ request, requesterName }: { request: HrRequest; requesterName: string }): ApprovalListItemDto => ({
+  requestId: request.requestId,
+  requesterName,
+  type: request.type,
+  date: request.workDate,
+  shift: request.shift,
+});
 
 /** Body JSON là object thường (không mảng, không null); không phân tích được thì `null`. */
 async function readJsonObject(req: HonoRequest): Promise<Record<string, unknown> | null> {
@@ -103,12 +115,18 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       shifts: { morning: { start: morning.start, end: morning.end }, afternoon: { start: afternoon.start, end: afternoon.end } },
       now: now.toISOString(),
     };
-    if (employee === null) return c.json({ punches: [], todo: [], pendingCount: 0, ...day } satisfies TodayDto);
+    if (employee === null) {
+      const sources = { autoFilledMorningOut: false, hasProxyPunch: false };
+      return c.json({ punches: [], todo: [], pending: [], dayOff: null, shiftsOnLeave: [], sources, ...day } satisfies TodayDto);
+    }
     const page = await todayPage(deps, employee, now);
     const today: TodayDto = {
       punches: page.punches.map((v) => ({ view: toDto(v), opensAt: punchOpensAt(deps, v, now)?.toISOString() ?? null })),
       todo: page.todo.map(({ text, href }) => ({ text, href })),
-      pendingCount: page.pendingCount,
+      pending: page.pending.map(listItem),
+      dayOff: page.dayOff,
+      shiftsOnLeave: page.shiftsOnLeave,
+      sources: page.sources,
       ...day,
     };
     return c.json(today);
@@ -131,17 +149,8 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
 
   app.get('/api/approvals', async (c) => {
     const { employee } = c.get('viewer');
-    const pending = employee === null ? [] : await pendingWithNames(deps, employee);
-    // Chọn trường tường minh: không đưa nguyên `HrRequest` hay `Employee` ra JSON.
-    const list: ApprovalListDto = {
-      items: pending.map(({ request, requesterName }) => ({
-        requestId: request.requestId,
-        requesterName,
-        type: request.type,
-        date: request.workDate,
-        shift: request.shift,
-      })),
-    };
+    const pending = employee === null ? [] : await pendingForViewer(deps, employee, localDateOf(deps.clock.now()));
+    const list: ApprovalListDto = { items: pending.map(listItem) };
     return c.json(list);
   });
 

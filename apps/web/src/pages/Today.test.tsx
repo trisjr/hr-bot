@@ -1,9 +1,20 @@
-import type { ActionResultDto, CheckInViewDto, CheckOutViewDto, MeDto, TodayDto, TodayPunchDto } from '@hr-bot/contract';
+import type {
+  ActionResultDto,
+  ApprovalListItemDto,
+  CheckInViewDto,
+  CheckOutViewDto,
+  MeDto,
+  TodayDto,
+  TodayPunchDto,
+} from '@hr-bot/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const DAY = '2026-12-01';
 // 05:00Z = 12:00 giờ VN
@@ -22,7 +33,10 @@ const checkOut = (shift: 'Sáng' | 'Chiều', state: CheckOutViewDto['state'], o
 const today = (over: Partial<TodayDto> = {}): TodayDto => ({
   punches: [],
   todo: [],
-  pendingCount: 0,
+  pending: [],
+  dayOff: null,
+  shiftsOnLeave: [],
+  sources: { autoFilledMorningOut: false, hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: NOON,
   ...over,
@@ -83,49 +97,142 @@ test('không có khối nào thì hiện không có ca', async () => {
   expect(await screen.findByText('You have no attendance shifts today.')).toBeInTheDocument();
 });
 
-test('việc cần làm là link tới giải trình', async () => {
+test.each(['P', 'Ô', 'KL'] as const)('ca sáng nghỉ phép %s hiện panel mờ ghi loại nghỉ, không có mốc', async (type) => {
   setup(
     today({
-      punches: [checkIn('Sáng', { kind: 'open' })],
-      todo: [
-        { text: 'Submit explanation for missing morning shift punch on 30/11, due 10:00 08/12', href: '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng' },
-        { text: 'Submit explanation for missing logwork on 29/11, due 10:00 07/12', href: '/giai-trinh/2026-11-29/NO_LOGWORK' },
+      punches: [checkIn('Chiều', { kind: 'open' }), checkOut('Chiều', { kind: 'open' }, NOON)],
+      shiftsOnLeave: [{ shift: 'Sáng', type }],
+    }),
+  );
+  renderRoute('/');
+  const morning = await screen.findByRole('region', { name: 'Morning shift' });
+  expect(within(morning).getByText(`On leave (${type})`)).toBeInTheDocument();
+  expect(within(morning).queryByRole('heading')).not.toBeInTheDocument();
+  expect(within(morning).queryByRole('button')).not.toBeInTheDocument();
+  const afternoon = screen.getByRole('region', { name: 'Afternoon shift' });
+  expect(within(afternoon).getByRole('heading', { name: 'Afternoon Check-in' })).toBeInTheDocument();
+  expect(within(afternoon).queryByText(/On leave/)).not.toBeInTheDocument();
+});
+
+test('nghỉ cả hai nửa ngày: hai panel nghỉ phép, không hiện không có ca', async () => {
+  setup(
+    today({
+      shiftsOnLeave: [
+        { shift: 'Sáng', type: 'P' },
+        { shift: 'Chiều', type: 'KL' },
       ],
     }),
   );
   renderRoute('/');
-  const list = await within(await screen.findByRole('main')).findByRole('list', { name: 'To-do' });
-  const links = within(list).getAllByRole('link');
+  expect(within(await screen.findByRole('region', { name: 'Morning shift' })).getByText('On leave (P)')).toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Afternoon shift' })).getByText('On leave (KL)')).toBeInTheDocument();
+  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
+});
+
+test.each([
+  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Public holiday: Giỗ Tổ Hùng Vương'],
+  [{ kind: 'weekend' }, 'Weekend'],
+  [{ kind: 'leave', type: 'P' }, 'On leave (P)'],
+  [{ kind: 'leave', type: 'Ô' }, 'On leave (Ô)'],
+  [{ kind: 'leave', type: 'KL' }, 'On leave (KL)'],
+] as const)('ngày nghỉ %o hiện "%s" thay cho không có ca', async (dayOff, text) => {
+  setup(today({ dayOff }));
+  renderRoute('/');
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
+});
+
+const headMe: MeDto = {
+  ...memberMe,
+  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Head', unit: 'Kỹ thuật' },
+};
+
+const TODO: TodayDto['todo'] = [
+  { text: 'Submit explanation for missing morning shift punch on 30/11, due 10:00 08/12', href: '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng' },
+  { text: 'Submit explanation for missing logwork on 29/11, due 10:00 07/12', href: '/giai-trinh/2026-11-29/NO_LOGWORK' },
+];
+
+const PENDING: ApprovalListItemDto[] = [
+  { requestId: 'R1', requesterName: 'Lê Thị B', type: 'LATE_GRACE', date: '2026-11-30', shift: 'Sáng' },
+  { requestId: 'R/2', requesterName: 'Trần Văn C', type: 'OT', date: '2026-12-01', shift: null },
+];
+
+const manyPending = (n: number): ApprovalListItemDto[] =>
+  Array.from({ length: n }, (_, i) => ({ requestId: `R${i}`, requesterName: `Người ${i}`, type: 'MISSING_PUNCH', date: DAY, shift: 'Chiều' }));
+
+const needsAction = async () => screen.findByRole('region', { name: 'Needs action' });
+const linksIn = (list: HTMLElement) => within(list).getAllByRole('link');
+
+test('Needs action chỉ có giải trình: link tới giải trình theo thứ tự', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], todo: TODO }));
+  renderRoute('/');
+  const block = await needsAction();
+  const links = linksIn(within(block).getByRole('list', { name: 'Your explanations' }));
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
     '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng',
     '/giai-trinh/2026-11-29/NO_LOGWORK',
   ]);
-  expect(screen.getByRole('heading', { name: 'To-do' })).toBeInTheDocument();
   expect(links[1]).toHaveTextContent('Submit explanation for missing logwork on 29/11, due 10:00 07/12');
+  expect(within(block).queryByRole('list', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
+  expect(within(block).queryByText('Nothing to handle')).not.toBeInTheDocument();
 });
 
-test('không có việc cần làm thì không hiện mục này', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }));
+test('Needs action trống hiện Nothing to handle', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }), headMe);
   renderRoute('/');
-  await screen.findByRole('button', { name: 'Check-in' });
-  expect(screen.queryByRole('heading', { name: 'To-do' })).not.toBeInTheDocument();
+  expect(within(await needsAction()).getByText('Nothing to handle')).toBeInTheDocument();
 });
 
-test('pendingCount > 0 hiện link Review requests', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pendingCount: 3 }), {
-    ...memberMe,
-    employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Head', unit: 'Kỹ thuật' },
-  });
+test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }), headMe);
   renderRoute('/');
-  const link = await screen.findByRole('link', { name: 'Review requests (3)' });
-  expect(link).toHaveAttribute('href', '/duyet');
+  const block = await needsAction();
+  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R1', '/duyet/R%2F2']);
+  expect(links[0]).toHaveTextContent('Lê Thị B');
+  expect(links[0]).toHaveTextContent('Late grace request');
+  expect(links[0]).toHaveTextContent('30/11/2026');
+  expect(links[0]).toHaveTextContent('Morning');
+  expect(links[1]).toHaveTextContent('Trần Văn C');
+  expect(links[1]).toHaveTextContent('OT request');
+  expect(within(block).queryByRole('list', { name: 'Your explanations' })).not.toBeInTheDocument();
+  expect(within(block).queryByRole('link', { name: /View all/ })).not.toBeInTheDocument();
+  expect(within(block).queryByText('Nothing to handle')).not.toBeInTheDocument();
 });
 
-test('pendingCount = 0 không hiện link Review requests trong trang', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }));
+test('Needs action có cả hai: giải trình đứng trước đơn chờ duyệt', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], todo: TODO, pending: PENDING }), headMe);
   renderRoute('/');
-  await screen.findByRole('button', { name: 'Check-in' });
-  expect(screen.queryByRole('link', { name: /Review requests/ })).not.toBeInTheDocument();
+  const block = await needsAction();
+  const own = within(block).getByRole('list', { name: 'Your explanations' });
+  const approvals = within(block).getByRole('list', { name: 'Waiting for your approval' });
+  expect(own.compareDocumentPosition(approvals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tới Approvals', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: manyPending(7) }), headMe);
+  renderRoute('/');
+  const block = await needsAction();
+  const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/duyet/R0', '/duyet/R1', '/duyet/R2', '/duyet/R3', '/duyet/R4']);
+  expect(within(block).getByRole('link', { name: 'View all (7)' })).toHaveAttribute('href', '/duyet');
+});
+
+test('Member không bao giờ thấy nhóm đơn chờ duyệt', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }));
+  renderRoute('/');
+  const block = await needsAction();
+  expect(within(block).queryByRole('list', { name: 'Waiting for your approval' })).not.toBeInTheDocument();
+  expect(within(block).queryByText('Lê Thị B')).not.toBeInTheDocument();
+  expect(within(block).getByText('Nothing to handle')).toBeInTheDocument();
+});
+
+test('khối chấm công đứng trước Needs action', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], todo: TODO, pending: PENDING }), headMe);
+  renderRoute('/');
+  const block = await needsAction();
+  const punch = screen.getByRole('button', { name: 'Check-in' });
+  expect(punch.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('employee null hiện lời nhắn liên hệ HR', async () => {
@@ -135,12 +242,27 @@ test('employee null hiện lời nhắn liên hệ HR', async () => {
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
 });
 
-test('owner thấy link báo cáo', async () => {
-  setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null });
+test('owner không có hồ sơ vào / thì tới báo cáo ngày hôm nay, không còn màn hai nút', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-01T05:00:00.000Z'));
+  const mock = setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null }, {
+    'GET /api/reports/ngay/2026-12-01': () => json({ title: 'Báo cáo hôm nay', sections: [] }),
+  });
   renderRoute('/');
-  const link = await screen.findByRole('link', { name: "Today's report" });
-  expect(link.getAttribute('href')).toMatch(/^\/bao-cao\/ngay\/\d{4}-\d{2}-\d{2}$/);
-  expect(screen.queryByText('Account not recognized. Please contact HR.')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Báo cáo hôm nay' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: "Today's report" })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: "This week's report" })).not.toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
+});
+
+test('owner có hồ sơ vẫn thấy khối chấm công ở /', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }), {
+    upn: 'o@x.vn',
+    isOwner: true,
+    employee: { personnelId: 'P9', fullName: 'Chủ A', role: 'Member', unit: null },
+  });
+  renderRoute('/');
+  expect(await screen.findByRole('button', { name: 'Check-in' })).toBeInTheDocument();
 });
 
 test('đang tải hiện trạng thái đang tải', async () => {
@@ -194,7 +316,6 @@ test('check-in chiều xong thì tải lại /api/today và thẻ Check-out sán
         checkOut('Chiều', { kind: 'open' }),
       ],
       todo: [{ text: 'New explanation', href: '/giai-trinh/2026-12-01/NO_LOGWORK' }],
-      pendingCount: 1,
     });
   let n = 0;
   const mock = setup(
@@ -229,7 +350,6 @@ test('check-in chiều xong thì tải lại /api/today và thẻ Check-out sán
   ).toBeInTheDocument();
   expect(screen.queryByText('Expired — please submit an explanation')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'New explanation' })).toBeInTheDocument();
-  expect(screen.getByText('Review requests (1)')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
 });
 
@@ -274,4 +394,38 @@ test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi m�
   expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
   expect(screen.queryByRole('button', { name: 'Check-in' })).not.toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+});
+
+const morningAutoOut = [
+  checkIn('Sáng', doneIn('Sáng')),
+  checkOut('Sáng', { kind: 'done', outAt: NOON }),
+  checkIn('Chiều', doneIn('Chiều')),
+  checkOut('Chiều', { kind: 'done', outAt: '2026-12-01T10:30:00.000Z' }),
+];
+
+test('Out sáng do bot tự điền: nhãn Auto-filled cạnh giờ Out sáng, không ở ca chiều', async () => {
+  setup(today({ punches: morningAutoOut, sources: { autoFilledMorningOut: true, hasProxyPunch: false } }));
+  renderRoute('/');
+  const morning = await screen.findByRole('region', { name: 'Morning shift' });
+  expect(within(morning).getByText('Auto-filled')).toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Afternoon shift' })).queryByText('Auto-filled')).not.toBeInTheDocument();
+});
+
+test('không cờ tự điền: không có nhãn Auto-filled', async () => {
+  setup(today({ punches: morningAutoOut }));
+  renderRoute('/');
+  await screen.findByRole('region', { name: 'Morning shift' });
+  expect(screen.queryByText('Auto-filled')).not.toBeInTheDocument();
+});
+
+test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì không', async () => {
+  const NOTE = 'Some punches were recorded by Admin';
+  setup(today({ punches: morningAutoOut, sources: { autoFilledMorningOut: false, hasProxyPunch: true } }));
+  const { unmount } = renderRoute('/');
+  expect(await screen.findByText(NOTE)).toBeInTheDocument();
+  unmount();
+  setup(today({ punches: morningAutoOut }));
+  renderRoute('/');
+  await screen.findByRole('region', { name: 'Morning shift' });
+  expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
 });

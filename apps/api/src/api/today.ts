@@ -3,11 +3,13 @@ import { SHIFT_LABELS } from '../bot/labels.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import { pendingExplanations } from '../jobs/cards.js';
-import { isOnLeave, isScheduled } from '../jobs/recipients.js';
+import { isOnLeave, isScheduled, leaveOn } from '../jobs/recipients.js';
 import { linkFor } from '../notify/notification-card.js';
 import { formatDate, formatTime } from '../shared/format.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
+import type { LeaveType } from '../shared/model/leave.js';
+import type { HrRequest } from '../shared/model/request.js';
 import { addDays, localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
@@ -17,17 +19,36 @@ export interface TodoItem {
   href: string;
 }
 
+/** Nguồn mốc của bản ghi hôm nay; chấm hộ chỉ biết theo ngày vì `sourceAudit` là tập theo bản ghi. */
+export interface TodaySources {
+  autoFilledMorningOut: boolean;
+  hasProxyPunch: boolean;
+}
+
+/** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người đó không phải chấm công hôm nay. */
+export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
+
 const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
 const EXPLANATION_LOOKBACK_DAYS = 14;
 
 const shortDate = (date: Parameters<typeof formatDate>[0]) => formatDate(date).slice(0, 5);
 
-/** Các khối chấm công hôm nay, việc giải trình còn nợ và số đơn chờ duyệt của `employee` tại `now`. */
+/**
+ * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, việc giải trình còn nợ, nguồn mốc hôm nay và đơn chờ
+ * `employee` duyệt tại `now`: đơn nộp sớm nhất trước, kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
+ */
 export async function todayPage(
   deps: SiteDeps,
   employee: Employee,
   now: Date,
-): Promise<{ punches: View[]; todo: TodoItem[]; pendingCount: number }> {
+): Promise<{
+  punches: View[];
+  dayOff: DayOff;
+  shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
+  todo: TodoItem[];
+  pending: { request: HrRequest; requesterName: string }[];
+  sources: TodaySources;
+}> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
   const from = addDays(today, -EXPLANATION_LOOKBACK_DAYS) < goLiveDate ? goLiveDate : addDays(today, -EXPLANATION_LOOKBACK_DAYS);
@@ -40,8 +61,31 @@ export async function todayPage(
   const holidayDates = holidays.map((h) => h.date).sort();
   const pid = employee.personnelId;
 
+  // Ngày lễ thắng nghỉ phép; cuối tuần là ngày không làm việc mà không phải ngày lễ.
+  const scheduled = isScheduled(employee, today, goLiveDate);
+  const workingDay = deps.rules.isWorkingDay(today, holidayDates);
+  const holiday = holidays.find((h) => h.date === today);
+  const fullDayLeave = leaves.find((l) => l.personnelId === pid && l.date === today && l.half === 'Cả ngày');
+  const dayOff: DayOff = !scheduled
+    ? null
+    : holiday !== undefined
+      ? { kind: 'holiday', name: holiday.name }
+      : !workingDay
+        ? { kind: 'weekend' }
+        : fullDayLeave !== undefined
+          ? { kind: 'leave', type: fullDayLeave.type }
+          : null;
+  // Không còn nghỉ cả ngày nên đơn nghỉ phủ ca nào cũng là đơn nửa ngày của đúng ca đó.
+  const shiftsOnLeave =
+    scheduled && dayOff === null
+      ? SHIFTS.flatMap((shift) => {
+          const leave = leaveOn(leaves, pid, today, shift);
+          return leave === undefined ? [] : [{ shift, type: leave.type }];
+        })
+      : [];
+
   const punches: View[] = [];
-  if (isScheduled(employee, today, goLiveDate) && deps.rules.isWorkingDay(today, holidayDates)) {
+  if (scheduled && workingDay) {
     for (const shift of SHIFTS) {
       if (isOnLeave(leaves, pid, today, shift)) continue;
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_IN', workDate: today, shift }, now));
@@ -69,7 +113,15 @@ export async function todayPage(
       todo.push({ text: `Submit explanation for missing ${what}, due ${due}`, href: linkFor(intent, '') });
     }
   }
-  return { punches, todo, pendingCount: pending.length };
+  pending.sort(
+    (a, b) => a.request.createdAt.getTime() - b.request.createdAt.getTime() || a.request.requestId.localeCompare(b.request.requestId),
+  );
+  const own = byId.get(recordIdOf(today, pid));
+  const sources: TodaySources = {
+    autoFilledMorningOut: own?.flags.includes('AUTO_OUT_MORNING') ?? false,
+    hasProxyPunch: own?.sourceAudit.includes('ADMIN_PROXY') ?? false,
+  };
+  return { punches, dayOff, shiftsOnLeave, todo, pending, sources };
 }
 
 /**

@@ -1,5 +1,15 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { ActionResultDto, ApiError, DailyLogworkDto, MeDto, ReportDto, TodayDto, ViewDto } from './index.js';
+import type {
+  ActionResultDto,
+  ApiError,
+  ApprovalListItemDto,
+  DailyLogworkDto,
+  LeaveType,
+  MeDto,
+  ReportDto,
+  TodayDto,
+  ViewDto,
+} from './index.js';
 
 const ISO = '2026-11-30T01:00:00.000Z';
 const DAY = '2026-11-30';
@@ -158,15 +168,24 @@ describe('contract DTO types', () => {
         { view: { kind: 'notice', title: 't', lines: [] }, opensAt: ISO },
       ],
       todo: [{ text: 'x', href: '/y' }],
-      pendingCount: 2,
+      pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'Sáng' }],
+      dayOff: { kind: 'holiday', name: 'Tết' },
+      shiftsOnLeave: [{ shift: 'Sáng', type: 'Ô' }],
+      sources: { autoFilledMorningOut: true, hasProxyPunch: false },
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
       now: ISO,
     };
     expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt: string | null }[]>();
     expectTypeOf(today.todo).toEqualTypeOf<{ text: string; href: string }[]>();
-    expectTypeOf(today.pendingCount).toEqualTypeOf<number>();
+    expectTypeOf(today.pending).toEqualTypeOf<ApprovalListItemDto[]>();
+    expectTypeOf(today.sources).toEqualTypeOf<{ autoFilledMorningOut: boolean; hasProxyPunch: boolean }>();
     expectTypeOf(today.shifts.morning).toEqualTypeOf<{ start: string; end: string }>();
     expectTypeOf(today.now).toEqualTypeOf<string>();
+    expectTypeOf<LeaveType>().toEqualTypeOf<'P' | 'Ô' | 'KL'>();
+    expectTypeOf(today.dayOff).toEqualTypeOf<
+      { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null
+    >();
+    expectTypeOf(today.shiftsOnLeave).toEqualTypeOf<{ shift: 'Sáng' | 'Chiều'; type: LeaveType }[]>();
   });
 
   it('ReportDto and ApiError', () => {

@@ -1,25 +1,24 @@
-import type { TodayDto, ViewDto } from '@hr-bot/contract';
+import type { LeaveType, TodayDto, ViewDto } from '@hr-bot/contract';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
-  BarChart3Icon,
-  CalendarDaysIcon,
   CheckCircle2Icon,
   ChevronRightIcon,
   ClipboardCheckIcon,
+  InfoIcon,
 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
 import { DayRing, daySlots, type DaySlot } from '@/components/DayRing';
 import { UnknownViewer } from '@/components/UnknownViewer';
 import { punchTitle, ViewCard } from '@/components/ViewCard';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { PunchHead } from '@/components/view-cards/PunchCards';
-import { formatLongDate, formatTime, todayVn } from '@/lib/format';
+import { formatDate, formatLongDate, formatTime, todayVn } from '@/lib/format';
+import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -118,57 +117,107 @@ function ShiftPanel({
   );
 }
 
-function TodoPanel({ todo }: { todo: TodayDto['todo'] }) {
+/** Ca nghỉ phép nửa ngày: panel mờ, ghi loại nghỉ như lưu trong dữ liệu, không có mốc. */
+function LeavePanel({ label, hours, type }: { label: string; hours: { start: string; end: string }; type: LeaveType }) {
   return (
-    <section aria-labelledby="today-todo" className="rounded-md border bg-card">
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-        <h2 id="today-todo" className="label-caps flex items-center gap-2 text-warning">
-          <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
-          To-do
-        </h2>
-        <Badge variant="warning">{todo.length}</Badge>
-      </div>
-      <ul aria-label="To-do" className="divide-y border-t">
-        {todo.map((t) => (
-          <li key={t.href}>
-            <Link
-              to={t.href}
-              className="group flex min-h-12 items-center justify-between gap-3 px-3.5 py-3 text-sm font-medium text-foreground no-underline transition-colors hover:bg-accent focus-visible:-outline-offset-2"
-            >
-              <span className="leading-snug">{t.text}</span>
-              <ChevronRightIcon
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                aria-hidden="true"
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <section aria-label={label} className="rounded-md border border-dashed bg-muted/40">
+      <p className="label-caps px-3.5 py-2 text-muted-foreground">
+        {label} · {hours.start}–{hours.end}
+      </p>
+      <p className="border-t border-dashed px-3.5 py-3 text-sm font-medium text-muted-foreground">On leave ({type})</p>
     </section>
   );
 }
 
-function PendingPanel({ count }: { count: number }) {
+/** Tiêu đề khi cả ngày không có khối chấm công: lý do nếu server biết, không thì câu chung. */
+function emptyTitle(dayOff: TodayDto['dayOff']): string {
+  if (dayOff === null) return 'You have no attendance shifts today.';
+  switch (dayOff.kind) {
+    case 'holiday':
+      return `Public holiday: ${dayOff.name}`;
+    case 'weekend':
+      return 'Weekend';
+    case 'leave':
+      return `On leave (${dayOff.type})`;
+  }
+}
+
+const PENDING_ROWS = 5;
+
+const rowLink =
+  'group flex min-h-12 items-center justify-between gap-3 px-3.5 py-3 text-sm font-medium text-foreground no-underline transition-colors hover:bg-accent focus-visible:-outline-offset-2';
+
+function RowChevron() {
   return (
-    <section
-      aria-label="Pending approvals"
-      className="flex flex-col gap-3 rounded-md border bg-card px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <ClipboardCheckIcon className="mt-0.5 size-4 shrink-0 text-label" aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">
-            You have <span className="tabular-nums">{count}</span> pending {count === 1 ? 'request' : 'requests'} to review
-          </p>
-          <p className="text-xs text-muted-foreground">Review promptly to keep employee timesheets up to date.</p>
-        </div>
+    <ChevronRightIcon
+      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * Mọi việc người xem phải xử lý, luôn hiện: giải trình của chính mình (theo hạn) rồi tới đơn chờ mình duyệt
+ * (Head/Admin/CEO, tối đa 5 đơn chờ lâu nhất kèm "View all (n)"). Không có gì thì một dòng "Nothing to handle".
+ */
+function NeedsActionPanel({ todo, pending }: { todo: TodayDto['todo']; pending: TodayDto['pending'] }) {
+  const me = useMe();
+  const approvals = me.employee !== null && me.employee.role !== 'Member' ? pending : [];
+  const total = todo.length + approvals.length;
+  return (
+    <section aria-label="Needs action" className="rounded-md border bg-card">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+        <p className={cn('label-caps flex items-center gap-2', total > 0 ? 'text-warning' : 'text-label')}>
+          <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
+          Needs action
+        </p>
+        {total > 0 && <Badge variant="warning">{total}</Badge>}
       </div>
-      <Button asChild variant="outline" size="lg" className="w-full shrink-0 sm:w-auto">
-        <Link to="/duyet">
-          Review requests ({count})
-          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-        </Link>
-      </Button>
+      {total === 0 && <p className="border-t px-3.5 py-3 text-sm text-muted-foreground">Nothing to handle</p>}
+      {todo.length > 0 && (
+        <ul aria-label="Your explanations" className="divide-y border-t">
+          {todo.map((t) => (
+            <li key={t.href}>
+              <Link to={t.href} className={rowLink}>
+                <span className="leading-snug">{t.text}</span>
+                <RowChevron />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {approvals.length > 0 && (
+        <div className="border-t">
+          <p className="label-caps flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-label">
+            <ClipboardCheckIcon className="size-3.5" aria-hidden="true" />
+            Waiting for your approval
+          </p>
+          <ul aria-label="Waiting for your approval" className="divide-y">
+            {approvals.slice(0, PENDING_ROWS).map((r) => (
+              <li key={r.requestId}>
+                <Link to={`/duyet/${encodeURIComponent(r.requestId)}`} className={rowLink}>
+                  <span className="min-w-0 leading-snug">
+                    <span className="block">{r.requesterName}</span>
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {REQUEST_TITLE[r.type]} · <span className="tabular-nums">{formatDate(r.date)}</span>
+                      {r.shift !== null && <> · {SHIFT_LABELS[r.shift]}</>}
+                    </span>
+                  </span>
+                  <RowChevron />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {approvals.length > PENDING_ROWS && (
+            <div className="border-t px-3.5 py-2.5">
+              <Link to="/duyet" className="inline-flex items-center gap-1.5 text-sm font-medium">
+                View all ({approvals.length})
+                <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -180,22 +229,27 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
 
   const extras = (
     <>
+      {data.sources.hasProxyPunch && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <InfoIcon className="size-4 shrink-0" aria-hidden="true" />
+          Some punches were recorded by Admin
+        </p>
+      )}
       {data.punches.flatMap(({ view }, i) =>
         isPunch(view) ? [] : [<ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />],
       )}
-      {data.todo.length > 0 && <TodoPanel todo={data.todo} />}
-      {data.pendingCount > 0 && <PendingPanel count={data.pendingCount} />}
+      <NeedsActionPanel todo={data.todo} pending={data.pending} />
     </>
   );
 
-  if (slots.length === 0) {
+  if (slots.length === 0 && data.shiftsOnLeave.length === 0) {
     return (
       <div className="flex max-w-3xl flex-col gap-4">
         <EmptyState
-          title="You have no attendance shifts today."
+          title={emptyTitle(data.dayOff)}
           icon={<CheckCircle2Icon className="size-5 text-info" aria-hidden="true" />}
         >
-          Have a productive workday or a restful day off. Any pending explanations will appear in your To-do list.
+          Have a productive workday or a restful day off. Any pending explanations will appear under Needs action.
         </EmptyState>
         {extras}
       </div>
@@ -224,6 +278,8 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
         {/* Hai ca đứng cạnh nhau khi mỗi panel còn rộng chừng 21rem, theo cột chứ không theo màn hình. */}
         <div className="grid gap-3 sm:gap-4 @2xl:grid-cols-2 @2xl:items-start">
           {SHIFTS.map(({ shift, key, label }) => {
+            const leave = data.shiftsOnLeave.find((l) => l.shift === shift);
+            if (leave !== undefined) return <LeavePanel key={shift} label={label} hours={data.shifts[key]} type={leave.type} />;
             const own = slots.filter((s) => s.shift === shift);
             if (own.length === 0) return null;
             return (
@@ -237,6 +293,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
                       view={view}
                       returnTo="/"
                       inPanel
+                      autoFilled={view.kind === 'checkOut' && key === 'morning' && data.sources.autoFilledMorningOut}
                       onResult={onChanged}
                       onError={onChanged}
                     />
@@ -275,42 +332,15 @@ function TodayHeader({ description }: { description: ReactNode }) {
 
 export function TodayPage() {
   const me = useMe();
-  const today = todayVn();
-  const longDate = formatLongDate(today);
+  const longDate = formatLongDate(todayVn());
 
   if (me.employee === null) {
+    // Owner không có hồ sơ chấm công: vào thẳng Overview (hiện là báo cáo ngày hôm nay).
+    if (me.isOwner) return <Navigate to="/tong-quan" replace />;
     return (
       <section>
         <TodayHeader description={longDate} />
-        {me.isOwner ? (
-          <section aria-labelledby="owner-overview" className="max-w-2xl rounded-md border bg-card p-5 sm:p-6">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h2 id="owner-overview" className="font-display text-lg font-semibold text-foreground">
-                Executive Attendance Overview
-              </h2>
-              <Badge variant="outline">System Owner</Badge>
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Owner accounts do not track personal attendance. You can view daily or weekly operational reports directly.
-            </p>
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg">
-                <Link to={`/bao-cao/ngay/${today}`}>
-                  <BarChart3Icon aria-hidden="true" />
-                  Today's report
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="lg">
-                <Link to={`/bao-cao/tuan/${today}`}>
-                  <CalendarDaysIcon aria-hidden="true" />
-                  This week's report
-                </Link>
-              </Button>
-            </div>
-          </section>
-        ) : (
-          <UnknownViewer />
-        )}
+        <UnknownViewer />
       </section>
     );
   }

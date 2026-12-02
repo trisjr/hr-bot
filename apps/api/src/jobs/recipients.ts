@@ -19,11 +19,16 @@ export function isScheduled(e: Employee, date: LocalDate, goLiveDate: LocalDate)
   );
 }
 
-/** Người đó nghỉ ca `shift` ngày `date` (`P`, `Ô`, `KL`; `Cả ngày` hoặc đúng ca). */
-export function isOnLeave(leaves: Leave[], personnelId: string, date: LocalDate, shift: ShiftName): boolean {
-  return leaves.some(
+/** Đơn nghỉ phủ ca `shift` ngày `date` của người đó (`Cả ngày` hoặc đúng ca), `undefined` nếu không nghỉ. */
+export function leaveOn(leaves: Leave[], personnelId: string, date: LocalDate, shift: ShiftName): Leave | undefined {
+  return leaves.find(
     (l) => l.personnelId === personnelId && l.date === date && (l.half === 'Cả ngày' || l.half === shift),
   );
+}
+
+/** Người đó nghỉ ca `shift` ngày `date` (`P`, `Ô`, `KL`; `Cả ngày` hoặc đúng ca). */
+export function isOnLeave(leaves: Leave[], personnelId: string, date: LocalDate, shift: ShiftName): boolean {
+  return leaveOn(leaves, personnelId, date, shift) !== undefined;
 }
 
 /**

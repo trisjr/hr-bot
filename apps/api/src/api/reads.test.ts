@@ -15,7 +15,7 @@ import { formatDate } from '../shared/format.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
-import { sessionCookie } from '../site/testing.js';
+import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const DAY = '2026-12-07';
@@ -102,7 +102,7 @@ describe('GET /api/today', () => {
       state: { kind: 'open' },
     });
     expect(today.todo).toEqual([]);
-    expect(today.pendingCount).toBe(0);
+    expect(today.pending).toEqual([]);
   });
 
   test('opensAt: khung chưa mở có giờ mở, khung đang mở thì null', async () => {
@@ -129,11 +129,43 @@ describe('GET /api/today', () => {
     expect((await opens('09:00'))[0]).toBeNull();
   });
 
-  test('Head có đơn chờ: pendingCount 1; Member không thấy đơn đó', async () => {
+  const pendingOf = async (get: ReturnType<typeof setup>['get'], upn?: string) =>
+    ((await (await get('/api/today', upn)).json()) as TodayDto).pending;
+
+  test('Head: pending chỉ có đơn Unit mình, kèm tên người nộp; Member rỗng', async () => {
     const { get, newRequest } = setup();
-    await newRequest();
-    expect(((await (await get('/api/today', HEAD)).json()) as TodayDto).pendingCount).toBe(1);
-    expect(((await (await get('/api/today')).json()) as TodayDto).pendingCount).toBe(0);
+    const request = await newRequest();
+    await newRequest({ personnelId: 'TNM003', approver: 'TNM011' });
+    expect(await pendingOf(get, HEAD)).toEqual([
+      { requestId: request.requestId, requesterName: 'Nguyễn Văn A', type: 'MISSING_PUNCH', date: DAY, shift: 'Sáng' },
+    ]);
+    expect(await pendingOf(get)).toEqual([]);
+  });
+
+  test('pending xếp đơn chờ lâu nhất trước', async () => {
+    const { h, get, newRequest } = setup();
+    // Thứ tự tạo và ngày công cùng chiều, thời điểm nộp thì ngược lại.
+    h.clock.set(vn(DAY, '09:30'));
+    const later = await newRequest({ workDate: parseLocalDate('2026-12-04') });
+    h.clock.set(vn(DAY, '09:00'));
+    const earlier = await newRequest();
+    expect((await pendingOf(get, HEAD)).map((p) => p.requestId)).toEqual([earlier.requestId, later.requestId]);
+  });
+
+  test('CEO: pending có đơn giao cho CEO', async () => {
+    const { get, newRequest } = setup();
+    const request = await newRequest({ personnelId: 'TNM020', type: 'OT', shift: null, approver: 'TNM030' });
+    expect(await pendingOf(get, CEO)).toEqual([
+      { requestId: request.requestId, requesterName: 'Hoàng Admin 1', type: 'OT', date: DAY, shift: null },
+    ]);
+  });
+
+  test('pending: người nộp không có trong danh sách nhân viên thì tên là mã nhân viên', async () => {
+    const { get, newRequest } = setup();
+    const request = await newRequest({ personnelId: 'TNM999' });
+    expect(await pendingOf(get, HEAD)).toEqual([
+      { requestId: request.requestId, requesterName: 'TNM999', type: 'MISSING_PUNCH', date: DAY, shift: 'Sáng' },
+    ]);
   });
 
   test('18:05 ca sáng Chờ giải trình: việc cần làm có link giải trình', async () => {
@@ -150,7 +182,7 @@ describe('GET /api/today', () => {
     for (const upn of [OWNER_EMAIL, STRANGER]) {
       const res = await get('/api/today', upn);
       expect(res.status).toBe(200);
-      expect(await res.json()).toMatchObject({ punches: [], todo: [], pendingCount: 0 });
+      expect(await res.json()).toMatchObject({ punches: [], todo: [], pending: [] });
     }
   });
 
@@ -206,10 +238,115 @@ describe('GET /api/today', () => {
     expect(((await res.json()) as TodayDto).punches).toEqual([]);
   });
 
-  test('Admin có đơn chờ duyệt: pendingCount 1', async () => {
+  test('ngày lễ: dayOff là ngày lễ kèm tên, không có khối chấm công', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'holiday', name: 'Giỗ Tổ' });
+    expect(today.shiftsOnLeave).toEqual([]);
+    expect(today.punches).toEqual([]);
+  });
+
+  test('ngày làm việc bình thường: dayOff null, không ca nào nghỉ', async () => {
+    const { get } = setup('08:05');
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test('Chủ nhật: dayOff là cuối tuần', async () => {
+    const weekend = createHarness({ now: vn('2026-12-06', '09:00'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+    const res = await createApi(weekend.siteDeps).request('/api/today', {
+      headers: { Cookie: await sessionCookie(weekend.siteDeps, MEMBER) },
+    });
+    const today = (await res.json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'weekend' });
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test.each(['P', 'Ô', 'KL'] as const)('nghỉ cả ngày loại %s: dayOff là nghỉ phép kèm loại', async (type) => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type, half: 'Cả ngày' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'leave', type });
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test.each([
+    ['P', 'Sáng'],
+    ['Ô', 'Chiều'],
+    ['KL', 'Sáng'],
+  ] as const)('nghỉ nửa ngày loại %s ca %s: shiftsOnLeave có ca đó, dayOff null', async (type, shift) => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type, half: shift }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([{ shift, type }]);
+  });
+
+  test('nghỉ hai nửa ngày khác loại: cả hai ca trong shiftsOnLeave, theo thứ tự ca', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([
+      { personnelId: 'TNM001', date: D, type: 'KL', half: 'Chiều' },
+      { personnelId: 'TNM001', date: D, type: 'P', half: 'Sáng' },
+    ]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.shiftsOnLeave).toEqual([
+      { shift: 'Sáng', type: 'P' },
+      { shift: 'Chiều', type: 'KL' },
+    ]);
+    expect(today.punches).toEqual([]);
+  });
+
+  test('nghỉ phép của người khác không tính cho người xem', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([
+      { personnelId: 'TNM003', date: D, type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM003', date: D, type: 'Ô', half: 'Sáng' },
+    ]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test('ngày lễ trùng nghỉ phép: ngày lễ thắng', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
+    h.repos.leaves.seed([
+      { personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM001', date: D, type: 'Ô', half: 'Sáng' },
+    ]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'holiday', name: 'Giỗ Tổ' });
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test('không phải chấm công hôm nay: dayOff null kể cả ngày lễ và nghỉ phép', async () => {
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, attendanceRequired: false } : e));
+    const { h, get } = setup('08:05', employees);
+    h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'Ô', half: 'Sáng' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test('Admin: pending có đơn chờ Admin và đơn của Head, không có đơn giao cho CEO', async () => {
     const { get, newRequest } = setup();
-    await newRequest({ approver: 'TNM020' });
-    expect(((await (await get('/api/today', ADMIN)).json()) as TodayDto).pendingCount).toBe(1);
+    const grace = await newRequest({ type: 'LATE_GRACE', approver: 'TNM020' });
+    const head = await newRequest({ personnelId: 'TNM010', approver: 'TNM021' });
+    await newRequest({ personnelId: 'TNM021', approver: 'TNM030' });
+    expect((await pendingOf(get, ADMIN)).map((p) => [p.requestId, p.requesterName])).toEqual([
+      [grace.requestId, 'Nguyễn Văn A'],
+      [head.requestId, 'Phạm Head Ocean'],
+    ]);
   });
 });
 
@@ -624,5 +761,45 @@ describe('GET /api/admin/employees', () => {
       expect(res.status, upn).toBe(403);
       expect(await res.json()).toEqual({ error: expect.any(String) as string });
     }
+  });
+});
+
+describe('GET /api/today: sources', () => {
+  const post = async (h: ReturnType<typeof setup>['h'], upn: string, body: unknown) =>
+    createApi(h.siteDeps).request('/api/actions', {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await sessionCookie(h.siteDeps, upn) },
+      body: JSON.stringify(body),
+    });
+  const punch = (card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') =>
+    ({ verb: 'punch', personnelId: 'TNM001', workDate: DAY, card, shift, choice: 'confirm' });
+  const sourcesOf = async (get: ReturnType<typeof setup>['get']) => ((await (await get('/api/today')).json()) as TodayDto).sources;
+
+  test('quên Out sáng, bấm In chiều: autoFilledMorningOut true', async () => {
+    const { h, get } = setup('08:05');
+    expect((await post(h, MEMBER, punch('CHECK_IN', 'Sáng'))).status).toBe(200);
+    h.clock.set(vn(DAY, '13:35'));
+    expect((await post(h, MEMBER, punch('CHECK_IN', 'Chiều'))).status).toBe(200);
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: true, hasProxyPunch: false });
+  });
+
+  test('Admin chấm hộ một mốc: hasProxyPunch true', async () => {
+    const { h, get } = setup('15:00');
+    const proxy = { verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'lỗi mạng sáng nay' };
+    expect((await post(h, ADMIN, proxy)).status).toBe(200);
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: true });
+  });
+
+  test('chưa có bản ghi, hoặc chỉ tự bấm: cả hai false', async () => {
+    const { h, get } = setup('08:05');
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
+    expect((await post(h, MEMBER, punch('CHECK_IN', 'Sáng'))).status).toBe(200);
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
+  });
+
+  test('người không nhận ra: cả hai false', async () => {
+    const { get } = setup();
+    const today = (await (await get('/api/today', OWNER_EMAIL)).json()) as TodayDto;
+    expect(today.sources).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
   });
 });
