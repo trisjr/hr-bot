@@ -13,7 +13,7 @@ import {
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -55,7 +55,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
-import { initialsOf } from '@/lib/format';
+import { formatLongDate, formatTimeSeconds, initialsOf, todayVn } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/labels';
 import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -280,6 +280,78 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
   );
 }
 
+function subscribeOnline(onChange: () => void): () => void {
+  window.addEventListener('online', onChange);
+  window.addEventListener('offline', onChange);
+  return () => {
+    window.removeEventListener('online', onChange);
+    window.removeEventListener('offline', onChange);
+  };
+}
+
+/** Kết nối mạng của trình duyệt; mất mạng thì lượt bấm không tới được server. */
+function useOnline(): boolean {
+  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+}
+
+/** Khối trạng thái ở đáy sidebar, như "SYSTEM STATUS" của ảnh tham chiếu: chỉ ghi dữ liệu có thật của phiên. */
+function SystemStatus({ me }: { me: MeDto }) {
+  const online = useOnline();
+  const rows: { label: string; value: string }[] = [
+    { label: 'Role', value: me.employee !== null ? ROLE_LABELS[me.employee.role] : me.isOwner ? 'Owner' : 'External' },
+    ...(me.employee?.unit ? [{ label: 'Unit', value: me.employee.unit }] : []),
+    ...(me.employee !== null ? [{ label: 'ID', value: me.employee.personnelId }] : []),
+  ];
+  return (
+    <section
+      aria-label="System status"
+      className="rounded-md border border-sidebar-border group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0"
+    >
+      <div className="px-3 pt-2.5 pb-2 group-data-[collapsible=icon]:p-0">
+        <p className="label-caps text-label group-data-[collapsible=icon]:hidden">System status</p>
+        <p
+          className={cn(
+            'mt-1.5 flex items-center gap-2 font-mono text-xs font-semibold tracking-[0.12em] uppercase group-data-[collapsible=icon]:mt-0',
+            online ? 'text-success' : 'text-destructive',
+          )}
+        >
+          <span className={cn('size-2 shrink-0 rounded-full', online ? 'bg-success' : 'bg-destructive')} aria-hidden="true" />
+          <span className="group-data-[collapsible=icon]:sr-only">{online ? 'Online' : 'Offline'}</span>
+        </p>
+      </div>
+      <dl className="divide-y divide-sidebar-border border-t border-sidebar-border group-data-[collapsible=icon]:hidden">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-3 px-3 py-1.5">
+            <dt className="label-caps text-muted-foreground">{row.label}</dt>
+            {/* Giá trị giữ nguyên chữ: tên Unit tiếng Việt không in hoa. */}
+            <dd className="min-w-0 truncate font-mono text-[11px] text-subtle-foreground">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** Đồng hồ giờ Việt Nam ở góc dưới sidebar, chạy từng giây theo đồng hồ máy. Tự re-render riêng, không kéo cả khung. */
+function SidebarClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <div className="px-1 group-data-[collapsible=icon]:hidden">
+      <p className="flex items-baseline gap-2 font-mono text-foreground">
+        <time dateTime={now.toISOString()} className="text-xl font-medium tabular-nums">
+          {formatTimeSeconds(now)}
+        </time>
+        <span className="label-caps text-muted-foreground">GMT+7</span>
+      </p>
+      <p className="label-caps mt-0.5 text-muted-foreground">{formatLongDate(todayVn())}</p>
+    </div>
+  );
+}
+
 function ShellLayout() {
   const me = useMe();
   const { pathname } = useLocation();
@@ -315,14 +387,9 @@ function ShellLayout() {
           <SidebarNav items={items} />
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-          <div className="flex items-center gap-2 rounded-md border border-sidebar-border px-2.5 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:p-0">
-            <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
-            <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-              <p className="label-caps truncate text-subtle-foreground">Vietnam Time (GMT+7)</p>
-              <p className="truncate text-[11px] text-muted-foreground">{roleText}</p>
-            </div>
-          </div>
+        <SidebarFooter className="gap-5 p-3 pb-5 group-data-[collapsible=icon]:p-2">
+          <SystemStatus me={me} />
+          <SidebarClock />
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
