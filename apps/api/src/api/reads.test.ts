@@ -206,6 +206,106 @@ describe('GET /api/today', () => {
     expect(((await res.json()) as TodayDto).punches).toEqual([]);
   });
 
+  test('ngày lễ: dayOff là ngày lễ kèm tên, không có khối chấm công', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'holiday', name: 'Giỗ Tổ' });
+    expect(today.shiftsOnLeave).toEqual([]);
+    expect(today.punches).toEqual([]);
+  });
+
+  test('ngày làm việc bình thường: dayOff null, không ca nào nghỉ', async () => {
+    const { get } = setup('08:05');
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test('Chủ nhật: dayOff là cuối tuần', async () => {
+    const weekend = createHarness({ now: vn('2026-12-06', '09:00'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+    const res = await createApi(weekend.siteDeps).request('/api/today', {
+      headers: { Cookie: await sessionCookie(weekend.siteDeps, MEMBER) },
+    });
+    const today = (await res.json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'weekend' });
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test.each(['P', 'Ô', 'KL'] as const)('nghỉ cả ngày loại %s: dayOff là nghỉ phép kèm loại', async (type) => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type, half: 'Cả ngày' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'leave', type });
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test.each([
+    ['P', 'Sáng'],
+    ['Ô', 'Chiều'],
+    ['KL', 'Sáng'],
+  ] as const)('nghỉ nửa ngày loại %s ca %s: shiftsOnLeave có ca đó, dayOff null', async (type, shift) => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type, half: shift }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([{ shift, type }]);
+  });
+
+  test('nghỉ hai nửa ngày khác loại: cả hai ca trong shiftsOnLeave, theo thứ tự ca', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([
+      { personnelId: 'TNM001', date: D, type: 'KL', half: 'Chiều' },
+      { personnelId: 'TNM001', date: D, type: 'P', half: 'Sáng' },
+    ]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.shiftsOnLeave).toEqual([
+      { shift: 'Sáng', type: 'P' },
+      { shift: 'Chiều', type: 'KL' },
+    ]);
+    expect(today.punches).toEqual([]);
+  });
+
+  test('nghỉ phép của người khác không tính cho người xem', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.leaves.seed([
+      { personnelId: 'TNM003', date: D, type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM003', date: D, type: 'Ô', half: 'Sáng' },
+    ]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test('ngày lễ trùng nghỉ phép: ngày lễ thắng', async () => {
+    const { h, get } = setup('08:05');
+    h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
+    h.repos.leaves.seed([
+      { personnelId: 'TNM001', date: D, type: 'P', half: 'Cả ngày' },
+      { personnelId: 'TNM001', date: D, type: 'Ô', half: 'Sáng' },
+    ]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toEqual({ kind: 'holiday', name: 'Giỗ Tổ' });
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
+  test('không phải chấm công hôm nay: dayOff null kể cả ngày lễ và nghỉ phép', async () => {
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM001' ? { ...e, attendanceRequired: false } : e));
+    const { h, get } = setup('08:05', employees);
+    h.repos.holidays.seed([{ date: D, name: 'Giỗ Tổ' }]);
+    h.repos.leaves.seed([{ personnelId: 'TNM001', date: D, type: 'Ô', half: 'Sáng' }]);
+    await h.cache.refresh();
+    const today = (await (await get('/api/today')).json()) as TodayDto;
+    expect(today.dayOff).toBeNull();
+    expect(today.shiftsOnLeave).toEqual([]);
+  });
+
   test('Admin có đơn chờ duyệt: pendingCount 1', async () => {
     const { get, newRequest } = setup();
     await newRequest({ approver: 'TNM020' });

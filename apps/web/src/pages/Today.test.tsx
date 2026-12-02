@@ -23,6 +23,8 @@ const today = (over: Partial<TodayDto> = {}): TodayDto => ({
   punches: [],
   todo: [],
   pendingCount: 0,
+  dayOff: null,
+  shiftsOnLeave: [],
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: NOON,
   ...over,
@@ -81,6 +83,51 @@ test('không có khối nào thì hiện không có ca', async () => {
   setup(today());
   renderRoute('/');
   expect(await screen.findByText('You have no attendance shifts today.')).toBeInTheDocument();
+});
+
+test.each(['P', 'Ô', 'KL'] as const)('ca sáng nghỉ phép %s hiện panel mờ ghi loại nghỉ, không có mốc', async (type) => {
+  setup(
+    today({
+      punches: [checkIn('Chiều', { kind: 'open' }), checkOut('Chiều', { kind: 'open' }, NOON)],
+      shiftsOnLeave: [{ shift: 'Sáng', type }],
+    }),
+  );
+  renderRoute('/');
+  const morning = await screen.findByRole('region', { name: 'Morning shift' });
+  expect(within(morning).getByText(`On leave (${type})`)).toBeInTheDocument();
+  expect(within(morning).queryByRole('heading')).not.toBeInTheDocument();
+  expect(within(morning).queryByRole('button')).not.toBeInTheDocument();
+  const afternoon = screen.getByRole('region', { name: 'Afternoon shift' });
+  expect(within(afternoon).getByRole('heading', { name: 'Afternoon Check-in' })).toBeInTheDocument();
+  expect(within(afternoon).queryByText(/On leave/)).not.toBeInTheDocument();
+});
+
+test('nghỉ cả hai nửa ngày: hai panel nghỉ phép, không hiện không có ca', async () => {
+  setup(
+    today({
+      shiftsOnLeave: [
+        { shift: 'Sáng', type: 'P' },
+        { shift: 'Chiều', type: 'KL' },
+      ],
+    }),
+  );
+  renderRoute('/');
+  expect(within(await screen.findByRole('region', { name: 'Morning shift' })).getByText('On leave (P)')).toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Afternoon shift' })).getByText('On leave (KL)')).toBeInTheDocument();
+  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
+});
+
+test.each([
+  [{ kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' }, 'Public holiday: Giỗ Tổ Hùng Vương'],
+  [{ kind: 'weekend' }, 'Weekend'],
+  [{ kind: 'leave', type: 'P' }, 'On leave (P)'],
+  [{ kind: 'leave', type: 'Ô' }, 'On leave (Ô)'],
+  [{ kind: 'leave', type: 'KL' }, 'On leave (KL)'],
+] as const)('ngày nghỉ %o hiện "%s" thay cho không có ca', async (dayOff, text) => {
+  setup(today({ dayOff }));
+  renderRoute('/');
+  expect(await screen.findByText(text)).toBeInTheDocument();
+  expect(screen.queryByText('You have no attendance shifts today.')).not.toBeInTheDocument();
 });
 
 test('việc cần làm là link tới giải trình', async () => {
