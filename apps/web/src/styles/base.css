@@ -14,8 +14,8 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-size: 0.875rem;
-    line-height: 1.5;
+    font-size: 0.9375rem;
+    line-height: 1.55;
     font-optical-sizing: auto;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -26,8 +26,9 @@
   h2,
   h3,
   h4 {
+    font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
 
@@ -35,8 +36,19 @@
     text-wrap: pretty;
   }
 
+  /* Instrument numerals: times align in columns and do not jitter when they change. */
   time {
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary-ink);
   }
 
   :focus-visible {
@@ -45,8 +57,8 @@
   }
 
   ::selection {
-    background: var(--primary-soft);
-    color: var(--primary-soft-foreground);
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 
   @media (pointer: coarse) {
@@ -116,8 +128,11 @@
     content: attr(data-label);
     flex-shrink: 0;
     text-align: left;
-    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
     font-weight: 500;
+    letter-spacing: var(--text-label--letter-spacing);
+    text-transform: uppercase;
     color: var(--muted-foreground);
   }
 

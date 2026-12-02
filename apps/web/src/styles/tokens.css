@@ -1,83 +1,89 @@
 /*
- * Enterprise B2B HR SaaS Design Tokens
- * Palette: Crisp Slate neutral surfaces + Trustworthy Indigo primary + High-contrast semantic status tokens.
- * Color scheme follows system preference by default, with optional Light / Dark override via <meta name="color-scheme">.
+ * Event Display tokens (apps/web/DESIGN.md).
+ * Light (default) is the fresh companion: Sky White ground, white panels, Bright Amber action, pastel status fields.
+ * Dark is the canonical world from the reference image: Void Navy ground, hairline panels, Signal Amber action.
+ * Color scheme follows the system, with an optional Light / Dark override via <meta name="color-scheme">.
  */
 
 :root {
   color-scheme: light dark;
 
-  /* Core surfaces & typography (Light mode) */
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f5f9fc;
+  --foreground: #0a1c2e;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #0a1c2e;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #0a1c2e;
 
-  /* Brand primary: Enterprise Indigo */
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --primary-foreground: #ffffff;
-  --primary-soft: #eef2ff;
-  --primary-soft-foreground: #3730a3;
-  --primary-border: #c7d2fe;
+  /* Signal Amber: the only colour that invites a press. */
+  --primary: #f5c431;
+  --primary-hover: #e9b51c;
+  --primary-foreground: #0a1c2e;
+  /* Amber as text, icon or focus ring on the ground (Bright Amber is too pale for that in light). */
+  --primary-ink: #8a5a00;
+  /* Boundary for a Bright Amber fill on a light ground. */
+  --primary-edge: #a87c00;
+  --primary-soft: #fff4d1;
+  --primary-soft-foreground: #6b4600;
+  --primary-border: #a87c00;
 
-  /* Neutral secondary, muted & accent */
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
+  /* Steel Blue: secondary edges and large display emphasis. Label: uppercase section labels. */
+  --steel: #1f63a8;
+  --label: #1f63a8;
 
-  /* Semantic status palette (AA+ contrast) */
-  --destructive: #dc2626;
-  --destructive-hover: #b91c1c;
+  --secondary: #eaf2f8;
+  --secondary-foreground: #0a1c2e;
+  --muted: #eef4f9;
+  --muted-foreground: #56697d;
+  --subtle-foreground: #3f566e;
+  --accent: #e6f4fb;
+  --accent-foreground: #0a1c2e;
+
+  --destructive: #c8202b;
+  --destructive-hover: #a91a24;
   --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2;
-  --destructive-soft-foreground: #991b1b;
-  --destructive-border: #fecaca;
+  --destructive-soft: #fdecec;
+  --destructive-soft-foreground: #a3161f;
+  --destructive-border: #f5b9bc;
 
-  --success: #059669;
+  --success: #0a7c4d;
   --success-foreground: #ffffff;
-  --success-soft: #ecfdf5;
-  --success-soft-foreground: #065f46;
-  --success-border: #a7f3d0;
+  --success-soft: #e2f6ec;
+  --success-soft-foreground: #075c39;
+  --success-border: #a6e3c5;
 
-  --warning: #d97706;
+  /* Warning is orange, never amber: "late" must not look like the action colour. */
+  --warning: #c2410c;
   --warning-foreground: #ffffff;
-  --warning-soft: #fffbeb;
-  --warning-soft-foreground: #92400e;
-  --warning-border: #fde68a;
+  --warning-soft: #ffeddf;
+  --warning-soft-foreground: #9a3412;
+  --warning-border: #fdc59b;
 
-  --info: #0284c7;
+  --info: #00788a;
   --info-foreground: #ffffff;
-  --info-soft: #f0f9ff;
-  --info-soft-foreground: #075985;
-  --info-border: #bae6fd;
+  --info-soft: #dff5f8;
+  --info-soft-foreground: #005f6e;
+  --info-border: #9fdde6;
 
-  /* Borders, inputs, focus ring & overlays */
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #4f46e5;
-  --scrim: rgb(15 23 42 / 0.5);
+  /* Hairline divides; Instrument Edge bounds controls (>= 3:1). */
+  --border: #dce5ee;
+  --input: #7a8ea2;
+  --ring: #8a5a00;
+  --scrim: rgb(10 28 46 / 0.45);
 
-  /* Sidebar shell tokens */
   --sidebar: #ffffff;
-  --sidebar-foreground: #334155;
-  --sidebar-primary: #4f46e5;
+  --sidebar-foreground: #3f566e;
+  --sidebar-primary: #8a5a00;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #0f172a;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #4f46e5;
+  --sidebar-accent: #e6f4fb;
+  --sidebar-accent-foreground: #0a1c2e;
+  --sidebar-border: #dce5ee;
+  --sidebar-ring: #8a5a00;
 
-  /* Scrollbar */
-  --scrollbar-track: #f1f5f9;
-  --scrollbar-thumb: #94a3b8;
+  --scrollbar-track: #eef4f9;
+  --scrollbar-thumb: #a9b8c6;
 
-  --radius: 0.5rem;
+  --radius: 0.25rem;
 }
 
 /* Explicit light override */
@@ -89,141 +95,155 @@
 :root:has(> head > meta[name='color-scheme'][content='dark']) {
   color-scheme: dark;
 
-  --background: #090d16;
-  --foreground: #f8fafc;
-  --card: #0f172a;
-  --card-foreground: #f8fafc;
-  --popover: #0f172a;
-  --popover-foreground: #f8fafc;
+  --background: #010b14;
+  --foreground: #c8d2da;
+  --card: #061624;
+  --card-foreground: #c8d2da;
+  --popover: #0b2033;
+  --popover-foreground: #c8d2da;
 
-  --primary: #6366f1;
-  --primary-hover: #818cf8;
-  --primary-foreground: #ffffff;
-  --primary-soft: #1e1b4b;
-  --primary-soft-foreground: #c7d2fe;
-  --primary-border: #3730a3;
+  --primary: #d6bf62;
+  --primary-hover: #e3ce78;
+  --primary-foreground: #010b14;
+  --primary-ink: #d6bf62;
+  --primary-edge: #d6bf62;
+  --primary-soft: #1e1a0a;
+  --primary-soft-foreground: #e8d58a;
+  --primary-border: #5c5124;
 
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #f8fafc;
+  --steel: #3f72a3;
+  --label: #7298b8;
 
-  --destructive: #ef4444;
-  --destructive-hover: #f87171;
-  --destructive-foreground: #ffffff;
-  --destructive-soft: #450a0a;
-  --destructive-soft-foreground: #fca5a5;
-  --destructive-border: #7f1d1d;
+  --secondary: #0b2033;
+  --secondary-foreground: #c8d2da;
+  --muted: #0b2033;
+  --muted-foreground: #7a8794;
+  --subtle-foreground: #8d99a6;
+  --accent: #0b2033;
+  --accent-foreground: #c8d2da;
 
-  --success: #10b981;
-  --success-foreground: #022c22;
-  --success-soft: #064e3b;
-  --success-soft-foreground: #6ee7b7;
-  --success-border: #065f46;
+  --destructive: #e5484d;
+  --destructive-hover: #ec6a6e;
+  --destructive-foreground: #010b14;
+  --destructive-soft: #24090d;
+  --destructive-soft-foreground: #f59a9c;
+  --destructive-border: #6b1e24;
 
-  --warning: #f59e0b;
-  --warning-foreground: #451a03;
-  --warning-soft: #451a03;
-  --warning-soft-foreground: #fcd34d;
-  --warning-border: #78350f;
+  --success: #2fbf80;
+  --success-foreground: #010b14;
+  --success-soft: #06231a;
+  --success-soft-foreground: #7eddb2;
+  --success-border: #145c40;
 
-  --info: #38bdf8;
-  --info-foreground: #082f49;
-  --info-soft: #082f49;
-  --info-soft-foreground: #7dd3fc;
-  --info-border: #0c4a6e;
+  --warning: #f0883e;
+  --warning-foreground: #010b14;
+  --warning-soft: #2a1608;
+  --warning-soft-foreground: #f6b07c;
+  --warning-border: #6e3b14;
 
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #818cf8;
-  --scrim: rgb(2 6 23 / 0.72);
+  --info: #60c4d4;
+  --info-foreground: #010b14;
+  --info-soft: #062228;
+  --info-soft-foreground: #9adce6;
+  --info-border: #1c5a65;
 
-  --sidebar: #0d1424;
-  --sidebar-foreground: #cbd5e1;
-  --sidebar-primary: #6366f1;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #818cf8;
+  --border: #1d2d3c;
+  --input: #587390;
+  --ring: #d6bf62;
+  --scrim: rgb(1 6 12 / 0.75);
 
-  --scrollbar-track: #0f172a;
-  --scrollbar-thumb: #475569;
+  --sidebar: #03101b;
+  --sidebar-foreground: #8d99a6;
+  --sidebar-primary: #d6bf62;
+  --sidebar-primary-foreground: #010b14;
+  --sidebar-accent: #0b2033;
+  --sidebar-accent-foreground: #c8d2da;
+  --sidebar-border: #1d2d3c;
+  --sidebar-ring: #d6bf62;
+
+  --scrollbar-track: #061624;
+  --scrollbar-thumb: #2a3f52;
 }
 
 /* System dark preference (works without JS when meta stays "light dark") */
 @media (prefers-color-scheme: dark) {
   :root:not(:has(> head > meta[name='color-scheme'][content='light'])) {
-    --background: #090d16;
-    --foreground: #f8fafc;
-    --card: #0f172a;
-    --card-foreground: #f8fafc;
-    --popover: #0f172a;
-    --popover-foreground: #f8fafc;
 
-    --primary: #6366f1;
-    --primary-hover: #818cf8;
-    --primary-foreground: #ffffff;
-    --primary-soft: #1e1b4b;
-    --primary-soft-foreground: #c7d2fe;
-    --primary-border: #3730a3;
+    --background: #010b14;
+    --foreground: #c8d2da;
+    --card: #061624;
+    --card-foreground: #c8d2da;
+    --popover: #0b2033;
+    --popover-foreground: #c8d2da;
 
-    --secondary: #1e293b;
-    --secondary-foreground: #f8fafc;
-    --muted: #1e293b;
-    --muted-foreground: #94a3b8;
-    --accent: #1e293b;
-    --accent-foreground: #f8fafc;
+    --primary: #d6bf62;
+    --primary-hover: #e3ce78;
+    --primary-foreground: #010b14;
+    --primary-ink: #d6bf62;
+    --primary-edge: #d6bf62;
+    --primary-soft: #1e1a0a;
+    --primary-soft-foreground: #e8d58a;
+    --primary-border: #5c5124;
 
-    --destructive: #ef4444;
-    --destructive-hover: #f87171;
-    --destructive-foreground: #ffffff;
-    --destructive-soft: #450a0a;
-    --destructive-soft-foreground: #fca5a5;
-    --destructive-border: #7f1d1d;
+    --steel: #3f72a3;
+    --label: #7298b8;
 
-    --success: #10b981;
-    --success-foreground: #022c22;
-    --success-soft: #064e3b;
-    --success-soft-foreground: #6ee7b7;
-    --success-border: #065f46;
+    --secondary: #0b2033;
+    --secondary-foreground: #c8d2da;
+    --muted: #0b2033;
+    --muted-foreground: #7a8794;
+    --subtle-foreground: #8d99a6;
+    --accent: #0b2033;
+    --accent-foreground: #c8d2da;
 
-    --warning: #f59e0b;
-    --warning-foreground: #451a03;
-    --warning-soft: #451a03;
-    --warning-soft-foreground: #fcd34d;
-    --warning-border: #78350f;
+    --destructive: #e5484d;
+    --destructive-hover: #ec6a6e;
+    --destructive-foreground: #010b14;
+    --destructive-soft: #24090d;
+    --destructive-soft-foreground: #f59a9c;
+    --destructive-border: #6b1e24;
 
-    --info: #38bdf8;
-    --info-foreground: #082f49;
-    --info-soft: #082f49;
-    --info-soft-foreground: #7dd3fc;
-    --info-border: #0c4a6e;
+    --success: #2fbf80;
+    --success-foreground: #010b14;
+    --success-soft: #06231a;
+    --success-soft-foreground: #7eddb2;
+    --success-border: #145c40;
 
-    --border: #1e293b;
-    --input: #334155;
-    --ring: #818cf8;
-    --scrim: rgb(2 6 23 / 0.72);
+    --warning: #f0883e;
+    --warning-foreground: #010b14;
+    --warning-soft: #2a1608;
+    --warning-soft-foreground: #f6b07c;
+    --warning-border: #6e3b14;
 
-    --sidebar: #0d1424;
-    --sidebar-foreground: #cbd5e1;
-    --sidebar-primary: #6366f1;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #1e293b;
-    --sidebar-accent-foreground: #f8fafc;
-    --sidebar-border: #1e293b;
-    --sidebar-ring: #818cf8;
+    --info: #60c4d4;
+    --info-foreground: #010b14;
+    --info-soft: #062228;
+    --info-soft-foreground: #9adce6;
+    --info-border: #1c5a65;
 
-    --scrollbar-track: #0f172a;
-    --scrollbar-thumb: #475569;
+    --border: #1d2d3c;
+    --input: #587390;
+    --ring: #d6bf62;
+    --scrim: rgb(1 6 12 / 0.75);
+
+    --sidebar: #03101b;
+    --sidebar-foreground: #8d99a6;
+    --sidebar-primary: #d6bf62;
+    --sidebar-primary-foreground: #010b14;
+    --sidebar-accent: #0b2033;
+    --sidebar-accent-foreground: #c8d2da;
+    --sidebar-border: #1d2d3c;
+    --sidebar-ring: #d6bf62;
+
+    --scrollbar-track: #061624;
+    --scrollbar-thumb: #2a3f52;
   }
 }
 
 @theme inline {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  --font-display: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -235,14 +255,20 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-edge: var(--primary-edge);
   --color-primary-soft: var(--primary-soft);
   --color-primary-soft-foreground: var(--primary-soft-foreground);
   --color-primary-border: var(--primary-border);
+
+  --color-steel: var(--steel);
+  --color-label: var(--label);
 
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
 
@@ -285,8 +311,52 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  /* Near-square corners (2-6px); circles only for the day ring, track points and status dots. */
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 4px);
-  --radius-xl: calc(var(--radius) + 8px);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 2px);
+
+  /* Label: mono uppercase instrument labels. */
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1rem;
+  --text-label--letter-spacing: 0.12em;
+}
+
+/* Day ring motion: the open track point breathes, a fresh punch lights its point once. Use behind motion-safe only. */
+@theme {
+  --animate-track-pulse: track-pulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  --animate-track-hit: track-hit 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes track-pulse {
+    from {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+  }
+
+  @keyframes track-hit {
+    from {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(3.2);
+    }
+  }
+}
+
+/* Mono uppercase instrument label (nav groups, section labels, column heads, status codes). */
+@utility label-caps {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  letter-spacing: var(--text-label--letter-spacing);
+  font-weight: 500;
+  text-transform: uppercase;
 }

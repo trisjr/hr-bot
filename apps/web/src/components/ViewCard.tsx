@@ -13,6 +13,7 @@ import { api } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { ApprovalCard } from './view-cards/ApprovalCard';
 import { ExplanationCard } from './view-cards/ExplanationCard';
 import { CheckInCard, CheckOutCard } from './view-cards/PunchCards';
@@ -28,6 +29,8 @@ export interface ViewCardProps {
   onResult: (result: ActionResultDto) => void;
   /** Gọi khi lượt gửi báo lỗi (server có thể đã ghi một phần nên trang cần refresh). */
   onError?: () => void;
+  /** Thẻ chấm công dựng như một mốc trong panel ca của trang Hôm nay. */
+  inPanel?: boolean;
 }
 
 function errorText(e: unknown): string {
@@ -38,7 +41,7 @@ function errorText(e: unknown): string {
  * Dựng một `ViewDto`. Gửi `POST /api/actions` rồi cập nhật thẻ bằng `view` trả về (hoặc hiện `message`),
  * đồng thời thông báo nhẹ qua toast. Khi `view` prop đổi từ ngoài, dữ liệu mới thay cho bản giữ tạm.
  */
-export function ViewCard({ view, onResult, onError }: ViewCardProps) {
+export function ViewCard({ view, onResult, onError, inPanel = false }: ViewCardProps) {
   const [kept, setKept] = useState<{ from: ViewDto; view: ViewDto } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +80,10 @@ export function ViewCard({ view, onResult, onError }: ViewCardProps) {
   };
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <Body view={shown} act={act} />
+    <div
+      className={cn('flex flex-col gap-2.5', inPanel && 'gap-0 *:data-[slot=alert]:mx-3.5 *:data-[slot=alert]:mb-3')}
+    >
+      <Body view={shown} act={act} inPanel={inPanel} />
       {message !== null && (
         <Alert variant="info" role="status">
           <InfoIcon aria-hidden="true" />
@@ -99,12 +104,12 @@ export function ViewCard({ view, onResult, onError }: ViewCardProps) {
   );
 }
 
-function Body({ view, act }: { view: ViewDto; act: Act }) {
+function Body({ view, act, inPanel }: { view: ViewDto; act: Act; inPanel: boolean }) {
   switch (view.kind) {
     case 'checkIn':
-      return <CheckInCard view={view.view} act={act} />;
+      return <CheckInCard view={view.view} act={act} inPanel={inPanel} />;
     case 'checkOut':
-      return <CheckOutCard view={view.view} act={act} />;
+      return <CheckOutCard view={view.view} act={act} inPanel={inPanel} />;
     case 'explanation':
       return <ExplanationCard view={view.view} act={act} />;
     case 'notice':

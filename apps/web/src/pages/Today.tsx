@@ -1,4 +1,4 @@
-import type { TodayDto, TodayPunchDto, ViewDto } from '@hr-bot/contract';
+import type { TodayDto, ViewDto } from '@hr-bot/contract';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -7,271 +7,236 @@ import {
   CheckCircle2Icon,
   ChevronRightIcon,
   ClipboardCheckIcon,
-  Clock3Icon,
-  LockIcon,
-  SunriseIcon,
-  SunsetIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { DayRing, daySlots, type DaySlot } from '@/components/DayRing';
 import { UnknownViewer } from '@/components/UnknownViewer';
 import { punchTitle, ViewCard } from '@/components/ViewCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/page-header';
-import { Progress } from '@/components/ui/progress';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { formatLongDate, formatTime, formatTimeSeconds, todayVn } from '@/lib/format';
+import { PunchHead } from '@/components/view-cards/PunchCards';
+import { formatLongDate, formatTime, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
 
-/** Đồng hồ giờ Việt Nam cập nhật từng giây cho Dashboard Hôm nay. */
-function LiveVnClock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+type PunchView = Extract<ViewDto, { kind: 'checkIn' | 'checkOut' }>;
 
+const isPunch = (view: ViewDto): view is PunchView => view.kind === 'checkIn' || view.kind === 'checkOut';
+
+const SHIFTS = [
+  { shift: 'Sáng', key: 'morning', label: 'Morning shift' },
+  { shift: 'Chiều', key: 'afternoon', label: 'Afternoon shift' },
+] as const;
+
+/** Giờ server chạy từng giây; độ lệch giữa máy và server lấy từ `now` của lần tải gần nhất. */
+function useServerNow(serverIso: string): Date {
+  const [now, setNow] = useState(() => new Date(serverIso));
+  useEffect(() => {
+    const offset = Date.parse(serverIso) - Date.now();
+    const id = window.setInterval(() => setNow(new Date(Date.now() + offset)), 1000);
+    return () => window.clearInterval(id);
+  }, [serverIso]);
+  return now;
+}
+
+const WIDE = '(min-width: 64rem)';
+
+function subscribeWide(onChange: () => void): () => void {
+  const mql = window.matchMedia(WIDE);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+
+/** Từ `lg` vòng ngày có cột riêng bên trái, đủ chỗ cho bản cao hơn. */
+function useWide(): boolean {
+  return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
+}
+
+/** Khung chưa mở: chỉ hiện tiêu đề và giờ mở, tuyệt đối không có nút (spec mục 6.2). */
+function NotOpenRow({ view, opensAt }: { view: PunchView; opensAt: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-muted/40 px-4 py-2.5">
-      <Clock3Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
-      <div className="leading-tight">
-        <p className="font-mono text-xl font-bold tracking-tight text-foreground tabular-nums">
-          {formatTimeSeconds(now)}
+    <div className="px-3.5 py-2.5">
+      <PunchHead title={punchTitle(view.kind, view.view.shift)} tone="upcoming">
+        <p className="text-[13px] text-muted-foreground">
+          <span className="font-medium">Opens at</span>{' '}
+          <time dateTime={opensAt} className="text-base font-bold text-foreground">
+            {formatTime(opensAt)}
+          </time>
         </p>
-        <p className="text-[11px] font-medium text-muted-foreground">Vietnam Time (GMT+7)</p>
-      </div>
+      </PunchHead>
     </div>
   );
 }
 
-/** Khung chưa mở: chỉ hiện tiêu đề và giờ mở, tuyệt đối không có nút (spec mục 6.2). */
-function NotOpenCard({
-  view,
-  opensAt,
+function shiftStatus(slots: DaySlot[]): { text: string; tone: string } {
+  const expired = slots.filter((s) => s.tone === 'expired').length;
+  if (expired > 0) return { text: `${expired} expired`, tone: 'text-destructive' };
+  if (slots.some((s) => s.tone === 'open')) return { text: 'Open now', tone: 'text-foreground' };
+  const recorded = slots.filter((s) => s.tone === 'recorded').length;
+  if (recorded === slots.length) return { text: 'Complete', tone: 'text-info' };
+  return recorded === 0
+    ? { text: 'Upcoming', tone: 'text-muted-foreground' }
+    : { text: 'In shift', tone: 'text-muted-foreground' };
+}
+
+/** Panel một ca: nhãn ca kèm giờ, trạng thái ca, rồi các mốc của ca theo thứ tự. Ca đang mở mốc thì viền amber. */
+function ShiftPanel({
+  label,
+  hours,
+  slots,
+  children,
 }: {
-  view: Extract<ViewDto, { kind: 'checkIn' | 'checkOut' }>;
-  opensAt: string;
+  label: string;
+  hours: { start: string; end: string };
+  slots: DaySlot[];
+  children: ReactNode;
 }) {
-  const ShiftIcon = view.view.shift === 'Sáng' ? SunriseIcon : SunsetIcon;
+  const status = shiftStatus(slots);
   return (
-    <Card className="gap-4 border-dashed bg-card/70 py-5 shadow-none">
-      <CardHeader className="flex flex-row items-start justify-between gap-2 px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground"
-          >
-            <ShiftIcon className="size-4" />
+    <section
+      aria-label={label}
+      className={cn('@container rounded-md border bg-card', slots.some((s) => s.tone === 'open') && 'border-primary-edge')}
+    >
+      <div className="flex items-start justify-between gap-3 px-3.5 py-2">
+        <p className="label-caps min-w-0 text-label">
+          {label}
+          {/* Panel hẹp thì giờ ca xuống dòng thứ hai, để trạng thái ca vẫn một dòng ở bên phải. */}
+          <span className="block text-muted-foreground @min-[21.25rem]:inline">
+            <span className="hidden @min-[21.25rem]:inline"> · </span>
+            {hours.start}–{hours.end}
           </span>
-          <div className="min-w-0">
-            <CardTitle className="text-[15px]">
-              <h2 className="whitespace-nowrap">{punchTitle(view.kind, view.view.shift)}</h2>
-            </CardTitle>
-            <CardDescription className="text-xs whitespace-nowrap">Upcoming shift</CardDescription>
-          </div>
-        </div>
-        <Badge variant="secondary">
-          <LockIcon aria-hidden="true" />
-          Not open yet
-        </Badge>
-      </CardHeader>
-      <CardContent className="px-5">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-          <span className="font-medium">Opens at</span>{' '}
-          <time dateTime={opensAt} className="text-xl font-bold tracking-tight text-foreground tabular-nums">
-            {formatTime(opensAt)}
-          </time>
         </p>
-      </CardContent>
-    </Card>
+        <p className={cn('label-caps shrink-0', status.tone)}>{status.text}</p>
+      </div>
+      <div className="divide-y border-t">{children}</div>
+    </section>
   );
 }
 
-interface TimelineSlot {
-  label: string;
-  status: 'done' | 'open' | 'upcoming' | 'expired';
-  detail: string;
-}
-
-function summarizePunches(punches: TodayPunchDto[]): { slots: TimelineSlot[]; doneCount: number } {
-  const slots: TimelineSlot[] = [];
-  let doneCount = 0;
-
-  for (const { view, opensAt } of punches) {
-    if (view.kind !== 'checkIn' && view.kind !== 'checkOut') continue;
-    const label = punchTitle(view.kind, view.view.shift);
-    if (opensAt !== null) {
-      slots.push({ label, status: 'upcoming', detail: `Opens ${formatTime(opensAt)}` });
-      continue;
-    }
-    if (view.kind === 'checkIn') {
-      if (view.view.state.kind === 'done') {
-        doneCount += 1;
-        slots.push({ label, status: 'done', detail: formatTime(view.view.state.inAt) });
-      } else if (view.view.state.kind === 'expired') {
-        slots.push({ label, status: 'expired', detail: 'Expired' });
-      } else {
-        slots.push({ label, status: 'open', detail: 'Open' });
-      }
-    } else if (view.view.state.kind === 'done') {
-      doneCount += 1;
-      slots.push({ label, status: 'done', detail: formatTime(view.view.state.outAt) });
-    } else if (view.view.state.kind === 'expired') {
-      slots.push({ label, status: 'expired', detail: 'Expired' });
-    } else {
-      slots.push({ label, status: 'open', detail: 'Open' });
-    }
-  }
-
-  return { slots, doneCount };
-}
-
-function DailyTimelineCard({ punches }: { punches: TodayPunchDto[] }) {
-  const { slots, doneCount } = summarizePunches(punches);
-  if (slots.length === 0) return null;
-  const pct = Math.round((doneCount / slots.length) * 100);
-
+function TodoPanel({ todo }: { todo: TodayDto['todo'] }) {
   return (
-    <Card className="gap-4 py-5 shadow-2xs">
-      <CardHeader className="gap-2 px-5">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-sm font-semibold">Attendance progress</CardTitle>
-          <Badge variant={doneCount === slots.length ? 'success' : 'outline'} className="tabular-nums">
-            {doneCount}/{slots.length} punches
-          </Badge>
-        </div>
-        <Progress value={pct} aria-label="Daily attendance progress" className="h-2" />
-      </CardHeader>
-      <CardContent className="px-5">
-        <ol aria-label="Attendance punch timeline" className="flex flex-col gap-2.5">
-          {slots.map((slot, index) => (
-            <li
-              key={`${slot.label}-${index}`}
-              className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-sm"
+    <section aria-labelledby="today-todo" className="rounded-md border bg-card">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+        <h2 id="today-todo" className="label-caps flex items-center gap-2 text-warning">
+          <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
+          To-do
+        </h2>
+        <Badge variant="warning">{todo.length}</Badge>
+      </div>
+      <ul aria-label="To-do" className="divide-y border-t">
+        {todo.map((t) => (
+          <li key={t.href}>
+            <Link
+              to={t.href}
+              className="group flex min-h-12 items-center justify-between gap-3 px-3.5 py-3 text-sm font-medium text-foreground no-underline transition-colors hover:bg-accent focus-visible:-outline-offset-2"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    slot.status === 'done' && 'bg-success',
-                    slot.status === 'open' && 'bg-primary',
-                    slot.status === 'upcoming' && 'bg-muted-foreground/40',
-                    slot.status === 'expired' && 'bg-destructive',
-                  )}
-                />
-                <span className="truncate font-medium text-foreground">{slot.label}</span>
-              </div>
-              <span
-                className={cn(
-                  'shrink-0 text-xs font-semibold tabular-nums',
-                  slot.status === 'done' && 'text-success-soft-foreground',
-                  slot.status === 'open' && 'text-primary',
-                  slot.status === 'upcoming' && 'text-muted-foreground',
-                  slot.status === 'expired' && 'text-destructive',
-                )}
-              >
-                {slot.detail}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </CardContent>
-    </Card>
+              <span className="leading-snug">{t.text}</span>
+              <ChevronRightIcon
+                className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                aria-hidden="true"
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PendingPanel({ count }: { count: number }) {
+  return (
+    <section
+      aria-label="Pending approvals"
+      className="flex flex-col gap-3 rounded-md border bg-card px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <ClipboardCheckIcon className="mt-0.5 size-4 shrink-0 text-label" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground">
+            You have <span className="tabular-nums">{count}</span> pending {count === 1 ? 'request' : 'requests'} to review
+          </p>
+          <p className="text-xs text-muted-foreground">Review promptly to keep employee timesheets up to date.</p>
+        </div>
+      </div>
+      <Button asChild variant="outline" size="lg" className="w-full shrink-0 sm:w-auto">
+        <Link to="/duyet">
+          Review requests ({count})
+          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+        </Link>
+      </Button>
+    </section>
   );
 }
 
 function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => void }) {
-  return (
-    <div className="flex flex-col gap-6">
-      {data.pendingCount > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border border-primary-border bg-primary-soft/55 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <ClipboardCheckIcon className="size-4.5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-primary-soft-foreground">
-                You have <span className="tabular-nums">{data.pendingCount}</span> pending {data.pendingCount === 1 ? 'request' : 'requests'} to review
-              </p>
-              <p className="text-xs text-primary-soft-foreground/80">
-                Review promptly to keep employee timesheets up to date.
-              </p>
-            </div>
-          </div>
-          <Button asChild size="sm" className="w-full shrink-0 sm:w-auto">
-            <Link to="/duyet">
-              Review requests ({data.pendingCount})
-              <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
+  const now = useServerNow(data.now);
+  const wide = useWide();
+  const slots = daySlots(data.punches, data.shifts);
+
+  const extras = (
+    <>
+      {data.punches.flatMap(({ view }, i) =>
+        isPunch(view) ? [] : [<ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />],
       )}
+      {data.todo.length > 0 && <TodoPanel todo={data.todo} />}
+      {data.pendingCount > 0 && <PendingPanel count={data.pendingCount} />}
+    </>
+  );
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 lg:col-span-8">
-          {data.punches.length === 0 ? (
-            <EmptyState
-              title="You have no attendance shifts today."
-              icon={<CheckCircle2Icon className="size-5 text-success" aria-hidden="true" />}
-            >
-              Have a productive workday or a restful day off. Any pending explanations will appear in your To-do list.
-            </EmptyState>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {data.punches.map(({ view, opensAt }, i) =>
-                opensAt !== null && (view.kind === 'checkIn' || view.kind === 'checkOut') ? (
-                  <NotOpenCard key={i} view={view} opensAt={opensAt} />
-                ) : (
-                  <ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />
-                ),
-              )}
-            </div>
-          )}
+  if (slots.length === 0) {
+    return (
+      <div className="flex max-w-3xl flex-col gap-4">
+        <EmptyState
+          title="You have no attendance shifts today."
+          icon={<CheckCircle2Icon className="size-5 text-info" aria-hidden="true" />}
+        >
+          Have a productive workday or a restful day off. Any pending explanations will appear in your To-do list.
+        </EmptyState>
+        {extras}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 sm:gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <section aria-label="Shift clock" className="rounded-md border bg-card py-1 lg:sticky lg:top-20">
+        <div className="mx-auto max-w-[26rem]">
+          <DayRing slots={slots} shifts={data.shifts} now={now} roomy={wide} />
         </div>
+      </section>
 
-        <aside className="flex flex-col gap-4 lg:col-span-4">
-          <DailyTimelineCard punches={data.punches} />
-
-          {data.todo.length > 0 && (
-            <Card className="gap-3 border-warning-border bg-card py-5 shadow-2xs">
-              <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
-                <div className="flex items-center gap-2">
-                  <AlertTriangleIcon className="size-4 text-warning" aria-hidden="true" />
-                  <CardTitle className="text-sm font-semibold">
-                    <h2>To-do</h2>
-                  </CardTitle>
-                </div>
-                <Badge variant="warning" className="tabular-nums">
-                  {data.todo.length}
-                </Badge>
-              </CardHeader>
-              <CardContent className="px-5">
-                <ul aria-label="To-do" className="flex flex-col gap-2">
-                  {data.todo.map((t) => (
-                    <li key={t.href}>
-                      <Link
-                        to={t.href}
-                        className="group flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground no-underline transition-colors hover:border-primary/40 hover:bg-primary-soft/40 hover:text-primary-soft-foreground"
-                      >
-                        <span className="leading-snug">{t.text}</span>
-                        <ChevronRightIcon
-                          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-        </aside>
+      <div className="@container flex min-w-0 flex-col gap-3 sm:gap-4">
+        {/* Hai ca đứng cạnh nhau khi mỗi panel còn rộng chừng 21rem, theo cột chứ không theo màn hình. */}
+        <div className="grid gap-3 sm:gap-4 @2xl:grid-cols-2 @2xl:items-start">
+          {SHIFTS.map(({ shift, key, label }) => {
+            const own = slots.filter((s) => s.shift === shift);
+            if (own.length === 0) return null;
+            return (
+              <ShiftPanel key={shift} label={label} hours={data.shifts[key]} slots={own}>
+                {data.punches.map(({ view, opensAt }) =>
+                  !isPunch(view) || view.view.shift !== shift ? null : opensAt !== null ? (
+                    <NotOpenRow key={`${view.kind}-${shift}`} view={view} opensAt={opensAt} />
+                  ) : (
+                    <ViewCard
+                      key={`${view.kind}-${shift}`}
+                      view={view}
+                      returnTo="/"
+                      inPanel
+                      onResult={onChanged}
+                      onError={onChanged}
+                    />
+                  ),
+                )}
+              </ShiftPanel>
+            );
+          })}
+        </div>
+        {extras}
       </div>
     </div>
   );
@@ -289,6 +254,15 @@ function PersonalToday() {
   }
 }
 
+/** Trên điện thoại thanh trên đã ghi "Today": h1 chỉ còn cho trình đọc màn hình và header bớt khoảng trống, để nút chấm công lên cao. */
+function TodayHeader({ description }: { description: ReactNode }) {
+  return (
+    <div className="max-sm:*:mb-3 max-sm:*:border-b-0 max-sm:*:pb-0 max-sm:[&_h1]:sr-only">
+      <PageHeader title="Today" description={description} />
+    </div>
+  );
+}
+
 export function TodayPage() {
   const me = useMe();
   const today = todayVn();
@@ -297,19 +271,19 @@ export function TodayPage() {
   if (me.employee === null) {
     return (
       <section>
-        <PageHeader title="Today" description={longDate} />
+        <TodayHeader description={longDate} />
         {me.isOwner ? (
-          <Card className="max-w-2xl gap-4 py-6 shadow-2xs">
-            <CardHeader className="px-6">
-              <div className="flex items-center gap-2">
-                <Badge variant="primary">System Owner</Badge>
-              </div>
-              <CardTitle className="pt-1 text-lg">Executive Attendance Overview</CardTitle>
-              <CardDescription>
-                Owner accounts do not track personal attendance. You can view daily or weekly operational reports directly.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-3 px-6">
+          <section aria-labelledby="owner-overview" className="max-w-2xl rounded-md border bg-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 id="owner-overview" className="font-display text-lg font-semibold text-foreground">
+                Executive Attendance Overview
+              </h2>
+              <Badge variant="outline">System Owner</Badge>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Owner accounts do not track personal attendance. You can view daily or weekly operational reports directly.
+            </p>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg">
                 <Link to={`/bao-cao/ngay/${today}`}>
                   <BarChart3Icon aria-hidden="true" />
@@ -322,8 +296,8 @@ export function TodayPage() {
                   This week's report
                 </Link>
               </Button>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         ) : (
           <UnknownViewer />
         )}
@@ -333,8 +307,7 @@ export function TodayPage() {
 
   return (
     <section>
-      <PageHeader
-        title="Today"
+      <TodayHeader
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>Hello, {me.employee.fullName}</span>
@@ -342,7 +315,6 @@ export function TodayPage() {
             <span>{longDate}</span>
           </span>
         }
-        actions={<LiveVnClock />}
       />
       <PersonalToday />
     </section>

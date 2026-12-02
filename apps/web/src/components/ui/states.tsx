@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { AlertCircleIcon, Clock3Icon, InboxIcon, RefreshCwIcon } from 'lucide-react';
+import { AlertCircleIcon, InboxIcon, RefreshCwIcon } from 'lucide-react';
 
+import { BrandMark } from '@/components/ui/brand-mark';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -19,12 +20,12 @@ interface StateProps {
 /** Trạng thái trống chuẩn Enterprise: có biểu tượng, tiêu đề, hướng dẫn và nút điều hướng tiếp. */
 export function EmptyState({ title, children, icon, action, className }: StateProps) {
   return (
-    <Empty className={cn('rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center', className)}>
+    <Empty className={cn('rounded-lg border border-dashed border-input bg-card px-6 py-10 text-center', className)}>
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="size-11 rounded-full border border-border bg-muted text-muted-foreground">
+        <EmptyMedia variant="icon" className="size-11 rounded-md border border-border bg-muted text-muted-foreground">
           {icon ?? <InboxIcon className="size-5" aria-hidden="true" />}
         </EmptyMedia>
-        <EmptyTitle className="text-base font-semibold text-foreground">{title}</EmptyTitle>
+        <EmptyTitle className="font-display text-lg font-semibold text-foreground">{title}</EmptyTitle>
         {children !== undefined && <EmptyDescription className="max-w-md text-sm text-muted-foreground">{children}</EmptyDescription>}
       </EmptyHeader>
       {action !== undefined && <EmptyContent className="mt-2 flex-row flex-wrap justify-center">{action}</EmptyContent>}
@@ -45,20 +46,20 @@ export function ErrorState({ title = 'Unable to load data', children, icon, onRe
     <Empty
       role="alert"
       className={cn(
-        'rounded-xl border border-destructive-border bg-destructive-soft/50 px-6 py-10 text-center',
+        'rounded-lg border border-destructive-border bg-destructive-soft px-6 py-10 text-center',
         className,
       )}
     >
       <EmptyHeader>
         <EmptyMedia
           variant="icon"
-          className="size-11 rounded-full border border-destructive-border bg-destructive-soft text-destructive"
+          className="size-11 rounded-md border border-destructive-border bg-card text-destructive"
         >
           {icon ?? <AlertCircleIcon className="size-5" aria-hidden="true" />}
         </EmptyMedia>
-        <EmptyTitle className="text-base font-semibold text-destructive-soft-foreground">{title}</EmptyTitle>
+        <EmptyTitle className="font-display text-lg font-semibold text-destructive-soft-foreground">{title}</EmptyTitle>
         {children !== undefined && (
-          <EmptyDescription className="max-w-md text-sm text-destructive-soft-foreground/85">{children}</EmptyDescription>
+          <EmptyDescription className="max-w-md text-sm text-destructive-soft-foreground">{children}</EmptyDescription>
         )}
       </EmptyHeader>
       {hasActions && (
@@ -107,10 +108,8 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
 
       {variant === 'session' && (
         <div className="flex min-h-dvh items-center justify-center bg-background p-6">
-          <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border bg-card p-8 shadow-xs">
-            <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-              <Clock3Icon className="size-6" aria-hidden="true" />
-            </div>
+          <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border bg-card p-8">
+            <BrandMark className="size-11" />
             <div className="w-full space-y-2 text-center">
               <Skeleton className="mx-auto h-5 w-40" />
               <Skeleton className="mx-auto h-3.5 w-56" />
@@ -121,37 +120,26 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'today' && (
-        <div className="flex flex-col gap-6">
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-8">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Card key={i}>
-                  <CardHeader className="gap-2">
-                    <div className="flex items-center justify-between">
-                      <Skeleton className="h-5 w-32" />
-                      <Skeleton className="h-5 w-20 rounded-full" />
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+          <div className="flex items-center justify-center rounded-md border bg-card py-4 lg:py-8">
+            <Skeleton className="size-36 rounded-full lg:size-72" />
+          </div>
+          <div className="@container">
+            <div className="grid gap-3 sm:gap-4 @2xl:grid-cols-2">
+              {Array.from({ length: 2 }, (_, i) => (
+                <div key={i} className="rounded-md border bg-card">
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                    <Skeleton className="h-3 w-44" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                  {Array.from({ length: 2 }, (_, j) => (
+                    <div key={j} className="flex items-center justify-between gap-3 border-t px-3.5 py-4">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-4 w-24" />
                     </div>
-                    <Skeleton className="h-3.5 w-24" />
-                  </CardHeader>
-                  <CardContent className="gap-3">
-                    <Skeleton className="h-9 w-28" />
-                    <Skeleton className="h-11 w-full rounded-lg" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="flex flex-col gap-4 lg:col-span-4">
-              <Card>
-                <CardHeader>
-                  <Skeleton className="h-5 w-36" />
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  {Array.from({ length: 4 }, (_, i) => (
-                    <Skeleton key={i} className="h-10 w-full rounded-md" />
                   ))}
-                </CardContent>
-              </Card>
+                </div>
+              ))}
             </div>
           </div>
         </div>

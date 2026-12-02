@@ -31,6 +31,12 @@ export function formatTime(iso: string | null | undefined): string {
   return p === null ? DASH : `${p.hour}:${p.minute}`;
 }
 
+/** Phút trong ngày theo giờ VN (0–1439); thiếu hoặc sai thì `null`. */
+export function vnMinutes(iso: string | null | undefined): number | null {
+  const p = vnParts(iso);
+  return p === null ? null : Number(p.hour) * 60 + Number(p.minute);
+}
+
 /** `HH:MM:SS` theo giờ VN cho đồng hồ trực tiếp. */
 export function formatTimeSeconds(date: Date): string {
   const p = vnParts(date.toISOString());

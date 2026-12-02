@@ -160,7 +160,7 @@ function EmployeeCombobox({
                     )}
                   >
                     <span className="truncate">{person.label}</span>
-                    {isSelected && <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />}
+                    {isSelected && <CheckIcon className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />}
                   </button>
                 );
               })
@@ -395,7 +395,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
           <CardHeader className="px-5">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <ShieldCheckIcon className="size-4 text-primary" aria-hidden="true" />
+                <ShieldCheckIcon className="size-4 text-primary-ink" aria-hidden="true" />
                 Action summary
               </CardTitle>
               <Badge variant={mode === 'all' ? 'warning' : 'primary'}>

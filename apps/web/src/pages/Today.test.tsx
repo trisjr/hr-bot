@@ -19,7 +19,14 @@ const checkOut = (shift: 'Sáng' | 'Chiều', state: CheckOutViewDto['state'], o
   opensAt,
 });
 
-const today = (over: Partial<TodayDto> = {}): TodayDto => ({ punches: [], todo: [], pendingCount: 0, ...over });
+const today = (over: Partial<TodayDto> = {}): TodayDto => ({
+  punches: [],
+  todo: [],
+  pendingCount: 0,
+  shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
+  now: NOON,
+  ...over,
+});
 
 const doneIn = (shift: 'Sáng' | 'Chiều'): CheckInViewDto['state'] => ({
   kind: 'done',

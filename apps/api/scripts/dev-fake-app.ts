@@ -71,7 +71,9 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     const role = (c.req.query('as') ?? 'member').toLowerCase();
     if (!isDevRole(role)) return c.text(`Vai không hợp lệ. Chọn một trong: ${DEV_ROLES.join(', ')}.`, 400);
     await startSession(c, siteDeps.config.site, siteDeps.clock, upns[role]);
-    return c.redirect('/', 302);
+    // `theme` chuyển tiếp cho SPA ép theme khi chụp màn hình (chỉ dev).
+    const theme = c.req.query('theme');
+    return c.redirect(theme === 'light' || theme === 'dark' ? `/?theme=${theme}` : '/', 302);
   });
   app.route('/', createServer(siteDeps, stubLogin, { distDir: webDistDir(env) }));
   return { app, deps: siteDeps, baseUrl };

@@ -186,7 +186,7 @@ function ExportForm() {
         <Card className="gap-4 py-5 shadow-2xs">
           <CardHeader className="px-5">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-              <FileSpreadsheetIcon className="size-4 text-primary" aria-hidden="true" />
+              <FileSpreadsheetIcon className="size-4 text-primary-ink" aria-hidden="true" />
               Export details
             </CardTitle>
             <CardDescription className="text-xs">Summary before generating the timesheet</CardDescription>
