@@ -324,18 +324,18 @@ test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và
     { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'Đã gửi', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
   );
   const doc = renderAdminDaily(adminDailyData(matrixInput({ dataset }), MATRIX_DATE));
-  const section = doc.sections.find((s) => s.heading === 'Thông báo gửi lỗi');
+  const section = doc.sections.find((s) => s.heading === 'Failed Notifications');
   expect(section?.kind === 'list' && section.items.map((i) => i.text)).toEqual([
     'an@example.test: Check-in (Teams 502)',
-    'binh@example.test: Giải trình (chưa gửi sau 15 phút)',
+    'binh@example.test: Explanation (not sent after 15 minutes)',
   ]);
   expect(doc.sections.map((s) => s.heading)).not.toContain('Chưa cài bot');
 });
 
-test('adminDaily: mục Thông báo gửi lỗi trống thì hiện "Mọi thông báo đã gửi"', () => {
+test('adminDaily: mục Failed Notifications trống thì hiện "All notifications sent"', () => {
   const doc = renderAdminDaily(adminDailyData(matrixInput(), MATRIX_DATE));
-  const section = doc.sections.find((s) => s.heading === 'Thông báo gửi lỗi');
-  expect(section).toMatchObject({ kind: 'list', emptyText: 'Mọi thông báo đã gửi', items: [] });
+  const section = doc.sections.find((s) => s.heading === 'Failed Notifications');
+  expect(section).toMatchObject({ kind: 'list', emptyText: 'All notifications sent', items: [] });
 });
 
 test('adminDaily: lỗi dữ liệu có trong báo cáo', () => {

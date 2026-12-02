@@ -17,14 +17,14 @@ function Layout({ children }: { children: ReactNode }) {
   return (
     <section>
       <PageHeader
-        title="Chi tiết đơn"
-        documentTitle="Duyệt đơn"
-        description="Đối chiếu dữ liệu chấm công trong ngày và ra quyết định phê duyệt"
+        title="Request details"
+        documentTitle="Approvals"
+        description="Compare daily attendance punches and make an approval decision"
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/duyet">
               <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-              Đơn chờ duyệt
+              Pending approvals
             </Link>
           </Button>
         }

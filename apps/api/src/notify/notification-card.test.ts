@@ -79,42 +79,42 @@ describe('notificationCard', () => {
 
   test('câu chữ từng loại theo design mục 5.4', () => {
     expect(view('checkIn')).toMatchObject({
-      title: 'HR Bot: Check-in ca sáng',
-      lines: ['Đã tới giờ check-in ca sáng ngày 07/12/2026.'],
-      button: 'Mở trang chấm công',
+      title: 'HR Bot: Morning check-in',
+      lines: ['It is time to check-in for the morning shift on 07/12/2026.'],
+      button: 'Open attendance page',
     });
     expect(view('checkOut')).toMatchObject({
-      title: 'HR Bot: Check-out ca chiều',
-      lines: ['Đã tới giờ check-out ca chiều ngày 07/12/2026.'],
-      button: 'Mở trang chấm công',
+      title: 'HR Bot: Afternoon check-out',
+      lines: ['It is time to check-out for the afternoon shift on 07/12/2026.'],
+      button: 'Open attendance page',
     });
     expect(view('explainShift')).toMatchObject({
-      title: 'HR Bot: Cần giải trình',
-      lines: ['Ca sáng ngày 07/12/2026 thiếu mốc giờ.', 'Hạn nộp: 10:00 09/12/2026.'],
-      button: 'Giải trình',
+      title: 'HR Bot: Explanation required',
+      lines: ['Missing attendance punch for the morning shift on 07/12/2026.', 'Due: 10:00 09/12/2026.'],
+      button: 'Submit explanation',
     });
-    expect(view('explainDay').lines).toEqual(['Ngày 07/12/2026 chưa có logwork.', 'Hạn nộp: 10:00 09/12/2026.']);
+    expect(view('explainDay').lines).toEqual(['Missing ClickUp logwork for 07/12/2026.', 'Due: 10:00 09/12/2026.']);
     expect(view('approval')).toMatchObject({
-      title: 'HR Bot: Có đơn cần duyệt',
-      lines: ['Có một đơn mới đang chờ bạn duyệt.'],
-      button: 'Xem đơn',
+      title: 'HR Bot: Approval needed',
+      lines: ['A new request is waiting for your approval.'],
+      button: 'View request',
     });
     expect(view('reportDay')).toMatchObject({
-      title: 'HR Bot: Báo cáo ngày 07/12/2026',
-      lines: ['Báo cáo đã sẵn sàng.'],
-      button: 'Xem báo cáo',
+      title: 'HR Bot: Daily report 07/12/2026',
+      lines: ['The report is ready.'],
+      button: 'View report',
     });
-    expect(view('reportWeek').title).toBe('HR Bot: Báo cáo tuần W50');
+    expect(view('reportWeek').title).toBe('HR Bot: Weekly report W50');
     expect(view('exportReady')).toMatchObject({
-      title: 'HR Bot: Bảng công tháng 11/2026',
-      lines: ['File bảng công đã tạo xong.'],
-      button: 'Mở file',
+      title: 'HR Bot: Timesheet 11/2026',
+      lines: ['The timesheet export file is ready.'],
+      button: 'Open file',
     });
-    expect(view('alert')).toMatchObject({ title: 'HR Bot: Cảnh báo', button: 'Mở báo cáo hôm nay' });
+    expect(view('alert')).toMatchObject({ title: 'HR Bot: Alert', button: "Open today's report" });
     expect(view('otPunch')).toMatchObject({
-      title: 'HR Bot: Chấm giờ OT',
-      lines: ['Đã tới giờ chấm OT ngày 07/12/2026.'],
-      button: 'Mở trang chấm công',
+      title: 'HR Bot: OT punch',
+      lines: ['It is time to punch OT on 07/12/2026.'],
+      button: 'Open attendance page',
     });
   });
 

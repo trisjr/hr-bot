@@ -49,9 +49,9 @@ test('hiển thị khối chấm công theo thứ tự', async () => {
     }),
   );
   renderRoute('/');
-  await screen.findByRole('heading', { name: 'Check-in sáng' });
+  await screen.findByRole('heading', { name: 'Morning Check-in' });
   const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-  expect(headings).toEqual(['Check-in sáng', 'Check-out sáng', 'Check-in chiều', 'Check-out chiều']);
+  expect(headings).toEqual(['Morning Check-in', 'Morning Check-out', 'Afternoon Check-in', 'Afternoon Check-out']);
 });
 
 test('khung đang mở có nút Check-in', async () => {
@@ -60,12 +60,12 @@ test('khung đang mở có nút Check-in', async () => {
   expect(await screen.findByRole('button', { name: 'Check-in' })).toBeEnabled();
 });
 
-test('khung chưa mở hiện "Mở lúc 12:00" và không có nút', async () => {
+test('khung chưa mở hiện "Opens at 12:00" và không có nút', async () => {
   setup(today({ punches: [checkIn('Chiều', { kind: 'open' }, NOON)] }));
   renderRoute('/');
-  await screen.findByRole('heading', { name: 'Check-in chiều' });
+  await screen.findByRole('heading', { name: 'Afternoon Check-in' });
   expect(
-    screen.getByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Mở lúc 12:00'),
+    screen.getByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Opens at 12:00'),
   ).toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
@@ -73,7 +73,7 @@ test('khung chưa mở hiện "Mở lúc 12:00" và không có nút', async () =
 test('không có khối nào thì hiện không có ca', async () => {
   setup(today());
   renderRoute('/');
-  expect(await screen.findByText('Hôm nay bạn không có ca chấm công.')).toBeInTheDocument();
+  expect(await screen.findByText('You have no attendance shifts today.')).toBeInTheDocument();
 });
 
 test('việc cần làm là link tới giải trình', async () => {
@@ -81,59 +81,59 @@ test('việc cần làm là link tới giải trình', async () => {
     today({
       punches: [checkIn('Sáng', { kind: 'open' })],
       todo: [
-        { text: 'Giải trình thiếu mốc ca sáng 30/11, hạn 10:00 08/12', href: '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng' },
-        { text: 'Giải trình thiếu logwork ngày 29/11, hạn 10:00 07/12', href: '/giai-trinh/2026-11-29/NO_LOGWORK' },
+        { text: 'Submit explanation for missing morning shift punch on 30/11, due 10:00 08/12', href: '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng' },
+        { text: 'Submit explanation for missing logwork on 29/11, due 10:00 07/12', href: '/giai-trinh/2026-11-29/NO_LOGWORK' },
       ],
     }),
   );
   renderRoute('/');
-  const list = await within(await screen.findByRole('main')).findByRole('list', { name: 'Việc cần làm' });
+  const list = await within(await screen.findByRole('main')).findByRole('list', { name: 'To-do' });
   const links = within(list).getAllByRole('link');
   expect(links.map((a) => a.getAttribute('href'))).toEqual([
     '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng',
     '/giai-trinh/2026-11-29/NO_LOGWORK',
   ]);
-  expect(screen.getByRole('heading', { name: 'Việc cần làm' })).toBeInTheDocument();
-  expect(links[1]).toHaveTextContent('Giải trình thiếu logwork ngày 29/11, hạn 10:00 07/12');
+  expect(screen.getByRole('heading', { name: 'To-do' })).toBeInTheDocument();
+  expect(links[1]).toHaveTextContent('Submit explanation for missing logwork on 29/11, due 10:00 07/12');
 });
 
 test('không có việc cần làm thì không hiện mục này', async () => {
   setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }));
   renderRoute('/');
   await screen.findByRole('button', { name: 'Check-in' });
-  expect(screen.queryByRole('heading', { name: 'Việc cần làm' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'To-do' })).not.toBeInTheDocument();
 });
 
-test('pendingCount > 0 hiện link Duyệt đơn', async () => {
+test('pendingCount > 0 hiện link Review requests', async () => {
   setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pendingCount: 3 }), {
     ...memberMe,
     employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Head', unit: 'Kỹ thuật' },
   });
   renderRoute('/');
-  const link = await screen.findByRole('link', { name: 'Duyệt đơn (3)' });
+  const link = await screen.findByRole('link', { name: 'Review requests (3)' });
   expect(link).toHaveAttribute('href', '/duyet');
 });
 
-test('pendingCount = 0 không hiện link Duyệt đơn trong trang', async () => {
+test('pendingCount = 0 không hiện link Review requests trong trang', async () => {
   setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }));
   renderRoute('/');
   await screen.findByRole('button', { name: 'Check-in' });
-  expect(screen.queryByRole('link', { name: /Duyệt đơn/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Review requests/ })).not.toBeInTheDocument();
 });
 
 test('employee null hiện lời nhắn liên hệ HR', async () => {
   const mock = setup(today(), { upn: 'la@x.vn', isOwner: false, employee: null });
   renderRoute('/');
-  expect(await screen.findByText('Chưa nhận ra bạn, liên hệ HR.')).toBeInTheDocument();
+  expect(await screen.findByText('Account not recognized. Please contact HR.')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
 });
 
 test('owner thấy link báo cáo', async () => {
   setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null });
   renderRoute('/');
-  const link = await screen.findByRole('link', { name: 'Báo cáo hôm nay' });
+  const link = await screen.findByRole('link', { name: "Today's report" });
   expect(link.getAttribute('href')).toMatch(/^\/bao-cao\/ngay\/\d{4}-\d{2}-\d{2}$/);
-  expect(screen.queryByText('Chưa nhận ra bạn, liên hệ HR.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Account not recognized. Please contact HR.')).not.toBeInTheDocument();
 });
 
 test('đang tải hiện trạng thái đang tải', async () => {
@@ -142,15 +142,15 @@ test('đang tải hiện trạng thái đang tải', async () => {
     'GET /api/today': () => new Promise<Response>(() => undefined),
   });
   renderRoute('/');
-  expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Đang tải');
+  expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Loading');
 });
 
-test('lỗi tải hiện Thử lại', async () => {
+test('lỗi tải hiện Retry', async () => {
   let n = 0;
-  const mock = setup(() => (n++ === 0 ? json({ error: 'Máy chủ lỗi.' }, 500) : json(today({ punches: [checkIn('Sáng', { kind: 'open' })] }))));
+  const mock = setup(() => (n++ === 0 ? json({ error: 'Server error.' }, 500) : json(today({ punches: [checkIn('Sáng', { kind: 'open' })] }))));
   renderRoute('/');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Máy chủ lỗi.');
-  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Server error.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('button', { name: 'Check-in' })).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
 });
@@ -163,7 +163,7 @@ test('bấm Check-in gọi POST /api/actions đúng body và hiện view trả v
   });
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText(/Đã check-in lúc/)).toBeInTheDocument();
+  expect(await screen.findByText(/Checked in at/)).toBeInTheDocument();
   const posts = callsTo(mock, 'POST /api/actions');
   expect(posts).toHaveLength(1);
   expect(bodyOf(posts[0] as never)).toEqual({
@@ -186,7 +186,7 @@ test('check-in chiều xong thì tải lại /api/today và thẻ Check-out sán
         checkIn('Chiều', doneIn('Chiều')),
         checkOut('Chiều', { kind: 'open' }),
       ],
-      todo: [{ text: 'Giải trình mới', href: '/giai-trinh/2026-12-01/NO_LOGWORK' }],
+      todo: [{ text: 'New explanation', href: '/giai-trinh/2026-12-01/NO_LOGWORK' }],
       pendingCount: 1,
     });
   let n = 0;
@@ -214,15 +214,15 @@ test('check-in chiều xong thì tải lại /api/today và thẻ Check-out sán
     },
   );
   renderRoute('/');
-  await screen.findByText('Đã hết hạn, vui lòng giải trình');
+  await screen.findByText('Expired — please submit an explanation');
   const buttons = screen.getAllByRole('button', { name: 'Check-in' });
   fireEvent.click(buttons[0]!);
   expect(
-    await screen.findByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Đã check-out lúc 12:00'),
+    await screen.findByText((_, el) => el instanceof HTMLElement && el.tagName === 'P' && el.textContent === 'Checked out at 12:00'),
   ).toBeInTheDocument();
-  expect(screen.queryByText('Đã hết hạn, vui lòng giải trình')).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Giải trình mới' })).toBeInTheDocument();
-  expect(screen.getByText('Duyệt đơn (1)')).toBeInTheDocument();
+  expect(screen.queryByText('Expired — please submit an explanation')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'New explanation' })).toBeInTheDocument();
+  expect(screen.getByText('Review requests (1)')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
 });
 
@@ -238,8 +238,8 @@ test('bấm khi khung vừa đóng hiện hết hạn kèm các mốc đã ghi',
   });
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText('Đã hết hạn, vui lòng giải trình')).toBeInTheDocument();
-  expect(screen.getByText(/Đã check-in lúc/)).toBeInTheDocument();
+  expect(await screen.findByText('Expired — please submit an explanation')).toBeInTheDocument();
+  expect(screen.getByText(/Checked in at/)).toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
 
@@ -248,12 +248,12 @@ test('inAt null không hiện Invalid Date', async () => {
   const state = { kind: 'done', inAt: null, late: { kind: 'none' }, outAt: null, canLeaveEarly: false } as unknown as CheckInViewDto['state'];
   setup(today({ punches: [checkIn('Sáng', state)] }));
   renderRoute('/');
-  await screen.findByText(/Đã check-in lúc/);
+  await screen.findByText(/Checked in at/);
   expect(document.body).not.toHaveTextContent('Invalid Date');
 });
 
 test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi một phần) và giữ alert lỗi', async () => {
-  const ERROR = 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.';
+  const ERROR = 'Bot encountered an error processing your action. Please try again in a few minutes.';
   // Server ghi mốc check-in rồi bước sau ném lỗi: POST trả 500 nhưng lần tải lại thấy đã check-in.
   let n = 0;
   const mock = setup(
@@ -263,7 +263,7 @@ test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi m�
   );
   renderRoute('/');
   fireEvent.click(await screen.findByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText(/Đã check-in lúc/)).toBeInTheDocument();
+  expect(await screen.findByText(/Checked in at/)).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
   expect(screen.queryByRole('button', { name: 'Check-in' })).not.toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);

@@ -31,16 +31,16 @@ export const CARD_KINDS = [
   'EXPORT_READY',
   'ADMIN_ALERT',
 ] as const;
-/** Nhãn tiếng Việt của từng `CARD_KINDS`, để báo cáo không lộ mã. */
+/** Nhãn hiển thị của từng `CARD_KINDS`, để báo cáo không lộ mã. */
 export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   CHECK_IN: 'Check-in',
   CHECK_OUT: 'Check-out',
-  OT_PUNCH: 'Chấm giờ OT',
-  EXPLANATION: 'Giải trình',
-  APPROVAL: 'Duyệt đơn',
-  REPORT: 'Báo cáo',
-  EXPORT_READY: 'Bảng công',
-  ADMIN_ALERT: 'Cảnh báo',
+  OT_PUNCH: 'OT punch',
+  EXPLANATION: 'Explanation',
+  APPROVAL: 'Approval',
+  REPORT: 'Report',
+  EXPORT_READY: 'Timesheet',
+  ADMIN_ALERT: 'Alert',
 };
 export const CARD_STATUSES = ['Đang gửi', 'Đã gửi', 'Lỗi'] as const;
 export const NOTIFICATION_STATUSES = ['Chờ gửi', 'Đã gửi', 'Lỗi'] as const;

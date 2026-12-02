@@ -29,8 +29,8 @@ type Period = 'ngay' | 'tuan';
 
 /** `ngay` bước 1 ngày, `tuan` bước 7 ngày; `word` dùng cho nhãn điều hướng. */
 const PERIOD = {
-  ngay: { step: 1, word: 'ngày', title: 'Báo cáo ngày' },
-  tuan: { step: 7, word: 'tuần', title: 'Báo cáo tuần' },
+  ngay: { step: 1, prev: 'Previous day', next: 'Next day', title: 'Daily report' },
+  tuan: { step: 7, prev: 'Previous week', next: 'Next week', title: 'Weekly report' },
 } as const;
 
 /** Ngày dạng `YYYY-MM-DD` có thật trên lịch (khớp `parseLocalDate` của API); sai thì 404 mà không gọi API. */
@@ -114,7 +114,7 @@ function ListSection({ section, orderLinks }: { section: Extract<ReportSectionDt
                 {item.approvalRequestId !== null && orderLinks && (
                   <Button asChild variant="outline" size="sm" className="shrink-0">
                     <Link to={`/duyet/${encodeURIComponent(item.approvalRequestId)}`}>
-                      Xem đơn
+                      View request
                       <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                     </Link>
                   </Button>
@@ -138,7 +138,7 @@ function TableSection({ section }: { section: Extract<ReportSectionDto, { kind: 
           {section.heading}
         </h2>
         <Badge variant="outline" className="tabular-nums">
-          {section.rows.length} dòng
+          {section.rows.length} {section.rows.length === 1 ? 'row' : 'rows'}
         </Badge>
       </div>
       <DataTable
@@ -188,7 +188,7 @@ function ReportToolbar({
   ymd: [number, number, number];
 }) {
   const navigate = useNavigate();
-  const { step, word } = PERIOD[period];
+  const { step, prev, next } = PERIOD[period];
   const today = todayVn();
   const link = (n: number) => `/bao-cao/${period}/${addDays(ymd, n)}`;
 
@@ -196,7 +196,7 @@ function ReportToolbar({
     <div className="mb-6 flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-2xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div
         role="group"
-        aria-label="Chuyển đổi kỳ báo cáo"
+        aria-label="Switch report period"
         className="inline-flex w-full rounded-lg bg-muted p-1 sm:w-auto"
       >
         <Link
@@ -210,7 +210,7 @@ function ReportToolbar({
           )}
         >
           <CalendarDaysIcon className="size-3.5" aria-hidden="true" />
-          Theo ngày
+          Daily
         </Link>
         <Link
           to={`/bao-cao/tuan/${date}`}
@@ -223,7 +223,7 @@ function ReportToolbar({
           )}
         >
           <CalendarRangeIcon className="size-3.5" aria-hidden="true" />
-          Theo tuần
+          Weekly
         </Link>
       </div>
 
@@ -231,31 +231,31 @@ function ReportToolbar({
         <Button asChild variant="outline" size="sm">
           <Link to={link(-step)}>
             <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
-            {word} trước
+            {prev}
           </Link>
         </Button>
 
         <Input
           type="date"
-          aria-label="Chọn ngày xem báo cáo"
+          aria-label="Select report date"
           value={date}
           onChange={(e) => {
-            const next = e.target.value;
-            if (parseDate(next) !== null) void navigate(`/bao-cao/${period}/${next}`);
+            const nextDate = e.target.value;
+            if (parseDate(nextDate) !== null) void navigate(`/bao-cao/${period}/${nextDate}`);
           }}
           className="h-8 w-auto min-w-[9.5rem] bg-background text-xs tabular-nums"
         />
 
         <Button asChild variant="outline" size="sm">
           <Link to={link(step)}>
-            {word} sau
+            {next}
             <ChevronRightIcon className="size-3.5" aria-hidden="true" />
           </Link>
         </Button>
 
         {date !== today && (
           <Button asChild variant="secondary" size="sm">
-            <Link to={`/bao-cao/${period}/${today}`}>Hôm nay</Link>
+            <Link to={`/bao-cao/${period}/${today}`}>Today</Link>
           </Button>
         )}
       </div>
@@ -277,7 +277,7 @@ function ReportLoader({ period, date, ymd }: { period: Period; date: string; ymd
     <section>
       <PageHeader
         title={state.status === 'ready' ? state.data.title : title}
-        description="Theo dõi tỷ lệ chuyên cần, đúng giờ, vi phạm và đơn tồn đọng"
+        description="Track attendance rate, punctuality, violations, and pending requests"
       />
       <ReportToolbar period={period} date={date} ymd={ymd} />
       {state.status === 'loading' && <LoadingState variant="report" />}

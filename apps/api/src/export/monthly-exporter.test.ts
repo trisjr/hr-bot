@@ -73,7 +73,7 @@ test('exporter: chạy lại sau khi HR sửa nghỉ phép ra file thứ hai kh�
   const store = new InMemoryExportStore();
   const { repos, exporter } = setup(store);
   const first = await exporter.export(DEC, T1);
-  expect(await cellOf(store.files.get(first.fileName)!, an, '08 Sáng')).toBe('X');
+  expect(await cellOf(store.files.get(first.fileName)!, an, '08 AM')).toBe('X');
 
   // HR nhập nghỉ phép muộn rồi chạy lại: tính từ dữ liệu hiện tại.
   repos.leaves.seed([{ personnelId: an, date: d('2026-12-08'), type: 'P', half: 'Sáng' }]);
@@ -81,9 +81,9 @@ test('exporter: chạy lại sau khi HR sửa nghỉ phép ra file thứ hai kh�
   expect(store.files.size).toBe(2);
   expect(second.fileName).not.toBe(first.fileName);
   expect(second.url).not.toBe(first.url);
-  expect(await cellOf(store.files.get(second.fileName)!, an, '08 Sáng')).toBe('P');
+  expect(await cellOf(store.files.get(second.fileName)!, an, '08 AM')).toBe('P');
   // Bản cũ vẫn giữ nguyên.
-  expect(await cellOf(store.files.get(first.fileName)!, an, '08 Sáng')).toBe('X');
+  expect(await cellOf(store.files.get(first.fileName)!, an, '08 AM')).toBe('X');
 });
 
 test('exporter: đơn duyệt muộn sau cuối tháng vẫn vào Nhat_Ky_Dieu_Chinh', async () => {

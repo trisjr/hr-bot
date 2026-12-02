@@ -25,9 +25,9 @@ export function parseMonthArg(args: string, now: Date): { year: number; month: n
 
 /** Xuất bảng công tháng (Admin). `monthText`: `''` là tháng hiện tại, còn lại `MM/YYYY`. */
 export async function exportMonth(deps: BotDeps, actor: Employee, monthText: string): Promise<ActionResult> {
-  if (actor.role !== 'Admin') return notice('Chỉ Admin dùng được trang Xuất công.');
+  if (actor.role !== 'Admin') return notice('Only Admin can access the Export page.');
   const month = parseMonthArg(monthText, deps.clock.now());
-  if (month === null) return notice('Tháng phải có dạng MM/YYYY, ví dụ 11/2026.');
+  if (month === null) return notice('Month must be in MM/YYYY format, e.g. 11/2026.');
   const label = `${pad(month.month)}/${month.year}`;
 
   try {
@@ -40,6 +40,6 @@ export async function exportMonth(deps: BotDeps, actor: Employee, monthText: str
     return viewResult({ kind: 'exportReady', month: label, url: file.url });
   } catch (e) {
     deps.logger.error('Xuất bảng công lỗi', { month: label, error: String(e) });
-    return notice(`Không tạo được bảng công tháng ${label}. Lỗi: ${String(e)}`);
+    return notice(`Failed to generate timesheet for ${label}. Error: ${String(e)}`);
   }
 }

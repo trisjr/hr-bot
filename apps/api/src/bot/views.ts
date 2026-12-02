@@ -62,7 +62,7 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
       const pid = requirePerson(personnelId, intent.kind);
       const request = await deps.requests.get(intent.requestId);
       if (request === null || request.otStart === null || request.otEnd === null) {
-        return { kind: 'notice', title: 'OT', lines: ['Không tìm thấy đơn OT.'] };
+        return { kind: 'notice', title: 'OT', lines: ['OT request not found.'] };
       }
       const record = await deps.attendance.get(recordIdOf(request.workDate, pid));
       const at = record?.[intent.punch === 'In' ? 'inMorning' : 'outAfternoon'] ?? null;
@@ -117,7 +117,7 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
     }
     case 'APPROVAL': {
       const [request, employees] = await Promise.all([deps.requests.get(intent.requestId), deps.employees.list()]);
-      if (request === null) return { kind: 'notice', title: 'Duyệt đơn', lines: ['Không tìm thấy đơn này.'] };
+      if (request === null) return { kind: 'notice', title: 'Approval', lines: ['Request not found.'] };
       const state =
         request.status === 'Chờ duyệt'
           ? { kind: 'pending' as const, approveBlocked: await approveBlockedOf(deps, request) }

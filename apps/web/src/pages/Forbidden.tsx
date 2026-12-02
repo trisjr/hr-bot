@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/states';
 
 /** Câu 403 của các trang admin (khớp `ADMIN_ONLY` của API, nơi trả 403 cho `/api/admin/*`). */
-export const ADMIN_ONLY = 'Chỉ Admin dùng được trang này.';
+export const ADMIN_ONLY = 'Only Admin can access this page.';
 
 /**
  * 403 dùng chung cho mọi trang: `message` là câu server trả (hoặc `ADMIN_ONLY` khi FE chặn sớm theo vai).
@@ -16,7 +16,7 @@ export const ADMIN_ONLY = 'Chỉ Admin dùng được trang này.';
 export function Forbidden({ message }: { message: string }) {
   return (
     <section>
-      <PageHeader title="Không có quyền" badge={<Badge variant="destructive">403</Badge>} />
+      <PageHeader title="Access denied" badge={<Badge variant="destructive">403</Badge>} />
       <ErrorState
         title={message}
         icon={<ShieldAlertIcon className="size-5" aria-hidden="true" />}
@@ -25,12 +25,12 @@ export function Forbidden({ message }: { message: string }) {
           <Button asChild>
             <Link to="/">
               <ArrowLeftIcon className="size-4" aria-hidden="true" />
-              Về trang Hôm nay
+              Back to Today
             </Link>
           </Button>
         }
       >
-        Tài khoản hiện tại không có thẩm quyền truy cập chức năng này. Liên hệ HR Admin nếu bạn cần cấp quyền.
+        Your current account does not have permission to access this feature. Contact HR Admin if you need access.
       </ErrorState>
     </section>
   );

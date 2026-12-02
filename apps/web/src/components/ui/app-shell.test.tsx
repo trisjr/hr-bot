@@ -21,45 +21,45 @@ async function renderShell(me: MeDto, path = '/') {
       <RouterProvider router={router} />
     </SessionProvider>,
   );
-  const nav = await screen.findByRole('navigation', { name: 'Điều hướng chính' });
+  const nav = await screen.findByRole('navigation', { name: 'Primary navigation' });
   return within(nav).getAllByRole('link').map((a) => a.textContent);
 }
 
-test('Member chỉ thấy Hôm nay', async () => {
-  expect(await renderShell(employee('Member'))).toEqual(['Hôm nay']);
+test('Member chỉ thấy Today', async () => {
+  expect(await renderShell(employee('Member'))).toEqual(['Today']);
 });
 
-test('Head có Unit thấy Duyệt đơn và Báo cáo, không thấy trang Admin', async () => {
-  expect(await renderShell(employee('Head'))).toEqual(['Hôm nay', 'Duyệt đơn', 'Báo cáo']);
+test('Head có Unit thấy Approvals và Reports, không thấy trang Admin', async () => {
+  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Approvals', 'Reports']);
 });
 
-test('Head không có Unit không có Báo cáo (khớp quyền của API)', async () => {
-  expect(await renderShell(employee('Head', null))).toEqual(['Hôm nay', 'Duyệt đơn']);
+test('Head không có Unit không có Reports (khớp quyền của API)', async () => {
+  expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Approvals']);
 });
 
 test('Admin thấy đủ năm mục', async () => {
-  expect(await renderShell(employee('Admin'))).toEqual(['Hôm nay', 'Duyệt đơn', 'Chấm hộ', 'Xuất công', 'Báo cáo']);
+  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Approvals', 'Proxy punch', 'Export timesheet', 'Reports']);
 });
 
-test('CEO không có Unit thấy Duyệt đơn và Báo cáo, không thấy trang Admin', async () => {
-  expect(await renderShell(employee('CEO', null))).toEqual(['Hôm nay', 'Duyệt đơn', 'Báo cáo']);
+test('CEO không có Unit thấy Approvals và Reports, không thấy trang Admin', async () => {
+  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Approvals', 'Reports']);
 });
 
-test('owner không có employee vẫn thấy Báo cáo, hiện UPN thay tên', async () => {
+test('owner không có employee vẫn thấy Reports, hiện UPN thay tên', async () => {
   const names = await renderShell({ upn: 'owner@x.vn', isOwner: true, employee: null });
-  expect(names).toEqual(['Hôm nay', 'Báo cáo']);
+  expect(names).toEqual(['Today', 'Reports']);
   expect(screen.getByText('owner@x.vn')).toBeInTheDocument();
 });
 
-test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Đăng xuất POST /auth/logout', async () => {
+test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Sign out POST /auth/logout', async () => {
   await renderShell(employee('Admin'), '/admin/cham-ho');
-  const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
-  expect(within(nav).getByRole('link', { name: 'Chấm hộ' })).toHaveAttribute('aria-current', 'page');
-  expect(within(nav).getByRole('link', { name: 'Hôm nay' })).not.toHaveAttribute('aria-current');
+  const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+  expect(within(nav).getByRole('link', { name: 'Proxy punch' })).toHaveAttribute('aria-current', 'page');
+  expect(within(nav).getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
   const breadcrumb = screen.getByRole('navigation', { name: 'breadcrumb' });
-  expect(within(breadcrumb).getByText('Quản trị HR')).toBeInTheDocument();
-  expect(within(breadcrumb).getByText('Chấm hộ')).toBeInTheDocument();
-  const form = screen.getByRole('button', { name: 'Đăng xuất' }).closest('form');
+  expect(within(breadcrumb).getByText('HR Admin')).toBeInTheDocument();
+  expect(within(breadcrumb).getByText('Proxy punch')).toBeInTheDocument();
+  const form = screen.getByRole('button', { name: 'Sign out' }).closest('form');
   expect(form).toHaveAttribute('action', '/auth/logout');
   expect(form).toHaveAttribute('method', 'post');
 });

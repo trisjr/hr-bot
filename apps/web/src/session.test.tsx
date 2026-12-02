@@ -16,7 +16,7 @@ test('đang nạp phiên hiện trạng thái đang tải', async () => {
       <Who />
     </SessionProvider>,
   );
-  expect(await screen.findByRole('status')).toHaveTextContent('Đang tải');
+  expect(await screen.findByRole('status')).toHaveTextContent('Loading');
 });
 
 test('nạp xong thì dựng nội dung với người xem', async () => {
@@ -38,9 +38,9 @@ test('lỗi nạp phiên hiện câu lỗi và Thử lại nạp lại được'
     </SessionProvider>,
   );
   const alert = await screen.findByRole('alert');
-  expect(alert).toHaveTextContent('Không tải được phiên làm việc');
+  expect(alert).toHaveTextContent('Unable to load session');
   expect(alert).toHaveTextContent('Bot gặp lỗi.');
-  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('Xin chào Nguyễn Văn A')).toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/me')).toHaveLength(2);
 });

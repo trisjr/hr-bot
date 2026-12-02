@@ -27,7 +27,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     return (
       <BareError>
-        <ErrorState title="Không tải được phiên làm việc" onRetry={retry} className="w-full max-w-lg">
+        <ErrorState title="Unable to load session" onRetry={retry} className="w-full max-w-lg">
           {error}
         </ErrorState>
       </BareError>

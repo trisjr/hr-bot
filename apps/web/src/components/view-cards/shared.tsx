@@ -14,18 +14,18 @@ export function busyProps(act: Act, key: string) {
   return { loading: act.busy === key, disabled: act.busy !== null };
 }
 
-export const shiftLabel = (shift: ShiftName) => (shift === 'Sáng' ? 'sáng' : 'chiều');
+export const shiftLabel = (shift: ShiftName) => (shift === 'Sáng' ? 'morning' : 'afternoon');
 
-/** Dòng "Ngày dd/mm/yyyy" dưới tiêu đề thẻ chấm công. */
-export const dateLine = (workDate: string) => `Ngày ${formatDate(workDate)}`;
+/** Line "Date dd/mm/yyyy" below punch card title. */
+export const dateLine = (workDate: string) => `Date ${formatDate(workDate)}`;
 
 /** Nhãn ngắn cho badge loại đơn (tránh lặp nguyên văn tiêu đề dài bên dưới). */
 export const REQUEST_SHORT_LABEL: Record<RequestType, string> = {
-  LATE_GRACE: 'Ân hạn đi muộn',
-  MISSING_PUNCH: 'Thiếu mốc công',
-  NO_LOGWORK: 'Thiếu logwork',
-  OT: 'Đăng ký OT',
-  LATE_NOTICE: 'Báo đi muộn',
+  LATE_GRACE: 'Late grace',
+  MISSING_PUNCH: 'Missing punch',
+  NO_LOGWORK: 'Missing logwork',
+  OT: 'OT request',
+  LATE_NOTICE: 'Late notice',
 };
 
 /** Màu badge ngữ nghĩa nhất quán cho từng loại đơn HR trong toàn ứng dụng. */

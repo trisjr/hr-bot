@@ -60,13 +60,13 @@ describe('handleOtPunch', () => {
 
   test('OT đơn chưa duyệt: từ chối', async () => {
     const { t, requestId } = await setup('09:05', 'Chờ duyệt');
-    expect(messageOf(await press(t, requestId, 'In'))).toContain('chưa ghi giờ được');
+    expect(messageOf(await press(t, requestId, 'In'))).toContain('cannot record punches yet');
     expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
   });
 
   test('OT đơn của người khác: từ chối', async () => {
     const { t, requestId } = await setup('09:05', 'Đã duyệt', 'TNM003');
-    expect(messageOf(await press(t, requestId, 'In'))).toContain('Không tìm thấy đơn OT');
+    expect(messageOf(await press(t, requestId, 'In'))).toContain('OT request was not found');
     expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
     expect(await recordOf(t, 'TNM003', SAT)).toBeNull();
   });

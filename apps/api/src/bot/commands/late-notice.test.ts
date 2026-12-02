@@ -31,12 +31,12 @@ describe('/baomuon', () => {
   test('/baomuon gửi lại cho cùng ca: giữ đơn cũ, trả lời nói đã báo trước và hiện lý do đã lưu', async () => {
     const t = makeTestDeps(vn('2026-12-07', '20:00'));
     const first = await submit(t, notice({ reason: 'đi khám' }));
-    expect(expectView(first, 'notice').lines).toContain('Lý do: đi khám');
+    expect(expectView(first, 'notice').lines).toContain('Reason: đi khám');
 
     const again = expectView(await submit(t, notice({ reason: 'kẹt xe' })), 'notice');
     const text = [again.title, ...again.lines].join('\n');
-    expect(text).toContain('Bạn đã báo trước cho ca sáng ngày 08/12/2026 rồi');
-    expect(text).toContain('Lý do đã lưu: đi khám');
+    expect(text).toContain('You already submitted a late notice for morning shift on 08/12/2026');
+    expect(text).toContain('Saved reason: đi khám');
     expect(text).not.toContain('kẹt xe');
     const stored = await t.repos.requests.listInRange(TOMORROW, TOMORROW);
     expect(stored).toHaveLength(1);
@@ -60,7 +60,7 @@ describe('/baomuon', () => {
   test('/baomuon của CEO (AttendanceRequired = Không): từ chối', async () => {
     const t = makeTestDeps(vn('2026-12-07', '20:00'));
     const result = await submit(t, notice(), 'TNM030');
-    expect(result).toMatchObject({ kind: 'message', text: expect.stringContaining('không thuộc diện chấm công') as unknown });
+    expect(result).toMatchObject({ kind: 'message', text: expect.stringContaining('not required to track attendance') as unknown });
     expect(await t.repos.requests.listInRange(TOMORROW, TOMORROW)).toEqual([]);
   });
 

@@ -47,7 +47,7 @@ describe('handleSubmitExplanation', () => {
       [{ kind: 'person', personnelId: 'TNM010' }, { kind: 'APPROVAL', workDate: D, requestId: MP_ID }],
     ]);
     expect(c.state).toEqual({ kind: 'submitted', status: 'Chờ duyệt' });
-    expect(c.issue).toBe('Thiếu Check-out chiều');
+    expect(c.issue).toBe('Missing Afternoon Check-out');
   });
 
   test('hạn nộp lấy từ domain với ngày lễ của ngày đó trở đi', async () => {
@@ -67,7 +67,7 @@ describe('handleSubmitExplanation', () => {
   test('không chọn lý do: không tạo đơn', async () => {
     const t = await setup();
     const c = await submit(t, explain({ reasonChoice: '' }));
-    expect(c.state).toEqual({ kind: 'open', hint: 'Chọn lý do trước khi gửi.' });
+    expect(c.state).toEqual({ kind: 'open', hint: 'Select a reason before submitting.' });
     expect(await t.repos.requests.get(MP_ID)).toBeNull();
   });
 
@@ -97,7 +97,7 @@ describe('handleSubmitExplanation', () => {
   test('MISSING_PUNCH không có ca: từ chối, không tạo đơn (domain bỏ qua đơn thiếu ca)', async () => {
     const t = await setup();
     const result = await handleSubmitExplanation(t.deps, t.employee('TNM001'), explain({ shift: null }));
-    expect(messageOf(result)).toContain('phải có ca');
+    expect(messageOf(result)).toContain('must specify a shift');
     expect(await t.repos.requests.listInRange(D, D)).toEqual([]);
   });
 
@@ -107,7 +107,7 @@ describe('handleSubmitExplanation', () => {
     const c = await submit(t, explain());
     const req = await t.repos.requests.get(MP_ID);
     expect(req).toMatchObject({ type: 'MISSING_PUNCH', shift: 'Chiều', status: 'Chờ duyệt' });
-    expect(c.issue).toBe('Giờ check-out sớm hơn giờ check-in ca chiều');
+    expect(c.issue).toBe('Check-out time is earlier than check-in time for the afternoon shift');
     expect(c.state).toEqual({ kind: 'submitted', status: 'Chờ duyệt' });
   });
 });

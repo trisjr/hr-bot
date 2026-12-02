@@ -40,46 +40,47 @@ interface Copy {
   button: string;
 }
 
-const shiftWord = (shift: string) => shift.toLowerCase();
+const shiftWord = (shift: string) => (shift === 'Sáng' ? 'morning' : shift === 'Chiều' ? 'afternoon' : shift.toLowerCase());
 
 function copyOf(intent: CardIntent): Copy {
   const date = formatDate(intent.workDate);
   switch (intent.kind) {
     case 'CHECK_IN':
     case 'CHECK_OUT': {
-      const word = `check-${intent.kind === 'CHECK_IN' ? 'in' : 'out'} ca ${shiftWord(intent.shift)}`;
+      const action = intent.kind === 'CHECK_IN' ? 'check-in' : 'check-out';
+      const shift = shiftWord(intent.shift);
       return {
-        title: word.charAt(0).toUpperCase() + word.slice(1),
-        lines: [`Đã tới giờ ${word} ngày ${date}.`],
-        button: 'Mở trang chấm công',
+        title: `${shift.charAt(0).toUpperCase() + shift.slice(1)} ${action}`,
+        lines: [`It is time to ${action} for the ${shift} shift on ${date}.`],
+        button: 'Open attendance page',
       };
     }
     case 'EXPLANATION': {
       const issue =
         intent.requestType === 'NO_LOGWORK'
-          ? `Ngày ${date} chưa có logwork.`
+          ? `Missing ClickUp logwork for ${date}.`
           : intent.shift === null
-            ? `Ngày ${date} thiếu mốc giờ.`
-            : `Ca ${shiftWord(intent.shift)} ngày ${date} thiếu mốc giờ.`;
+            ? `Missing attendance punch on ${date}.`
+            : `Missing attendance punch for the ${shiftWord(intent.shift)} shift on ${date}.`;
       const due = `${formatTime(intent.deadline)} ${formatDate(localDateOf(intent.deadline))}`;
-      return { title: 'Cần giải trình', lines: [issue, `Hạn nộp: ${due}.`], button: 'Giải trình' };
+      return { title: 'Explanation required', lines: [issue, `Due: ${due}.`], button: 'Submit explanation' };
     }
     case 'APPROVAL':
-      return { title: 'Có đơn cần duyệt', lines: ['Có một đơn mới đang chờ bạn duyệt.'], button: 'Xem đơn' };
+      return { title: 'Approval needed', lines: ['A new request is waiting for your approval.'], button: 'View request' };
     case 'REPORT': {
       const week = String(isoWeekOf(intent.workDate).week).padStart(2, '0');
       return {
-        title: intent.period === 'Ngày' ? `Báo cáo ngày ${date}` : `Báo cáo tuần W${week}`,
-        lines: ['Báo cáo đã sẵn sàng.'],
-        button: 'Xem báo cáo',
+        title: intent.period === 'Ngày' ? `Daily report ${date}` : `Weekly report W${week}`,
+        lines: ['The report is ready.'],
+        button: 'View report',
       };
     }
     case 'EXPORT_READY':
-      return { title: `Bảng công tháng ${intent.month}`, lines: ['File bảng công đã tạo xong.'], button: 'Mở file' };
+      return { title: `Timesheet ${intent.month}`, lines: ['The timesheet export file is ready.'], button: 'Open file' };
     case 'ADMIN_ALERT':
-      return { title: 'Cảnh báo', lines: [intent.message], button: 'Mở báo cáo hôm nay' };
+      return { title: 'Alert', lines: [intent.message], button: "Open today's report" };
     case 'OT_PUNCH':
-      return { title: 'Chấm giờ OT', lines: [`Đã tới giờ chấm OT ngày ${date}.`], button: 'Mở trang chấm công' };
+      return { title: 'OT punch', lines: [`It is time to punch OT on ${date}.`], button: 'Open attendance page' };
   }
 }
 
@@ -90,14 +91,14 @@ export function loginLinkCard(url: string): NotificationCard {
     $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
     version: '1.4',
     body: [
-      { type: 'TextBlock', text: 'Đăng nhập HR Bot', weight: 'Bolder', size: 'Medium', wrap: true },
+      { type: 'TextBlock', text: 'Sign in to HR Bot', weight: 'Bolder', size: 'Medium', wrap: true },
       {
         type: 'TextBlock',
-        text: 'Bấm nút bên dưới để đăng nhập. Link dùng được một lần và hết hạn sau 10 phút.',
+        text: 'Click the button below to sign in. This link can be used once and expires in 10 minutes.',
         wrap: true,
       },
     ],
-    actions: [{ type: 'Action.OpenUrl', title: 'Đăng nhập', url }],
+    actions: [{ type: 'Action.OpenUrl', title: 'Sign in', url }],
   };
 }
 

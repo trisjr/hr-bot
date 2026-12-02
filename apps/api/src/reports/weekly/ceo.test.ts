@@ -39,10 +39,10 @@ test('ceoWeekly: tuần thứ hai có xu hướng, chưa có hotspot On-time gi�
   const data = ceoWeeklyData(
     weeklyInput({ audience: ceo, dataset, rules: scriptedRules(), week: W51, ctx: ctxAt('2026-12-18T11:15:00Z') }),
   );
-  expect(data.trend).toBe('Đi xuống');
+  expect(data.trend).toBe('Declining');
   expect(data.hotspots.some((h) => h.rule === 'UNIT_ON_TIME_DECLINING')).toBe(false);
   const doc = renderCeoWeekly(data);
-  expect(cell(doc, LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.metric.compliance)).toBe('Đi xuống');
+  expect(cell(doc, LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.metric.compliance)).toBe('Declining');
 });
 
 test('ceoWeekly: đơn không có người duyệt được đếm vào Chờ Admin', () => {
@@ -141,7 +141,7 @@ test('ceoWeekly: tuần W01 2027 so với W53 2026 giáp năm', () => {
   );
   expect(dates(w53)[0]).toBe('2026-12-28');
   expect(dates(w01)[0]).toBe('2027-01-04');
-  expect(data.trend).toBe('Cải thiện');
+  expect(data.trend).toBe('Improving');
 });
 
 test('createReportBuilder: daily và weekly trả đúng báo cáo theo audience', () => {

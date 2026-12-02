@@ -28,23 +28,22 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate, formatTime, initialsOf } from '@/lib/format';
-import { REQUEST_TITLE } from '@/lib/labels';
+import { REQUEST_STATUS_LABELS, REQUEST_TITLE, SHIFT_LABELS, SLOT_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { busyProps, REQUEST_SHORT_LABEL, requestTypeBadgeVariant, type Act } from './shared';
 
 type State = ApprovalViewDto['state'];
 type Decided = Extract<State, { kind: 'decided' }>;
 
-/** Nhãn quyết định chuẩn nghiệp vụ: "Đã duyệt", "Đã từ chối"; trạng thái khác giữ nguyên. */
-const decidedVerb = (status: Decided['status']) =>
-  status === 'Đã duyệt' ? 'Đã duyệt' : status === 'Từ chối' ? 'Đã từ chối' : status;
+/** Nhãn quyết định chuẩn nghiệp vụ: "Approved", "Rejected"; trạng thái khác giữ nguyên. */
+const decidedVerb = (status: Decided['status']) => REQUEST_STATUS_LABELS[status];
 
 function StatusBadge({ state }: { state: State }) {
-  if (state.kind === 'pending') return <Badge variant="warning">Chờ duyệt</Badge>;
-  if (state.kind === 'forbidden') return <Badge variant="secondary">Chỉ xem</Badge>;
-  if (state.status === 'Đã duyệt') return <Badge variant="success">Đã duyệt</Badge>;
-  if (state.status === 'Từ chối') return <Badge variant="destructive">Từ chối</Badge>;
-  return <Badge variant="secondary">{state.status}</Badge>;
+  if (state.kind === 'pending') return <Badge variant="warning">Pending</Badge>;
+  if (state.kind === 'forbidden') return <Badge variant="secondary">View only</Badge>;
+  if (state.status === 'Đã duyệt') return <Badge variant="success">Approved</Badge>;
+  if (state.status === 'Từ chối') return <Badge variant="destructive">Rejected</Badge>;
+  return <Badge variant="secondary">{REQUEST_STATUS_LABELS[state.status]}</Badge>;
 }
 
 function PunchTile({ label, iso }: { label: string; iso: string | null }) {
@@ -80,25 +79,25 @@ function RejectDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Từ chối đơn</DialogTitle>
-          <DialogDescription>Ghi chú sẽ được lưu cùng đơn và gửi lại cho nhân viên. Có thể để trống.</DialogDescription>
+          <DialogTitle>Reject request</DialogTitle>
+          <DialogDescription>The note will be saved with this request and sent to the employee. Optional.</DialogDescription>
         </DialogHeader>
-        <FormField label="Ghi chú khi từ chối (không bắt buộc)" counter={`${note.length}/500`}>
+        <FormField label="Rejection note (optional)" counter={`${note.length}/500`}>
           <Textarea
             name="note"
             maxLength={500}
             rows={3}
-            placeholder="Nhập lý do từ chối nếu cần làm rõ cho nhân viên..."
+            placeholder="Enter a reason for rejection if clarification is needed..."
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </FormField>
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Hủy
+            Cancel
           </Button>
           <Button variant="destructive" onClick={() => onConfirm(note)}>
-            Xác nhận từ chối
+            Confirm rejection
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -117,14 +116,14 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
     act.run(decision, { verb: 'decide', requestId: r.requestId, decision, note, from: 'approval' });
 
   const detailRows: [string, string][] = [
-    ['Người nộp', who],
-    ['Ngày', formatDate(r.workDate)],
+    ['Requester', who],
+    ['Date', formatDate(r.workDate)],
   ];
-  if (r.shift) detailRows.push(['Ca', r.shift]);
-  if (hasOt) detailRows.push(['Giờ OT', `${formatTime(r.otStart)}–${formatTime(r.otEnd)}`]);
-  if (r.preNotified) detailRows.push(['Báo trước', 'Có']);
-  detailRows.push(['Lý do', r.reason || '—']);
-  detailRows.push(['Ghi chú', r.note ?? '—']);
+  if (r.shift) detailRows.push(['Shift', SHIFT_LABELS[r.shift]]);
+  if (hasOt) detailRows.push(['OT hours', `${formatTime(r.otStart)}–${formatTime(r.otEnd)}`]);
+  if (r.preNotified) detailRows.push(['Pre-notified', 'Yes']);
+  detailRows.push(['Reason', r.reason || '—']);
+  detailRows.push(['Note', r.note ?? '—']);
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -174,22 +173,22 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
           <CardHeader className="px-5">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <ClockIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-              Dữ liệu chấm công trong ngày
+              Attendance data for the day
             </CardTitle>
-            <CardDescription className="text-xs">Bốn mốc bấm thực tế giúp đối chiếu trước khi duyệt</CardDescription>
+            <CardDescription className="text-xs">Actual punches recorded for verification before deciding</CardDescription>
           </CardHeader>
           <CardContent className="px-5">
             {v.punches === null ? (
               <dl className="rounded-lg border border-dashed bg-muted/30 px-4 py-3 text-sm">
-                <dt className="text-xs font-medium text-muted-foreground">Mốc giờ</dt>
-                <dd className="mt-0.5 font-medium text-foreground">Chưa có bản ghi chấm công</dd>
+                <dt className="text-xs font-medium text-muted-foreground">Punches</dt>
+                <dd className="mt-0.5 font-medium text-foreground">No attendance record yet</dd>
               </dl>
             ) : (
               <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <PunchTile label="In sáng" iso={v.punches.inMorning} />
-                <PunchTile label="Out sáng" iso={v.punches.outMorning} />
-                <PunchTile label="In chiều" iso={v.punches.inAfternoon} />
-                <PunchTile label="Out chiều" iso={v.punches.outAfternoon} />
+                <PunchTile label={SLOT_LABELS.inMorning} iso={v.punches.inMorning} />
+                <PunchTile label={SLOT_LABELS.outMorning} iso={v.punches.outMorning} />
+                <PunchTile label={SLOT_LABELS.inAfternoon} iso={v.punches.inAfternoon} />
+                <PunchTile label={SLOT_LABELS.outAfternoon} iso={v.punches.outAfternoon} />
               </dl>
             )}
 
@@ -206,11 +205,11 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
       <div className="lg:col-span-5">
         <Card className="gap-4 py-5 shadow-2xs lg:sticky lg:top-20">
           <CardHeader className="px-5">
-            <CardTitle className="text-base">Quyết định phê duyệt</CardTitle>
+            <CardTitle className="text-base">Approval decision</CardTitle>
             <CardDescription className="text-xs">
               {s.kind === 'pending'
-                ? 'Kiểm tra kỹ thông tin mốc giờ và lý do trước khi xác nhận.'
-                : 'Kết quả xử lý đơn được ghi nhận vào lịch sử chấm công.'}
+                ? 'Review the punch times and reason carefully before deciding.'
+                : 'The decision has been recorded in the attendance history.'}
             </CardDescription>
           </CardHeader>
 
@@ -219,7 +218,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
               <Alert variant="warning">
                 <ShieldAlertIcon aria-hidden="true" />
                 <AlertDescription>
-                  <p className="font-medium">Bạn không có quyền quyết đơn này.</p>
+                  <p className="font-medium">You do not have permission to decide on this request.</p>
                 </AlertDescription>
               </Alert>
             )}
@@ -234,7 +233,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                   )}
                   <AlertDescription>
                     <p className="font-semibold">
-                      {decidedVerb(s.status)} bởi {s.decidedByName} lúc {formatTime(s.decidedAt)}
+                      {decidedVerb(s.status)} by {s.decidedByName} at {formatTime(s.decidedAt)}
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -244,7 +243,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                     <Alert variant="warning" role="status">
                       <AlertTriangleIcon aria-hidden="true" />
                       <AlertDescription>
-                        <p>Chưa cập nhật được bản ghi, bấm lại để thử.</p>
+                        <p>Failed to update attendance record; click again to retry.</p>
                       </AlertDescription>
                     </Alert>
                     <Button
@@ -255,7 +254,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                       {...busyProps(act, 'approve')}
                     >
                       <RefreshCwIcon aria-hidden="true" />
-                      Thử cập nhật lại
+                      Retry update
                     </Button>
                   </>
                 )}
@@ -268,7 +267,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                   <Alert variant="warning" role="status">
                     <AlertTriangleIcon aria-hidden="true" />
                     <AlertDescription>
-                      <p>Tuần này người nộp đã dùng ân hạn, không duyệt thêm được. Bạn vẫn có thể từ chối.</p>
+                      <p>Grace has already been used this week, so this cannot be approved. You can still reject it.</p>
                     </AlertDescription>
                   </Alert>
                 )}
@@ -281,7 +280,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                     disabled={act.busy !== null || s.approveBlocked === 'WEEK_USED'}
                   >
                     <CheckIcon aria-hidden="true" />
-                    Duyệt
+                    Approve
                   </Button>
                   <Button
                     variant="outline"
@@ -291,7 +290,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                     {...busyProps(act, 'reject')}
                   >
                     <XIcon aria-hidden="true" />
-                    Từ chối
+                    Reject
                   </Button>
                 </div>
                 <RejectDialog

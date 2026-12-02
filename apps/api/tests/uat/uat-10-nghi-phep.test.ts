@@ -56,7 +56,7 @@ const reportDoc = (h: Harness, audience: ReportAudience) => {
   if (reportsSent(h, 'Ngày', 'Admin').length === 0) throw new Error('Chưa gửi link báo cáo ngày');
   return loadReport(h.siteDeps, { period: 'Ngày', audience, date: D });
 };
-const adminLeaves = async (h: Harness) => listOf(await reportDoc(h, { role: 'Admin' }), 'Nghỉ phép');
+const adminLeaves = async (h: Harness) => listOf(await reportDoc(h, { role: 'Admin' }), 'Leave');
 
 describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ phép của báo cáo', () => {
   it('nghỉ P cả ngày: không nhận thông báo nào; bản ghi P; báo cáo Admin mục Nghỉ phép, báo cáo Head Ocean mục Vắng mặt', async () => {
@@ -71,9 +71,9 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
       shift2Status: 'Nghỉ phép (P)',
       dailyCode: 'P',
     });
-    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (cả ngày)']);
+    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Annual leave (P) (full day)']);
     const ocean = await reportDoc(h, { role: 'Head', unit: 'Ocean' });
-    expect(listOf(ocean, 'Vắng mặt')).toEqual(['Nguyễn Văn A: Nghỉ phép (P), cả ngày']);
+    expect(listOf(ocean, 'Absent')).toEqual(['Nguyễn Văn A: Annual leave (P), full day']);
   });
 
   it('nghỉ ốm buổi sáng: không nhận 2 thông báo ca sáng, vẫn nhận 2 thông báo ca chiều; bản ghi 0.5X+0.5Ô', async () => {
@@ -88,7 +88,7 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
       shift2Status: 'Đúng giờ',
       dailyCode: '0.5X+0.5Ô',
     });
-    expect(await adminLeaves(h)).toEqual(['Trần Thị B: Nghỉ ốm (Ô) (ca sáng)']);
+    expect(await adminLeaves(h)).toEqual(['Trần Thị B: Sick leave (Ô) (morning shift)']);
   });
 
   it('HR thêm nghỉ P cả ngày lúc 10:00, sau khi thông báo 08:00 đã gửi: bản ghi thành P, không còn thông báo nào sau đó, báo cáo 18:00 có tên', async () => {
@@ -104,7 +104,7 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
     await runClock(h, vn(DAY, '18:01'));
     // Thông báo 08:00 vẫn còn (design mục 8); không có thông báo Check-out, Check-in chiều hay giải trình.
     expect(cardsOf(h, 'TNM003')).toEqual(['CHECK_IN Sáng']);
-    expect(await adminLeaves(h)).toEqual(['Lê Văn C: Nghỉ phép (P) (cả ngày)']);
+    expect(await adminLeaves(h)).toEqual(['Lê Văn C: Annual leave (P) (full day)']);
   });
 
   it('HR sửa nghỉ cả ngày thành nghỉ sáng lúc 12:30: 13:30 nhận thông báo Check-in chiều, bấm được; bản ghi 0.5X+0.5P', async () => {
@@ -122,7 +122,7 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
       shift2Status: 'Đúng giờ',
       dailyCode: '0.5X+0.5P',
     });
-    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ phép (P) (ca sáng)']);
+    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Annual leave (P) (morning shift)']);
   });
 
   it('HR đổi loại P thành KL lúc 14:00: bản ghi và báo cáo 18:00 theo KL', async () => {
@@ -137,7 +137,7 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
       shift2Status: 'Nghỉ không lương (KL)',
       dailyCode: 'KL',
     });
-    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Nghỉ không lương (KL) (cả ngày)']);
+    expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Unpaid leave (KL) (full day)']);
   });
 
   it('HR xóa nghỉ sáng lúc 10:00: ca sáng không còn là nghỉ, thành Chờ giải trình sau 12:00, báo cáo 18:00 ở mục Thiếu dữ liệu', async () => {
@@ -151,8 +151,8 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
 
     expect(await sim.record('TNM002', DAY)).toMatchObject({ shift1Status: 'Chờ giải trình', shift2Status: 'Đúng giờ' });
     const report = await reportDoc(h, { role: 'Admin' });
-    expect(listOf(report, 'Nghỉ phép')).toEqual([]);
-    expect(listOf(report, 'Thiếu dữ liệu').some((t) => t.startsWith('Trần Thị B: thiếu Check-in sáng'))).toBe(true);
+    expect(listOf(report, 'Leave')).toEqual([]);
+    expect(listOf(report, 'Missing Data').some((t) => t.startsWith('Trần Thị B: missing morning Check-in'))).toBe(true);
     expect(cardsOf(h, 'TNM002')).toContain('EXPLANATION');
   });
 });

@@ -1,17 +1,31 @@
-import type { RequestType } from '../shared/model/request.js';
+import type { ShiftName } from '../shared/model/attendance.js';
+import type { RequestStatus, RequestType } from '../shared/model/request.js';
 import type { PunchSlot } from './action-data.js';
 
 export const SLOT_LABELS: Record<PunchSlot, string> = {
-  inMorning: 'In sáng',
-  outMorning: 'Out sáng',
-  inAfternoon: 'In chiều',
-  outAfternoon: 'Out chiều',
+  inMorning: 'Morning In',
+  outMorning: 'Morning Out',
+  inAfternoon: 'Afternoon In',
+  outAfternoon: 'Afternoon Out',
 };
 
 export const REQUEST_TITLE: Record<RequestType, string> = {
-  LATE_GRACE: 'Đơn xin ân hạn đi muộn',
-  MISSING_PUNCH: 'Giải trình thiếu mốc chấm công',
-  NO_LOGWORK: 'Giải trình thiếu logwork',
-  OT: 'Đơn đăng ký OT',
-  LATE_NOTICE: 'Báo trước đi muộn',
+  LATE_GRACE: 'Late grace request',
+  MISSING_PUNCH: 'Missing punch explanation',
+  NO_LOGWORK: 'Missing logwork explanation',
+  OT: 'OT request',
+  LATE_NOTICE: 'Late notice',
+};
+
+export const SHIFT_LABELS: Record<ShiftName, string> = {
+  Sáng: 'Morning',
+  Chiều: 'Afternoon',
+};
+
+export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
+  'Chờ duyệt': 'Pending',
+  'Đã duyệt': 'Approved',
+  'Từ chối': 'Rejected',
+  'Quá hạn': 'Expired',
+  'Đã ghi nhận': 'Recorded',
 };

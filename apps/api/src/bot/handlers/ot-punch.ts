@@ -3,6 +3,7 @@ import type { Employee } from '../../shared/model/employee.js';
 import type { ActionData } from '../action-data.js';
 import { writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
+import { REQUEST_STATUS_LABELS } from '../labels.js';
 import { applyPunch } from '../punches.js';
 import { viewResult, type ActionResult, type OtPunchView } from '../view.js';
 import { isOpen, otWindow } from '../windows.js';
@@ -16,10 +17,10 @@ export async function handleOtPunch(
   const now = deps.clock.now();
   const request = await deps.requests.get(a.requestId);
   if (request === null || request.type !== 'OT' || request.personnelId !== actor.personnelId) {
-    return notice('Không tìm thấy đơn OT của bạn.');
+    return notice('Your OT request was not found.');
   }
   if (request.status !== 'Đã duyệt' || request.otStart === null || request.otEnd === null) {
-    return notice(`Đơn OT đang ở trạng thái "${request.status}", chưa ghi giờ được.`);
+    return notice(`OT request is currently "${REQUEST_STATUS_LABELS[request.status]}" and cannot record punches yet.`);
   }
 
   const base = {

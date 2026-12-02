@@ -3,10 +3,11 @@ import type { Employee } from '../../shared/model/employee.js';
 import { instantAt, localDateOf } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import type { BotDeps } from '../deps.js';
+import { REQUEST_STATUS_LABELS } from '../labels.js';
 import { submitRequest } from '../requests.js';
 import { viewResult, type ActionResult } from '../view.js';
 
-const NOT_REQUIRED = 'Bạn không thuộc diện chấm công nên không cần lệnh này.';
+const NOT_REQUIRED = 'You are not required to track attendance, so this command is not needed.';
 const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 export async function submitOtRequest(
@@ -17,9 +18,9 @@ export async function submitOtRequest(
   const now = deps.clock.now();
   if (!actor.attendanceRequired) return refuse(NOT_REQUIRED);
   const reason = a.reason.trim();
-  if (reason === '') return refuse('Cần nhập lý do.');
-  if (a.end <= a.start) return refuse('Giờ kết thúc phải sau giờ bắt đầu.');
-  if (a.workDate < localDateOf(now)) return refuse('Không đăng ký OT cho ngày đã qua.');
+  if (reason === '') return refuse('Please enter a reason.');
+  if (a.end <= a.start) return refuse('End time must be after start time.');
+  if (a.workDate < localDateOf(now)) return refuse('Cannot submit an OT request for a past date.');
 
   const { request } = await submitRequest(deps, {
     requester: actor,
@@ -39,10 +40,10 @@ export async function submitOtRequest(
   const approver = (await deps.employees.list()).find((e) => e.personnelId === request.approver);
   return viewResult({
     kind: 'notice',
-    title: 'Đăng ký OT',
+    title: 'OT request',
     lines: [
-      `Ngày ${formatDate(a.workDate)}, ${a.start}–${a.end}.`,
-      `Trạng thái: ${request.status}${approver ? `, người duyệt: ${approver.fullName}` : ''}.`,
+      `Date ${formatDate(a.workDate)}, ${a.start}–${a.end}.`,
+      `Status: ${REQUEST_STATUS_LABELS[request.status]}${approver ? `, approver: ${approver.fullName}` : ''}.`,
     ],
   });
 }

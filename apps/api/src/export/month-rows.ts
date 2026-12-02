@@ -42,7 +42,7 @@ function excelCell(fact: DayFact, shiftIndex: 0 | 1, today: LocalDate, goLiveDat
   if (fact.date < goLiveDate) return { code: '—', weekend };
   if (weekend || fact.date > today) return { code: null, weekend };
   const cell = fact.shifts[shiftIndex].cell;
-  return { code: cell ?? 'Chờ', weekend };
+  return { code: cell === null || cell === 'Chờ' ? 'Pending' : cell, weekend };
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -97,8 +97,8 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
         const shift = fact.shifts[index];
         const cell = excelCell(fact, index, today, goLiveDate);
         cells[cellKey(day, shift.shift)] = cell;
-        if (cell.code === 'Chờ') pendingShifts.push({ person: e.fullName, date: fact.date, shift: shift.shift });
-        if (cell.code !== null && cell.code !== 'Chờ' && cell.code !== '—') shiftsOf[cell.code] += 1;
+        if (cell.code === 'Pending') pendingShifts.push({ person: e.fullName, date: fact.date, shift: shift.shift });
+        if (cell.code !== null && cell.code !== 'Pending' && cell.code !== '—') shiftsOf[cell.code] += 1;
         if (shift.cell !== '—' && shift.lateMinutes > 0) lateCount += 1;
       }
       shortfallMinutes += fact.shortfallMinutes;

@@ -10,7 +10,7 @@ import { viewResult, type ActionResult } from '../view.js';
 
 type Proxy = Extract<ActionData, { verb: 'proxy' }>;
 
-const ADMIN_ONLY = 'Chỉ Admin dùng được trang Chấm hộ.';
+const ADMIN_ONLY = 'Only Admin can access the Proxy punch page.';
 const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 const inScope = (e: Employee, date: LocalDate) =>
@@ -42,29 +42,29 @@ function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee
 export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Promise<ActionResult> {
   const now = deps.clock.now();
   if (actor.role !== 'Admin') return refuse(ADMIN_ONLY);
-  if (a.reason.trim() === '') return refuse('Lý do là bắt buộc.');
-  if (a.workDate > localDateOf(now)) return refuse('Không chấm hộ cho ngày tương lai.');
-  const what = `${SLOT_LABELS[a.slot]} ${a.time} ngày ${formatDate(a.workDate)}`;
+  if (a.reason.trim() === '') return refuse('Reason is required.');
+  if (a.workDate > localDateOf(now)) return refuse('Cannot record a proxy punch for a future date.');
+  const what = `${SLOT_LABELS[a.slot]} at ${a.time} on ${formatDate(a.workDate)}`;
 
   const employees = await deps.employees.list();
   if (a.mode === 'one') {
     const employee = employees.find((e) => e.personnelId === a.personnelId);
-    if (!employee) return refuse('Chọn một nhân viên.');
+    if (!employee) return refuse('Select an employee.');
     const { changes } = await proxyWrite(deps, actor, a, employee, now, true);
     return viewResult({
       kind: 'notice',
-      title: 'Chấm công hộ',
+      title: 'Proxy punch',
       lines: [
         changes.length > 0
-          ? `Đã ghi ${what} cho ${employee.fullName} (${employee.personnelId}).`
-          : `${employee.fullName} đã có đúng mốc ${what}, không đổi gì.`,
+          ? `Recorded ${what} for ${employee.fullName} (${employee.personnelId}).`
+          : `${employee.fullName} already has ${what}; no changes made.`,
       ],
     });
   }
 
   const holidays = (await deps.holidays.listInRange(a.workDate, addDays(a.workDate, 31))).map((h) => h.date);
   if (!deps.rules.isWorkingDay(a.workDate, holidays)) {
-    return refuse('Chế độ toàn bộ công ty không áp cho ngày lễ và cuối tuần.');
+    return refuse('Company-wide mode does not apply to holidays or weekends.');
   }
   const shift = shiftOf(a.slot);
   const leaves = await deps.leaves.listInRange(a.workDate, a.workDate);
@@ -88,13 +88,13 @@ export async function submitProxy(deps: BotDeps, actor: Employee, a: Proxy): Pro
   });
   const lines = [
     `${what}.`,
-    `Đã ghi: ${written} người.`,
-    `Bỏ qua vì đã có mốc: ${unchanged} người.`,
-    `Bỏ qua vì nghỉ: ${targets.length - toWrite.length} người.`,
+    `Recorded: ${written} people.`,
+    `Skipped (already punched): ${unchanged} people.`,
+    `Skipped (on leave): ${targets.length - toWrite.length} people.`,
   ];
   if (failed.length > 0) {
     const names = failed.map((e) => `${e.fullName} (${e.personnelId})`).join(', ');
-    lines.push(`Lỗi, chưa ghi được: ${failed.length} người: ${names}. Chạy lại lệnh để ghi bù cho những người này.`);
+    lines.push(`Failed to record: ${failed.length} people: ${names}. Run this command again to retry for them.`);
   }
-  return viewResult({ kind: 'notice', title: 'Chấm công hộ toàn công ty', lines });
+  return viewResult({ kind: 'notice', title: 'Company-wide proxy punch', lines });
 }

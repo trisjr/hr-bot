@@ -51,10 +51,10 @@ test('bấm Check-in gọi POST /api/actions với workDate của view', async (
   const done = checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, canLeaveEarly: false });
   const mock = stubFetch(json({ kind: 'view', view: done } satisfies ActionResultDto));
   renderCard(checkIn({ kind: 'open' }, { workDate: '2026-11-27' }));
-  expect(line('Bấm để ghi giờ vào ca.')).toBeInTheDocument();
-  expect(screen.getByText('Ngày 27/11/2026')).toBeInTheDocument();
+  expect(line('Click to record your shift check-in.')).toBeInTheDocument();
+  expect(screen.getByText('Date 27/11/2026')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText(/Đã check-in lúc/)).toBeInTheDocument();
+  expect(await screen.findByText(/Checked in at/)).toBeInTheDocument();
   expect(mock).toHaveBeenCalledWith('/api/actions', expect.objectContaining({ method: 'POST' }));
   expect(postedBody(mock)).toEqual({
     verb: 'punch',
@@ -74,39 +74,39 @@ test('nút khóa lúc đang gửi', async () => {
   renderCard(checkIn({ kind: 'open' }));
   fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Check-in' })).toBeDisabled());
-  release(json({ kind: 'message', text: 'Xong' }));
-  await screen.findByText('Xong');
+  release(json({ kind: 'message', text: 'Done' }));
+  await screen.findByText('Done');
   expect(screen.getByRole('button', { name: 'Check-in' })).toBeEnabled();
 });
 
 test('kết quả message hiện ngay, thẻ giữ nguyên', async () => {
-  stubFetch(json({ kind: 'message', text: 'Bạn đã check-in rồi.' }));
+  stubFetch(json({ kind: 'message', text: 'You have already checked in.' }));
   renderCard(checkIn({ kind: 'open' }));
   fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByText('Bạn đã check-in rồi.')).toBeInTheDocument();
+  expect(await screen.findByText('You have already checked in.')).toBeInTheDocument();
 });
 
 test('inAt null không hiện Invalid Date', () => {
   renderCard(checkIn({ kind: 'done', inAt: null as unknown as string, late: { kind: 'none' }, outAt: null, canLeaveEarly: false }));
-  expect(line('Đã check-in lúc —')).toBeInTheDocument();
+  expect(line('Checked in at —')).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent('Invalid Date');
 });
 
 test('check-in xong: giờ VN, <time> có dateTime', () => {
   renderCard(checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, canLeaveEarly: false }));
-  expect(line('Đã check-in lúc 08:05')).toBeInTheDocument();
+  expect(line('Checked in at 08:05')).toBeInTheDocument();
   expect(screen.getByText('08:05')).toHaveAttribute('datetime', IN_AT);
 });
 
 test('hỏi lý do muộn gửi verb=lateReason', async () => {
-  const mock = stubFetch(json({ kind: 'message', text: 'Đã gửi.' }));
+  const mock = stubFetch(json({ kind: 'message', text: 'Submitted.' }));
   renderCard(checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, canLeaveEarly: false }));
-  expect(line('Bạn vào muộn 12 phút. Nhập lý do để gửi Admin xin ân hạn (có thể để trống).')).toBeInTheDocument();
-  const box = screen.getByLabelText('Lý do đi muộn');
+  expect(line('You are 12 minutes late. Enter a reason to request grace from Admin (optional).')).toBeInTheDocument();
+  const box = screen.getByLabelText('Reason for being late');
   expect(box).toHaveAttribute('maxlength', '500');
   fireEvent.change(box, { target: { value: 'Kẹt xe' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Gửi lý do' }));
-  await screen.findByText('Đã gửi.');
+  fireEvent.click(screen.getByRole('button', { name: 'Submit reason' }));
+  await screen.findByText('Submitted.');
   expect(postedBody(mock)).toEqual({
     verb: 'lateReason',
     personnelId: 'P1',
@@ -125,10 +125,10 @@ test('late ineligible hai lý do', () => {
     canLeaveEarly: false,
   });
   const { unmount } = renderCard(checkIn(state('TOO_LATE')));
-  expect(line('Bạn vào muộn 40 phút. Muộn từ 30 phút trở lên nên không xin được ân hạn.')).toBeInTheDocument();
+  expect(line('You are 40 minutes late. Arrivals 30+ minutes late are not eligible for grace.')).toBeInTheDocument();
   unmount();
   renderCard(checkIn(state('WEEK_USED')));
-  expect(line('Bạn vào muộn 40 phút. Tuần này bạn đã dùng ân hạn nên không xin thêm được.')).toBeInTheDocument();
+  expect(line('You are 40 minutes late. You have already used your weekly grace allowance.')).toBeInTheDocument();
 });
 
 test('late graceRequested và reasonSkipped', () => {
@@ -140,14 +140,14 @@ test('late graceRequested và reasonSkipped', () => {
     canLeaveEarly: false,
   });
   const a = renderCard(checkIn(state({ kind: 'graceRequested', lateMinutes: 10, preNotified: true })));
-  expect(line('Bạn vào muộn 10 phút. Đã gửi đơn xin ân hạn cho Admin theo lời báo trước.')).toBeInTheDocument();
+  expect(line('You are 10 minutes late. A grace request was sent to Admin using your late notice.')).toBeInTheDocument();
   a.unmount();
   const b = renderCard(checkIn(state({ kind: 'graceRequested', lateMinutes: 10, preNotified: false })));
-  expect(line('Bạn vào muộn 10 phút. Đã gửi lý do cho Admin duyệt ân hạn.')).toBeInTheDocument();
+  expect(line('You are 10 minutes late. Your reason has been sent to Admin for grace approval.')).toBeInTheDocument();
   b.unmount();
   renderCard(checkIn(state({ kind: 'reasonSkipped', lateMinutes: 10 })));
-  expect(line('Bạn vào muộn 10 phút. Không có lý do nên không gửi đơn xin ân hạn.')).toBeInTheDocument();
-  expect(screen.queryByLabelText('Lý do đi muộn')).not.toBeInTheDocument();
+  expect(line('You are 10 minutes late. No reason provided, so no grace request was sent.')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Reason for being late')).not.toBeInTheDocument();
 });
 
 test('tan ca sớm: nút khi canLeaveEarly, gửi choice=early; xong thì hiện giờ', async () => {
@@ -155,24 +155,24 @@ test('tan ca sớm: nút khi canLeaveEarly, gửi choice=early; xong thì hiện
   const { unmount } = renderCard(
     checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, canLeaveEarly: true }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Tan ca sớm' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Leave early' }));
   await screen.findByText('Ok');
   expect(postedBody(mock)).toMatchObject({ verb: 'punch', card: 'CHECK_IN', choice: 'early' });
   unmount();
   renderCard(checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: OUT_AT, canLeaveEarly: true }));
-  expect(line('Đã tan ca sớm lúc 17:30')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Tan ca sớm' })).not.toBeInTheDocument();
+  expect(line('Left early at 17:30')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Leave early' })).not.toBeInTheDocument();
 });
 
-test('không canLeaveEarly thì không có nút Tan ca sớm', () => {
+test('không canLeaveEarly thì không có nút Leave early', () => {
   renderCard(checkIn({ kind: 'done', inAt: IN_AT, late: { kind: 'none' }, outAt: null, canLeaveEarly: false }));
-  expect(screen.queryByRole('button', { name: 'Tan ca sớm' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Leave early' })).not.toBeInTheDocument();
 });
 
 test('xác nhận check-out gửi choice=confirm', async () => {
   const mock = stubFetch(json({ kind: 'message', text: 'Ok' }));
   renderCard(checkOut({ kind: 'open' }, { shift: 'Sáng' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận check-out' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm check-out' }));
   await screen.findByText('Ok');
   expect(postedBody(mock)).toEqual({
     verb: 'punch',
@@ -192,13 +192,13 @@ test('sau 18:00 hai lựa chọn, không logwork', async () => {
       { logwork: { status: 'Có', lines: [{ time: '09:00', category: 'Dev', content: 'Việc', status: 'Done' }], error: null } },
     ),
   );
-  expect(line('Đã qua 18:00. Chọn một trong hai lựa chọn:')).toBeInTheDocument();
-  expect(screen.queryByText('Logwork hôm nay:')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Xác nhận check-out' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Ghi giờ ra thực tế' }));
+  expect(line('It is past 18:00. Choose one of the two options:')).toBeInTheDocument();
+  expect(screen.queryByText("Today's logwork:")).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Confirm check-out' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Record actual check-out' }));
   await screen.findByText('A');
   expect(postedBody(mock, 0)).toMatchObject({ card: 'CHECK_OUT', choice: 'actual' });
-  fireEvent.click(screen.getByRole('button', { name: 'Quên bấm' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot to punch' }));
   await screen.findByText('B');
   expect(postedBody(mock, 1)).toMatchObject({ card: 'CHECK_OUT', choice: 'forgot' });
 });
@@ -219,7 +219,7 @@ test('check-out chiều hiện logwork', () => {
       },
     ),
   );
-  expect(screen.getByText('Logwork hôm nay:')).toBeInTheDocument();
+  expect(screen.getByText("Today's logwork:")).toBeInTheDocument();
   expect(screen.getByText('[09:00] Dev — Sửa lỗi (Done)')).toBeInTheDocument();
   expect(screen.getByText('[14:30] Họp — Planning')).toBeInTheDocument();
 });
@@ -231,33 +231,33 @@ test('logwork ca sáng không hiện', () => {
       { shift: 'Sáng', logwork: { status: 'Có', lines: [{ time: '09:00', category: 'Dev', content: 'x', status: '' }], error: null } },
     ),
   );
-  expect(screen.queryByText('Logwork hôm nay:')).not.toBeInTheDocument();
+  expect(screen.queryByText("Today's logwork:")).not.toBeInTheDocument();
 });
 
-test('logwork null hiện Kiểm tra logwork, gửi verb=recheckLogwork', async () => {
+test('logwork null hiện Check logwork, gửi verb=recheckLogwork', async () => {
   const mock = stubFetch(json({ kind: 'message', text: 'Ok' }));
   renderCard(checkOut({ kind: 'open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra logwork' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check logwork' }));
   await screen.findByText('Ok');
   expect(postedBody(mock)).toEqual({ verb: 'recheckLogwork', personnelId: 'P1', workDate: '2026-11-30' });
 });
 
-test('logwork không có hiện cảnh báo và Kiểm tra lại', () => {
+test('logwork không có hiện cảnh báo và Recheck', () => {
   renderCard(checkOut({ kind: 'open' }, { logwork: { status: 'Không', lines: [], error: null } }));
   expect(
     screen.getByText(
-      '[CẢNH BÁO] Hôm nay hệ thống chưa ghi nhận logwork của bạn trên ClickUp. Vui lòng cập nhật task rồi bấm Kiểm tra lại.',
+      '[WARNING] No ClickUp logwork found for you today. Please update your task and click Recheck.',
     ),
   ).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Kiểm tra lại' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Recheck' })).toBeInTheDocument();
 });
 
 test('logwork lỗi đọc', () => {
   renderCard(checkOut({ kind: 'open' }, { logwork: { status: 'Lỗi đọc', lines: [], error: 'x' } }));
   expect(
-    screen.getByText('Bot chưa đọc được logwork trên ClickUp. Việc này không tính là vi phạm của bạn.'),
+    screen.getByText('Bot could not read your ClickUp logwork. This will not count as a violation.'),
   ).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Kiểm tra lại' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Recheck' })).toBeInTheDocument();
 });
 
 test('check-out xong: giờ ra, logwork chiều vẫn hiện', () => {
@@ -267,45 +267,45 @@ test('check-out xong: giờ ra, logwork chiều vẫn hiện', () => {
       { logwork: { status: 'Có', lines: [{ time: '09:00', category: 'Dev', content: 'Việc', status: '' }], error: null } },
     ),
   );
-  expect(line('Đã check-out lúc 17:30')).toBeInTheDocument();
+  expect(line('Checked out at 17:30')).toBeInTheDocument();
   expect(screen.getByText('[09:00] Dev — Việc')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
 test('hết hạn giữ mốc đã ghi, không nút', () => {
   const { unmount } = renderCard(checkIn({ kind: 'expired', inAt: IN_AT, outAt: OUT_AT }));
-  expect(screen.getByText('Đã hết hạn, vui lòng giải trình')).toBeInTheDocument();
-  expect(line('Đã check-in lúc 08:05')).toBeInTheDocument();
-  expect(line('Đã tan ca sớm lúc 17:30')).toBeInTheDocument();
+  expect(screen.getByText('Expired — please submit an explanation')).toBeInTheDocument();
+  expect(line('Checked in at 08:05')).toBeInTheDocument();
+  expect(line('Left early at 17:30')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
   unmount();
   renderCard(checkOut({ kind: 'expired', outAt: OUT_AT }));
-  expect(screen.getByText('Đã hết hạn, vui lòng giải trình')).toBeInTheDocument();
-  expect(line('Đã check-out lúc 17:30')).toBeInTheDocument();
+  expect(screen.getByText('Expired — please submit an explanation')).toBeInTheDocument();
+  expect(line('Checked out at 17:30')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
 test('hết hạn không có mốc thì chỉ có câu hết hạn', () => {
   renderCard(checkIn({ kind: 'expired', inAt: null, outAt: null }));
-  expect(screen.getByText('Đã hết hạn, vui lòng giải trình')).toBeInTheDocument();
-  expect(document.body).not.toHaveTextContent('Đã check-in lúc');
+  expect(screen.getByText('Expired — please submit an explanation')).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent('Checked in at');
 });
 
 test('lỗi gửi hiện alert', async () => {
-  stubFetch(json({ error: 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.' }, 500));
+  stubFetch(json({ error: 'Bot encountered an error processing your action. Please try again in a few minutes.' }, 500));
   renderCard(checkIn({ kind: 'open' }));
   fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bot encountered an error processing your action. Please try again in a few minutes.');
   expect(onResult).not.toHaveBeenCalled();
   expect(onError).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: 'Check-in' })).toBeEnabled();
 });
 
 test('verb lạ hiện thẻ không hợp lệ', async () => {
-  stubFetch(json({ error: 'Thẻ không hợp lệ hoặc không còn dùng được.' }, 400));
+  stubFetch(json({ error: 'This card is invalid or no longer usable.' }, 400));
   renderCard(checkIn({ kind: 'open' }));
   fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Thẻ không hợp lệ hoặc không còn dùng được.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('This card is invalid or no longer usable.');
 });
 
 test('đổi view từ ngoài (tải lại) thay cho kết quả đã giữ', async () => {
@@ -314,10 +314,10 @@ test('đổi view từ ngoài (tải lại) thay cho kết quả đã giữ', as
   const open = checkIn({ kind: 'open' });
   const { rerender } = renderCard(open);
   fireEvent.click(screen.getByRole('button', { name: 'Check-in' }));
-  await screen.findByText(/Đã check-in lúc/);
+  await screen.findByText(/Checked in at/);
   const expired = checkIn({ kind: 'expired', inAt: IN_AT, outAt: null });
   rerender(<ViewCard view={expired} returnTo="/" onResult={onResult} />);
-  expect(screen.getByText('Đã hết hạn, vui lòng giải trình')).toBeInTheDocument();
+  expect(screen.getByText('Expired — please submit an explanation')).toBeInTheDocument();
 });
 
 test('giải trình quá hạn', () => {
@@ -329,12 +329,12 @@ test('giải trình quá hạn', () => {
       requestType: 'MISSING_PUNCH',
       shift: 'Sáng',
       deadline: '2026-12-02T03:00:00.000Z',
-      issue: 'Thiếu Out sáng',
+      issue: 'Missing Morning Check-out',
       state: { kind: 'expired' },
     },
   });
-  expect(screen.getByText('Yêu cầu giải trình chấm công')).toBeInTheDocument();
-  expect(screen.getByText('Đã quá hạn nộp giải trình.')).toBeInTheDocument();
+  expect(screen.getByText('Attendance Explanation Request')).toBeInTheDocument();
+  expect(screen.getByText('The submission deadline has passed.')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
@@ -347,11 +347,11 @@ test('giải trình đã bổ sung', () => {
       requestType: 'MISSING_PUNCH',
       shift: 'Sáng',
       deadline: '2026-12-02T03:00:00.000Z',
-      issue: 'Thiếu Out sáng',
+      issue: 'Missing Morning Check-out',
       state: { kind: 'resolved' },
     },
   });
-  expect(screen.getByText('Mốc giờ đã được bổ sung, không cần giải trình nữa.')).toBeInTheDocument();
+  expect(screen.getByText('The punch has been recorded; no explanation is needed.')).toBeInTheDocument();
 });
 
 test('hint hiện cảnh báo', () => {
@@ -363,23 +363,23 @@ test('hint hiện cảnh báo', () => {
       requestType: 'NO_LOGWORK',
       shift: null,
       deadline: '2026-12-02T03:00:00.000Z',
-      issue: 'Chưa có logwork',
-      state: { kind: 'open', hint: 'Bạn vừa bổ sung logwork, hãy kiểm tra lại.' },
+      issue: 'Missing ClickUp logwork',
+      state: { kind: 'open', hint: 'You just updated logwork, please check again.' },
     },
   });
-  expect(screen.getByText('Bạn vừa bổ sung logwork, hãy kiểm tra lại.')).toBeInTheDocument();
+  expect(screen.getByText('You just updated logwork, please check again.')).toBeInTheDocument();
 });
 
 test('notice', () => {
-  renderCard({ kind: 'notice', title: 'Giải trình', lines: ['Giải trình mở lúc 18:00 ngày 07/12/2026.', 'Dòng hai'] });
-  expect(screen.getByText('Giải trình')).toBeInTheDocument();
-  expect(screen.getByText('Giải trình mở lúc 18:00 ngày 07/12/2026.')).toBeInTheDocument();
-  expect(screen.getByText('Dòng hai')).toBeInTheDocument();
+  renderCard({ kind: 'notice', title: 'Explanation', lines: ['Explanations open at 18:00 on 07/12/2026.', 'Line two'] });
+  expect(screen.getByText('Explanation')).toBeInTheDocument();
+  expect(screen.getByText('Explanations open at 18:00 on 07/12/2026.')).toBeInTheDocument();
+  expect(screen.getByText('Line two')).toBeInTheDocument();
 });
 
 test('exportReady hiện link file', () => {
   renderCard({ kind: 'exportReady', month: '11/2026', url: 'https://x.vn/f.xlsx' });
-  expect(screen.getByRole('link', { name: 'Mở file bảng công tháng 11/2026' })).toHaveAttribute('href', 'https://x.vn/f.xlsx');
+  expect(screen.getByRole('link', { name: 'Open timesheet for 11/2026' })).toHaveAttribute('href', 'https://x.vn/f.xlsx');
 });
 
 test('otPunch chưa có giao diện', () => {
@@ -395,6 +395,6 @@ test('otPunch chưa có giao diện', () => {
       state: { kind: 'open' },
     },
   });
-  expect(screen.getByText('Màn này chưa có trên site.')).toBeInTheDocument();
+  expect(screen.getByText('This view is not available on the web portal yet.')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });

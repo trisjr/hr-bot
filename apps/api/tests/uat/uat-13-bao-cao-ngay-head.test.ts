@@ -40,34 +40,34 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
 
   it('báo cáo Ocean: chỉ người Ocean; quân số 3, có mặt 2; đi muộn, vắng mặt đúng người', () => {
     const doc = ocean;
-    expect(metricsOf(doc, 'Quân số')).toEqual({ 'Thành viên': '3', 'Có mặt': '2' });
-    expect(listOf(doc, 'Đi muộn').map((t) => t.split(':')[0])).toEqual(['Nguyễn Văn A']);
-    expect(listOf(doc, 'Vắng mặt')).toEqual([`${UNREACHED_NAME}: chưa có dữ liệu điểm danh`]);
+    expect(metricsOf(doc, 'Headcount')).toEqual({ Members: '3', Present: '2' });
+    expect(listOf(doc, 'Late').map((t) => t.split(':')[0])).toEqual(['Nguyễn Văn A']);
+    expect(listOf(doc, 'Absent')).toEqual([`${UNREACHED_NAME}: no punch data yet`]);
     const text = textOf(doc);
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });
 
   it('đơn chờ Head Ocean: chỉ đơn OT của Nguyễn Văn A, không có đơn LATE_GRACE (chờ Admin) dù cùng người, có nút duyệt', () => {
-    const s = sectionOf(ocean, 'Đơn chờ bạn duyệt');
+    const s = sectionOf(ocean, 'Pending Your Approval');
     if (s.kind !== 'list') throw new Error('cần danh sách');
     expect(s.items).toEqual([
-      { text: 'Nguyễn Văn A: Đăng ký OT ngày 08/12/2026 (Hỗ trợ release)', approvalRequestId: OT_REQUEST },
+      { text: 'Nguyễn Văn A: OT request on 08/12/2026 (Hỗ trợ release)', approvalRequestId: OT_REQUEST },
     ]);
-    expect(textOf(ocean)).not.toContain('Xin ân hạn');
+    expect(textOf(ocean)).not.toContain('Late grace');
     // Pixel có 2 Head nên đơn của Pixel về Admin: báo cáo Pixel (cả hai Head cùng thấy) không có đơn chờ.
-    expect(listOf(pixel, 'Đơn chờ bạn duyệt')).toEqual([]);
+    expect(listOf(pixel, 'Pending Your Approval')).toEqual([]);
   });
 
   it('bấm Duyệt 1 chạm trên trang báo cáo: Head khác Unit bị từ chối riêng; Head Ocean duyệt thì đơn thành Đã duyệt', async () => {
     sim.at(DAY2, '18:30');
     // Nút Duyệt và Từ chối của trang báo cáo gắn với `approvalRequestId` của dòng (đã kiểm ở test trên).
     expect(messageIn(await sim.pressDecision('TNM011', OT_REQUEST, 'approve', { from: 'report' }))).toBe(
-      'Bạn không có quyền quyết đơn này.',
+      'You do not have permission to decide on this request.',
     );
     expect((await h.repos.requests.get(OT_REQUEST))?.status).toBe('Chờ duyệt');
 
     const reply = messageIn(await sim.pressDecision('TNM010', OT_REQUEST, 'approve', { from: 'report' }));
-    expect(reply).toContain('Đã duyệt');
+    expect(reply).toContain('Approved');
     expect(await h.repos.requests.get(OT_REQUEST)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM010', decidedAt: vn(DAY2, '18:30') });
   });
 });

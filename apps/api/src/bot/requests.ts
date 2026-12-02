@@ -34,7 +34,7 @@ export async function submitRequest(
   if (!created) return { request, created };
 
   if (approver === null) {
-    await alertAdmin(deps, `NO-APPROVER-${requestId}`, `Đơn ${requestId} không tìm được người duyệt.`, now);
+    await alertAdmin(deps, `NO-APPROVER-${requestId}`, `No approver found for request ${requestId}.`, now);
     return { request, created };
   }
   try {
@@ -47,7 +47,7 @@ export async function submitRequest(
     await alertAdmin(
       deps,
       `APPROVAL-FAILED-${requestId}`,
-      `Không gửi được thẻ duyệt đơn ${requestId} tới ${approver.fullName}: ${String(e)}`,
+      `Failed to send approval card for request ${requestId} to ${approver.fullName}: ${String(e)}`,
       now,
     );
   }

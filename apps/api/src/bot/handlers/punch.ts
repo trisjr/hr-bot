@@ -13,7 +13,7 @@ import { formatLogworkLines, readLogwork } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
 
-const invalid = () => notice('Thẻ không hợp lệ: lựa chọn này không áp dụng cho thẻ này.');
+const invalid = () => notice('Invalid card: this option does not apply to this card.');
 
 /**
  * Ghi một mốc do nhân viên tự bấm. Mốc Out chiều đọc logwork trước rồi đặt `LogworkStatus`
@@ -81,7 +81,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
   if (a.choice !== 'early') return invalid();
   let record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   if (record === null || record[inSlot] === null) {
-    return notice('Chưa có giờ vào ca này, hãy check-in trước.');
+    return notice('No check-in time recorded for this shift yet. Please check in first.');
   }
   if (record[outSlot] === null) {
     const daily = outSlot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;

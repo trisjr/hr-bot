@@ -6,9 +6,9 @@ const unique = (keys: string[]) => new Set(keys).size === keys.length;
 
 test('columns: tên sheet theo design 12', () => {
   expect(SHEET_NAMES).toEqual({
-    summary: 'Tong_Hop_Cong',
-    detail: 'Chi_Tiet_Thang',
-    log: 'Nhat_Ky_Dieu_Chinh',
+    summary: 'Attendance_Summary',
+    detail: 'Monthly_Detail',
+    log: 'Adjustment_Log',
   });
 });
 

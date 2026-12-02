@@ -25,10 +25,10 @@ export async function routeAction(
 ): Promise<ActionResult> {
   const { actor } = i;
   const a = parseActionData(i.verb, i.data);
-  if (a === null) return notice('Thẻ không hợp lệ hoặc không còn dùng được.');
+  if (a === null) return notice('This card is invalid or no longer usable.');
   if (OWNED_VERBS.has(a.verb) && 'personnelId' in a && a.personnelId !== actor.personnelId) {
     deps.logger.error('Bấm thẻ của người khác', { actor: actor.personnelId, verb: a.verb });
-    return notice('Thẻ này không phải của bạn.');
+    return notice('This card does not belong to you.');
   }
 
   switch (a.verb) {

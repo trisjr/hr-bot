@@ -61,7 +61,7 @@ export function DataTable({
                     (isNumeric || isAction) && 'text-right',
                   )}
                 >
-                  {isAction ? <span className="sr-only">Thao tác</span> : col}
+                  {isAction ? <span className="sr-only">Actions</span> : col}
                 </TableHead>
               );
             })}

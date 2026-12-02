@@ -32,7 +32,7 @@ import { xuatcongOnPostgres } from './xuatcong-postgres.js';
 
 const FILE = 'BangCong_2026-12_20270104-090000.xlsx';
 const LIMIT_MS = 15_000;
-const CODES = new Set(['X', 'P', 'Ô', 'KL', 'L', 'Ro', 'Chờ', '—']);
+const CODES = new Set(['X', 'P', 'Ô', 'KL', 'L', 'Ro', 'Pending', '—']);
 /** 25 người phải chấm công: không có CEO (AttendanceRequired = Không) và người Active = Không thiếu EndDate. */
 const IN_SCOPE = sampleEmployees()
   .filter((e) => e.attendanceRequired && !(!e.active && e.endDate === null))
@@ -72,7 +72,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
 
     expect(wb.worksheets.map((w) => w.name)).toEqual([...SHEETS]);
-    const detail = wb.getWorksheet('Chi_Tiet_Thang')!;
+    const detail = wb.getWorksheet('Monthly_Detail')!;
     const ids: unknown[] = [];
     for (let r = 2; r <= detail.rowCount; r++) ids.push(detail.getRow(r).getCell(1).value);
     expect(ids.sort()).toEqual([...IN_SCOPE].sort());
@@ -102,8 +102,8 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     expect([cell('TNM105', '11-S'), cell('TNM105', '11-C')]).toEqual(['Ô', 'X']);
     expect([cell('TNM106', '14-S'), cell('TNM106', '14-C')]).toEqual(['KL', 'KL']);
     expect([cell('TNM302', '15-S'), cell('TNM302', '15-C')]).toEqual(['Ro', 'Ro']);
-    expect([cell('TNM204', '17-S'), cell('TNM204', '17-C')]).toEqual(['Chờ', 'X']);
-    expect([cell('TNM205', '31-S'), cell('TNM205', '31-C')]).toEqual(['X', 'Chờ']);
+    expect([cell('TNM204', '17-S'), cell('TNM204', '17-C')]).toEqual(['Pending', 'X']);
+    expect([cell('TNM205', '31-S'), cell('TNM205', '31-C')]).toEqual(['X', 'Pending']);
     expect([cell('TNM406', '14-S'), cell('TNM406', '15-S')]).toEqual(['—', 'X']);
     expect([cell('TNM206', '18-C'), cell('TNM206', '21-S')]).toEqual(['X', '—']);
   });
@@ -127,15 +127,15 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     expect(summaryOf(wb, 'TNM406')).toMatchObject({ x: 12, l: 1 });
     expect(summaryOf(wb, 'TNM206')).toMatchObject({ x: 10, l: 0 });
 
-    const summary = wb.getWorksheet('Tong_Hop_Cong')!;
+    const summary = wb.getWorksheet('Attendance_Summary')!;
     const texts: string[] = [];
     summary.eachRow((row) => texts.push(row.values ? JSON.stringify(row.values) : ''));
     const all = texts.join('\n');
-    expect(all).toContain('Ca chờ xử lý');
-    expect(all).toContain('"Member Ocean 4","17/12/2026","Sáng"');
-    expect(all).toContain('"Member Ocean 5","31/12/2026","Chiều"');
+    expect(all).toContain('Pending Shifts');
+    expect(all).toContain('"Member Ocean 4","17/12/2026","Morning"');
+    expect(all).toContain('"Member Ocean 5","31/12/2026","Afternoon"');
 
-    const log = wb.getWorksheet('Nhat_Ky_Dieu_Chinh')!;
+    const log = wb.getWorksheet('Adjustment_Log')!;
     const logText: string[] = [];
     log.eachRow((row) => logText.push(JSON.stringify(row.values)));
     expect(logText.join('\n')).toContain('ATT-20261221-TNM303');

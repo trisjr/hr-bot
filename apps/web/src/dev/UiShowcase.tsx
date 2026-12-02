@@ -33,23 +33,23 @@ export function UiShowcase() {
       <PageHeader
         title="HR Portal UI Kit"
         badge={<Badge variant="primary">Enterprise</Badge>}
-        description="Thứ Ba, 01/12/2026"
+        description="Tuesday, 01/12/2026"
         actions={
           <Button variant="outline" size="sm">
-            Báo cáo hôm qua
+            Yesterday's report
           </Button>
         }
       />
 
-      <section className="flex flex-col gap-3" aria-label="Nút và nhãn">
+      <section className="flex flex-col gap-3" aria-label="Buttons and badges">
         <h2 className="text-base font-semibold">Buttons & Badges</h2>
         <div className="flex flex-wrap gap-2.5">
-          <Button>Duyệt</Button>
-          <Button variant="outline">Kiểm tra lại</Button>
-          <Button variant="secondary">Thứ cấp</Button>
-          <Button variant="destructive">Từ chối</Button>
-          <Button variant="ghost">Bỏ qua</Button>
-          <Button disabled>Khóa</Button>
+          <Button>Approve</Button>
+          <Button variant="outline">Recheck</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="destructive">Reject</Button>
+          <Button variant="ghost">Skip</Button>
+          <Button disabled>Disabled</Button>
           <Button
             size="lg"
             loading={loading}
@@ -62,78 +62,78 @@ export function UiShowcase() {
           </Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Badge variant="primary">Đang mở</Badge>
-          <Badge variant="success">Đã duyệt</Badge>
-          <Badge variant="warning">Muộn 12 phút</Badge>
-          <Badge variant="destructive">Từ chối</Badge>
-          <Badge variant="info">Thiếu logwork</Badge>
-          <Badge variant="outline">Chưa mở</Badge>
+          <Badge variant="primary">Open</Badge>
+          <Badge variant="success">Approved</Badge>
+          <Badge variant="warning">12 min late</Badge>
+          <Badge variant="destructive">Rejected</Badge>
+          <Badge variant="info">Missing logwork</Badge>
+          <Badge variant="outline">Not open yet</Badge>
         </div>
       </section>
 
-      <section aria-label="Biểu mẫu">
+      <section aria-label="Form">
         <Card className="py-5">
           <CardHeader className="px-5">
-            <CardTitle>Biểu mẫu chấm hộ</CardTitle>
-            <CardDescription>Kiểm thử trạng thái lựa chọn và báo lỗi</CardDescription>
+            <CardTitle>Proxy punch form</CardTitle>
+            <CardDescription>Test selection states and validation errors</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 px-5">
-            <RadioGroup value={mode} onValueChange={setMode} aria-label="Phạm vi áp dụng" className="grid gap-2.5 sm:grid-cols-2">
-              <ChoiceRow label="1 nhân viên (ghi đè mốc đã có)" selected={mode === 'one'}>
+            <RadioGroup value={mode} onValueChange={setMode} aria-label="Scope" className="grid gap-2.5 sm:grid-cols-2">
+              <ChoiceRow label="1 employee (overwrites existing)" selected={mode === 'one'}>
                 <RadioGroupItem value="one" />
               </ChoiceRow>
-              <ChoiceRow label="Toàn bộ công ty (chỉ điền mốc còn trống)" selected={mode === 'all'}>
+              <ChoiceRow label="Company-wide (fills empty only)" selected={mode === 'all'}>
                 <RadioGroupItem value="all" />
               </ChoiceRow>
             </RadioGroup>
-            <FormField label="Giờ ghi nhận" required error="Chọn giờ không muộn hơn hiện tại">
+            <FormField label="Time" required error="Select a time no later than now">
               <Input type="time" defaultValue="08:12" />
             </FormField>
           </CardContent>
           <CardFooter className="px-5">
-            <Button>Chấm hộ</Button>
+            <Button>Record proxy punch</Button>
           </CardFooter>
         </Card>
       </section>
 
-      <section className="flex flex-col gap-4" aria-label="Bảng">
+      <section className="flex flex-col gap-4" aria-label="Tables">
         <h2 className="text-base font-semibold">Data Tables</h2>
         <DataTable
-          caption="Đơn chờ duyệt"
+          caption="Pending requests"
           stack
-          columns={['Người nộp', 'Loại đơn', 'Ngày', 'Ca', '']}
+          columns={['Requester', 'Request type', 'Date', 'Shift', '']}
           rows={[
-            ['Nguyễn Văn Ánh', <Badge key="b1" variant="destructive">Thiếu mốc</Badge>, '27/11/2026', 'Sáng', <a key="a1" href="#x">Xem</a>],
-            ['Trần Thị Thu Hương', <Badge key="b2" variant="warning">Ân hạn đi muộn</Badge>, '28/11/2026', 'Chiều', <a key="a2" href="#x">Xem</a>],
+            ['Nguyễn Văn Ánh', <Badge key="b1" variant="destructive">Missing punch</Badge>, '27/11/2026', 'Morning', <a key="a1" href="#x">View</a>],
+            ['Trần Thị Thu Hương', <Badge key="b2" variant="warning">Late grace</Badge>, '28/11/2026', 'Afternoon', <a key="a2" href="#x">View</a>],
           ]}
         />
       </section>
 
-      <section className="flex flex-col gap-4" aria-label="Trạng thái">
+      <section className="flex flex-col gap-4" aria-label="States">
         <h2 className="text-base font-semibold">States & Alerts</h2>
-        <EmptyState title="Không có đơn chờ bạn duyệt">Đơn mới sẽ hiện ở đây khi có người nộp.</EmptyState>
-        <ErrorState onRetry={() => undefined}>Máy chủ không trả lời. Kiểm tra mạng rồi thử lại.</ErrorState>
+        <EmptyState title="No requests pending your approval">New requests will appear here when submitted.</EmptyState>
+        <ErrorState onRetry={() => undefined}>Server did not respond. Check your network and try again.</ErrorState>
         <LoadingState variant="report" />
         <Alert variant="destructive">
-          <AlertTitle>Chưa cập nhật được bản ghi</AlertTitle>
-          <AlertDescription>Bấm lại để thử.</AlertDescription>
+          <AlertTitle>Failed to update attendance record</AlertTitle>
+          <AlertDescription>Click again to retry.</AlertDescription>
         </Alert>
       </section>
 
       <Dialog>
         <DialogTrigger asChild>
-          <Button variant="destructive">Mở hộp xác nhận từ chối</Button>
+          <Button variant="destructive">Open reject dialog</Button>
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Từ chối đơn</DialogTitle>
-            <DialogDescription>Ghi chú sẽ gửi cho người nộp (không bắt buộc).</DialogDescription>
+            <DialogTitle>Reject request</DialogTitle>
+            <DialogDescription>Note will be sent to the requester (optional).</DialogDescription>
           </DialogHeader>
-          <FormField label="Ghi chú khi từ chối">
+          <FormField label="Rejection note">
             <Textarea />
           </FormField>
           <DialogFooter>
-            <Button variant="destructive">Xác nhận từ chối</Button>
+            <Button variant="destructive">Confirm rejection</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

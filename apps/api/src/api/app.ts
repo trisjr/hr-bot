@@ -14,12 +14,12 @@ import { ACTION_FAILED, PHASE1_VERBS, REPORT_FORBIDDEN, UNKNOWN_ACTION, UNKNOWN_
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
 
-const UNAUTHENTICATED = 'Chưa đăng nhập.';
-const BAD_ORIGIN = 'Yêu cầu không hợp lệ.';
-const NOT_FOUND = 'Không tìm thấy.';
-const UNRECOGNIZED = 'Chưa nhận ra bạn, liên hệ HR.';
-const BAD_BODY = 'Nội dung yêu cầu phải là một JSON object.';
-const BAD_MONTH = 'Tháng phải có dạng YYYY-MM, ví dụ 2026-11.';
+const UNAUTHENTICATED = 'Not signed in.';
+const BAD_ORIGIN = 'Invalid request.';
+const NOT_FOUND = 'Not found.';
+const UNRECOGNIZED = 'Account not recognized. Please contact HR.';
+const BAD_BODY = 'Request body must be a JSON object.';
+const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
 
 export type ApiEnv = { Variables: { viewer: Viewer } };
 
@@ -90,7 +90,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       case 'unrecognized':
         return c.json({ error: UNRECOGNIZED } satisfies ApiError, 403);
       case 'notOpen':
-        return c.json({ kind: 'notice', title: 'Giải trình', lines: [data.text] } satisfies ViewDto);
+        return c.json({ kind: 'notice', title: 'Explanation', lines: [data.text] } satisfies ViewDto);
       case 'view':
         return c.json(toDto(data.view));
     }

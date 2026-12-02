@@ -11,13 +11,13 @@ import { viewResult, type ActionResult, type ExplanationView } from '../view.js'
 import { explanationOpensAt } from '../windows.js';
 
 export const explanationNotOpenText = (workDate: LocalDate) =>
-  `Giải trình mở lúc 18:00 ngày ${formatDate(workDate)}.`;
+  `Explanations open at 18:00 on ${formatDate(workDate)}.`;
 
 const SLOT_LABEL: Record<PunchSlot, string> = {
-  inMorning: 'Check-in sáng',
-  outMorning: 'Check-out sáng',
-  inAfternoon: 'Check-in chiều',
-  outAfternoon: 'Check-out chiều',
+  inMorning: 'Morning Check-in',
+  outMorning: 'Morning Check-out',
+  inAfternoon: 'Afternoon Check-in',
+  outAfternoon: 'Afternoon Check-out',
 };
 
 /** Dòng "Vấn đề ghi nhận" trên thẻ giải trình. */
@@ -27,10 +27,11 @@ export function explanationIssue(
   missing: PunchSlot[],
   reversed = false,
 ): string {
-  if (requestType === 'NO_LOGWORK') return 'Thiếu logwork trên ClickUp';
-  if (reversed) return `Giờ check-out sớm hơn giờ check-in ca ${shift === 'Sáng' ? 'sáng' : 'chiều'}`;
-  if (missing.length === 0) return `Thiếu mốc chấm công ca ${shift === 'Sáng' ? 'sáng' : 'chiều'}`;
-  return `Thiếu ${missing.map((s) => SLOT_LABEL[s]).join(', ')}`;
+  const shiftWord = shift === 'Sáng' ? 'morning' : 'afternoon';
+  if (requestType === 'NO_LOGWORK') return 'Missing ClickUp logwork';
+  if (reversed) return `Check-out time is earlier than check-in time for the ${shiftWord} shift`;
+  if (missing.length === 0) return `Missing punch for the ${shiftWord} shift`;
+  return `Missing ${missing.map((s) => SLOT_LABEL[s]).join(', ')}`;
 }
 
 export async function handleSubmitExplanation(
@@ -41,7 +42,7 @@ export async function handleSubmitExplanation(
   const now = deps.clock.now();
   if (now < explanationOpensAt(a.workDate)) return notice(explanationNotOpenText(a.workDate));
   if (a.requestType === 'MISSING_PUNCH' && a.shift === null) {
-    return notice('Thẻ không hợp lệ: giải trình thiếu mốc phải có ca.');
+    return notice('Invalid card: a missing punch explanation must specify a shift.');
   }
   const [ctx, record] = await Promise.all([
     loadDayContext(deps, actor.personnelId, a.workDate),
@@ -67,7 +68,7 @@ export async function handleSubmitExplanation(
 
   if (now >= deadline) return view({ kind: 'expired' });
   const reason = a.reasonChoice.trim();
-  if (reason === '') return view({ kind: 'open', hint: 'Chọn lý do trước khi gửi.' });
+  if (reason === '') return view({ kind: 'open', hint: 'Select a reason before submitting.' });
   if (a.requestType === 'MISSING_PUNCH' && missing.length === 0 && !reversed) return view({ kind: 'resolved' });
 
   // B7: đơn tạo lúc nhân viên bấm gửi.

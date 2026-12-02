@@ -19,13 +19,13 @@ function Layout({ children }: { children: ReactNode }) {
   return (
     <section>
       <PageHeader
-        title="Giải trình"
-        description="Cung cấp thông tin bổ sung cho bất thường chấm công hoặc logwork"
+        title="Explanation"
+        description="Provide details for a missing attendance punch or logwork"
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/">
               <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-              Hôm nay
+              Today
             </Link>
           </Button>
         }

@@ -138,7 +138,7 @@ export async function handleLateReason(
   }
   const inAt = record?.[slotOf('CHECK_IN', a.shift)] ?? null;
   if (record === null || inAt === null) {
-    return notice('Chưa có giờ vào ca này, hãy check-in trước.');
+    return notice('No check-in time recorded for this shift yet. Please check in first.');
   }
 
   let late = await decideLatePrompt(deps, {

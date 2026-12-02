@@ -58,7 +58,7 @@ export function ViewCard({ view, onResult, onError }: ViewCardProps) {
           setBusy(null);
           if (result.kind === 'view') {
             setKept({ from: view, view: result.view });
-            toast.success('Đã cập nhật trạng thái.');
+            toast.success('Status updated.');
           } else {
             setMessage(result.text);
             toast.info(result.text);
@@ -131,16 +131,16 @@ function Body({ view, act }: { view: ViewDto; act: Act }) {
               <FileSpreadsheetIcon className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0 space-y-0.5">
-              <CardTitle className="text-base text-success-soft-foreground">Bảng công đã sẵn sàng</CardTitle>
+              <CardTitle className="text-base text-success-soft-foreground">Timesheet is ready</CardTitle>
               <CardDescription className="text-xs text-success-soft-foreground/80">
-                File Excel tổng hợp kỳ công tháng {view.month} đã được xuất thành công.
+                The monthly Excel timesheet for {view.month} has been exported successfully.
               </CardDescription>
             </div>
           </CardHeader>
           <CardContent className="px-5">
             <Button asChild size="lg" className="w-full sm:w-auto">
               <a href={view.url} target="_blank" rel="noreferrer">
-                Mở file bảng công tháng {view.month}
+                Open timesheet for {view.month}
                 <ExternalLinkIcon className="size-4" aria-hidden="true" />
               </a>
             </Button>
@@ -151,7 +151,7 @@ function Body({ view, act }: { view: ViewDto; act: Act }) {
       return (
         <Card className="py-5 shadow-2xs">
           <CardContent className="px-5 text-sm text-muted-foreground">
-            <p>Màn này chưa có trên site.</p>
+            <p>This view is not available on the web portal yet.</p>
           </CardContent>
         </Card>
       );

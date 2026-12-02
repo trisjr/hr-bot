@@ -19,13 +19,13 @@ test('complianceTrend: tuần trước chưa có dữ liệu trả null', () => 
   expect(complianceTrend(rateFacts('Mountain', 10, 10, 10), [])).toBeNull();
 });
 
-test('complianceTrend: chênh 0.4 điểm là Ổn định, 0.5 điểm là Cải thiện, -0.5 điểm là Đi xuống', () => {
+test('complianceTrend: chênh 0.4 điểm là Stable, 0.5 điểm là Improving, -0.5 điểm là Declining', () => {
   // 1000 lượt In: 950 đúng giờ là 95.0%, 946 là 94.6%, 945 là 94.5%.
   const week = (onTime: number) => rateFacts('Mountain', 1000, 1000, onTime);
-  expect(complianceTrend(week(950), week(946))).toBe('Ổn định');
-  expect(complianceTrend(week(950), week(945))).toBe('Cải thiện');
-  expect(complianceTrend(week(945), week(950))).toBe('Đi xuống');
-  expect(complianceTrend(week(950), week(950))).toBe('Ổn định');
+  expect(complianceTrend(week(950), week(946))).toBe('Stable');
+  expect(complianceTrend(week(950), week(945))).toBe('Improving');
+  expect(complianceTrend(week(945), week(950))).toBe('Declining');
+  expect(complianceTrend(week(950), week(950))).toBe('Stable');
 });
 
 const unit = (name: string, id: string, clickUp: string | null = null) =>

@@ -1,4 +1,5 @@
 import { explanationOpensAt, punchWindow } from '../bot/windows.js';
+import { SHIFT_LABELS } from '../bot/labels.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import { pendingExplanations } from '../jobs/cards.js';
@@ -61,9 +62,11 @@ export async function todayPage(
       const view = await viewOfIntent(deps, pid, intent, now);
       if (view.kind !== 'explanation' || view.view.state.kind !== 'open') continue;
       const what =
-        shift === null ? `logwork ngày ${shortDate(date)}` : `mốc ca ${shift.toLowerCase()} ${shortDate(date)}`;
+        shift === null
+          ? `logwork on ${shortDate(date)}`
+          : `${SHIFT_LABELS[shift].toLowerCase()} shift punch on ${shortDate(date)}`;
       const due = `${formatTime(deadline)} ${shortDate(localDateOf(deadline))}`;
-      todo.push({ text: `Giải trình thiếu ${what}, hạn ${due}`, href: linkFor(intent, '') });
+      todo.push({ text: `Submit explanation for missing ${what}, due ${due}`, href: linkFor(intent, '') });
     }
   }
   return { punches, todo, pendingCount: pending.length };

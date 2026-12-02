@@ -41,7 +41,7 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
     const { h, sim } = setup();
     sim.at(MON, '10:00');
     for (const who of ['TNM001', 'TNM010']) {
-      expect(messageIn(await sim.press(who, 'proxy', proxyData({})))).toBe('Chỉ Admin dùng được trang Chấm hộ.');
+      expect(messageIn(await sim.press(who, 'proxy', proxyData({})))).toBe('Only Admin can access the Proxy punch page.');
     }
     expect(await h.repos.attendance.listInRange(d(MON), d(MON))).toEqual([]);
     expect(await h.repos.logs.listInRange(d(MON), d(MON))).toEqual([]);
@@ -54,7 +54,7 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
     const reason = 'Lỗi mạng lúc 08:00, Head xác nhận';
     const result = expectView(await sim.press('TNM020', 'proxy', proxyData({ reason })), 'notice');
 
-    expect(result.lines).toEqual(['Đã ghi In sáng 08:00 ngày 07/12/2026 cho Nguyễn Văn A (TNM001).']);
+    expect(result.lines).toEqual(['Recorded Morning In at 08:00 on 07/12/2026 for Nguyễn Văn A (TNM001).']);
     expect(await sim.record('TNM001', MON)).toMatchObject({
       inMorning: vn(MON, '08:00'),
       lateMinutes: 0,
@@ -90,9 +90,9 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
       'notice',
     );
 
-    expect(result.lines).toContain('Đã ghi: 6 người.');
-    expect(result.lines).toContain('Bỏ qua vì đã có mốc: 1 người.');
-    expect(result.lines).toContain('Bỏ qua vì nghỉ: 1 người.');
+    expect(result.lines).toContain('Recorded: 6 people.');
+    expect(result.lines).toContain('Skipped (already punched): 1 people.');
+    expect(result.lines).toContain('Skipped (on leave): 1 people.');
 
     const written = ['TNM002', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
     const logs = await h.repos.logs.listInRange(d(MON), d(MON));
@@ -120,13 +120,13 @@ describe('UAT #11: Admin chấm công hộ và lưu vết vào HR_Adjustment_Log
     const { h, sim } = setup();
     sim.at(MON, '10:00');
 
-    expect(messageIn(await sim.press('TNM020', 'proxy', proxyData({ reason: '  ' })))).toBe('Lý do là bắt buộc.');
+    expect(messageIn(await sim.press('TNM020', 'proxy', proxyData({ reason: '  ' })))).toBe('Reason is required.');
     expect(messageIn(await sim.press('TNM020', 'proxy', proxyData({ workDate: '2026-12-08' })))).toBe(
-      'Không chấm hộ cho ngày tương lai.',
+      'Cannot record a proxy punch for a future date.',
     );
     sim.at('2026-12-14', '09:00');
     expect(messageIn(await sim.press('TNM020', 'proxy', proxyData({ mode: 'all', personnelId: '', workDate: SAT })))).toBe(
-      'Chế độ toàn bộ công ty không áp cho ngày lễ và cuối tuần.',
+      'Company-wide mode does not apply to holidays or weekends.',
     );
 
     expect(await h.repos.attendance.listInRange(d(MON), d('2026-12-14'))).toEqual([]);

@@ -79,14 +79,14 @@ function columnOf(headers: string[], header: string): number {
 test('workbook: đọc lại đủ 3 sheet đúng tên', async () => {
   const workbook = await read(sampleRows());
   expect(workbook.worksheets.map((w) => w.name)).toEqual([
-    'Tong_Hop_Cong',
-    'Chi_Tiet_Thang',
-    'Nhat_Ky_Dieu_Chinh',
+    'Attendance_Summary',
+    'Monthly_Detail',
+    'Adjustment_Log',
   ]);
   expect(workbook.worksheets.map((w) => w.name)).toEqual(Object.values(SHEET_NAMES));
 });
 
-test('workbook: số dòng Tong_Hop_Cong bằng số người cộng dòng tiêu đề và khối Ca chờ', async () => {
+test('workbook: số dòng Attendance_Summary bằng số người cộng dòng tiêu đề và khối Pending Shifts', async () => {
   const rows = sampleRows();
   const sheet = (await read(rows)).getWorksheet(SHEET_NAMES.summary)!;
   // 1 tiêu đề + người + 1 dòng trống + tên khối + tiêu đề khối + các ca chờ.
@@ -96,13 +96,13 @@ test('workbook: số dòng Tong_Hop_Cong bằng số người cộng dòng tiêu
   expect(sheet.getCell(titleRow, 1).value).toBe(PENDING_BLOCK.title);
   expect(sheet.getCell(titleRow + 2, 1).value).toBe(PEOPLE.an.fullName);
   expect(sheet.getCell(titleRow + 2, 2).value).toBe('09/12/2026');
-  expect(sheet.getCell(titleRow + 2, 3).value).toBe('Sáng');
+  expect(sheet.getCell(titleRow + 2, 3).value).toBe('Morning');
 });
 
-test('workbook: mỗi ô Chi_Tiet_Thang có đúng một mã', async () => {
+test('workbook: mỗi ô Monthly_Detail có đúng một mã', async () => {
   const rows = sampleRows();
   const sheet = (await read(rows)).getWorksheet(SHEET_NAMES.detail)!;
-  const allowed = new Set(['X', 'P', 'Ô', 'KL', 'L', 'Ro', 'Chờ', '—']);
+  const allowed = new Set(['X', 'P', 'Ô', 'KL', 'L', 'Ro', 'Pending', '—']);
   const dayColumns = detailColumns(rows.daysInMonth).length;
   expect(sheet.rowCount).toBe(1 + rows.detail.length);
   let filled = 0;
@@ -124,31 +124,31 @@ test('workbook: ngày trước GoLiveDate ghi —', async () => {
   const sheet = (await read(rows)).getWorksheet(SHEET_NAMES.detail)!;
   const headers = detailColumns(rows.daysInMonth).map((c) => c.header);
   const anRow = 2 + rows.detail.findIndex((r) => r.personnelId === id('an'));
-  expect(sheet.getCell(anRow, columnOf(headers, '04 Sáng')).value).toBe('—');
-  expect(sheet.getCell(anRow, columnOf(headers, '04 Chiều')).value).toBe('—');
-  expect(sheet.getCell(anRow, columnOf(headers, '07 Sáng')).value).toBe('X');
+  expect(sheet.getCell(anRow, columnOf(headers, '04 AM')).value).toBe('—');
+  expect(sheet.getCell(anRow, columnOf(headers, '04 PM')).value).toBe('—');
+  expect(sheet.getCell(anRow, columnOf(headers, '07 AM')).value).toBe('X');
   // Cuối tuần trước go-live cũng ghi — (và tô xám); cuối tuần từ go-live trở đi để trống.
-  expect(sheet.getCell(anRow, columnOf(headers, '05 Sáng')).value).toBe('—');
-  expect(sheet.getCell(anRow, columnOf(headers, '06 Chiều')).value).toBe('—');
-  expect(sheet.getCell(anRow, columnOf(headers, '05 Sáng')).fill).toMatchObject({ type: 'pattern', fgColor: { argb: 'FFE7E6E6' } });
-  expect(sheet.getCell(anRow, columnOf(headers, '12 Sáng')).value).toBeNull();
+  expect(sheet.getCell(anRow, columnOf(headers, '05 AM')).value).toBe('—');
+  expect(sheet.getCell(anRow, columnOf(headers, '06 PM')).value).toBe('—');
+  expect(sheet.getCell(anRow, columnOf(headers, '05 AM')).fill).toMatchObject({ type: 'pattern', fgColor: { argb: 'FFE7E6E6' } });
+  expect(sheet.getCell(anRow, columnOf(headers, '12 AM')).value).toBeNull();
 });
 
-test('workbook: ô Chờ có nền vàng, ô cuối tuần có nền xám', async () => {
+test('workbook: ô Pending có nền vàng, ô cuối tuần có nền xám', async () => {
   const rows = sampleRows();
   const sheet = (await read(rows)).getWorksheet(SHEET_NAMES.detail)!;
   const headers = detailColumns(rows.daysInMonth).map((c) => c.header);
   const anRow = 2 + rows.detail.findIndex((r) => r.personnelId === id('an'));
-  const waiting = sheet.getCell(anRow, columnOf(headers, '09 Sáng'));
-  expect(waiting.value).toBe('Chờ');
+  const waiting = sheet.getCell(anRow, columnOf(headers, '09 AM'));
+  expect(waiting.value).toBe('Pending');
   expect(waiting.fill).toMatchObject({ type: 'pattern', fgColor: { argb: 'FFFFF2CC' } });
-  const weekend = sheet.getCell(anRow, columnOf(headers, '12 Sáng'));
+  const weekend = sheet.getCell(anRow, columnOf(headers, '12 AM'));
   expect(weekend.fill).toMatchObject({ type: 'pattern', fgColor: { argb: 'FFE7E6E6' } });
-  const normal = sheet.getCell(anRow, columnOf(headers, '08 Sáng'));
+  const normal = sheet.getCell(anRow, columnOf(headers, '08 AM'));
   expect(normal.fill).toMatchObject({ type: 'pattern', pattern: 'none' });
 });
 
-test('workbook: ô mẫu Tong_Hop_Cong', async () => {
+test('workbook: ô mẫu Attendance_Summary', async () => {
   const rows = sampleRows();
   const sheet = (await read(rows)).getWorksheet(SHEET_NAMES.summary)!;
   const headers = SUMMARY_COLUMNS.map((c) => c.header);
@@ -156,14 +156,14 @@ test('workbook: ô mẫu Tong_Hop_Cong', async () => {
   const row = 2 + rows.summary.indexOf(binh);
   expect(sheet.getCell(row, columnOf(headers, 'P')).value).toBe(0.5);
   expect(sheet.getCell(row, columnOf(headers, 'X')).value).toBe(binh.x);
-  expect(sheet.getCell(row, columnOf(headers, 'Tổng công thực tế')).value).toBe(18.5);
+  expect(sheet.getCell(row, columnOf(headers, 'Total Actual Work')).value).toBe(18.5);
   expect(sheet.getCell(row, columnOf(headers, 'P')).numFmt).toBe('0.0');
   const chi = rows.summary.find((r) => r.personnelId === id('chi'))!;
   const chiRow = 2 + rows.summary.indexOf(chi);
-  expect(sheet.getCell(chiRow, columnOf(headers, 'Công bị trừ')).value).toBe(chi.deduction);
+  expect(sheet.getCell(chiRow, columnOf(headers, 'Deducted Work')).value).toBe(chi.deduction);
   expect(chi.deduction).toBe(0.25);
-  expect(sheet.getCell(chiRow, columnOf(headers, 'Phút thiếu hụt lũy kế')).value).toBe(130);
-  expect(sheet.getCell(row, columnOf(headers, 'Họ và tên')).value).toBe(PEOPLE.binh.fullName);
+  expect(sheet.getCell(chiRow, columnOf(headers, 'Monthly Shortfall (min)')).value).toBe(130);
+  expect(sheet.getCell(row, columnOf(headers, 'Full Name')).value).toBe(PEOPLE.binh.fullName);
   // Số công là số, không phải chuỗi.
   expect(typeof sheet.getCell(row, columnOf(headers, 'X')).value).toBe('number');
 });

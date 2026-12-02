@@ -5,10 +5,11 @@ import { requestIdOf } from '../../shared/model/request.js';
 import { localDateOf } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import type { BotDeps } from '../deps.js';
+import { SHIFT_LABELS } from '../labels.js';
 import { slotOf } from '../punches.js';
 import { viewResult, type ActionResult } from '../view.js';
 
-const NOT_REQUIRED = 'Bạn không thuộc diện chấm công nên không cần lệnh này.';
+const NOT_REQUIRED = 'You are not required to track attendance, so this command is not needed.';
 const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 
 /**
@@ -23,10 +24,12 @@ export async function submitLateNotice(
   const now = deps.clock.now();
   if (!actor.attendanceRequired) return refuse(NOT_REQUIRED);
   const reason = a.reason.trim();
-  if (reason === '') return refuse('Cần nhập lý do.');
-  if (a.workDate < localDateOf(now)) return refuse('Không báo trước cho ngày đã qua.');
+  if (reason === '') return refuse('Please enter a reason.');
+  if (a.workDate < localDateOf(now)) return refuse('Cannot submit a late notice for a past date.');
   const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
-  if (record?.[slotOf('CHECK_IN', a.shift)]) return refuse(`Bạn đã check-in ca ${a.shift.toLowerCase()} rồi.`);
+  if (record?.[slotOf('CHECK_IN', a.shift)]) {
+    return refuse(`You have already checked in for the ${SHIFT_LABELS[a.shift].toLowerCase()} shift.`);
+  }
 
   const existing = await deps.requests.get(requestIdOf('LATE_NOTICE', a.workDate, actor.personnelId, a.shift));
   const stored = await deps.requests.create({
@@ -45,13 +48,13 @@ export async function submitLateNotice(
     otStart: null,
     otEnd: null,
   });
-  const what = `ca ${a.shift.toLowerCase()} ngày ${formatDate(a.workDate)}`;
+  const what = `${SHIFT_LABELS[a.shift].toLowerCase()} shift on ${formatDate(a.workDate)}`;
   return viewResult({
     kind: 'notice',
-    title: 'Báo trước đi muộn',
+    title: 'Late notice',
     lines:
       existing === null
-        ? [`Đã ghi nhận: ${what}.`, `Lý do: ${stored.reason}`]
-        : [`Bạn đã báo trước cho ${what} rồi, bot giữ lời báo trước đó.`, `Lý do đã lưu: ${stored.reason}`],
+        ? [`Recorded: ${what}.`, `Reason: ${stored.reason}`]
+        : [`You already submitted a late notice for ${what}; the earlier notice is kept.`, `Saved reason: ${stored.reason}`],
   });
 }

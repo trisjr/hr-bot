@@ -7,9 +7,9 @@ import { pathOf, safeReturnTo } from './return-to.js';
 import { endSession, readSessionAndRenew, startSession } from './session.js';
 import { resolveViewer } from './viewer.js';
 
-const BAD_REQUEST = 'Yêu cầu không hợp lệ.';
-const NOT_FOUND = 'Không tìm thấy.';
-const FORBIDDEN = 'Chỉ Admin tải được file xuất công.';
+const BAD_REQUEST = 'Invalid request.';
+const NOT_FOUND = 'Not found.';
+const FORBIDDEN = 'Only Admin can download the timesheet export.';
 const EXPORT_NAME = /^[A-Za-z0-9._-]+\.xlsx$/;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 

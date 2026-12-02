@@ -81,7 +81,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(receivers(h, 'CHECK_IN Sáng')).toEqual([]);
     expect(sentCards(h).filter(([, , l]) => l === 'CHECK_OUT Sáng').map(([t]) => t)).toEqual(REQUIRED.map(() => '12:10:00'));
     expect(alerts(h)).toHaveLength(1);
-    expect(alerts(h)[0]).toContain('thẻ Check-in sáng');
+    expect(alerts(h)[0]).toContain('morning check-in cards');
     expect(alerts(h)[0]).toContain(REQUIRED.join(', '));
 
     h.clock.set(vn(D, '12:20'));

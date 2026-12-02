@@ -33,17 +33,17 @@ const QUEUE_KEY = 'jobs';
 const RESCAN_QUEUE_KEY = 'rescan';
 
 const SLOT_NAMES: Record<SlotKind, string> = {
-  DEADLINE_1000: 'qua hạn giải trình 10:00',
-  CHECK_IN_AM: 'thẻ Check-in sáng',
-  CHECK_OUT_AM: 'thẻ Check-out sáng',
-  CHECK_IN_PM: 'thẻ Check-in chiều',
-  CHECK_OUT_PM: 'thẻ Check-out chiều',
-  CHAIN_1800: 'báo cáo 18:00',
-  CHAIN_1815: 'báo cáo 18:15',
-  END_OF_DAY: 'việc 23:59',
-  OT_IN: 'thẻ OT In',
-  OT_OUT: 'thẻ OT Out',
-  MONTH_CLOSE: 'chốt công tháng',
+  DEADLINE_1000: '10:00 explanation deadline',
+  CHECK_IN_AM: 'morning check-in cards',
+  CHECK_OUT_AM: 'morning check-out cards',
+  CHECK_IN_PM: 'afternoon check-in cards',
+  CHECK_OUT_PM: 'afternoon check-out cards',
+  CHAIN_1800: '18:00 report',
+  CHAIN_1815: '18:15 report',
+  END_OF_DAY: '23:59 end-of-day job',
+  OT_IN: 'OT In card',
+  OT_OUT: 'OT Out card',
+  MONTH_CLOSE: 'month-end export',
 };
 
 function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
@@ -206,7 +206,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
             ctx,
             { workDate: slot.workDate, mode, now: deps.clock.now() },
             `SLOT-FAILED-${slot.id}`,
-            `Bot đã thử ${n} lần mà không chạy được ${SLOT_NAMES[slot.kind]} (${slot.id}). Lỗi cuối: ${clip(String(e), 1000)}`,
+            `Bot tried ${n} times and could not run ${SLOT_NAMES[slot.kind]} (${slot.id}). Last error: ${clip(String(e), 1000)}`,
           );
         }
       }
@@ -248,7 +248,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       ctx,
       { workDate: today, mode: 'bootstrap', now },
       `MISSED-${shortHash(missed.map(({ item }) => cardKey(item.target, item.intent)))}`,
-      ['Bot không chạy trong các khung sau, đã lỡ, không gửi bù được:', ...lines].join('\n'),
+      ['Bot was not running during these windows and missed them (cannot resend):', ...lines].join('\n'),
     );
   }
 
