@@ -356,8 +356,18 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
 
 const CHOICE = 'px-3 text-base leading-tight text-balance whitespace-normal';
 
-/** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
-export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
+/** Thẻ Check-out. `inPanel` như ở `CheckInCard`; `autoFilled` gắn nhãn "Auto-filled" cạnh giờ Out trong panel ca. */
+export function CheckOutCard({
+  view: v,
+  act,
+  inPanel = false,
+  autoFilled = false,
+}: {
+  view: CheckOutViewDto;
+  act: Act;
+  inPanel?: boolean;
+  autoFilled?: boolean;
+}) {
   const title = punchTitle('checkOut', v.shift);
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_OUT' };
   const s = v.state;
@@ -384,6 +394,8 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
         Expired
       </Badge>
     );
+
+  const autoFilledBadge = autoFilled && <Badge variant="outline">Auto-filled</Badge>;
 
   const checkOut = (
     <>
@@ -452,7 +464,10 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
         {s.kind === 'done' && (
           <>
             <PunchHead title={title} tone="recorded">
-              <Mark size="small" label="Checked out at" iso={s.outAt} className="text-[13px] [&_time]:text-info" />
+              <div className="flex items-center gap-2">
+                {autoFilledBadge}
+                <Mark size="small" label="Checked out at" iso={s.outAt} className="text-[13px] [&_time]:text-info" />
+              </div>
             </PunchHead>
             <LogworkBlock v={v} act={act} />
           </>
@@ -460,7 +475,12 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
         {s.kind === 'expired' && (
           <>
             <ExpiredHead title={title} />
-            {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
+            {s.outAt !== null && (
+              <div className="flex items-center gap-2">
+                <Mark size="small" label="Checked out at" iso={s.outAt} />
+                {autoFilledBadge}
+              </div>
+            )}
           </>
         )}
       </div>

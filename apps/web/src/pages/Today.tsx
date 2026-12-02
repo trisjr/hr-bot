@@ -7,6 +7,7 @@ import {
   CheckCircle2Icon,
   ChevronRightIcon,
   ClipboardCheckIcon,
+  InfoIcon,
 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -180,6 +181,12 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
 
   const extras = (
     <>
+      {data.sources.hasProxyPunch && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <InfoIcon className="size-4 shrink-0" aria-hidden="true" />
+          Some punches were recorded by Admin
+        </p>
+      )}
       {data.punches.flatMap(({ view }, i) =>
         isPunch(view) ? [] : [<ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />],
       )}
@@ -237,6 +244,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
                       view={view}
                       returnTo="/"
                       inPanel
+                      autoFilled={view.kind === 'checkOut' && shift === 'Sáng' && data.sources.autoFilledMorningOut}
                       onResult={onChanged}
                       onError={onChanged}
                     />

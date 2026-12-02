@@ -144,6 +144,11 @@ export interface TodayDto {
   punches: TodayPunchDto[];
   todo: { text: string; href: string }[];
   pendingCount: number;
+  /**
+   * Nguồn mốc của bản ghi chấm công hôm nay: Out sáng do bot tự điền, và có mốc do Admin chấm hộ.
+   * Chấm hộ chỉ báo theo ngày vì `SourceAudit` là tập theo bản ghi, không theo từng mốc. Chưa có bản ghi thì cả hai `false`.
+   */
+  sources: { autoFilledMorningOut: boolean; hasProxyPunch: boolean };
   /** Giờ ca theo cấu hình, `HH:MM` giờ VN. */
   shifts: { morning: { start: string; end: string }; afternoon: { start: string; end: string } };
   /** Giờ server lúc trả trang. */

@@ -17,17 +17,23 @@ export interface TodoItem {
   href: string;
 }
 
+/** Nguồn mốc của bản ghi hôm nay; chấm hộ chỉ biết theo ngày vì `sourceAudit` là tập theo bản ghi. */
+export interface TodaySources {
+  autoFilledMorningOut: boolean;
+  hasProxyPunch: boolean;
+}
+
 const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
 const EXPLANATION_LOOKBACK_DAYS = 14;
 
 const shortDate = (date: Parameters<typeof formatDate>[0]) => formatDate(date).slice(0, 5);
 
-/** Các khối chấm công hôm nay, việc giải trình còn nợ và số đơn chờ duyệt của `employee` tại `now`. */
+/** Các khối chấm công hôm nay, việc giải trình còn nợ, số đơn chờ duyệt và nguồn mốc hôm nay của `employee` tại `now`. */
 export async function todayPage(
   deps: SiteDeps,
   employee: Employee,
   now: Date,
-): Promise<{ punches: View[]; todo: TodoItem[]; pendingCount: number }> {
+): Promise<{ punches: View[]; todo: TodoItem[]; pendingCount: number; sources: TodaySources }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
   const from = addDays(today, -EXPLANATION_LOOKBACK_DAYS) < goLiveDate ? goLiveDate : addDays(today, -EXPLANATION_LOOKBACK_DAYS);
@@ -69,7 +75,12 @@ export async function todayPage(
       todo.push({ text: `Submit explanation for missing ${what}, due ${due}`, href: linkFor(intent, '') });
     }
   }
-  return { punches, todo, pendingCount: pending.length };
+  const own = byId.get(recordIdOf(today, pid));
+  const sources: TodaySources = {
+    autoFilledMorningOut: own?.flags.includes('AUTO_OUT_MORNING') ?? false,
+    hasProxyPunch: own?.sourceAudit.includes('ADMIN_PROXY') ?? false,
+  };
+  return { punches, todo, pendingCount: pending.length, sources };
 }
 
 /**

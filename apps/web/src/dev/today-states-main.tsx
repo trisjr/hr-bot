@@ -170,6 +170,7 @@ const today = (): TodayDto => ({
   punches: scene.punches,
   todo: scene.todo ?? [],
   pendingCount: scene.pendingCount ?? 0,
+  sources: { autoFilledMorningOut: false, hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: at(scene.now),
 });
