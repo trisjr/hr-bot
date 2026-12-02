@@ -61,7 +61,7 @@ describe('quyền', () => {
       const { get, add, upload } = await setup();
       for (const res of [await get(upn), await add({}, upn), await upload(csv(), upn)]) {
         expect(res.status).toBe(403);
-        expect(await res.json()).toEqual({ error: 'Chỉ owner và Admin dùng được trang này.' });
+        expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' });
       }
     },
   );
@@ -104,7 +104,7 @@ describe('POST /api/employees', () => {
     const { h, add } = await setup();
     const res = await add({ personnelId: 'TNM001', email: 'khac@tenomad.test' });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'Mã nhân viên "TNM001" đã có.', errors: ['Mã nhân viên "TNM001" đã có.'] });
+    expect(await res.json()).toEqual({ error: 'Employee ID "TNM001" already exists.', errors: ['Employee ID "TNM001" already exists.'] });
     expect((await h.repos.employees.list()).find((e) => e.personnelId === 'TNM001')!.email).toBe('tnm001@tenomad.test');
   });
 
@@ -112,7 +112,7 @@ describe('POST /api/employees', () => {
     const { add, cached } = await setup();
     const res = await add({ email: 'TNM001@tenomad.test' });
     expect(res.status).toBe(400);
-    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "TNM001@tenomad.test" đã thuộc về TNM001']);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "TNM001@tenomad.test" is already assigned to TNM001']);
     expect(await cached()).not.toContain('TNM100');
   });
 
@@ -121,7 +121,7 @@ describe('POST /api/employees', () => {
     const res = await add({ fullName: '', email: 'sai', startDate: '01/12/2026' });
     expect(res.status).toBe(400);
     const body = (await res.json()) as EmployeeErrorDto;
-    expect(body.error).toBe('Có 3 lỗi, chưa ghi gì.');
+    expect(body.error).toBe('3 errors found, nothing was saved.');
     expect(body.errors).toEqual([
       'Email "sai" không hợp lệ',
       'FullName bị trống',
@@ -193,7 +193,7 @@ describe('POST /api/employees/import', () => {
     const before = await cached();
     const res = await upload(csv('TNM100,Người Mới,tnm002@tenomad.test,Ocean,Member,true,true,true,2026-12-01'));
     expect(res.status).toBe(400);
-    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "tnm002@tenomad.test" đã thuộc về TNM002']);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "tnm002@tenomad.test" is already assigned to TNM002']);
     expect(await cached()).toEqual(before);
   });
 
@@ -215,10 +215,10 @@ describe('POST /api/employees/import', () => {
   test('đuôi file khác, file hỏng, file rỗng, thiếu file: 400 kèm câu báo', async () => {
     const { upload } = await setup();
     const cases: [File | null, string][] = [
-      [new File(['x'], 'nv.xls'), 'Chỉ nhận file .csv hoặc .xlsx.'],
-      [new File(['không phải zip'], 'nv.xlsx'), 'Không đọc được file. Kiểm tra lại file có đúng định dạng .csv hoặc .xlsx.'],
-      [csv(), 'File không có dòng nhân viên nào.'],
-      [null, 'Chưa chọn file.'],
+      [new File(['x'], 'nv.xls'), 'Only .csv or .xlsx files are supported.'],
+      [new File(['không phải zip'], 'nv.xlsx'), 'Could not read file. Please check that it is a valid .csv or .xlsx file.'],
+      [csv(), 'File contains no employee rows.'],
+      [null, 'No file selected.'],
     ];
     for (const [file, error] of cases) {
       const res = await upload(file);
@@ -241,6 +241,6 @@ describe('POST /api/employees/import', () => {
     const { upload } = await setup();
     const res = await upload(new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'nv.csv'));
     expect(res.status).toBe(413);
-    expect(await res.json()).toEqual({ error: 'File lớn hơn 2 MB.', errors: ['File lớn hơn 2 MB.'] });
+    expect(await res.json()).toEqual({ error: 'File exceeds 2 MB.', errors: ['File exceeds 2 MB.'] });
   });
 });

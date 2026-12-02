@@ -49,10 +49,10 @@ type SlotKey = keyof typeof SLOT_LABELS;
 type Errors = { personnelId?: string; reason?: string };
 
 const SLOT_HINTS: Record<SlotKey, string> = {
-  inMorning: 'Vào ca sáng',
-  outMorning: 'Ra ca sáng',
-  inAfternoon: 'Vào ca chiều',
-  outAfternoon: 'Ra ca chiều',
+  inMorning: 'Morning shift start',
+  outMorning: 'Morning shift end',
+  inAfternoon: 'Afternoon shift start',
+  outAfternoon: 'Afternoon shift end',
 };
 
 const noop = () => undefined;
@@ -116,10 +116,10 @@ function EmployeeCombobox({
         >
           <span className="truncate">
             {disabled
-              ? 'Bỏ trống khi chọn toàn bộ công ty'
+              ? 'Leave blank for company-wide mode'
               : selected !== null
                 ? selected.label
-                : 'Chọn nhân viên cần chấm hộ...'}
+                : 'Select an employee...'}
           </span>
           <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-60" aria-hidden="true" />
         </Button>
@@ -131,15 +131,15 @@ function EmployeeCombobox({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo mã NV hoặc họ tên..."
-            aria-label="Tìm kiếm nhân viên"
+            placeholder="Search by ID or name..."
+            aria-label="Search employees"
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
         <ScrollArea className="max-h-60">
-          <div id={listId} role="listbox" aria-label="Danh sách nhân viên" className="p-1">
+          <div id={listId} role="listbox" aria-label="Employee list" className="p-1">
             {filtered.length === 0 ? (
-              <p className="px-3 py-6 text-center text-xs text-muted-foreground">Không tìm thấy nhân viên phù hợp.</p>
+              <p className="px-3 py-6 text-center text-xs text-muted-foreground">No matching employees found.</p>
             ) : (
               filtered.map((person) => {
                 const isSelected = person.personnelId === value;
@@ -211,7 +211,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
       .then(
         (result) => {
           setOutcome({ round: next, result });
-          if (result.kind === 'view') toast.success('Đã ghi nhận thao tác chấm hộ.');
+          if (result.kind === 'view') toast.success('Proxy punch recorded.');
           else toast.error(result.text);
         },
         (err: unknown) => {
@@ -227,8 +227,8 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
     e.preventDefault();
     if (busy) return;
     const found: Errors = {};
-    if (mode === 'one' && personnelId === '') found.personnelId = 'Chọn một nhân viên.';
-    if (reason.trim() === '') found.reason = 'Lý do là bắt buộc.';
+    if (mode === 'one' && personnelId === '') found.personnelId = 'Select an employee.';
+    if (reason.trim() === '') found.reason = 'Reason is required.';
     setErrors(found);
     if (found.personnelId !== undefined) {
       employeeTriggerRef.current?.focus();
@@ -249,16 +249,16 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
     <div className="grid gap-6 lg:grid-cols-12">
       <Card className="gap-5 py-5 shadow-2xs lg:col-span-7">
         <CardHeader className="px-5">
-          <CardTitle className="text-base">Thiết lập thông tin chấm hộ</CardTitle>
+          <CardTitle className="text-base">Proxy punch details</CardTitle>
           <CardDescription className="text-xs">
-            Mọi lượt chấm hộ đều được lưu vết kiểm toán cùng lý do và tài khoản thực hiện.
+            Every proxy punch is logged in the audit trail with its reason and actor account.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-5">
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
             <FieldSet>
               <FieldLegend variant="label" className="mb-2 text-sm font-medium text-foreground">
-                Phạm vi áp dụng
+                Scope
               </FieldLegend>
               <RadioGroup
                 value={mode}
@@ -266,19 +266,19 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
                   setMode(v as Mode);
                   setErrors((prev) => ({ ...prev, personnelId: undefined }));
                 }}
-                aria-label="Phạm vi áp dụng"
+                aria-label="Scope"
                 className="grid gap-2.5 sm:grid-cols-2"
               >
                 <ChoiceRow
-                  label="1 nhân viên (ghi đè mốc đã có)"
-                  description="Ghi trực tiếp cho một nhân sự cụ thể."
+                  label="1 employee (overwrites existing)"
+                  description="Record directly for a specific employee."
                   selected={mode === 'one'}
                 >
                   <RadioGroupItem value="one" />
                 </ChoiceRow>
                 <ChoiceRow
-                  label="Toàn bộ công ty (chỉ điền mốc còn trống)"
-                  description="Bổ sung hàng loạt khi xảy ra sự cố diện rộng."
+                  label="Company-wide (fills empty only)"
+                  description="Bulk fill during widespread incidents."
                   selected={mode === 'all'}
                 >
                   <RadioGroupItem value="all" />
@@ -289,17 +289,18 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
             {mode === 'all' && (
               <Alert variant="warning" role="status">
                 <AlertTriangleIcon aria-hidden="true" />
-                <AlertTitle>Thao tác tác động toàn công ty</AlertTitle>
+                <AlertTitle>Company-wide operation</AlertTitle>
                 <AlertDescription>
                   <p>
-                    Hệ thống sẽ chỉ điền cho những nhân sự chưa có mốc <strong>{SLOT_LABELS[slot]}</strong> trong ngày{' '}
-                    <span className="tabular-nums">{formatDate(workDate)}</span>. Mốc đã ghi trước đó được giữ nguyên.
+                    The system will only fill <strong>{SLOT_LABELS[slot]}</strong> on{' '}
+                    <span className="tabular-nums">{formatDate(workDate)}</span> for employees who do not have it yet.
+                    Existing punches will remain unchanged.
                   </p>
                 </AlertDescription>
               </Alert>
             )}
 
-            <FormField label="Nhân viên" required={mode === 'one'} error={errors.personnelId}>
+            <FormField label="Employee" required={mode === 'one'} error={errors.personnelId}>
               <EmployeeCombobox
                 people={people}
                 value={mode === 'one' ? personnelId : ''}
@@ -314,12 +315,12 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
 
             <FieldSet>
               <FieldLegend variant="label" className="mb-2 text-sm font-medium text-foreground">
-                Mốc chấm công
+                Punch slot
               </FieldLegend>
               <RadioGroup
                 value={slot}
                 onValueChange={(v) => setSlot(v as SlotKey)}
-                aria-label="Mốc chấm công"
+                aria-label="Punch slot"
                 className="grid grid-cols-2 gap-2.5"
               >
                 {(Object.entries(SLOT_LABELS) as [SlotKey, string][]).map(([value, title]) => (
@@ -337,7 +338,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
             </FieldSet>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Ngày" required>
+              <FormField label="Date" required>
                 <Input
                   type="date"
                   name="workDate"
@@ -347,7 +348,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
                   className="tabular-nums"
                 />
               </FormField>
-              <FormField label="Giờ ghi nhận" required>
+              <FormField label="Time" required>
                 <Input
                   type="time"
                   name="time"
@@ -360,7 +361,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
             </div>
 
             <FormField
-              label="Lý do (bắt buộc)"
+              label="Reason (required)"
               required
               counter={`${reason.length}/500`}
               error={errors.reason}
@@ -370,7 +371,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
                 name="reason"
                 maxLength={500}
                 rows={3}
-                placeholder="Ví dụ: Thiết bị lỗi mạng nội bộ, mất điện văn phòng..."
+                placeholder="E.g. Office network outage, power failure..."
                 value={reason}
                 onChange={(e) => {
                   setReason(e.target.value);
@@ -382,7 +383,7 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
             <div className="flex justify-end pt-1">
               <Button type="submit" size="lg" loading={busy} className="w-full sm:w-auto">
                 <UserCheckIcon aria-hidden="true" />
-                Chấm hộ
+                Record proxy punch
               </Button>
             </div>
           </form>
@@ -395,13 +396,13 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                 <ShieldCheckIcon className="size-4 text-primary" aria-hidden="true" />
-                Tóm tắt thao tác
+                Action summary
               </CardTitle>
               <Badge variant={mode === 'all' ? 'warning' : 'primary'}>
-                {mode === 'all' ? 'Toàn công ty' : 'Cá nhân'}
+                {mode === 'all' ? 'Company-wide' : 'Individual'}
               </Badge>
             </div>
-            <CardDescription className="text-xs">Kiểm tra lại trước khi ghi vào bảng công</CardDescription>
+            <CardDescription className="text-xs">Review before writing to the timesheet</CardDescription>
           </CardHeader>
           <Separator />
           <CardContent className="px-5">
@@ -413,28 +414,28 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
                   ) : (
                     <UsersIcon className="size-3.5 shrink-0" aria-hidden="true" />
                   )}
-                  Đối tượng
+                  Target
                 </dt>
                 <dd className="text-right font-medium text-foreground">
-                  {mode === 'all' ? `Toàn bộ (${people.length} nhân sự)` : selectedPerson?.label ?? 'Chưa chọn'}
+                  {mode === 'all' ? `All (${people.length} employees)` : selectedPerson?.label ?? 'Not selected'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Mốc giờ</dt>
+                <dt className="text-muted-foreground">Punch slot</dt>
                 <dd>
                   <Badge variant="outline">{SLOT_LABELS[slot]}</Badge>
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Thời điểm</dt>
+                <dt className="text-muted-foreground">Timestamp</dt>
                 <dd className="font-semibold text-foreground tabular-nums">
                   {time || '—'} · {formatDate(workDate)}
                 </dd>
               </div>
               <div className="flex items-start justify-between gap-3">
-                <dt className="text-muted-foreground">Quy tắc ghi</dt>
+                <dt className="text-muted-foreground">Write rule</dt>
                 <dd className="text-right text-xs font-medium text-muted-foreground">
-                  {mode === 'all' ? 'Chỉ điền mốc còn trống' : 'Ghi đè mốc đã có'}
+                  {mode === 'all' ? 'Fills empty punches only' : 'Overwrites existing punch'}
                 </dd>
               </div>
             </dl>
@@ -465,22 +466,22 @@ function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
       <AlertDialog open={confirmBulkOpen} onOpenChange={setConfirmBulkOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xác nhận chấm hộ toàn bộ công ty?</AlertDialogTitle>
+            <AlertDialogTitle>Confirm company-wide proxy punch?</AlertDialogTitle>
             <AlertDialogDescription>
-              Hệ thống sẽ điền mốc <strong>{SLOT_LABELS[slot]}</strong> lúc{' '}
-              <strong className="tabular-nums">{time}</strong> ngày{' '}
-              <strong className="tabular-nums">{formatDate(workDate)}</strong> cho tất cả nhân sự còn trống mốc này.
+              The system will record <strong>{SLOT_LABELS[slot]}</strong> at{' '}
+              <strong className="tabular-nums">{time}</strong> on{' '}
+              <strong className="tabular-nums">{formatDate(workDate)}</strong> for all employees missing this punch.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 setConfirmBulkOpen(false);
                 executeSubmit();
               }}
             >
-              Xác nhận chấm hộ
+              Confirm proxy punch
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -498,9 +499,9 @@ export function AdminProxyPage() {
   return (
     <section>
       <PageHeader
-        title="Chấm hộ"
+        title="Proxy punch"
         badge={<Badge variant="primary">HR Admin</Badge>}
-        description="Ghi nhận hoặc bổ sung mốc giờ chấm công thay mặt nhân viên hoặc toàn công ty"
+        description="Record or backfill attendance punches on behalf of an employee or the entire company"
       />
       {state.status === 'loading' && <LoadingState variant="form" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}

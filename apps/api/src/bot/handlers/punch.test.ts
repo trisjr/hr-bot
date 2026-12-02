@@ -93,7 +93,7 @@ describe('Check-in', () => {
   test('Tan ca sớm khi chưa check-in: không ghi', async () => {
     const t = makeTestDeps(at('10:30'));
     const result = await handlePunch(t.deps, t.employee('TNM001'), action('CHECK_IN', 'Sáng', 'early'));
-    expect(messageOf(result)).toContain('check-in trước');
+    expect(messageOf(result)).toContain('check in first');
     expect(await recordsOn(t)).toEqual([]);
   });
 

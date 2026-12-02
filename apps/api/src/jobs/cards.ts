@@ -91,6 +91,6 @@ export async function alertLogworkErrors(ctx: JobContext, run: SendRun, date: Lo
     ctx,
     run,
     `LOGWORK-READ-${shortHash(failed.map((e) => e.personnelId))}`,
-    [`Không đọc được logwork ClickUp ngày ${date} của ${failed.length} người:`, ...lines].join('\n'),
+    [`Failed to read ClickUp logwork on ${date} for ${failed.length} people:`, ...lines].join('\n'),
   );
 }

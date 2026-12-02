@@ -178,7 +178,7 @@ describe('D7: chốt công tháng', () => {
     await runClock(h, vn('2027-01-01', '11:30'));
 
     expect(exportCards(h)).toEqual([]);
-    const conflict = alerts(h).filter((m) => m.includes('Chốt công tháng 12/2026'));
+    const conflict = alerts(h).filter((m) => m.includes('Month-end export for 12/2026'));
     expect(conflict).toHaveLength(1);
     expect(conflict[0]).toContain('BangCong_2026-12_20270101-103000.xlsx');
     expect(h.logger.lines.filter((l) => l.includes('Chốt công tháng trùng tên file'))).toHaveLength(1);

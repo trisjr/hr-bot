@@ -27,7 +27,7 @@ describe('todayPage: việc cần làm', () => {
     const open = await todo();
     expect(open).toHaveLength(1);
     expect(open[0]!.href).toBe(`/giai-trinh/${DAY}/MISSING_PUNCH/S%C3%A1ng`);
-    expect(open[0]!.text).toMatch(/^Giải trình thiếu mốc ca sáng 07\/12, hạn 10:00 08\/12$/);
+    expect(open[0]!.text).toMatch(/^Submit explanation for missing morning shift punch on 07\/12, due 10:00 08\/12$/);
     h.clock.set(vn(TUE, '10:01'));
     expect(await todo()).toEqual([]);
   });
@@ -40,6 +40,6 @@ describe('todayPage: việc cần làm', () => {
     const items = await todo();
     expect(items).toHaveLength(1);
     expect(items[0]!.href).toBe(`/giai-trinh/${DAY}/NO_LOGWORK`);
-    expect(items[0]!.text).toMatch(/^Giải trình thiếu logwork ngày 07\/12, hạn 10:00 08\/12$/);
+    expect(items[0]!.text).toMatch(/^Submit explanation for missing logwork on 07\/12, due 10:00 08\/12$/);
   });
 });

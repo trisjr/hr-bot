@@ -37,7 +37,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     expect(log.find((e) => e.target.kind === 'person' && e.target.personnelId === 'TNM003')?.status).toBe('Lỗi');
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).toContain('TNM003: CHECK_IN');
-    expect(alerts(h)[0]).toContain('không gửi được');
+    expect(alerts(h)[0]).toContain('Failed to send');
     expect(alertTargets(h)).toEqual([person('TNM020'), person('TNM021'), OWNER]);
   });
 
@@ -47,7 +47,7 @@ describe('D4: gửi thẻ lỗi thì Admin được báo', () => {
     await morning(h);
 
     expect(alerts(h)).toHaveLength(1);
-    expect(alerts(h)[0]).toMatch(/Không gửi được 3 thẻ/);
+    expect(alerts(h)[0]).toMatch(/Failed to send 3 cards/);
     for (const p of ['TNM001', 'TNM003', 'TNM010']) expect(alerts(h)[0]).toContain(`${p}: CHECK_IN`);
   });
 

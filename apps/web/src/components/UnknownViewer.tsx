@@ -6,12 +6,12 @@ import { EmptyState } from '@/components/ui/states';
 export function UnknownViewer() {
   return (
     <EmptyState
-      title="Chưa nhận ra bạn, liên hệ HR."
+      title="Account not recognized. Please contact HR."
       icon={<UserXIcon className="size-5" aria-hidden="true" />}
       className="max-w-xl"
     >
-      Tài khoản đăng nhập của bạn chưa được liên kết với hồ sơ nhân viên trong hệ thống. Vui lòng liên hệ bộ phận Nhân sự
-      (HR) để kiểm tra và kích hoạt.
+      Your account is not linked to an employee profile in the system yet. Please contact HR to check and activate your
+      account.
     </EmptyState>
   );
 }

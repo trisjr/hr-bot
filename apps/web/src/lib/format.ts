@@ -12,7 +12,7 @@ const parts = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
-const weekdayFormatter = new Intl.DateTimeFormat('vi-VN', {
+const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: TZ,
   weekday: 'long',
 });

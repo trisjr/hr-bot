@@ -50,7 +50,7 @@ describe('/chamcongho', () => {
 
   test('/chamcongho: thiếu lý do bị từ chối', async () => {
     const t = makeTestDeps(NOW);
-    expect(await submit(t, proxy({ reason: '' }))).toMatchObject({ kind: 'message', text: 'Lý do là bắt buộc.' });
+    expect(await submit(t, proxy({ reason: '' }))).toMatchObject({ kind: 'message', text: 'Reason is required.' });
     expect(await recordsOn(t)).toEqual([]);
   });
 
@@ -73,7 +73,7 @@ describe('/chamcongho', () => {
     const r = await recordOf(t, 'TNM001');
     expect(r?.inMorning).toEqual(at('08:00'));
     expect(r?.sourceAudit).toEqual(['Tự bấm Teams', 'ADMIN_PROXY']);
-    expect(noticeText(result)).toContain('Đã ghi In sáng 08:00');
+    expect(noticeText(result)).toContain('Recorded Morning In at 08:00');
   });
 
   test('/chamcongho 1 nhân viên: 1 dòng có giá trị cũ', async () => {
@@ -114,9 +114,9 @@ describe('/chamcongho', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ subject: 'TNM002', oldValue: null });
     const text = noticeText(result);
-    expect(text).toContain('Đã ghi: 1 người');
-    expect(text).toContain('đã có mốc: 1 người');
-    expect(text).toContain('nghỉ: 1 người');
+    expect(text).toContain('Recorded: 1 people.');
+    expect(text).toContain('Skipped (already punched): 1 people.');
+    expect(text).toContain('Skipped (on leave): 1 people.');
   });
 
   test('toàn bộ công ty: 1 người ghi lỗi không chặn người khác, bảng tổng hợp liệt kê người lỗi', async () => {
@@ -134,16 +134,16 @@ describe('/chamcongho', () => {
     expect(await recordOf(t, 'TNM002')).toBeNull();
     expect((await recordOf(t, 'TNM003'))?.inMorning).toEqual(at('08:10'));
     const text = noticeText(result);
-    expect(text).toContain('Đã ghi: 1 người');
-    expect(text).toContain('đã có mốc: 1 người');
-    expect(text).toContain('Lỗi, chưa ghi được: 1 người: Trần Thị B (TNM002)');
+    expect(text).toContain('Recorded: 1 people.');
+    expect(text).toContain('Skipped (already punched): 1 people.');
+    expect(text).toContain('Failed to record: 1 people: Trần Thị B (TNM002)');
     expect(t.logger.lines.some((l) => l.startsWith('ERROR Chấm công hộ lỗi') && l.includes('TNM002'))).toBe(true);
   });
 
   test('toàn bộ công ty không lỗi: không có dòng lỗi', async () => {
     const t = makeTestDeps(NOW);
     onlyThreeMembers(t);
-    expect(noticeText(await submit(t, proxy({ mode: 'all', personnelId: null })))).not.toContain('Lỗi');
+    expect(noticeText(await submit(t, proxy({ mode: 'all', personnelId: null })))).not.toContain('Failed to record');
   });
 
   test('toàn bộ công ty: nghỉ buổi chiều không chặn mốc buổi sáng', async () => {

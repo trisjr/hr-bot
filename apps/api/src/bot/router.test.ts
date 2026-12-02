@@ -26,14 +26,14 @@ const checkIn = { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN
 describe('routeAction', () => {
   test('routeAction: data của người khác thì từ chối, không ghi', async () => {
     const t = makeTestDeps(at('08:05'));
-    expect(await route(t, 'TNM002', 'punch', checkIn)).toEqual(notice('Thẻ này không phải của bạn.'));
+    expect(await route(t, 'TNM002', 'punch', checkIn)).toEqual(notice('This card does not belong to you.'));
     expect(await recordsOn(t)).toEqual([]);
     expect(await t.repos.attendance.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'))).toEqual([]);
   });
 
   test('routeAction: data sai schema trả Thẻ không hợp lệ', async () => {
     const t = makeTestDeps(at('08:05'));
-    expect(messageOf(await route(t, 'TNM001', 'punch', { ...checkIn, workDate: '07/12/2026' }))).toContain('Thẻ không hợp lệ');
+    expect(messageOf(await route(t, 'TNM001', 'punch', { ...checkIn, workDate: '07/12/2026' }))).toContain('This card is invalid');
     expect(await recordsOn(t)).toEqual([]);
   });
 
@@ -119,7 +119,7 @@ describe('routeAction: người không có quyền', () => {
     const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
     const data = { requestId: req.requestId, decision: 'approve', from: 'approval' };
     const member = await route(t, 'TNM002', 'decide', data);
-    expect(messageOf(member)).toBe('Bạn không có quyền quyết đơn này.');
+    expect(messageOf(member)).toBe('You do not have permission to decide on this request.');
     expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');
   });
 
@@ -133,7 +133,7 @@ describe('routeAction: người không có quyền', () => {
       time: '08:00',
       reason: 'x',
     });
-    expect(messageOf(res)).toBe('Chỉ Admin dùng được trang Chấm hộ.');
+    expect(messageOf(res)).toBe('Only Admin can access the Proxy punch page.');
     expect(await recordsOn(t)).toEqual([]);
   });
 });

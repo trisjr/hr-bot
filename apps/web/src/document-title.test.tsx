@@ -21,9 +21,9 @@ test('document.title đổi theo trang khi điều hướng, đúng định dạ
   mockApi({
     'GET /api/me': () => json(headMe),
     'GET /api/approvals': () => json({ items: [] }),
-    'GET /api/admin/employees': () => json({ error: 'Chỉ Admin dùng được trang này.' }, 403),
-    [`GET /api/reports/ngay/${today}`]: () => json({ title: 'Báo cáo chấm công ngày hôm nay (Head)', sections: [] }),
-    'GET /api/approvals/X1': () => json({ error: 'Không tìm thấy.' }, 404),
+    'GET /api/admin/employees': () => json({ error: 'Only Admin can access this page.' }, 403),
+    [`GET /api/reports/ngay/${today}`]: () => json({ title: 'Daily Report — Today (Head)', sections: [] }),
+    'GET /api/approvals/X1': () => json({ error: 'Not found.' }, 404),
   });
   const router = createMemoryRouter(routes, { initialEntries: ['/duyet'] });
   render(
@@ -32,28 +32,28 @@ test('document.title đổi theo trang khi điều hướng, đúng định dạ
     </SessionProvider>,
   );
 
-  await screen.findByRole('heading', { level: 1, name: 'Duyệt đơn' });
-  expect(document.title).toBe('Duyệt đơn - HR');
+  await screen.findByRole('heading', { level: 1, name: 'Approvals' });
+  expect(document.title).toBe('Approvals - HR');
 
   await act(() => router.navigate('/khong-co'));
-  await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy' });
-  expect(document.title).toBe('Không tìm thấy - HR');
+  await screen.findByRole('heading', { level: 1, name: 'Not found' });
+  expect(document.title).toBe('Not found - HR');
 
   await act(() => router.navigate('/admin/cham-ho'));
-  await screen.findByRole('heading', { level: 1, name: 'Không có quyền' });
-  expect(document.title).toBe('Không có quyền - HR');
+  await screen.findByRole('heading', { level: 1, name: 'Access denied' });
+  expect(document.title).toBe('Access denied - HR');
 
   await act(() => router.navigate(`/bao-cao/ngay/${today}`));
-  await screen.findByRole('heading', { level: 1, name: 'Báo cáo chấm công ngày hôm nay (Head)' });
-  expect(document.title).toBe('Báo cáo chấm công ngày hôm nay (Head) - HR');
+  await screen.findByRole('heading', { level: 1, name: 'Daily Report — Today (Head)' });
+  expect(document.title).toBe('Daily Report — Today (Head) - HR');
 
   await act(() => router.navigate('/duyet/X1'));
-  await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy' });
-  expect(document.title).toBe('Không tìm thấy - HR');
+  await screen.findByRole('heading', { level: 1, name: 'Not found' });
+  expect(document.title).toBe('Not found - HR');
 });
 
-/** SSR dùng "Duyệt đơn" cho cả danh sách lẫn chi tiết đơn, dù h1 của FE là "Chi tiết đơn". */
-test('trang chi tiết đơn giữ tiêu đề tab "Duyệt đơn - HR" như SSR', async () => {
+/** SSR dùng "Duyệt đơn" cho cả danh sách lẫn chi tiết đơn, dù h1 của FE là "Request details". */
+test('trang chi tiết đơn giữ tiêu đề tab "Approvals - HR" như SSR', async () => {
   mockApi({
     'GET /api/me': () => json(headMe),
     'GET /api/approvals/X1': () => new Promise<Response>(() => {}),
@@ -63,6 +63,6 @@ test('trang chi tiết đơn giữ tiêu đề tab "Duyệt đơn - HR" như SSR
       <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/duyet/X1'] })} />
     </SessionProvider>,
   );
-  await screen.findByRole('heading', { level: 1, name: 'Chi tiết đơn' });
-  expect(document.title).toBe('Duyệt đơn - HR');
+  await screen.findByRole('heading', { level: 1, name: 'Request details' });
+  expect(document.title).toBe('Approvals - HR');
 });

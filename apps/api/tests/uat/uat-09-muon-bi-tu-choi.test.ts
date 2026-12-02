@@ -59,7 +59,7 @@ describe('UAT #9: muộn bị Admin từ chối ân hạn, thời gian muộn tr
     expect(await h.repos.requests.get(requestIdOf('LATE_GRACE', d(MON), 'TNM001', 'Sáng'))).toMatchObject({
       status: 'Từ chối',
       decidedBy: 'TNM020',
-      note: 'Ghi chú từ chối: Không chấp nhận lý do',
+      note: 'Rejection note: Không chấp nhận lý do',
     });
     // Không được ân hạn thì không có làm bù: 25 phút giữ nguyên (design mục 7).
     expect(await sim.record('TNM001', MON)).toMatchObject({

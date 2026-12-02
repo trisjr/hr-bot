@@ -32,17 +32,17 @@ import { ACTION_FAILED, PHASE1_VERBS, REPORT_FORBIDDEN, UNKNOWN_ACTION, UNKNOWN_
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
 
-const UNAUTHENTICATED = 'Chưa đăng nhập.';
-const BAD_ORIGIN = 'Yêu cầu không hợp lệ.';
-const NOT_FOUND = 'Không tìm thấy.';
-const UNRECOGNIZED = 'Chưa nhận ra bạn, liên hệ HR.';
-const BAD_BODY = 'Nội dung yêu cầu phải là một JSON object.';
-const BAD_MONTH = 'Tháng phải có dạng YYYY-MM, ví dụ 2026-11.';
-const NO_FILE = 'Chưa chọn file.';
-const FILE_TOO_LARGE = 'File lớn hơn 2 MB.';
+const UNAUTHENTICATED = 'Not signed in.';
+const BAD_ORIGIN = 'Invalid request.';
+const NOT_FOUND = 'Not found.';
+const UNRECOGNIZED = 'Account not recognized. Please contact HR.';
+const BAD_BODY = 'Request body must be a JSON object.';
+const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
+const NO_FILE = 'No file selected.';
+const FILE_TOO_LARGE = 'File exceeds 2 MB.';
 
 const invalid = (errors: string[]): EmployeeErrorDto => ({
-  error: errors.length === 1 ? errors[0]! : `Có ${errors.length} lỗi, chưa ghi gì.`,
+  error: errors.length === 1 ? errors[0]! : `${errors.length} errors found, nothing was saved.`,
   errors,
 });
 
@@ -115,7 +115,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       case 'unrecognized':
         return c.json({ error: UNRECOGNIZED } satisfies ApiError, 403);
       case 'notOpen':
-        return c.json({ kind: 'notice', title: 'Giải trình', lines: [data.text] } satisfies ViewDto);
+        return c.json({ kind: 'notice', title: 'Explanation', lines: [data.text] } satisfies ViewDto);
       case 'view':
         return c.json(toDto(data.view));
     }

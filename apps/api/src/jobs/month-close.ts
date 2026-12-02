@@ -45,7 +45,7 @@ export async function closeMonth(
         ctx,
         { workDate: slot.workDate, mode, now: ctx.clock.now() },
         `MONTH-CLOSE-CONFLICT-${month.year}-${month.month}`,
-        `Chốt công tháng ${label} lỗi: ${e.message}. Bot không thử lại; vào trang Xuất công để xuất lại tháng ${label}.`,
+        `Month-end export for ${label} failed: ${e.message}. Bot will not retry; open the Export page to export ${label} again.`,
       );
       return true;
     }

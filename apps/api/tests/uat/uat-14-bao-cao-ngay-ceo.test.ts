@@ -46,14 +46,14 @@ describe('UAT #14: báo cáo ngày vai CEO', () => {
   });
 
   it('đủ 7 chỉ số, số liệu tính tay theo design mục 11', () => {
-    expect(metricsOf(doc, 'Chỉ số vận hành')).toEqual({
-      'Tổng nhân sự Active': '9',
-      'Attendance Rate': expect.stringContaining('(10/15 ca, 1 ca đang mở)') as string,
+    expect(metricsOf(doc, 'Operational Metrics')).toEqual({
+      'Total Active Personnel': '9',
+      'Attendance Rate': expect.stringContaining('(10/15 shifts, 1 open)') as string,
       'On-time Rate': expect.stringContaining('(10/11)') as string,
-      Absence: '2 ca (1 người)',
+      Absence: '2 shifts (1 people)',
       Exceptions: '5',
     });
-    expect(metricsOf(doc, 'Độ trễ phê duyệt')).toEqual({ 'Chờ Head duyệt': '1 (Ocean: 1)', 'Chờ Admin': '2' });
+    expect(metricsOf(doc, 'Approval Bottlenecks')).toEqual({ 'Pending Head': '1 (Ocean: 1)', 'Pending Admin': '2' });
   });
 
   it('báo cáo CEO không có tên nhân viên', () => {

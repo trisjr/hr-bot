@@ -34,7 +34,7 @@ describe('exportMonth', () => {
     test(`/xuatcong: ${who === 'TNM010' ? 'Head' : 'Member'} bị từ chối, exporter không được gọi`, async () => {
       const t = makeTestDeps(NOW);
       const result = await exportMonth(t.deps, t.employee(who), '');
-      expect(result).toEqual({ kind: 'message', text: 'Chỉ Admin dùng được trang Xuất công.' });
+      expect(result).toEqual({ kind: 'message', text: 'Only Admin can access the Export page.' });
       expect(t.exporter.calls).toEqual([]);
       expect(t.rescans.count).toBe(0);
     });
@@ -55,7 +55,7 @@ describe('exportMonth', () => {
   test('/xuatcong 13/2026: báo sai định dạng, không xuất', async () => {
     const t = makeTestDeps(NOW);
     const result = await exportMonth(t.deps, t.employee('TNM020'), '13/2026');
-    expect(messageOf(result)).toBe('Tháng phải có dạng MM/YYYY, ví dụ 11/2026.');
+    expect(messageOf(result)).toBe('Month must be in MM/YYYY format, e.g. 11/2026.');
     expect(t.exporter.calls).toEqual([]);
   });
 
@@ -101,7 +101,7 @@ describe('exportMonth', () => {
     const t = makeTestDeps(NOW);
     t.deps.exporter = { export: () => Promise.reject(new Error('Graph 500')) };
     const result = await exportMonth(t.deps, t.employee('TNM020'), '11/2026');
-    expect(messageOf(result)).toContain('Không tạo được bảng công tháng 11/2026');
+    expect(messageOf(result)).toContain('Failed to generate timesheet for 11/2026');
     expect(t.logger.lines.some((l) => l.startsWith('ERROR'))).toBe(true);
   });
 });

@@ -43,7 +43,7 @@ function LiveVnClock() {
         <p className="font-mono text-xl font-bold tracking-tight text-foreground tabular-nums">
           {formatTimeSeconds(now)}
         </p>
-        <p className="text-[11px] font-medium text-muted-foreground">Giờ Việt Nam (GMT+7)</p>
+        <p className="text-[11px] font-medium text-muted-foreground">Vietnam Time (GMT+7)</p>
       </div>
     </div>
   );
@@ -72,17 +72,17 @@ function NotOpenCard({
             <CardTitle className="text-[15px]">
               <h2 className="whitespace-nowrap">{punchTitle(view.kind, view.view.shift)}</h2>
             </CardTitle>
-            <CardDescription className="text-xs whitespace-nowrap">Khung sắp tới</CardDescription>
+            <CardDescription className="text-xs whitespace-nowrap">Upcoming shift</CardDescription>
           </div>
         </div>
         <Badge variant="secondary">
           <LockIcon aria-hidden="true" />
-          Chưa mở
+          Not open yet
         </Badge>
       </CardHeader>
       <CardContent className="px-5">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-          <span className="font-medium">Mở lúc</span>{' '}
+          <span className="font-medium">Opens at</span>{' '}
           <time dateTime={opensAt} className="text-xl font-bold tracking-tight text-foreground tabular-nums">
             {formatTime(opensAt)}
           </time>
@@ -106,7 +106,7 @@ function summarizePunches(punches: TodayPunchDto[]): { slots: TimelineSlot[]; do
     if (view.kind !== 'checkIn' && view.kind !== 'checkOut') continue;
     const label = punchTitle(view.kind, view.view.shift);
     if (opensAt !== null) {
-      slots.push({ label, status: 'upcoming', detail: `Mở ${formatTime(opensAt)}` });
+      slots.push({ label, status: 'upcoming', detail: `Opens ${formatTime(opensAt)}` });
       continue;
     }
     if (view.kind === 'checkIn') {
@@ -114,17 +114,17 @@ function summarizePunches(punches: TodayPunchDto[]): { slots: TimelineSlot[]; do
         doneCount += 1;
         slots.push({ label, status: 'done', detail: formatTime(view.view.state.inAt) });
       } else if (view.view.state.kind === 'expired') {
-        slots.push({ label, status: 'expired', detail: 'Hết hạn' });
+        slots.push({ label, status: 'expired', detail: 'Expired' });
       } else {
-        slots.push({ label, status: 'open', detail: 'Đang mở' });
+        slots.push({ label, status: 'open', detail: 'Open' });
       }
     } else if (view.view.state.kind === 'done') {
       doneCount += 1;
       slots.push({ label, status: 'done', detail: formatTime(view.view.state.outAt) });
     } else if (view.view.state.kind === 'expired') {
-      slots.push({ label, status: 'expired', detail: 'Hết hạn' });
+      slots.push({ label, status: 'expired', detail: 'Expired' });
     } else {
-      slots.push({ label, status: 'open', detail: 'Đang mở' });
+      slots.push({ label, status: 'open', detail: 'Open' });
     }
   }
 
@@ -140,15 +140,15 @@ function DailyTimelineCard({ punches }: { punches: TodayPunchDto[] }) {
     <Card className="gap-4 py-5 shadow-2xs">
       <CardHeader className="gap-2 px-5">
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-sm font-semibold">Tiến độ chấm công</CardTitle>
+          <CardTitle className="text-sm font-semibold">Attendance progress</CardTitle>
           <Badge variant={doneCount === slots.length ? 'success' : 'outline'} className="tabular-nums">
-            {doneCount}/{slots.length} mốc
+            {doneCount}/{slots.length} punches
           </Badge>
         </div>
-        <Progress value={pct} aria-label="Tiến độ chấm công trong ngày" className="h-2" />
+        <Progress value={pct} aria-label="Daily attendance progress" className="h-2" />
       </CardHeader>
       <CardContent className="px-5">
-        <ol aria-label="Tiến độ các mốc chấm công" className="flex flex-col gap-2.5">
+        <ol aria-label="Attendance punch timeline" className="flex flex-col gap-2.5">
           {slots.map((slot, index) => (
             <li
               key={`${slot.label}-${index}`}
@@ -197,16 +197,16 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-primary-soft-foreground">
-                Bạn có <span className="tabular-nums">{data.pendingCount}</span> đơn đang chờ phê duyệt
+                You have <span className="tabular-nums">{data.pendingCount}</span> pending {data.pendingCount === 1 ? 'request' : 'requests'} to review
               </p>
               <p className="text-xs text-primary-soft-foreground/80">
-                Xử lý sớm để bảng công nhân viên luôn cập nhật chính xác.
+                Review promptly to keep employee timesheets up to date.
               </p>
             </div>
           </div>
           <Button asChild size="sm" className="w-full shrink-0 sm:w-auto">
             <Link to="/duyet">
-              Duyệt đơn ({data.pendingCount})
+              Review requests ({data.pendingCount})
               <ArrowRightIcon className="size-3.5" aria-hidden="true" />
             </Link>
           </Button>
@@ -217,11 +217,10 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
         <div className="flex flex-col gap-4 lg:col-span-8">
           {data.punches.length === 0 ? (
             <EmptyState
-              title="Hôm nay bạn không có ca chấm công."
+              title="You have no attendance shifts today."
               icon={<CheckCircle2Icon className="size-5 text-success" aria-hidden="true" />}
             >
-              Chúc bạn một ngày làm việc hoặc nghỉ ngơi hiệu quả. Các yêu cầu giải trình (nếu có) vẫn hiển thị ở mục
-              Việc cần làm.
+              Have a productive workday or a restful day off. Any pending explanations will appear in your To-do list.
             </EmptyState>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -245,7 +244,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
                 <div className="flex items-center gap-2">
                   <AlertTriangleIcon className="size-4 text-warning" aria-hidden="true" />
                   <CardTitle className="text-sm font-semibold">
-                    <h2>Việc cần làm</h2>
+                    <h2>To-do</h2>
                   </CardTitle>
                 </div>
                 <Badge variant="warning" className="tabular-nums">
@@ -253,7 +252,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
                 </Badge>
               </CardHeader>
               <CardContent className="px-5">
-                <ul aria-label="Việc cần làm" className="flex flex-col gap-2">
+                <ul aria-label="To-do" className="flex flex-col gap-2">
                   {data.todo.map((t) => (
                     <li key={t.href}>
                       <Link
@@ -298,30 +297,29 @@ export function TodayPage() {
   if (me.employee === null) {
     return (
       <section>
-        <PageHeader title="Hôm nay" description={longDate} />
+        <PageHeader title="Today" description={longDate} />
         {me.isOwner ? (
           <Card className="max-w-2xl gap-4 py-6 shadow-2xs">
             <CardHeader className="px-6">
               <div className="flex items-center gap-2">
-                <Badge variant="primary">Chủ sở hữu hệ thống</Badge>
+                <Badge variant="primary">System Owner</Badge>
               </div>
-              <CardTitle className="pt-1 text-lg">Tổng quan điều hành chấm công</CardTitle>
+              <CardTitle className="pt-1 text-lg">Executive Attendance Overview</CardTitle>
               <CardDescription>
-                Tài khoản Owner không thuộc diện chấm công cá nhân. Bạn có thể xem trực tiếp báo cáo vận hành theo ngày
-                hoặc theo tuần.
+                Owner accounts do not track personal attendance. You can view daily or weekly operational reports directly.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-3 px-6">
               <Button asChild size="lg">
                 <Link to={`/bao-cao/ngay/${today}`}>
                   <BarChart3Icon aria-hidden="true" />
-                  Báo cáo hôm nay
+                  Today's report
                 </Link>
               </Button>
               <Button asChild variant="outline" size="lg">
                 <Link to={`/bao-cao/tuan/${today}`}>
                   <CalendarDaysIcon aria-hidden="true" />
-                  Báo cáo tuần này
+                  This week's report
                 </Link>
               </Button>
             </CardContent>
@@ -336,10 +334,10 @@ export function TodayPage() {
   return (
     <section>
       <PageHeader
-        title="Hôm nay"
+        title="Today"
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>Xin chào, {me.employee.fullName}</span>
+            <span>Hello, {me.employee.fullName}</span>
             <span aria-hidden="true">·</span>
             <span>{longDate}</span>
           </span>

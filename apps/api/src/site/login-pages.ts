@@ -70,7 +70,7 @@ type StepState = 'done' | 'active' | 'todo' | 'error';
 /** `content`: HTML đã dựng sẵn (form, nút); `detail`: chữ thuần, được escape. */
 type Step = { state: StepState; title: string; detail?: string; content?: string };
 
-const STATE_LABEL: Record<StepState, string> = { done: 'Đã xong: ', active: 'Bước hiện tại: ', todo: '', error: 'Lỗi: ' };
+const STATE_LABEL: Record<StepState, string> = { done: 'Done: ', active: 'Current step: ', todo: '', error: 'Error: ' };
 
 function steps(list: Step[]): string {
   const items = list.map((s, i) => {
@@ -79,17 +79,17 @@ function steps(list: Step[]): string {
     const detail = s.detail === undefined ? '' : `<p class="detail">${esc(s.detail)}</p>`;
     return `<li class="step" data-state="${s.state}"${current}><span class="node" aria-hidden="true">${node}</span><span class="title"><span class="sr">${STATE_LABEL[s.state]}</span>${esc(s.title)}</span>${detail}${s.content ?? ''}</li>`;
   });
-  return `<ol class="steps" aria-label="Các bước đăng nhập">${items.join('')}</ol>`;
+  return `<ol class="steps" aria-label="Sign-in steps">${items.join('')}</ol>`;
 }
 
-const STEP_EMAIL = 'Nhập email công ty';
-const STEP_TEAMS = 'Mở tin nhắn của HR Bot trong Teams';
-const STEP_CONFIRM = 'Xác nhận đăng nhập';
-const TTL_NOTE = `Link dùng được một lần và hết hạn sau ${TOKEN_TTL_MS / 60_000} phút.`;
+const STEP_EMAIL = 'Enter company email';
+const STEP_TEAMS = 'Open the HR Bot message in Teams';
+const STEP_CONFIRM = 'Confirm sign-in';
+const TTL_NOTE = `This link can be used once and expires in ${TOKEN_TTL_MS / 60_000} minutes.`;
 
 function page(title: string, lede: string, body: string): string {
   return `<!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -110,14 +110,14 @@ ${body}
 /** Form nhập email; `returnTo` đã qua `safeReturnTo`. */
 export function loginPage(returnTo: string): string {
   const form = `<form method="post" action="/auth/request">
-<label for="email" class="sr">Email công ty</label>
-<input id="email" name="email" type="email" required autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="ten@tenomad.com" autofocus>
+<label for="email" class="sr">Company email</label>
+<input id="email" name="email" type="email" required autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@tenomad.com" autofocus>
 <input type="hidden" name="returnTo" value="${esc(returnTo)}">
-<button type="submit" class="button">Gửi link vào Teams</button>
+<button type="submit" class="button">Send link to Teams</button>
 </form>`;
   return page(
-    'Đăng nhập HR Bot',
-    'Nhập email công ty, link đăng nhập sẽ được gửi vào Teams của bạn.',
+    'Sign in to HR Bot',
+    'Enter your company email and a sign-in link will be sent to your Teams.',
     steps([
       { state: 'active', title: STEP_EMAIL, content: form },
       { state: 'todo', title: STEP_TEAMS },
@@ -129,13 +129,13 @@ export function loginPage(returnTo: string): string {
 /** Luôn giống nhau, dù email có trong hệ thống hay không. */
 export function requestedPage(): string {
   return page(
-    'Kiểm tra Teams',
-    'Nếu email có trong hệ thống, link đăng nhập đã được gửi vào Teams.',
+    'Check Teams',
+    'If your email is registered, a sign-in link has been sent to your Teams.',
     steps([
       { state: 'done', title: STEP_EMAIL },
-      { state: 'active', title: STEP_TEAMS, detail: 'Tin nhắn có tiêu đề “Đăng nhập HR Bot”. Bấm nút Đăng nhập trong tin nhắn.' },
+      { state: 'active', title: STEP_TEAMS, detail: 'Look for the message titled “Sign in to HR Bot” and click Sign in.' },
       { state: 'todo', title: STEP_CONFIRM, detail: TTL_NOTE },
-    ]) + '<p class="aside">Không thấy tin nhắn sau vài phút? <a href="/dang-nhap">Gửi lại link</a></p>',
+    ]) + '<p class="aside">Didn’t receive a message after a few minutes? <a href="/dang-nhap">Resend link</a></p>',
   );
 }
 
@@ -144,11 +144,11 @@ export function verifyPage(token: string, returnTo: string): string {
   const form = `<form method="post" action="/auth/verify">
 <input type="hidden" name="token" value="${esc(token)}">
 <input type="hidden" name="returnTo" value="${esc(returnTo)}">
-<button type="submit" class="button">Đăng nhập</button>
+<button type="submit" class="button">Sign in</button>
 </form>`;
   return page(
-    'Đăng nhập HR Bot',
-    'Bấm Đăng nhập để vào HR Bot trên trình duyệt này.',
+    'Sign in to HR Bot',
+    'Click Sign in to open HR Bot in this browser.',
     steps([
       { state: 'done', title: STEP_EMAIL },
       { state: 'done', title: STEP_TEAMS },
@@ -159,16 +159,16 @@ export function verifyPage(token: string, returnTo: string): string {
 
 export function invalidLinkPage(): string {
   return page(
-    'Không đăng nhập được',
-    'Link không hợp lệ hoặc đã hết hạn.',
+    'Unable to sign in',
+    'This link is invalid or has expired.',
     steps([
       { state: 'done', title: STEP_EMAIL },
       { state: 'done', title: STEP_TEAMS },
       {
         state: 'error',
         title: STEP_CONFIRM,
-        detail: `${TTL_NOTE} Xin link mới để đăng nhập lại.`,
-        content: '<a class="button" href="/dang-nhap">Xin link mới</a>',
+        detail: `${TTL_NOTE} Request a new link to sign in again.`,
+        content: '<a class="button" href="/dang-nhap">Request new link</a>',
       },
     ]),
   );

@@ -61,7 +61,7 @@ describe('POST /api/actions', () => {
   test('punch của người khác: message, không ghi', async () => {
     const { post, recordOf } = setup();
     const dto = (await (await post({ ...PUNCH, personnelId: 'TNM002' })).json()) as ActionResultDto;
-    expect(dto).toEqual({ kind: 'message', text: 'Thẻ này không phải của bạn.' });
+    expect(dto).toEqual({ kind: 'message', text: 'This card does not belong to you.' });
     expect(await recordOf('TNM002')).toBeNull();
   });
 
@@ -114,7 +114,7 @@ describe('POST /api/actions', () => {
     for (const body of bodies) {
       const res = await post(body);
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: 'Thẻ không hợp lệ hoặc không còn dùng được.' });
+      expect(await res.json()).toEqual({ error: 'This card is invalid or no longer usable.' });
     }
     expect(await h.repos.requests.listInRange(D, D)).toEqual([]);
   });
@@ -158,7 +158,7 @@ describe('POST /api/actions', () => {
     for (const upn of [STRANGER, OWNER_EMAIL]) {
       const res = await post(PUNCH, { upn });
       expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: 'Chưa nhận ra bạn, liên hệ HR.' });
+      expect(await res.json()).toEqual({ error: 'Account not recognized. Please contact HR.' });
     }
     expect(await h.repos.attendance.listInRange(D, D)).toEqual([]);
   });
@@ -173,7 +173,7 @@ describe('POST /api/actions', () => {
     expect(res.status).toBe(500);
     expect(res.headers.get('Content-Type')).toContain('application/json');
     const raw = await res.text();
-    expect(JSON.parse(raw)).toEqual({ error: 'Bot gặp lỗi khi xử lý lượt bấm, vui lòng thử lại sau ít phút.' });
+    expect(JSON.parse(raw)).toEqual({ error: 'Bot encountered an error processing your action. Please try again in a few minutes.' });
     expect(raw).not.toContain('graph down');
     expect(raw).not.toContain('at ');
     expect(h.logger.lines.some((l) => l.includes('Lỗi xử lý lượt bấm') && l.includes('TNM001') && l.includes('graph down'))).toBe(true);
@@ -286,7 +286,7 @@ describe('POST /api/actions: giải trình và duyệt đơn', () => {
     const { h, post } = setupVerbs('18:05');
     const future = '2026-12-14';
     const res = await post({ ...EXPLAIN, workDate: future });
-    expect(JSON.stringify(await res.json())).toContain('Giải trình mở lúc 18:00 ngày 14/12/2026.');
+    expect(JSON.stringify(await res.json())).toContain('Explanations open at 18:00 on 14/12/2026.');
     expect(await h.repos.requests.listInRange(parseLocalDate(future), parseLocalDate(future))).toEqual([]);
   });
 
@@ -316,7 +316,7 @@ describe('POST /api/actions: giải trình và duyệt đơn', () => {
     const res = await as(MEMBER_C)({ verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '' });
     expect(res.status).toBe(200);
     const text = await res.text();
-    expect(text).toContain('Bạn không có quyền quyết đơn này.');
+    expect(text).toContain('You do not have permission to decide on this request.');
     expect(text).not.toContain('Lý do riêng tư XYZ');
     expect(text).not.toContain('Ghi chú kín ABC');
     expect(text).not.toContain('Nguyễn Văn A');
@@ -356,8 +356,8 @@ describe('POST /api/actions: chấm hộ', () => {
     expect(res.status).toBe(200);
     expect(viewOf(await json(res))).toEqual({
       kind: 'notice',
-      title: 'Chấm công hộ',
-      lines: ['Đã ghi In sáng 08:00 ngày 07/12/2026 cho Nguyễn Văn A (TNM001).'],
+      title: 'Proxy punch',
+      lines: ['Recorded Morning In at 08:00 on 07/12/2026 for Nguyễn Văn A (TNM001).'],
     });
     const r = await recordOfAll(h, 'TNM001');
     expect(r?.inMorning).toEqual(vn(DAY, '08:00'));
@@ -375,21 +375,21 @@ describe('POST /api/actions: chấm hộ', () => {
     await h.cache.refresh();
     await seed('TNM001', { inMorning: vn(DAY, '08:10') });
     const res = await as(ADMIN)(proxy({ mode: 'all', personnelId: '' }));
-    expect(JSON.stringify(viewOf(await json(res)))).toContain('Đã ghi: 2 người');
+    expect(JSON.stringify(viewOf(await json(res)))).toContain('Recorded: 2 people.');
     expect((await recordOfAll(h, 'TNM001'))?.inMorning).toEqual(vn(DAY, '08:10'));
     expect((await recordOfAll(h, 'TNM002'))?.inMorning).toEqual(vn(DAY, '08:00'));
     expect((await h.repos.logs.listInRange(D, D)).map((l) => l.subject).sort()).toEqual(['TNM002', 'TNM003']);
   });
 
-  test('reason rỗng: Lý do là bắt buộc., không ghi', async () => {
+  test('reason rỗng: Reason is required., không ghi', async () => {
     const { h, as } = setupVerbs('15:00');
-    expect(await (await as(ADMIN)(proxy({ reason: '' }))).text()).toContain('Lý do là bắt buộc.');
+    expect(await (await as(ADMIN)(proxy({ reason: '' }))).text()).toContain('Reason is required.');
     expect(await recordOfAll(h, 'TNM001')).toBeUndefined();
   });
 
   test('Member bấm proxy: bị từ chối, không ghi', async () => {
     const { h, post } = setupVerbs('15:00');
-    expect(await (await post(proxy())).text()).toContain('Chỉ Admin dùng được trang Chấm hộ.');
+    expect(await (await post(proxy())).text()).toContain('Only Admin can access the Proxy punch page.');
     expect(await recordOfAll(h, 'TNM001')).toBeUndefined();
   });
 });

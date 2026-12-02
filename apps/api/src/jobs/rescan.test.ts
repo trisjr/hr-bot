@@ -45,7 +45,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
 
     await runClock(h, vn(D, '18:01'));
     expect(sentCards(h).filter(([, who]) => who === 'TNM003').map(([, , l]) => l)).toEqual(['CHECK_IN Sáng']);
-    expect(listItems(await adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Lê Văn C'))).toBe(true);
+    expect(listItems(await adminDaily(h), 'Leave').some((t) => t.includes('Lê Văn C'))).toBe(true);
   });
 
   test('đổi loại nghỉ rồi xóa nghỉ: bản ghi theo dòng hiện tại của HR_Leaves', async () => {
@@ -76,7 +76,7 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
       },
     ]);
     expect((await statuses(h, 'TNM002'))[1]).toBe('Nghỉ không lương (KL)');
-    expect(listItems(await adminDaily(h), 'Nghỉ phép').some((t) => t.includes('Trần Thị B'))).toBe(true);
+    expect(listItems(await adminDaily(h), 'Leave').some((t) => t.includes('Trần Thị B'))).toBe(true);
     // Thẻ giải trình 18:00 không gửi cho ca chiều đã nghỉ.
     const explanations = sentCards(h).filter(([, who, l]) => who === 'TNM002' && l.startsWith('EXPLANATION'));
     expect(explanations.map(([, , l]) => l)).toEqual(['EXPLANATION MISSING_PUNCH Sáng']);

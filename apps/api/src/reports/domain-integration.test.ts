@@ -142,7 +142,7 @@ describe('attendanceRules thật', () => {
       goLiveDate: GO_LIVE,
     });
     expect(rows.pendingShifts).toEqual([{ person: em.fullName, date: d('2026-12-08'), shift: 'Chiều' }]);
-    expect(rows.detail[0]!.cells['08-C']?.code).toBe('Chờ');
+    expect(rows.detail[0]!.cells['08-C']?.code).toBe('Pending');
   });
 
   /** Đếm số ca theo mã từ `dailyCode`: `X`, `0.5X+0.5P`, `0.5Ro`. */

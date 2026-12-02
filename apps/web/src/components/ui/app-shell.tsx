@@ -64,7 +64,7 @@ export interface NavItem {
   to: string;
   label: string;
   shortLabel: string;
-  group: 'Cá nhân' | 'Quản lý' | 'Quản trị HR' | 'Phân tích';
+  group: 'Personal' | 'Management' | 'HR Admin' | 'Analytics';
   Icon: LucideIcon;
   end?: boolean;
 }
@@ -80,23 +80,23 @@ function canSeeReports(me: MeDto): boolean {
 export function navItemsFor(me: MeDto): NavItem[] {
   const role = me.employee?.role;
   const items: NavItem[] = [
-    { to: '/', label: 'Hôm nay', shortLabel: 'Hôm nay', group: 'Cá nhân', Icon: Clock3Icon, end: true },
+    { to: '/', label: 'Today', shortLabel: 'Today', group: 'Personal', Icon: Clock3Icon, end: true },
   ];
   if (role === 'Head' || role === 'Admin' || role === 'CEO') {
-    items.push({ to: '/duyet', label: 'Duyệt đơn', shortLabel: 'Duyệt', group: 'Quản lý', Icon: ClipboardCheckIcon });
+    items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
   }
   if (role === 'Admin') {
     items.push(
-      { to: '/admin/cham-ho', label: 'Chấm hộ', shortLabel: 'Chấm hộ', group: 'Quản trị HR', Icon: UserCheckIcon },
-      { to: '/admin/xuat-cong', label: 'Xuất công', shortLabel: 'Xuất công', group: 'Quản trị HR', Icon: FileSpreadsheetIcon },
+      { to: '/admin/cham-ho', label: 'Proxy punch', shortLabel: 'Proxy', group: 'HR Admin', Icon: UserCheckIcon },
+      { to: '/admin/xuat-cong', label: 'Export timesheet', shortLabel: 'Export', group: 'HR Admin', Icon: FileSpreadsheetIcon },
     );
   }
   // Khớp `canManageEmployees` của API: owner (kể cả khi không có hồ sơ) và Admin.
   if (me.isOwner || role === 'Admin') {
-    items.push({ to: '/admin/nhan-vien', label: 'Nhân viên', shortLabel: 'Nhân viên', group: 'Quản trị HR', Icon: UsersIcon });
+    items.push({ to: '/admin/nhan-vien', label: 'Employees', shortLabel: 'Employees', group: 'HR Admin', Icon: UsersIcon });
   }
   if (canSeeReports(me)) {
-    items.push({ to: '/bao-cao', label: 'Báo cáo', shortLabel: 'Báo cáo', group: 'Phân tích', Icon: BarChart3Icon });
+    items.push({ to: '/bao-cao', label: 'Reports', shortLabel: 'Reports', group: 'Analytics', Icon: BarChart3Icon });
   }
   return items;
 }
@@ -107,16 +107,16 @@ interface Crumb {
 }
 
 function breadcrumbsFor(pathname: string): Crumb[] {
-  if (pathname === '/') return [{ label: 'Hôm nay' }];
-  if (pathname.startsWith('/giai-trinh')) return [{ label: 'Hôm nay', to: '/' }, { label: 'Giải trình' }];
-  if (pathname === '/duyet') return [{ label: 'Duyệt đơn' }];
-  if (pathname.startsWith('/duyet/')) return [{ label: 'Duyệt đơn', to: '/duyet' }, { label: 'Chi tiết đơn' }];
-  if (pathname === '/admin/cham-ho') return [{ label: 'Quản trị HR' }, { label: 'Chấm hộ' }];
-  if (pathname === '/admin/xuat-cong') return [{ label: 'Quản trị HR' }, { label: 'Xuất công' }];
-  if (pathname === '/admin/nhan-vien') return [{ label: 'Quản trị HR' }, { label: 'Nhân viên' }];
-  if (pathname.startsWith('/bao-cao/ngay')) return [{ label: 'Báo cáo', to: '/bao-cao' }, { label: 'Báo cáo ngày' }];
-  if (pathname.startsWith('/bao-cao/tuan')) return [{ label: 'Báo cáo', to: '/bao-cao' }, { label: 'Báo cáo tuần' }];
-  if (pathname.startsWith('/bao-cao')) return [{ label: 'Báo cáo' }];
+  if (pathname === '/') return [{ label: 'Today' }];
+  if (pathname.startsWith('/giai-trinh')) return [{ label: 'Today', to: '/' }, { label: 'Explanation' }];
+  if (pathname === '/duyet') return [{ label: 'Approvals' }];
+  if (pathname.startsWith('/duyet/')) return [{ label: 'Approvals', to: '/duyet' }, { label: 'Request details' }];
+  if (pathname === '/admin/cham-ho') return [{ label: 'HR Admin' }, { label: 'Proxy punch' }];
+  if (pathname === '/admin/xuat-cong') return [{ label: 'HR Admin' }, { label: 'Export timesheet' }];
+  if (pathname === '/admin/nhan-vien') return [{ label: 'HR Admin' }, { label: 'Employees' }];
+  if (pathname.startsWith('/bao-cao/ngay')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Daily report' }];
+  if (pathname.startsWith('/bao-cao/tuan')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Weekly report' }];
+  if (pathname.startsWith('/bao-cao')) return [{ label: 'Reports' }];
   return [{ label: 'HR Portal' }];
 }
 
@@ -125,7 +125,7 @@ function roleSummary(me: MeDto): string {
     const base = ROLE_LABELS[me.employee.role];
     return me.employee.unit ? `${base} · ${me.employee.unit}` : base;
   }
-  return me.isOwner ? 'Chủ sở hữu (Owner)' : 'Tài khoản ngoài';
+  return me.isOwner ? 'Owner' : 'External account';
 }
 
 function isNavItemActive(pathname: string, item: NavItem): boolean {
@@ -137,13 +137,13 @@ function SidebarNav({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
 
-  const groupOrder: NavItem['group'][] = ['Cá nhân', 'Quản lý', 'Quản trị HR', 'Phân tích'];
+  const groupOrder: NavItem['group'][] = ['Personal', 'Management', 'HR Admin', 'Analytics'];
   const grouped = groupOrder
     .map((group) => ({ group, items: items.filter((item) => item.group === group) }))
     .filter((g) => g.items.length > 0);
 
   return (
-    <nav aria-label={isMobile ? 'Menu điều hướng' : 'Điều hướng chính'} className="flex flex-1 flex-col gap-1">
+    <nav aria-label={isMobile ? 'Navigation menu' : 'Primary navigation'} className="flex flex-1 flex-col gap-1">
       {grouped.map(({ group, items: groupItems }) => (
         <SidebarGroup key={group} className="py-1.5">
           <SidebarGroupLabel className="text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase">
@@ -187,7 +187,7 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
 
   return (
     <nav
-      aria-label="Điều hướng chính"
+      aria-label="Primary navigation"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
     >
       <ul className="m-0 grid list-none auto-cols-fr grid-flow-col p-0">
@@ -217,7 +217,7 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
 function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName: string; roleText: string }) {
   const { preference, systemScheme, setPreference } = useColorScheme();
   const initials = initialsOf(displayName);
-  const systemHint = systemScheme === 'dark' ? 'Tối' : 'Sáng';
+  const systemHint = systemScheme === 'dark' ? 'Dark' : 'Light';
 
   return (
     <DropdownMenu>
@@ -226,7 +226,7 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
           variant="ghost"
           size="sm"
           className="h-9 gap-2 rounded-lg px-2 text-left hover:bg-accent"
-          aria-label="Tài khoản và giao diện"
+          aria-label="Account and appearance"
         >
           <Avatar className="size-7 border border-border">
             <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">
@@ -256,22 +256,22 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Giao diện hiển thị</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Appearance</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={preference}
           onValueChange={(value) => setPreference(value as ColorSchemePreference)}
         >
           <DropdownMenuRadioItem value="system" className="gap-2">
             <MonitorIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Hệ thống ({systemHint})</span>
+            <span>System ({systemHint})</span>
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="light" className="gap-2">
             <SunIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Sáng</span>
+            <span>Light</span>
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark" className="gap-2">
             <MoonIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Tối</span>
+            <span>Dark</span>
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
@@ -293,7 +293,7 @@ function ShellLayout() {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
       >
-        Bỏ qua điều hướng
+        Skip to main content
       </a>
 
       <Sidebar collapsible="icon" className="border-r border-sidebar-border">
@@ -307,7 +307,7 @@ function ShellLayout() {
             </div>
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
               <span className="truncate text-sm font-semibold tracking-tight text-foreground">HR Portal</span>
-              <span className="truncate text-[11px] text-muted-foreground">Quản lý chấm công</span>
+              <span className="truncate text-[11px] text-muted-foreground">Attendance Management</span>
             </div>
           </Link>
         </SidebarHeader>
@@ -320,7 +320,7 @@ function ShellLayout() {
           <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
             <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
             <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-              <p className="truncate font-medium text-foreground">Giờ Việt Nam (GMT+7)</p>
+              <p className="truncate font-medium text-foreground">Vietnam Time (GMT+7)</p>
               <p className="truncate text-[11px] text-muted-foreground">{roleText}</p>
             </div>
           </div>
@@ -331,7 +331,7 @@ function ShellLayout() {
       <div className="relative flex min-h-svh min-w-0 flex-1 flex-col bg-background">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-xs lg:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" aria-label="Mở hoặc thu gọn thanh điều hướng" />
+            <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" aria-label="Toggle navigation sidebar" />
             <Separator orientation="vertical" className="h-4" />
             <Breadcrumb className="min-w-0">
               <BreadcrumbList className="flex-nowrap">
@@ -366,7 +366,7 @@ function ShellLayout() {
             <form method="post" action="/auth/logout">
               <Button type="submit" variant="outline" size="sm" className="h-9 gap-1.5 px-2.5 sm:px-3">
                 <LogOutIcon className="size-3.5" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Đăng xuất</span>
+                <span className="sr-only sm:not-sr-only">Sign out</span>
               </Button>
             </form>
           </div>

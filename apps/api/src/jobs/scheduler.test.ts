@@ -35,7 +35,7 @@ describe('scheduler', () => {
     expect(slotErrors(h, 'CHECK_OUT_AM:2026-12-08')).toHaveLength(5);
     const failed = alerts(h).filter((m) => m.includes('CHECK_OUT_AM:2026-12-08'));
     expect(failed).toHaveLength(1);
-    expect(failed[0]).toMatch(/đã thử 5 lần.*Graph 503/);
+    expect(failed[0]).toMatch(/tried 5 times.*Graph 503/);
     expect(h.recorder.sent.filter((s) => s.intent.kind === 'CHECK_OUT')).toEqual([]);
   });
 

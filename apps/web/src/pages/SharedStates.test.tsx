@@ -12,67 +12,67 @@ const adminMe: MeDto = {
 };
 
 function expectNotFound() {
-  expect(screen.getByRole('heading', { level: 1, name: 'Không tìm thấy' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Not found' })).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
-  expect(main.getByText('Không tìm thấy trang.')).toBeInTheDocument();
-  expect(main.getByRole('link', { name: 'Về trang Hôm nay' })).toHaveAttribute('href', '/');
+  expect(main.getByText('Page not found.')).toBeInTheDocument();
+  expect(main.getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
 }
 
 function expectForbidden(message: string) {
-  expect(screen.getByRole('heading', { level: 1, name: 'Không có quyền' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
   expect(main.getByText(message)).toBeInTheDocument();
-  expect(main.getByRole('link', { name: 'Về trang Hôm nay' })).toHaveAttribute('href', '/');
-  // 403 không có Thử lại: thử lại không đổi quyền
-  expect(main.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
+  expect(main.getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
+  // 403 không có Retry: thử lại không đổi quyền
+  expect(main.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 }
 
 test.each(['/khong-co', '/duyet/a/b', '/bao-cao/thang/2026-11-30', '/admin/khong-co'])('đường dẫn lạ %s vào NotFound dùng chung', async (path) => {
   mockApi({ 'GET /api/me': () => json(memberMe) });
   renderRoute(path);
-  await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy' });
+  await screen.findByRole('heading', { level: 1, name: 'Not found' });
   expectNotFound();
 });
 
 test('NotFound vẫn nằm trong khung: có điều hướng và tên người xem', async () => {
   mockApi({ 'GET /api/me': () => json(memberMe) });
   renderRoute('/khong-co');
-  await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy' });
-  expect(screen.getByRole('navigation', { name: 'Điều hướng chính' })).toBeInTheDocument();
+  await screen.findByRole('heading', { level: 1, name: 'Not found' });
+  expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument();
   expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
 });
 
 test('404 của API ở Duyệt, Giải trình, Báo cáo dùng cùng một NotFound', async () => {
   mockApi({
     'GET /api/me': () => json(adminMe),
-    'GET /api/approvals/R9': () => json({ error: 'Không tìm thấy.' }, 404),
+    'GET /api/approvals/R9': () => json({ error: 'Not found.' }, 404),
   });
   renderRoute('/duyet/R9');
-  await screen.findByRole('heading', { level: 1, name: 'Không tìm thấy' });
+  await screen.findByRole('heading', { level: 1, name: 'Not found' });
   expectNotFound();
 });
 
 test('403 của trang admin và của báo cáo dùng cùng một Forbidden', async () => {
   mockApi({ 'GET /api/me': () => json(memberMe) });
   const first = renderRoute('/admin/xuat-cong');
-  await screen.findByRole('heading', { level: 1, name: 'Không có quyền' });
-  expectForbidden('Chỉ Admin dùng được trang này.');
+  await screen.findByRole('heading', { level: 1, name: 'Access denied' });
+  expectForbidden('Only Admin can access this page.');
   first.unmount();
 
   mockApi({
     'GET /api/me': () => json(memberMe),
-    'GET /api/admin/employees': () => json({ error: 'Chỉ Admin dùng được trang này.' }, 403),
+    'GET /api/admin/employees': () => json({ error: 'Only Admin can access this page.' }, 403),
   });
   const second = renderRoute('/admin/cham-ho');
-  await screen.findByRole('heading', { level: 1, name: 'Không có quyền' });
-  expectForbidden('Chỉ Admin dùng được trang này.');
+  await screen.findByRole('heading', { level: 1, name: 'Access denied' });
+  expectForbidden('Only Admin can access this page.');
   second.unmount();
 
   mockApi({
     'GET /api/me': () => json(memberMe),
-    'GET /api/reports/ngay/2026-11-30': () => json({ error: 'Bạn không có quyền xem báo cáo.' }, 403),
+    'GET /api/reports/ngay/2026-11-30': () => json({ error: 'You do not have permission to view this report.' }, 403),
   });
   renderRoute('/bao-cao/ngay/2026-11-30');
-  await screen.findByRole('heading', { level: 1, name: 'Không có quyền' });
-  expectForbidden('Bạn không có quyền xem báo cáo.');
+  await screen.findByRole('heading', { level: 1, name: 'Access denied' });
+  expectForbidden('You do not have permission to view this report.');
 });

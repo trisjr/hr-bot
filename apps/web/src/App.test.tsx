@@ -22,16 +22,16 @@ function renderAt(path: string) {
 test('khung hiển thị tên người xem và form Đăng xuất POST /auth/logout', async () => {
   renderAt('/duyet');
   expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Duyệt đơn' })).toBeInTheDocument();
-  const button = screen.getByRole('button', { name: 'Đăng xuất' });
+  expect(screen.getByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
+  const button = screen.getByRole('button', { name: 'Sign out' });
   expect(button.closest('form')).toHaveAttribute('action', '/auth/logout');
   expect(button.closest('form')).toHaveAttribute('method', 'post');
 });
 
 test('route lạ vào NotFound', async () => {
   renderAt('/khong-co');
-  expect(await screen.findByRole('heading', { name: 'Không tìm thấy' })).toBeInTheDocument();
-  expect(screen.getByText('Không tìm thấy trang.')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+  expect(screen.getByText('Page not found.')).toBeInTheDocument();
 });
 
 test('/bao-cao redirect sang /bao-cao/ngay/<hôm nay>', async () => {

@@ -17,7 +17,7 @@ import { todayVn } from '@/lib/format';
 import { useMe } from '@/session';
 import { ADMIN_ONLY, Forbidden } from './Forbidden';
 
-const BAD_MONTH = 'Tháng phải có dạng MM/YYYY, ví dụ 11/2026.';
+const BAD_MONTH = 'Month must be in MM/YYYY format, e.g. 11/2026.';
 
 type Outcome = { round: number; result: ActionResultDto } | { round: number; error: string };
 
@@ -84,7 +84,7 @@ function ExportForm() {
       .then(
         (result) => {
           setOutcome({ round: next, result });
-          if (result.kind === 'view') toast.success('Đã tạo xong file bảng công.');
+          if (result.kind === 'view') toast.success('Timesheet file generated.');
           else toast.error(result.text);
         },
         (err: unknown) => {
@@ -109,15 +109,15 @@ function ExportForm() {
     <div className="grid max-w-4xl gap-6 lg:grid-cols-12">
       <Card className="gap-5 py-5 shadow-2xs lg:col-span-7">
         <CardHeader className="px-5">
-          <CardTitle className="text-base">Chọn kỳ công xuất báo cáo</CardTitle>
+          <CardTitle className="text-base">Select timesheet period</CardTitle>
           <CardDescription className="text-xs">
-            Chọn nhanh tháng hoặc nhập kỳ công theo định dạng MM/YYYY để tổng hợp file Excel.
+            Quick-select a month or enter a period in MM/YYYY format to generate the Excel file.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-5">
           <form onSubmit={submit} noValidate className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Chọn nhanh:</span>
+              <span className="text-xs font-medium text-muted-foreground">Quick select:</span>
               <Button
                 type="button"
                 variant={month.trim() === currentLabel ? 'secondary' : 'outline'}
@@ -128,7 +128,7 @@ function ExportForm() {
                 }}
               >
                 <CalendarIcon className="size-3.5" aria-hidden="true" />
-                Tháng này ({currentLabel})
+                This month ({currentLabel})
               </Button>
               <Button
                 type="button"
@@ -139,14 +139,14 @@ function ExportForm() {
                   setError(null);
                 }}
               >
-                Tháng trước ({prevLabel})
+                Last month ({prevLabel})
               </Button>
             </div>
 
             <FormField
-              label="Tháng (MM/YYYY)"
+              label="Month (MM/YYYY)"
               required
-              hint="Ví dụ: 11/2026 hoặc 01/2027."
+              hint="Example: 11/2026 or 01/2027."
               error={error}
             >
               <Input
@@ -169,12 +169,12 @@ function ExportForm() {
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button type="submit" size="lg" loading={busy} className="w-full sm:w-auto">
                 <DownloadIcon aria-hidden="true" />
-                Xuất công
+                Export timesheet
               </Button>
               {busy && (
                 <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-                  Đang tạo…
+                  Generating…
                 </p>
               )}
             </div>
@@ -187,38 +187,38 @@ function ExportForm() {
           <CardHeader className="px-5">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <FileSpreadsheetIcon className="size-4 text-primary" aria-hidden="true" />
-              Thông tin bản xuất
+              Export details
             </CardTitle>
-            <CardDescription className="text-xs">Tóm tắt dữ liệu trước khi tạo bảng công</CardDescription>
+            <CardDescription className="text-xs">Summary before generating the timesheet</CardDescription>
           </CardHeader>
           <Separator />
           <CardContent className="px-5">
             <dl className="flex flex-col gap-3 text-sm">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Kỳ công</dt>
+                <dt className="text-muted-foreground">Period</dt>
                 <dd className="font-semibold text-foreground tabular-nums">
-                  {parsedDisplay !== null ? `Tháng ${parsedDisplay}` : 'Định dạng chưa hợp lệ'}
+                  {parsedDisplay !== null ? parsedDisplay : 'Invalid format'}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Định dạng tệp</dt>
+                <dt className="text-muted-foreground">File format</dt>
                 <dd>
                   <Badge variant="outline">Excel (.xlsx)</Badge>
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Phạm vi</dt>
-                <dd className="font-medium text-foreground">Toàn bộ nhân sự</dd>
+                <dt className="text-muted-foreground">Scope</dt>
+                <dd className="font-medium text-foreground">All personnel</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Trạng thái</dt>
+                <dt className="text-muted-foreground">Status</dt>
                 <dd>
                   {busy ? (
-                    <Badge variant="info">Đang tổng hợp</Badge>
+                    <Badge variant="info">Generating</Badge>
                   ) : outcome !== null && 'result' in outcome && outcome.result.kind === 'view' ? (
-                    <Badge variant="success">Đã xuất xong</Badge>
+                    <Badge variant="success">Exported</Badge>
                   ) : (
-                    <Badge variant="secondary">Sẵn sàng</Badge>
+                    <Badge variant="secondary">Ready</Badge>
                   )}
                 </dd>
               </div>
@@ -250,9 +250,9 @@ export function ExportPage() {
   return (
     <section>
       <PageHeader
-        title="Xuất công"
+        title="Export timesheet"
         badge={<Badge variant="primary">HR Admin</Badge>}
-        description="Tổng hợp và tải bảng công chi tiết theo tháng phục vụ tính lương"
+        description="Compile and download monthly detailed timesheets for payroll"
       />
       <ExportForm />
     </section>

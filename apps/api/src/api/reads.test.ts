@@ -141,7 +141,7 @@ describe('GET /api/today', () => {
     await seed('TNM001', { shift1Status: 'Chờ giải trình', inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') });
     const today = (await (await get('/api/today')).json()) as TodayDto;
     expect(today.todo).toEqual([
-      { text: 'Giải trình thiếu mốc ca sáng 07/12, hạn 10:00 08/12', href: `/giai-trinh/${DAY}/MISSING_PUNCH/${SANG}` },
+      { text: 'Submit explanation for missing morning shift punch on 07/12, due 10:00 08/12', href: `/giai-trinh/${DAY}/MISSING_PUNCH/${SANG}` },
     ]);
   });
 
@@ -249,7 +249,7 @@ describe('GET /api/explanations/:date/:type/:shift?', () => {
   test('trước 18:00: view thông báo, không phải form', async () => {
     const { get } = setup('17:59');
     const dto = (await (await get(EXPLAIN)).json()) as ViewDto;
-    expect(dto).toEqual({ kind: 'notice', title: expect.any(String) as string, lines: ['Giải trình mở lúc 18:00 ngày 07/12/2026.'] });
+    expect(dto).toEqual({ kind: 'notice', title: expect.any(String) as string, lines: ['Explanations open at 18:00 on 07/12/2026.'] });
   });
 
   test('UPN lạ: 403 JSON', async () => {
@@ -410,7 +410,7 @@ describe('GET /api/reports/:period/:date', () => {
     for (const upn of [MEMBER, STRANGER]) {
       const res = await get(`/api/reports/ngay/${DAY}`, upn);
       expect(res.status, upn).toBe(403);
-      expect(await res.json()).toEqual({ error: 'Bạn không có quyền xem báo cáo.' });
+      expect(await res.json()).toEqual({ error: 'You do not have permission to view this report.' });
     }
     expect((await get(`/api/reports/tuan/${DAY}`)).status).toBe(403);
   });
@@ -477,7 +477,7 @@ describe('GET /api/reports/:period/:date', () => {
       for (const period of ['ngay', 'tuan']) {
         const res = await get(`/api/reports/${period}/${DAY}`, HEAD);
         expect(res.status, period).toBe(403);
-        expect(await res.json()).toEqual({ error: 'Bạn không có quyền xem báo cáo.' });
+        expect(await res.json()).toEqual({ error: 'You do not have permission to view this report.' });
       }
     });
 
@@ -489,7 +489,7 @@ describe('GET /api/reports/:period/:date', () => {
       expect(headings(daily)).not.toContain(LABELS.adminDaily.headings.notifications);
       expect(headings(daily)).not.toContain(LABELS.headDaily.headings.members);
       const weekly = await load(get, 'tuan', CEO);
-      expect(weekly.title).toContain('điều hành');
+      expect(weekly.title).toContain('Executive');
       expect(headings(weekly)).toEqual(expect.arrayContaining([LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.headings.ranking]));
       expect(headings(weekly)).not.toContain(LABELS.adminWeekly.headings.personnel);
       // phạm vi toàn công ty: xếp hạng có cả hai Unit
@@ -530,7 +530,7 @@ describe('GET /api/reports/:period/:date', () => {
       for (const upn of [ADMIN, OWNER_EMAIL]) {
         const res = await get(`/api/reports/tuan/${DAY}`, upn);
         expect(res.status, upn).toBe(200);
-        expect(await res.text(), upn).not.toContain('không đọc được ClickUp');
+        expect(await res.text(), upn).not.toContain('ClickUp unavailable');
       }
       expect(h.logger.lines.some((l) => l.includes('Không đếm được task ClickUp'))).toBe(false);
       const ok = setup('18:05');
@@ -539,7 +539,7 @@ describe('GET /api/reports/:period/:date', () => {
       expect(ok.h.logwork.calls).toEqual([]);
     });
 
-    test('CEO: có gọi ClickUp; ClickUp lỗi thì báo cáo vẫn 200, ghi không đọc được ClickUp và log ERROR', async () => {
+    test('CEO: có gọi ClickUp; ClickUp lỗi thì báo cáo vẫn 200, ghi ClickUp unavailable và log ERROR', async () => {
       const calls = setup('18:05');
       await calls.get(`/api/reports/tuan/${DAY}`, CEO);
       expect(calls.h.logwork.calls.map((c) => c.method)).toEqual(['getWeeklyTaskCounts']);
@@ -548,7 +548,7 @@ describe('GET /api/reports/:period/:date', () => {
       h.logwork.getWeeklyTaskCounts = () => Promise.reject(new Error('ClickUp 500'));
       const res = await get(`/api/reports/tuan/${DAY}`, CEO);
       expect(res.status).toBe(200);
-      expect(await res.text()).toContain('không đọc được ClickUp');
+      expect(await res.text()).toContain('ClickUp unavailable');
       expect(h.logger.lines.some((l) => l.startsWith('ERROR Không đếm được task ClickUp'))).toBe(true);
     });
   });

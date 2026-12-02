@@ -98,7 +98,7 @@ describe('/dang-nhap và /auth/request', () => {
     for (const r of [unknown, inactive, limited]) expect(r.status).toBe(valid.status);
     expect(valid.status).toBe(200);
     for (const b of bodies) expect(b).toBe(bodies[0]);
-    expect(bodies[0]).toContain('Nếu email có trong hệ thống, link đăng nhập đã được gửi vào Teams.');
+    expect(bodies[0]).toContain('If your email is registered, a sign-in link has been sent to your Teams.');
   });
 
   test('(c) POST /auth/request sai hoặc thiếu Origin: 403, không có dòng mới', async () => {
@@ -160,7 +160,7 @@ describe('/auth/verify', () => {
     expect(expired.status).toBe(400);
     expect(junk.status).toBe(400);
     const text = await expired.text();
-    expect(text).toContain('Link không hợp lệ hoặc đã hết hạn.');
+    expect(text).toContain('This link is invalid or has expired.');
     expect(await junk.text()).toBe(text);
   });
 

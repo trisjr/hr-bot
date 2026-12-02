@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { SHIFT_LABELS } from '../bot/labels.js';
 import { formatDate } from '../reports/format.js';
 import type { MonthRef } from '../reports/weeks.js';
 import {
@@ -67,7 +68,7 @@ function applyWidths(sheet: ExcelJS.Worksheet, blocks: { width: number }[][]): v
  */
 export async function writeWorkbook(rows: MonthRows, month: MonthRef): Promise<Uint8Array> {
   const workbook = new ExcelJS.Workbook();
-  workbook.title = `Bảng công ${String(month.month).padStart(2, '0')}/${month.year}`;
+  workbook.title = `Timesheet ${String(month.month).padStart(2, '0')}/${month.year}`;
 
   // Sheet 1: mỗi người một dòng, số công ở dạng số; cuối sheet là khối "Ca chờ xử lý".
   const summary = workbook.addWorksheet(SHEET_NAMES.summary);
@@ -87,7 +88,7 @@ export async function writeWorkbook(rows: MonthRows, month: MonthRef): Promise<U
   rows.pendingShifts.forEach((p, r) => {
     summary.getCell(next + r, 1).value = p.person;
     summary.getCell(next + r, 2).value = formatDate(p.date);
-    summary.getCell(next + r, 3).value = p.shift;
+    summary.getCell(next + r, 3).value = SHIFT_LABELS[p.shift];
     summary.getCell(next + r, 1).fill = solid(FILL_PENDING);
     summary.getCell(next + r, 2).fill = solid(FILL_PENDING);
     summary.getCell(next + r, 3).fill = solid(FILL_PENDING);
@@ -109,7 +110,7 @@ export async function writeWorkbook(rows: MonthRows, month: MonthRef): Promise<U
       if (excel === undefined) return;
       cell.alignment = { horizontal: 'center' };
       if (excel.weekend) cell.fill = solid(FILL_WEEKEND);
-      else if (excel.code === 'Chờ') cell.fill = solid(FILL_PENDING);
+      else if (excel.code === 'Pending') cell.fill = solid(FILL_PENDING);
     });
   });
   detail.views = [{ state: 'frozen', xSplit: 3, ySplit: 1 }];

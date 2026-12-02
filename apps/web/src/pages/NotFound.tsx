@@ -10,21 +10,21 @@ import { ErrorState } from '@/components/ui/states';
 export function NotFoundPage() {
   return (
     <section>
-      <PageHeader title="Không tìm thấy" badge={<Badge variant="secondary">404</Badge>} />
+      <PageHeader title="Not found" badge={<Badge variant="secondary">404</Badge>} />
       <ErrorState
-        title="Không tìm thấy trang."
+        title="Page not found."
         icon={<FileQuestionIcon className="size-5" aria-hidden="true" />}
         className="max-w-xl"
         action={
           <Button asChild>
             <Link to="/">
               <ArrowLeftIcon className="size-4" aria-hidden="true" />
-              Về trang Hôm nay
+              Back to Today
             </Link>
           </Button>
         }
       >
-        Đường dẫn có thể đã sai, hết hiệu lực hoặc bản ghi không còn tồn tại trong hệ thống.
+        The link may be incorrect, expired, or the record no longer exists.
       </ErrorState>
     </section>
   );

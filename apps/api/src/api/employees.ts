@@ -6,7 +6,7 @@ import type { Employee } from '../shared/model/employee.js';
 import type { SiteDeps } from '../site/deps.js';
 import type { Viewer } from '../site/viewer.js';
 
-export const EMPLOYEES_FORBIDDEN = 'Chỉ owner và Admin dùng được trang này.';
+export const EMPLOYEES_FORBIDDEN = 'Only owner and Admin can access this page.';
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
 /** Cột của file import, cũng là thứ tự cột của file mẫu. */
@@ -65,7 +65,7 @@ function emailConflicts(rows: NewEmployee[], existing: Employee[]): string[] {
   const owners = new Map(existing.map((e) => [e.email.toLowerCase(), e.personnelId]));
   return rows.flatMap((r) => {
     const owner = owners.get(r.email.toLowerCase());
-    return owner !== undefined && owner !== r.personnelId ? [`Email "${r.email}" đã thuộc về ${owner}`] : [];
+    return owner !== undefined && owner !== r.personnelId ? [`Email "${r.email}" is already assigned to ${owner}`] : [];
   });
 }
 
@@ -82,7 +82,7 @@ export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>)
   const row = parsed.rows[0]!;
   const existing = await deps.employees.list();
   if (existing.some((e) => e.personnelId === row.personnelId)) {
-    return { kind: 'invalid', errors: [`Mã nhân viên "${row.personnelId}" đã có.`] };
+    return { kind: 'invalid', errors: [`Employee ID "${row.personnelId}" already exists.`] };
   }
   const conflicts = emailConflicts([row], existing);
   if (conflicts.length > 0) return { kind: 'invalid', errors: conflicts };
@@ -128,13 +128,13 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
   try {
     if (name.endsWith('.csv')) table = parseCsv(await file.text());
     else if (name.endsWith('.xlsx')) table = await readXlsx(await file.arrayBuffer());
-    else return { kind: 'invalid', errors: ['Chỉ nhận file .csv hoặc .xlsx.'] };
+    else return { kind: 'invalid', errors: ['Only .csv or .xlsx files are supported.'] };
   } catch {
-    return { kind: 'invalid', errors: ['Không đọc được file. Kiểm tra lại file có đúng định dạng .csv hoặc .xlsx.'] };
+    return { kind: 'invalid', errors: ['Could not read file. Please check that it is a valid .csv or .xlsx file.'] };
   }
   const parsed = parseEmployeeRows(table);
   if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors };
-  if (parsed.rows.length === 0) return { kind: 'invalid', errors: ['File không có dòng nhân viên nào.'] };
+  if (parsed.rows.length === 0) return { kind: 'invalid', errors: ['File contains no employee rows.'] };
   const existing = await deps.employees.list();
   const conflicts = emailConflicts(parsed.rows, existing);
   if (conflicts.length > 0) return { kind: 'invalid', errors: conflicts };

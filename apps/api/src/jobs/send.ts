@@ -115,7 +115,7 @@ export function sendFailureMessage(label: string, failures: SendFailure[]): stri
     .slice(0, ALERT_MAX_LINES)
     .map((f) => `- ${recipientOf(f.target)}: ${f.kind} (${clip(f.error, ALERT_MAX_ERROR_CHARS)})`);
   const rest = failures.length - ALERT_MAX_LINES;
-  return [`Không gửi được ${failures.length} thẻ của lượt ${label}:`, ...lines, ...(rest > 0 ? [`… và ${rest} thẻ khác`] : [])].join('\n');
+  return [`Failed to send ${failures.length} cards for ${label}:`, ...lines, ...(rest > 0 ? [`… and ${rest} more cards`] : [])].join('\n');
 }
 
 /** Gộp mọi lỗi gửi của một lượt chạy thành một cảnh báo; `alertId` có băm danh sách thẻ lỗi (Q8). */

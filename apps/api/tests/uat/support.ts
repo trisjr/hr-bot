@@ -265,7 +265,7 @@ export function textOf(doc: ReportDocument): string {
 }
 
 /** Tên 3 sheet theo design mục 12. */
-export const SHEETS = ['Tong_Hop_Cong', 'Chi_Tiet_Thang', 'Nhat_Ky_Dieu_Chinh'] as const;
+export const SHEETS = ['Attendance_Summary', 'Monthly_Detail', 'Adjustment_Log'] as const;
 
 export async function readWorkbook(bytes: Uint8Array): Promise<ExcelJS.Workbook> {
   const workbook = new ExcelJS.Workbook();
@@ -292,13 +292,13 @@ function rowOf(s: ExcelJS.Worksheet, personnelId: string): ExcelJS.Row {
  * (chờ E5 chốt), còn giá trị mong đợi do test tự tính theo design.
  */
 export function summaryOf(workbook: ExcelJS.Workbook, personnelId: string): Record<string, unknown> {
-  const row = rowOf(sheet(workbook, 'Tong_Hop_Cong'), personnelId);
+  const row = rowOf(sheet(workbook, 'Attendance_Summary'), personnelId);
   return Object.fromEntries(SUMMARY_COLUMNS.map((c, i) => [c.key, row.getCell(i + 1).value]));
 }
 
-/** Ô `Chi_Tiet_Thang` của một người theo khóa `DD-S`/`DD-C`; ô trống là `null`. */
+/** Ô `Monthly_Detail` của một người theo khóa `DD-S`/`DD-C`; ô trống là `null`. */
 export function detailOf(workbook: ExcelJS.Workbook, personnelId: string, daysInMonth: number): Record<string, string | null> {
-  const row = rowOf(sheet(workbook, 'Chi_Tiet_Thang'), personnelId);
+  const row = rowOf(sheet(workbook, 'Monthly_Detail'), personnelId);
   const text = (v: ExcelJS.CellValue): string | null => (v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v));
   return Object.fromEntries(
     detailColumns(daysInMonth)

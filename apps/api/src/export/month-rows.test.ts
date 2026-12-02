@@ -137,17 +137,17 @@ test('monthRows: cuối tuần trống và đánh dấu weekend; ngày chưa t�
   expect(an['14-S']).toEqual({ code: null, weekend: false }); // thứ 2 chưa tới
   expect(an['10-C']?.code).toBe('X');
   const dung = detailOf(rows, id('dung')).cells;
-  expect([dung['10-S']?.code, dung['10-C']?.code]).toEqual(['X', 'Chờ']);
+  expect([dung['10-S']?.code, dung['10-C']?.code]).toEqual(['X', 'Pending']);
   expect(rows.pendingShifts).toEqual([{ person: PEOPLE.dung.fullName, date: d('2026-12-10'), shift: 'Chiều' }]);
 });
 
-test('monthRows: ca LATE_GRACE chờ ghi Chờ và liệt kê trong pendingShifts', () => {
+test('monthRows: ca LATE_GRACE chờ ghi Pending và liệt kê trong pendingShifts', () => {
   const rules = (i: DayInput) =>
     i.employee.personnelId === id('an') && i.workDate === d('2026-12-09')
       ? scriptedDay(SHIFT.lateWaiting, SHIFT.onTime)
       : undefined;
   const rows = buildMonthRows(input({}, rules));
-  expect(detailOf(rows, id('an')).cells['09-S']?.code).toBe('Chờ');
+  expect(detailOf(rows, id('an')).cells['09-S']?.code).toBe('Pending');
   expect(rows.pendingShifts).toEqual([{ person: PEOPLE.an.fullName, date: d('2026-12-09'), shift: 'Sáng' }]);
   // Ca Chờ không tính là X cũng không là Ro.
   const s = summaryOf(rows, id('an'));

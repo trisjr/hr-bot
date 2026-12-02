@@ -39,7 +39,7 @@ export interface ErrorStateProps extends Omit<StateProps, 'title'> {
 }
 
 /** Trạng thái lỗi chuẩn (`role="alert"`), tùy chọn nút Thử lại hoặc điều hướng về trang chính. */
-export function ErrorState({ title = 'Không tải được dữ liệu', children, icon, onRetry, action, className }: ErrorStateProps) {
+export function ErrorState({ title = 'Unable to load data', children, icon, onRetry, action, className }: ErrorStateProps) {
   const hasActions = onRetry !== undefined || action !== undefined;
   return (
     <Empty
@@ -66,7 +66,7 @@ export function ErrorState({ title = 'Không tải được dữ liệu', childr
           {onRetry !== undefined && (
             <Button variant="outline" onClick={onRetry}>
               <RefreshCwIcon className="size-4" aria-hidden="true" />
-              Thử lại
+              Retry
             </Button>
           )}
           {action}
@@ -82,7 +82,7 @@ export type LoadingVariant = 'text' | 'block' | 'today' | 'table' | 'detail' | '
 export function LoadingState({ variant = 'block', lines = 3 }: { variant?: LoadingVariant; lines?: number }) {
   return (
     <div role="status" className="w-full">
-      <span className="sr-only">Đang tải</span>
+      <span className="sr-only">Loading</span>
 
       {variant === 'text' && (
         <div className="flex flex-col gap-2.5">

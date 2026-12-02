@@ -98,7 +98,7 @@ export async function writeDay(
       await alertAdmin(
         deps,
         `ADJ-LOG-${recordId}-${w.now.getTime()}`,
-        `Không ghi được ${entries.length} dòng log điều chỉnh của ${recordId}: ${String(e)}`,
+        `Failed to write ${entries.length} adjustment log entries for ${recordId}: ${String(e)}`,
         w.now,
       );
     }

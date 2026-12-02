@@ -21,8 +21,8 @@ const ready = (month: string): ActionResultDto => ({
 
 const setup = (extra: Parameters<typeof mockApi>[0] = {}) => mockApi({ 'GET /api/me': () => json(adminMe), ...extra });
 
-const monthInput = () => screen.findByLabelText('Tháng (MM/YYYY)');
-const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Xuất công' }));
+const monthInput = () => screen.findByLabelText('Month (MM/YYYY)');
+const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Export timesheet' }));
 
 test('tháng mặc định là tháng hiện tại theo giờ VN, dạng MM/YYYY', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -37,7 +37,7 @@ test('gửi tháng đã nhập thành YYYY-MM tường minh', async () => {
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value: '11/2026' } });
   submit();
-  await screen.findByRole('link', { name: 'Mở file bảng công tháng 11/2026' });
+  await screen.findByRole('link', { name: 'Open timesheet for 11/2026' });
   expect(bodyOf(callsTo(mock, 'POST /api/admin/export')[0]!)).toEqual({ month: '2026-11' });
 });
 
@@ -46,7 +46,7 @@ test('tháng một chữ số được thêm số 0', async () => {
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value: ' 3/2027 ' } });
   submit();
-  await screen.findByRole('link', { name: /Mở file bảng công tháng/ });
+  await screen.findByRole('link', { name: /Open timesheet for/ });
   expect(bodyOf(callsTo(mock, 'POST /api/admin/export')[0]!)).toEqual({ month: '2027-03' });
 });
 
@@ -55,44 +55,44 @@ test.each(['', '   ', 'abc', '13/2026', '00/2026', '2026-11', '11/26'])('tháng 
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value } });
   submit();
-  expect(await screen.findByText('Tháng phải có dạng MM/YYYY, ví dụ 11/2026.')).toBeInTheDocument();
-  expect(screen.getByLabelText('Tháng (MM/YYYY)')).toBeInvalid();
+  expect(await screen.findByText('Month must be in MM/YYYY format, e.g. 11/2026.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Month (MM/YYYY)')).toBeInvalid();
   expect(callsTo(mock, 'POST /api/admin/export')).toHaveLength(0);
 });
 
-test('đang tạo hiện "Đang tạo…" rồi link file khi xong', async () => {
+test('đang tạo hiện "Generating…" rồi link file khi xong', async () => {
   let finish: (r: Response) => void = () => undefined;
   setup({ 'POST /api/admin/export': () => new Promise<Response>((resolve) => (finish = resolve)) });
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value: '11/2026' } });
   submit();
-  expect(await screen.findByText('Đang tạo…')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Xuất công' })).toBeDisabled();
+  expect(await screen.findByText('Generating…')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Export timesheet' })).toBeDisabled();
   finish(json(ready('11/2026')));
-  const link = await screen.findByRole('link', { name: 'Mở file bảng công tháng 11/2026' });
+  const link = await screen.findByRole('link', { name: 'Open timesheet for 11/2026' });
   expect(link).toHaveAttribute('href', 'https://files.example/bang-cong.xlsx');
-  expect(screen.queryByText('Đang tạo…')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Xuất công' })).toBeEnabled();
+  expect(screen.queryByText('Generating…')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Export timesheet' })).toBeEnabled();
 });
 
 test('lỗi hiện message trả về', async () => {
   setup({
     'POST /api/admin/export': () =>
-      json({ kind: 'message', text: 'Không tạo được bảng công tháng 11/2026. Lỗi: Error: SharePoint hết hạn' } satisfies ActionResultDto),
+      json({ kind: 'message', text: 'Failed to generate timesheet for 11/2026. Error: Error: SharePoint expired' } satisfies ActionResultDto),
   });
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value: '11/2026' } });
   submit();
-  expect(await screen.findByText('Không tạo được bảng công tháng 11/2026. Lỗi: Error: SharePoint hết hạn')).toBeInTheDocument();
+  expect(await screen.findByText('Failed to generate timesheet for 11/2026. Error: Error: SharePoint expired')).toBeInTheDocument();
   expect(within(screen.getByRole('main')).queryByRole('link')).not.toBeInTheDocument();
 });
 
 test('lỗi HTTP của API hiện câu báo lỗi, kể cả 403 khi gửi', async () => {
-  setup({ 'POST /api/admin/export': () => json({ error: 'Chỉ Admin dùng được trang này.' }, 403) });
+  setup({ 'POST /api/admin/export': () => json({ error: 'Only Admin can access this page.' }, 403) });
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value: '11/2026' } });
   submit();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Chỉ Admin dùng được trang này.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Only Admin can access this page.');
 });
 
 test('lượt sau thay kết quả lượt trước', async () => {
@@ -101,10 +101,10 @@ test('lượt sau thay kết quả lượt trước', async () => {
   renderRoute('/admin/xuat-cong');
   fireEvent.change(await monthInput(), { target: { value: '10/2026' } });
   submit();
-  await screen.findByRole('link', { name: 'Mở file bảng công tháng 10/2026' });
-  fireEvent.change(screen.getByLabelText('Tháng (MM/YYYY)'), { target: { value: '11/2026' } });
+  await screen.findByRole('link', { name: 'Open timesheet for 10/2026' });
+  fireEvent.change(screen.getByLabelText('Month (MM/YYYY)'), { target: { value: '11/2026' } });
   submit();
-  await screen.findByRole('link', { name: 'Mở file bảng công tháng 11/2026' });
+  await screen.findByRole('link', { name: 'Open timesheet for 11/2026' });
   expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(1);
 });
 
@@ -113,24 +113,24 @@ test('không phải Admin hiện 403, không có form', async () => {
     'GET /api/me': () => json({ upn: 'm@x.vn', isOwner: false, employee: { personnelId: 'P1', fullName: 'A', role: 'Member', unit: null } } satisfies MeDto),
   });
   renderRoute('/admin/xuat-cong');
-  expect(await screen.findByText('Chỉ Admin dùng được trang này.')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { level: 1, name: 'Không có quyền' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Xuất công' })).not.toBeInTheDocument();
+  expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Access denied' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Export timesheet' })).not.toBeInTheDocument();
   expect(callsTo(mock, 'POST /api/admin/export')).toHaveLength(0);
 });
 
 test('owner không có hồ sơ cũng nhận 403', async () => {
   mockApi({ 'GET /api/me': () => json({ upn: 'o@x.vn', isOwner: true, employee: null } satisfies MeDto) });
   renderRoute('/admin/xuat-cong');
-  expect(await screen.findByText('Chỉ Admin dùng được trang này.')).toBeInTheDocument();
+  expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
 });
 
-test('nút chọn nhanh Tháng trước điền đúng tháng liền trước', async () => {
+test('nút chọn nhanh Last month điền đúng tháng liền trước', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2027-01-15T05:00:00.000Z'));
   setup();
   renderRoute('/admin/xuat-cong');
   expect(await monthInput()).toHaveValue('01/2027');
-  fireEvent.click(screen.getByRole('button', { name: 'Tháng trước (12/2026)' }));
-  expect(screen.getByLabelText('Tháng (MM/YYYY)')).toHaveValue('12/2026');
+  fireEvent.click(screen.getByRole('button', { name: 'Last month (12/2026)' }));
+  expect(screen.getByLabelText('Month (MM/YYYY)')).toHaveValue('12/2026');
 });

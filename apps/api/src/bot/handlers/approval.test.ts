@@ -138,14 +138,14 @@ describe('duyệt MISSING_PUNCH', () => {
 
   test('Member bấm duyệt: forbidden, không ghi', async () => {
     const { t, requestId } = await setup();
-    expect(messageOf(await decide(t, 'TNM002', requestId))).toContain('không có quyền');
+    expect(messageOf(await decide(t, 'TNM002', requestId))).toContain('do not have permission');
     expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
     expect(await recordOf(t, 'TNM001')).toBeNull();
   });
 
   test('người nộp tự duyệt: forbidden', async () => {
     const { t, requestId } = await setup({ personnelId: 'TNM020', approver: 'TNM030' });
-    expect(messageOf(await decide(t, 'TNM020', requestId))).toContain('không có quyền');
+    expect(messageOf(await decide(t, 'TNM020', requestId))).toContain('do not have permission');
     expect((await t.repos.requests.get(requestId))?.status).toBe('Chờ duyệt');
   });
 
@@ -174,7 +174,7 @@ describe('duyệt MISSING_PUNCH', () => {
     const { t, requestId } = await setup();
     const result = await decide(t, 'TNM020', requestId, { from: 'report' });
     expect(result.kind).toBe('message');
-    expect(result.kind === 'message' && result.text).toContain('Đã duyệt');
+    expect(result.kind === 'message' && result.text).toContain('Approved');
     expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
   });
 

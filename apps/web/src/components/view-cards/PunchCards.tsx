@@ -24,7 +24,7 @@ import { busyProps, dateLine, Mark, shiftLabel, type Act } from './shared';
 
 /** Tiêu đề thẻ chấm công, dùng chung với khối "chưa mở" của trang Hôm nay. */
 export const punchTitle = (kind: 'checkIn' | 'checkOut', shift: 'Sáng' | 'Chiều') =>
-  `${kind === 'checkIn' ? 'Check-in' : 'Check-out'} ${shiftLabel(shift)}`;
+  `${shiftLabel(shift).charAt(0).toUpperCase() + shiftLabel(shift).slice(1)} ${kind === 'checkIn' ? 'Check-in' : 'Check-out'}`;
 
 function ShiftIcon({ shift, active }: { shift: 'Sáng' | 'Chiều'; active?: boolean }) {
   const Icon = shift === 'Sáng' ? SunriseIcon : SunsetIcon;
@@ -52,7 +52,7 @@ function LateBlock({ late }: { late: LatePromptDto }) {
         <Alert variant="warning" role="status">
           <AlertTriangleIcon aria-hidden="true" />
           <AlertDescription>
-            <p>Bạn vào muộn {late.lateMinutes} phút. Nhập lý do để gửi Admin xin ân hạn (có thể để trống).</p>
+            <p>You are {late.lateMinutes} minutes late. Enter a reason to request grace from Admin (optional).</p>
           </AlertDescription>
         </Alert>
       );
@@ -63,8 +63,8 @@ function LateBlock({ late }: { late: LatePromptDto }) {
           <AlertDescription>
             <p>
               {late.why === 'TOO_LATE'
-                ? `Bạn vào muộn ${late.lateMinutes} phút. Muộn từ 30 phút trở lên nên không xin được ân hạn.`
-                : `Bạn vào muộn ${late.lateMinutes} phút. Tuần này bạn đã dùng ân hạn nên không xin thêm được.`}
+                ? `You are ${late.lateMinutes} minutes late. Arrivals 30+ minutes late are not eligible for grace.`
+                : `You are ${late.lateMinutes} minutes late. You have already used your weekly grace allowance.`}
             </p>
           </AlertDescription>
         </Alert>
@@ -76,8 +76,8 @@ function LateBlock({ late }: { late: LatePromptDto }) {
           <AlertDescription>
             <p>
               {late.preNotified
-                ? `Bạn vào muộn ${late.lateMinutes} phút. Đã gửi đơn xin ân hạn cho Admin theo lời báo trước.`
-                : `Bạn vào muộn ${late.lateMinutes} phút. Đã gửi lý do cho Admin duyệt ân hạn.`}
+                ? `You are ${late.lateMinutes} minutes late. A grace request was sent to Admin using your late notice.`
+                : `You are ${late.lateMinutes} minutes late. Your reason has been sent to Admin for grace approval.`}
             </p>
           </AlertDescription>
         </Alert>
@@ -85,7 +85,7 @@ function LateBlock({ late }: { late: LatePromptDto }) {
     case 'reasonSkipped':
       return (
         <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-          Bạn vào muộn {late.lateMinutes} phút. Không có lý do nên không gửi đơn xin ân hạn.
+          You are {late.lateMinutes} minutes late. No reason provided, so no grace request was sent.
         </p>
       );
   }
@@ -99,18 +99,18 @@ function LateReasonForm({ v, act }: { v: CheckInViewDto; act: Act }) {
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3.5">
-      <FormField label="Lý do đi muộn" counter={`${reason.length}/500`}>
+      <FormField label="Reason for being late" counter={`${reason.length}/500`}>
         <Textarea
           name="reason"
           maxLength={500}
           rows={3}
-          placeholder="Nhập lý do ngắn gọn gửi Admin xem xét ân hạn..."
+          placeholder="Briefly explain why you are late for Admin grace review..."
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
       </FormField>
       <Button type="submit" size="sm" className="self-start" {...busyProps(act, 'reason')}>
-        Gửi lý do
+        Submit reason
       </Button>
     </form>
   );
@@ -125,17 +125,17 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
     s.kind === 'open' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-        Đang mở
+        Open
       </Badge>
     ) : s.kind === 'done' ? (
       <Badge variant="success">
         <CheckCircle2Icon aria-hidden="true" />
-        Đã ghi nhận
+        Recorded
       </Badge>
     ) : (
       <Badge variant="destructive">
         <AlertTriangleIcon aria-hidden="true" />
-        Hết hạn
+        Expired
       </Badge>
     );
 
@@ -170,14 +170,14 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
                 <p className="font-medium">{EXPIRED_TEXT}</p>
               </AlertDescription>
             </Alert>
-            {s.inAt !== null && <Mark size="small" label="Đã check-in lúc" iso={s.inAt} />}
-            {s.outAt !== null && <Mark size="small" label="Đã tan ca sớm lúc" iso={s.outAt} />}
+            {s.inAt !== null && <Mark size="small" label="Checked in at" iso={s.inAt} />}
+            {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
           </div>
         )}
 
         {s.kind === 'open' && (
           <>
-            <p className="text-sm text-muted-foreground">Bấm để ghi giờ vào ca.</p>
+            <p className="text-sm text-muted-foreground">Click to record your shift check-in.</p>
             <Button
               size="xl"
               className="mt-auto w-full"
@@ -193,12 +193,12 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
         {s.kind === 'done' && (
           <div className="flex flex-col gap-3">
             <div className="rounded-lg border border-success-border/60 bg-success-soft/40 px-3.5 py-2.5">
-              <Mark label="Đã check-in lúc" iso={s.inAt} className="[&_time]:text-success-soft-foreground" />
+              <Mark label="Checked in at" iso={s.inAt} className="[&_time]:text-success-soft-foreground" />
             </div>
             <LateBlock late={s.late} />
             {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} />}
             {s.outAt !== null ? (
-              <Mark size="small" label="Đã tan ca sớm lúc" iso={s.outAt} />
+              <Mark size="small" label="Left early at" iso={s.outAt} />
             ) : (
               s.canLeaveEarly && (
                 <Button
@@ -209,7 +209,7 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
                   {...busyProps(act, 'early')}
                 >
                   <LogOutIcon aria-hidden="true" />
-                  Tan ca sớm
+                  Leave early
                 </Button>
               )
             )}
@@ -234,7 +234,7 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
       {...busyProps(act, 'recheck')}
     >
       <RefreshCwIcon aria-hidden="true" />
-      Kiểm tra lại
+      Recheck
     </Button>
   );
 
@@ -245,10 +245,10 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
               <ClipboardListIcon className="size-3.5 text-primary" aria-hidden="true" />
-              Logwork hôm nay:
+              Today's logwork:
             </p>
             <Badge variant="outline" className="text-[11px] tabular-nums">
-              {lw.lines.length} mục
+              {lw.lines.length} {lw.lines.length === 1 ? 'item' : 'items'}
             </Badge>
           </div>
           <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
@@ -267,8 +267,7 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
             <AlertTriangleIcon aria-hidden="true" />
             <AlertDescription>
               <p>
-                [CẢNH BÁO] Hôm nay hệ thống chưa ghi nhận logwork của bạn trên ClickUp. Vui lòng cập nhật task rồi bấm
-                Kiểm tra lại.
+                [WARNING] No ClickUp logwork found for you today. Please update your task and click Recheck.
               </p>
             </AlertDescription>
           </Alert>
@@ -280,7 +279,7 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
         <div className="flex flex-col gap-2.5">
           <Alert variant="info" role="status">
             <AlertDescription>
-              <p>Bot chưa đọc được logwork trên ClickUp. Việc này không tính là vi phạm của bạn.</p>
+              <p>Bot could not read your ClickUp logwork. This will not count as a violation.</p>
             </AlertDescription>
           </Alert>
           {recheck}
@@ -298,22 +297,22 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
     s.kind === 'open' ? (
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-        Đang mở
+        Open
       </Badge>
     ) : s.kind === 'choices' ? (
       <Badge variant="warning">
         <ClockAlertIcon aria-hidden="true" />
-        Cần xác nhận
+        Needs confirmation
       </Badge>
     ) : s.kind === 'done' ? (
       <Badge variant="success">
         <CheckCircle2Icon aria-hidden="true" />
-        Đã ghi nhận
+        Recorded
       </Badge>
     ) : (
       <Badge variant="destructive">
         <AlertTriangleIcon aria-hidden="true" />
-        Hết hạn
+        Expired
       </Badge>
     );
 
@@ -350,7 +349,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
                 <p className="font-medium">{EXPIRED_TEXT}</p>
               </AlertDescription>
             </Alert>
-            {s.outAt !== null && <Mark size="small" label="Đã check-out lúc" iso={s.outAt} />}
+            {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
           </div>
         )}
 
@@ -365,7 +364,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
                 {...busyProps(act, 'recheck')}
               >
                 <ClipboardListIcon aria-hidden="true" />
-                Kiểm tra logwork
+                Check logwork
               </Button>
             ) : (
               <LogworkBlock v={v} act={act} />
@@ -377,14 +376,14 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
               {...busyProps(act, 'confirm')}
             >
               <LogOutIcon aria-hidden="true" />
-              Xác nhận check-out
+              Confirm check-out
             </Button>
           </>
         )}
 
         {s.kind === 'choices' && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm font-medium text-foreground">Đã qua 18:00. Chọn một trong hai lựa chọn:</p>
+            <p className="text-sm font-medium text-foreground">It is past 18:00. Choose one of the two options:</p>
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Button
                 size="lg"
@@ -393,7 +392,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
                 onClick={() => act.run('forgot', { ...base, choice: 'forgot' })}
                 {...busyProps(act, 'forgot')}
               >
-                Quên bấm
+                Forgot to punch
               </Button>
               <Button
                 size="lg"
@@ -401,7 +400,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
                 onClick={() => act.run('actual', { ...base, choice: 'actual' })}
                 {...busyProps(act, 'actual')}
               >
-                Ghi giờ ra thực tế
+                Record actual check-out
               </Button>
             </div>
           </div>
@@ -410,7 +409,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
         {s.kind === 'done' && (
           <div className="flex flex-col gap-3">
             <div className="rounded-lg border border-success-border/60 bg-success-soft/40 px-3.5 py-2.5">
-              <Mark label="Đã check-out lúc" iso={s.outAt} className="[&_time]:text-success-soft-foreground" />
+              <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-success-soft-foreground" />
             </div>
             <LogworkBlock v={v} act={act} />
           </div>

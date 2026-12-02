@@ -6,8 +6,8 @@ import type { SiteDeps } from './deps.js';
 import { pathOf } from './return-to.js';
 import { readSessionAndRenew } from './session.js';
 
-const NOT_FOUND = 'Không tìm thấy.';
-const NO_BUILD = 'Chưa có bản build của web. Chạy `pnpm --filter @hr-bot/web build` (hoặc đặt WEB_DIST_DIR) rồi thử lại.';
+const NOT_FOUND = 'Not found.';
+const NO_BUILD = 'Web build not found. Run `pnpm --filter @hr-bot/web build` (or set WEB_DIST_DIR) and try again.';
 const ASSETS = '/assets';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
@@ -57,7 +57,7 @@ export function createWeb(deps: SiteDeps, { distDir }: { distDir: string }): Hon
     // Hono chạy `HEAD` qua handler của `GET` rồi bỏ body, nên chỉ cần cho `HEAD` đi tiếp.
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
       c.header('Allow', 'GET, HEAD');
-      return c.text('Phương thức không được hỗ trợ.', 405);
+      return c.text('Method not allowed.', 405);
     }
     const { pathname } = new URL(c.req.url);
     // `/api` và `/auth` có router riêng: đường dẫn lạ ở đó là 404, không phải trang.

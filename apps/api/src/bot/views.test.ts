@@ -42,7 +42,7 @@ describe('viewOfIntent', () => {
         at('18:00'),
         {
           kind: 'explanation',
-          view: { requestType: 'NO_LOGWORK', issue: 'Thiếu logwork trên ClickUp', state: { kind: 'open' } },
+          view: { requestType: 'NO_LOGWORK', issue: 'Missing ClickUp logwork', state: { kind: 'open' } },
         },
       ],
       [
@@ -135,7 +135,7 @@ describe('viewOfIntent', () => {
       at('18:05'),
     );
     const { view } = expectView(v, 'explanation');
-    expect(view.issue).toBe('Giờ check-out sớm hơn giờ check-in ca chiều');
+    expect(view.issue).toBe('Check-out time is earlier than check-in time for the afternoon shift');
     expect(view.state.kind).toBe('open');
   });
 });

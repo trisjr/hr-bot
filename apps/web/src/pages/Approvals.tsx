@@ -13,11 +13,11 @@ import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { formatDate, initialsOf } from '@/lib/format';
-import { REQUEST_TITLE } from '@/lib/labels';
+import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
 
-const NO_PENDING = 'Không có đơn chờ bạn duyệt.';
+const NO_PENDING = 'No requests pending your approval.';
 
 function ApprovalList() {
   const { state, retry } = useApi<ApprovalListDto>('/api/approvals');
@@ -58,11 +58,11 @@ function ApprovalList() {
             icon={<CheckCircle2Icon className="size-5 text-success" aria-hidden="true" />}
             action={
               <Button asChild variant="outline" size="sm">
-                <Link to="/">Về trang Hôm nay</Link>
+                <Link to="/">Back to Today</Link>
               </Button>
             }
           >
-            Tất cả yêu cầu thuộc phạm vi phê duyệt của bạn đã được xử lý xong.
+            All requests in your approval scope have been processed.
           </EmptyState>
         );
       }
@@ -71,7 +71,7 @@ function ApprovalList() {
 
       return (
         <div className="flex flex-col gap-4">
-          <div role="search" aria-label="Lọc đơn chờ duyệt" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div role="search" aria-label="Filter pending requests" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-xs">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -79,8 +79,8 @@ function ApprovalList() {
               />
               <Input
                 type="search"
-                aria-label="Tìm theo tên nhân viên hoặc loại đơn"
-                placeholder="Tìm nhân viên, loại đơn..."
+                aria-label="Search by employee name or request type"
+                placeholder="Search employee, request type..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="bg-card pr-8 pl-9"
@@ -89,7 +89,7 @@ function ApprovalList() {
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  aria-label="Xóa từ khóa tìm kiếm"
+                  aria-label="Clear search query"
                   className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
                 >
                   <XIcon className="size-3.5" aria-hidden="true" />
@@ -98,13 +98,13 @@ function ApprovalList() {
             </div>
 
             {availableTypes.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo loại đơn">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by request type">
                 <Button
                   size="sm"
                   variant={typeFilter === 'ALL' ? 'default' : 'outline'}
                   onClick={() => setTypeFilter('ALL')}
                 >
-                  Tất cả ({items.length})
+                  All ({items.length})
                 </Button>
                 {availableTypes.map(([type, count]) => (
                   <Button
@@ -122,7 +122,7 @@ function ApprovalList() {
 
           {filtered.length === 0 ? (
             <EmptyState
-              title="Không có đơn nào khớp bộ lọc."
+              title="No requests match your filter."
               action={
                 hasFilter ? (
                   <Button
@@ -133,18 +133,18 @@ function ApprovalList() {
                       setTypeFilter('ALL');
                     }}
                   >
-                    Xóa bộ lọc
+                    Clear filters
                   </Button>
                 ) : undefined
               }
             >
-              Thử thay đổi từ khóa tìm kiếm hoặc chọn lại loại đơn.
+              Try changing your search query or selecting a different request type.
             </EmptyState>
           ) : (
             <DataTable
               stack
-              caption="Đơn chờ duyệt"
-              columns={['Người nộp', 'Loại đơn', 'Ngày', 'Ca', '']}
+              caption="Pending requests"
+              columns={['Requester', 'Request type', 'Date', 'Shift', '']}
               rows={filtered.map((r) => [
                 <div key={`person-${r.requestId}`} className="flex items-center gap-2.5">
                   <Avatar className="hidden size-7 border border-border sm:inline-flex">
@@ -162,7 +162,7 @@ function ApprovalList() {
                 </span>,
                 r.shift !== null ? (
                   <Badge key={`shift-${r.requestId}`} variant="outline">
-                    {r.shift}
+                    {SHIFT_LABELS[r.shift]}
                   </Badge>
                 ) : (
                   <span key={`shift-${r.requestId}`} className="text-muted-foreground">
@@ -171,7 +171,7 @@ function ApprovalList() {
                 ),
                 <Button key={r.requestId} asChild variant="outline" size="sm">
                   <Link to={`/duyet/${encodeURIComponent(r.requestId)}`}>
-                    Xem<span className="sr-only"> đơn của {r.requesterName}</span>
+                    View<span className="sr-only"> request from {r.requesterName}</span>
                     <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                   </Link>
                 </Button>,
@@ -190,8 +190,8 @@ export function ApprovalsPage() {
   return (
     <section>
       <PageHeader
-        title="Duyệt đơn"
-        description="Xem xét và phê duyệt các yêu cầu đi muộn, giải trình và OT của nhân sự"
+        title="Approvals"
+        description="Review and decide on late grace, explanation, and OT requests"
       />
       {me.employee === null ? <UnknownViewer /> : <ApprovalList />}
     </section>

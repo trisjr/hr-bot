@@ -7,9 +7,9 @@ test('ErrorState là alert và Thử lại gọi onRetry', () => {
   const onRetry = vi.fn();
   render(<ErrorState onRetry={onRetry}>Máy chủ không trả lời.</ErrorState>);
   const alert = screen.getByRole('alert');
-  expect(alert).toHaveTextContent('Không tải được dữ liệu');
+  expect(alert).toHaveTextContent('Unable to load data');
   expect(alert).toHaveTextContent('Máy chủ không trả lời.');
-  fireEvent.click(within(alert).getByRole('button', { name: 'Thử lại' }));
+  fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
@@ -29,9 +29,9 @@ test('EmptyState hiện tiêu đề, mô tả và hành động', () => {
   expect(screen.getByRole('link', { name: 'Về trang Hôm nay' })).toBeInTheDocument();
 });
 
-test('LoadingState là status đọc "Đang tải"', () => {
+test('LoadingState là status đọc "Loading"', () => {
   render(<LoadingState variant="text" />);
-  expect(screen.getByRole('status')).toHaveTextContent('Đang tải');
+  expect(screen.getByRole('status')).toHaveTextContent('Loading');
 });
 
 test('DataTable: vùng cuộn có tên, tiêu đề cột và ô có nhãn cột', () => {
@@ -45,7 +45,7 @@ test('DataTable: vùng cuộn có tên, tiêu đề cột và ô có nhãn cột
   );
   expect(screen.getByRole('region', { name: 'Đơn chờ duyệt' })).toHaveAttribute('tabindex', '0');
   expect(screen.getByRole('columnheader', { name: 'Người nộp' })).toBeInTheDocument();
-  expect(screen.getByRole('columnheader', { name: 'Thao tác' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
   expect(screen.getByRole('cell', { name: 'Sáng' })).toHaveAttribute('data-label', 'Ca');
   expect(screen.getByRole('link', { name: 'Xem' })).toHaveAttribute('href', '/duyet/1');
 });

@@ -147,7 +147,7 @@ describe('handleLateReason', () => {
   test('chưa có In: báo check-in trước, không tạo đơn', async () => {
     const t = makeTestDeps(at('08:25'));
     late(t, 20);
-    expect(messageOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')))).toContain('check-in trước');
+    expect(messageOf(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')))).toContain('check in first');
     expect(await recordsOn(t)).toEqual([]);
     expect(await t.repos.requests.listInRange(D, parseLocalDate('2026-12-07'))).toEqual([]);
   });

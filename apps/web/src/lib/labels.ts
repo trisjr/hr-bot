@@ -1,32 +1,45 @@
-import type { RequestType, Role } from '@hr-bot/contract';
+import type { RequestStatus, RequestType, Role, ShiftName } from '@hr-bot/contract';
 
-/** Chữ hiển thị lấy nguyên từ `apps/api/src/bot/labels.ts` (nguồn SSR). */
+/** Display labels matching `apps/api/src/bot/labels.ts`. */
 
-export const EXPIRED_TEXT = 'Đã hết hạn, vui lòng giải trình';
+export const EXPIRED_TEXT = 'Expired — please submit an explanation';
 
 export const EXPLANATION_REASONS: Record<'MISSING_PUNCH' | 'NO_LOGWORK', string[]> = {
-  MISSING_PUNCH: ['Quên bấm', 'Lỗi mạng hoặc thiết bị', 'Làm việc bên ngoài', 'Khác'],
-  NO_LOGWORK: ['Quên cập nhật ClickUp', 'Việc không có task', 'Khác'],
+  MISSING_PUNCH: ['Forgot to punch', 'Network or device issue', 'Working offsite', 'Other'],
+  NO_LOGWORK: ['Forgot to update ClickUp', 'Work has no task', 'Other'],
 };
 
 export const REQUEST_TITLE: Record<RequestType, string> = {
-  LATE_GRACE: 'Đơn xin ân hạn đi muộn',
-  MISSING_PUNCH: 'Giải trình thiếu mốc chấm công',
-  NO_LOGWORK: 'Giải trình thiếu logwork',
-  OT: 'Đơn đăng ký OT',
-  LATE_NOTICE: 'Báo trước đi muộn',
+  LATE_GRACE: 'Late grace request',
+  MISSING_PUNCH: 'Missing punch explanation',
+  NO_LOGWORK: 'Missing logwork explanation',
+  OT: 'OT request',
+  LATE_NOTICE: 'Late notice',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {
-  Member: 'Nhân viên',
-  Head: 'Trưởng bộ phận',
+  Member: 'Member',
+  Head: 'Head of Unit',
   Admin: 'HR Admin',
-  CEO: 'Ban giám đốc',
+  CEO: 'Executive',
 };
 
 export const SLOT_LABELS = {
-  inMorning: 'In sáng',
-  outMorning: 'Out sáng',
-  inAfternoon: 'In chiều',
-  outAfternoon: 'Out chiều',
+  inMorning: 'Morning In',
+  outMorning: 'Morning Out',
+  inAfternoon: 'Afternoon In',
+  outAfternoon: 'Afternoon Out',
 } as const;
+
+export const SHIFT_LABELS: Record<ShiftName, string> = {
+  Sáng: 'Morning',
+  Chiều: 'Afternoon',
+};
+
+export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
+  'Chờ duyệt': 'Pending',
+  'Đã duyệt': 'Approved',
+  'Từ chối': 'Rejected',
+  'Quá hạn': 'Expired',
+  'Đã ghi nhận': 'Recorded',
+};
