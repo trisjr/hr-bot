@@ -11,6 +11,8 @@ export type LocalDateStr = string;
 
 export type Role = 'Member' | 'Head' | 'Admin' | 'CEO';
 export type ShiftName = 'Sáng' | 'Chiều';
+/** Loại nghỉ phép, như `LeaveType` của domain. */
+export type LeaveType = 'P' | 'Ô' | 'KL';
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'OT' | 'LATE_NOTICE';
 export type RequestStatus = 'Chờ duyệt' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã ghi nhận';
 
@@ -145,6 +147,10 @@ export interface TodayDto {
   todo: { text: string; href: string }[];
   /** Mọi đơn người xem duyệt được, đơn nộp sớm nhất trước. */
   pending: ApprovalListItemDto[];
+  /** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người xem không phải chấm công hôm nay. */
+  dayOff: { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
+  /** Ca nghỉ nửa ngày: không có khối chấm công cho ca đó. */
+  shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
   /** Giờ ca theo cấu hình, `HH:MM` giờ VN. */
   shifts: { morning: { start: string; end: string }; afternoon: { start: string; end: string } };
   /** Giờ server lúc trả trang. */

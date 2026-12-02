@@ -4,6 +4,7 @@ import type {
   ApiError,
   ApprovalListItemDto,
   DailyLogworkDto,
+  LeaveType,
   MeDto,
   ReportDto,
   TodayDto,
@@ -168,6 +169,8 @@ describe('contract DTO types', () => {
       ],
       todo: [{ text: 'x', href: '/y' }],
       pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'Sáng' }],
+      dayOff: { kind: 'holiday', name: 'Tết' },
+      shiftsOnLeave: [{ shift: 'Sáng', type: 'Ô' }],
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
       now: ISO,
     };
@@ -176,6 +179,11 @@ describe('contract DTO types', () => {
     expectTypeOf(today.pending).toEqualTypeOf<ApprovalListItemDto[]>();
     expectTypeOf(today.shifts.morning).toEqualTypeOf<{ start: string; end: string }>();
     expectTypeOf(today.now).toEqualTypeOf<string>();
+    expectTypeOf<LeaveType>().toEqualTypeOf<'P' | 'Ô' | 'KL'>();
+    expectTypeOf(today.dayOff).toEqualTypeOf<
+      { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null
+    >();
+    expectTypeOf(today.shiftsOnLeave).toEqualTypeOf<{ shift: 'Sáng' | 'Chiều'; type: LeaveType }[]>();
   });
 
   it('ReportDto and ApiError', () => {

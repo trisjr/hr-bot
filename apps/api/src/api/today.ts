@@ -8,6 +8,7 @@ import { linkFor } from '../notify/notification-card.js';
 import { formatDate, formatTime } from '../shared/format.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
+import type { LeaveType } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { addDays, localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -18,20 +19,29 @@ export interface TodoItem {
   href: string;
 }
 
+/** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người đó không phải chấm công hôm nay. */
+export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
+
 const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
 const EXPLANATION_LOOKBACK_DAYS = 14;
 
 const shortDate = (date: Parameters<typeof formatDate>[0]) => formatDate(date).slice(0, 5);
 
 /**
- * Các khối chấm công hôm nay, việc giải trình còn nợ và đơn chờ `employee` duyệt tại `now`: đơn nộp sớm nhất trước,
- * kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
+ * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, việc giải trình còn nợ và đơn chờ `employee` duyệt
+ * tại `now`: đơn nộp sớm nhất trước, kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
  */
 export async function todayPage(
   deps: SiteDeps,
   employee: Employee,
   now: Date,
-): Promise<{ punches: View[]; todo: TodoItem[]; pending: { request: HrRequest; requesterName: string }[] }> {
+): Promise<{
+  punches: View[];
+  dayOff: DayOff;
+  shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
+  todo: TodoItem[];
+  pending: { request: HrRequest; requesterName: string }[];
+}> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
   const from = addDays(today, -EXPLANATION_LOOKBACK_DAYS) < goLiveDate ? goLiveDate : addDays(today, -EXPLANATION_LOOKBACK_DAYS);
@@ -45,8 +55,30 @@ export async function todayPage(
   const holidayDates = holidays.map((h) => h.date).sort();
   const pid = employee.personnelId;
 
+  // Ngày lễ thắng nghỉ phép; cuối tuần là ngày không làm việc mà không phải ngày lễ.
+  const scheduled = isScheduled(employee, today, goLiveDate);
+  const holiday = holidays.find((h) => h.date === today);
+  const ownLeaves = leaves.filter((l) => l.personnelId === pid && l.date === today);
+  const fullDayLeave = ownLeaves.find((l) => l.half === 'Cả ngày');
+  const dayOff: DayOff = !scheduled
+    ? null
+    : holiday !== undefined
+      ? { kind: 'holiday', name: holiday.name }
+      : !deps.rules.isWorkingDay(today, holidayDates)
+        ? { kind: 'weekend' }
+        : fullDayLeave !== undefined
+          ? { kind: 'leave', type: fullDayLeave.type }
+          : null;
+  const shiftsOnLeave =
+    scheduled && dayOff === null
+      ? SHIFTS.flatMap((shift) => {
+          const leave = ownLeaves.find((l) => l.half === shift);
+          return leave === undefined ? [] : [{ shift, type: leave.type }];
+        })
+      : [];
+
   const punches: View[] = [];
-  if (isScheduled(employee, today, goLiveDate) && deps.rules.isWorkingDay(today, holidayDates)) {
+  if (scheduled && deps.rules.isWorkingDay(today, holidayDates)) {
     for (const shift of SHIFTS) {
       if (isOnLeave(leaves, pid, today, shift)) continue;
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_IN', workDate: today, shift }, now));
@@ -78,7 +110,7 @@ export async function todayPage(
   const pending = pendingRequests
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.requestId.localeCompare(b.requestId))
     .map((request) => ({ request, requesterName: nameOf(request.personnelId) }));
-  return { punches, todo, pending };
+  return { punches, dayOff, shiftsOnLeave, todo, pending };
 }
 
 /**
