@@ -1,4 +1,4 @@
-import type { RequestType } from '@hr-bot/contract';
+import type { RequestType, Role } from '@hr-bot/contract';
 
 /** Chữ hiển thị lấy nguyên từ `apps/api/src/bot/labels.ts` (nguồn SSR). */
 
@@ -15,6 +15,13 @@ export const REQUEST_TITLE: Record<RequestType, string> = {
   NO_LOGWORK: 'Giải trình thiếu logwork',
   OT: 'Đơn đăng ký OT',
   LATE_NOTICE: 'Báo trước đi muộn',
+};
+
+export const ROLE_LABELS: Record<Role, string> = {
+  Member: 'Nhân viên',
+  Head: 'Trưởng bộ phận',
+  Admin: 'HR Admin',
+  CEO: 'Ban giám đốc',
 };
 
 export const SLOT_LABELS = {

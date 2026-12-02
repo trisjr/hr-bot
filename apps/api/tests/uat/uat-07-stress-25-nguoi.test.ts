@@ -34,7 +34,14 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
     const { instances, lines, clock } = await pgStressWorld();
     clock.set(vn(FAKE_WORK_DATE, '08:00'));
     // Chỉ route chấm công được gọi, nên bộ dựng báo cáo không bị dùng tới.
-    const deps: SiteDeps = { ...instances[0]!, reports: {} as ReportBuilder, loader: {} as ReportDatasetLoader, exportReader: {} as ExportReader };
+    const deps: SiteDeps = {
+      ...instances[0]!,
+      reports: {} as ReportBuilder,
+      loader: {} as ReportDatasetLoader,
+      exportReader: {} as ExportReader,
+      hrWriter: {} as SiteDeps['hrWriter'],
+      refreshCache: () => Promise.resolve(),
+    };
     const app = createApi(deps);
     const origin = new URL(deps.config.site.baseUrl).origin;
 

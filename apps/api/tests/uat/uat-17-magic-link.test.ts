@@ -127,6 +127,7 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
     outbox: pg.outbox,
     loginStore: pg.loginStore,
     exportReader: pg.exportReader,
+    hrWriter: pg.writer,
     flows: [createFlowClient({ url: flowUrl, secret: SECRET, clock })],
     logwork: new FakeLogworkSource(),
     clock,

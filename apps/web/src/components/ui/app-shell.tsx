@@ -1,4 +1,4 @@
-import type { MeDto, Role } from '@hr-bot/contract';
+import type { MeDto } from '@hr-bot/contract';
 import {
   BarChart3Icon,
   ChevronDownIcon,
@@ -10,6 +10,7 @@ import {
   MoonIcon,
   SunIcon,
   UserCheckIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Fragment } from 'react';
@@ -54,6 +55,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
 import { initialsOf } from '@/lib/format';
+import { ROLE_LABELS } from '@/lib/labels';
 import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -66,13 +68,6 @@ export interface NavItem {
   Icon: LucideIcon;
   end?: boolean;
 }
-
-const ROLE_LABELS: Record<Role, string> = {
-  Member: 'Nhân viên',
-  Head: 'Trưởng bộ phận',
-  Admin: 'HR Admin',
-  CEO: 'Ban giám đốc',
-};
 
 /** Người xem vào được báo cáo: owner, Admin, CEO, hoặc Head có Unit (khớp `audienceFor` của API). */
 function canSeeReports(me: MeDto): boolean {
@@ -96,6 +91,10 @@ export function navItemsFor(me: MeDto): NavItem[] {
       { to: '/admin/xuat-cong', label: 'Xuất công', shortLabel: 'Xuất công', group: 'Quản trị HR', Icon: FileSpreadsheetIcon },
     );
   }
+  // Khớp `canManageEmployees` của API: owner (kể cả khi không có hồ sơ) và Admin.
+  if (me.isOwner || role === 'Admin') {
+    items.push({ to: '/admin/nhan-vien', label: 'Nhân viên', shortLabel: 'Nhân viên', group: 'Quản trị HR', Icon: UsersIcon });
+  }
   if (canSeeReports(me)) {
     items.push({ to: '/bao-cao', label: 'Báo cáo', shortLabel: 'Báo cáo', group: 'Phân tích', Icon: BarChart3Icon });
   }
@@ -114,6 +113,7 @@ function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname.startsWith('/duyet/')) return [{ label: 'Duyệt đơn', to: '/duyet' }, { label: 'Chi tiết đơn' }];
   if (pathname === '/admin/cham-ho') return [{ label: 'Quản trị HR' }, { label: 'Chấm hộ' }];
   if (pathname === '/admin/xuat-cong') return [{ label: 'Quản trị HR' }, { label: 'Xuất công' }];
+  if (pathname === '/admin/nhan-vien') return [{ label: 'Quản trị HR' }, { label: 'Nhân viên' }];
   if (pathname.startsWith('/bao-cao/ngay')) return [{ label: 'Báo cáo', to: '/bao-cao' }, { label: 'Báo cáo ngày' }];
   if (pathname.startsWith('/bao-cao/tuan')) return [{ label: 'Báo cáo', to: '/bao-cao' }, { label: 'Báo cáo tuần' }];
   if (pathname.startsWith('/bao-cao')) return [{ label: 'Báo cáo' }];

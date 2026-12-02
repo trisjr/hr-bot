@@ -1,10 +1,14 @@
 import type { ApiError } from '@hr-bot/contract';
 
-/** Lỗi HTTP của API: `message` là câu `error` server trả, `status` để trang phân biệt 403/404. */
+/**
+ * Lỗi HTTP của API: `message` là câu `error` server trả, `status` để trang phân biệt 403/404,
+ * `errors` là danh sách lỗi chi tiết khi server trả kèm (trang Nhân viên), không có thì rỗng.
+ */
 export class ApiHttpError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly errors: string[] = [],
   ) {
     super(message);
     this.name = 'ApiHttpError';
@@ -19,8 +23,9 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     return new Promise<T>(() => undefined);
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as Partial<ApiError> | null;
-    throw new ApiHttpError(typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`, res.status);
+    const body = (await res.json().catch(() => null)) as (Partial<ApiError> & { errors?: unknown }) | null;
+    const errors = Array.isArray(body?.errors) ? body.errors.filter((e): e is string => typeof e === 'string') : [];
+    throw new ApiHttpError(typeof body?.error === 'string' ? body.error : `HTTP ${res.status}`, res.status, errors);
   }
   return (await res.json()) as T;
 }
@@ -29,4 +34,6 @@ export const api = {
   get: <T>(path: string): Promise<T> => request<T>(path, {}),
   post: <T>(path: string, body: unknown): Promise<T> =>
     request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  /** Gửi `multipart/form-data` (tải file); trình duyệt tự đặt `Content-Type` kèm boundary. */
+  postForm: <T>(path: string, form: FormData): Promise<T> => request<T>(path, { method: 'POST', body: form }),
 };

@@ -1,0 +1,246 @@
+import type { EmployeeDto, EmployeeErrorDto, EmployeeImportResultDto, NewEmployeeDto } from '@hr-bot/contract';
+import ExcelJS from 'exceljs';
+import { describe, expect, test } from 'vitest';
+import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
+import { createHarness } from '../jobs/testing/harness.js';
+import { parseLocalDate } from '../shared/time.js';
+import { sessionCookie } from '../site/testing.js';
+import { createApi } from './app.js';
+
+const ADMIN = 'tnm020@tenomad.test';
+
+async function setup() {
+  const h = createHarness({ now: vn('2026-12-07', '09:00'), ownerEmail: OWNER_EMAIL });
+  await h.cache.refresh();
+  const deps = h.siteDeps;
+  const app = createApi(deps);
+  const origin = new URL(deps.config.site.baseUrl).origin;
+  const cookie = (upn: string) => sessionCookie(deps, upn);
+  const get = async (upn = ADMIN) => app.request('/api/employees', { headers: { Cookie: await cookie(upn) } });
+  const add = async (body: Partial<NewEmployeeDto>, upn = ADMIN) =>
+    app.request('/api/employees', {
+      method: 'POST',
+      headers: { Cookie: await cookie(upn), Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...NEW, ...body }),
+    });
+  const upload = async (file: File | null, upn = ADMIN) => {
+    const form = new FormData();
+    if (file !== null) form.set('file', file);
+    return app.request('/api/employees/import', {
+      method: 'POST',
+      headers: { Cookie: await cookie(upn), Origin: origin },
+      body: form,
+    });
+  };
+  /** Danh sách bot đang thấy (qua cache). */
+  const cached = async () => (await deps.employees.list()).map((e) => e.personnelId).sort();
+  return { h, get, add, upload, cached };
+}
+
+const NEW: NewEmployeeDto = {
+  personnelId: 'TNM100',
+  fullName: 'Người Mới',
+  email: 'moi@tenomad.test',
+  unit: 'Ocean',
+  role: 'Member',
+  clickUpUserId: '',
+  attendanceRequired: true,
+  logworkRequired: true,
+  active: true,
+  startDate: '2026-12-01',
+  endDate: '',
+};
+
+const HEADER = 'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate';
+const csv = (...lines: string[]) => new File([[HEADER, ...lines].join('\n')], 'nv.csv', { type: 'text/csv' });
+
+describe('quyền', () => {
+  test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test', 'la@tenomad.test'])(
+    '%s nhận 403 ở cả ba route',
+    async (upn) => {
+      const { get, add, upload } = await setup();
+      for (const res of [await get(upn), await add({}, upn), await upload(csv(), upn)]) {
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({ error: 'Chỉ owner và Admin dùng được trang này.' });
+      }
+    },
+  );
+
+  test('Admin và owner không có hồ sơ đều xem được', async () => {
+    const { get } = await setup();
+    expect((await get(ADMIN)).status).toBe(200);
+    expect((await get(OWNER_EMAIL)).status).toBe(200);
+  });
+});
+
+test('GET trả mọi người (kể cả nghỉ việc), sắp theo mã, chỉ các trường của DTO', async () => {
+  const { h, get } = await setup();
+  h.repos.employees.update(h.people.find((p) => p.personnelId === 'TNM002')!.id, { active: false });
+  await h.cache.refresh();
+  const list = (await (await get()).json()) as EmployeeDto[];
+  expect(list.map((e) => e.personnelId)).toEqual([...list.map((e) => e.personnelId)].sort());
+  expect(list).toHaveLength(h.people.length);
+  expect(list.find((e) => e.personnelId === 'TNM002')!.active).toBe(false);
+  expect(Object.keys(list[0]!).sort()).toEqual(
+    ['active', 'attendanceRequired', 'email', 'endDate', 'fullName', 'logworkRequired', 'personnelId', 'role', 'startDate', 'unit'],
+  );
+});
+
+describe('POST /api/employees', () => {
+  test('thêm người mới: trả người đó, bot thấy ngay qua cache', async () => {
+    const { add, cached } = await setup();
+    const res = await add({});
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM100', unit: 'Ocean', endDate: null, active: true });
+    expect(await cached()).toContain('TNM100');
+  });
+
+  test('owner thêm được', async () => {
+    const { add } = await setup();
+    expect((await add({}, OWNER_EMAIL)).status).toBe(200);
+  });
+
+  test('mã đã có: 400, không ghi đè', async () => {
+    const { h, add } = await setup();
+    const res = await add({ personnelId: 'TNM001', email: 'khac@tenomad.test' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Mã nhân viên "TNM001" đã có.', errors: ['Mã nhân viên "TNM001" đã có.'] });
+    expect((await h.repos.employees.list()).find((e) => e.personnelId === 'TNM001')!.email).toBe('tnm001@tenomad.test');
+  });
+
+  test('email đã thuộc người khác (không phân biệt hoa thường): 400', async () => {
+    const { add, cached } = await setup();
+    const res = await add({ email: 'TNM001@tenomad.test' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "TNM001@tenomad.test" đã thuộc về TNM001']);
+    expect(await cached()).not.toContain('TNM100');
+  });
+
+  test('thiếu trường bắt buộc, sai định dạng: 400 kèm từng lỗi', async () => {
+    const { add } = await setup();
+    const res = await add({ fullName: '', email: 'sai', startDate: '01/12/2026' });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as EmployeeErrorDto;
+    expect(body.error).toBe('Có 3 lỗi, chưa ghi gì.');
+    expect(body.errors).toEqual([
+      'Email "sai" không hợp lệ',
+      'FullName bị trống',
+      'StartDate "01/12/2026" không hợp lệ (cần dạng YYYY-MM-DD)',
+    ]);
+  });
+
+  test('body không phải JSON object: 400', async () => {
+    const { h } = await setup();
+    const res = await createApi(h.siteDeps).request('/api/employees', {
+      method: 'POST',
+      headers: { Cookie: await sessionCookie(h.siteDeps, ADMIN), Origin: new URL(h.siteDeps.config.site.baseUrl).origin },
+      body: '[]',
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /api/employees/import', () => {
+  test('CSV: thêm người mới, ghi đè người cùng mã, đếm đúng', async () => {
+    const { h, upload, cached } = await setup();
+    const res = await upload(
+      csv(
+        'TNM100,Người Mới,moi@tenomad.test,Ocean,Member,true,true,true,2026-12-01',
+        'TNM001,Nguyễn Văn A (đổi),tnm001@tenomad.test,Pixel,Member,có,không,1,2026-01-01',
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()) as EmployeeImportResultDto).toEqual({ created: 1, updated: 1 });
+    expect(await cached()).toContain('TNM100');
+    const a = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    expect(a).toMatchObject({ fullName: 'Nguyễn Văn A (đổi)', unit: 'Pixel', logworkRequired: false });
+  });
+
+  test('ghi đè chỉ theo cột có trong file: cột thiếu giữ giá trị cũ, ô trống ở cột có mặt thì xóa', async () => {
+    const { h, upload } = await setup();
+    const a = h.people.find((p) => p.personnelId === 'TNM001')!;
+    h.repos.employees.update(a.id, { active: false, endDate: parseLocalDate('2026-11-30'), unitHistory: 'Pixel→Ocean' });
+    await h.cache.refresh();
+    const res = await upload(new File(['PersonnelID,FullName,Email,Role,StartDate,Unit\nTNM001,A mới,tnm001@tenomad.test,Member,2026-01-01,'], 'nv.csv'));
+    expect(res.status).toBe(200);
+    const after = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    expect(after).toMatchObject({
+      fullName: 'A mới',
+      unit: null,
+      active: false,
+      endDate: '2026-11-30',
+      unitHistory: 'Pixel→Ocean',
+      clickUpUserId: 'cu1',
+    });
+  });
+
+  test('có dòng lỗi: 400 liệt kê lỗi theo dòng, không ghi dòng nào', async () => {
+    const { upload, cached } = await setup();
+    const before = await cached();
+    const res = await upload(
+      csv('TNM100,Người Mới,moi@tenomad.test,Ocean,Member,true,true,true,2026-12-01', 'TNM101,,x@tenomad.test,,Boss,true,true,true,2026-12-01'),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual([
+      '3: FullName bị trống',
+      '3: Role "Boss" không hợp lệ (nhận Member, Head, Admin, CEO)',
+    ]);
+    expect(await cached()).toEqual(before);
+  });
+
+  test('email trùng người khác trong DB: 400, không ghi gì', async () => {
+    const { upload, cached } = await setup();
+    const before = await cached();
+    const res = await upload(csv('TNM100,Người Mới,tnm002@tenomad.test,Ocean,Member,true,true,true,2026-12-01'));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "tnm002@tenomad.test" đã thuộc về TNM002']);
+    expect(await cached()).toEqual(before);
+  });
+
+  test('XLSX: sheet đầu, ô ngày kiểu Date, ô boolean, bỏ hàng trống cuối', async () => {
+    const { upload, h } = await setup();
+    const wb = new ExcelJS.Workbook();
+    const sheet = wb.addWorksheet('NV');
+    sheet.addRow(HEADER.split(','));
+    sheet.addRow(['TNM100', 'Người Mới', 'moi@tenomad.test', 'Ocean', 'Member', true, false, true, new Date(Date.UTC(2026, 11, 1))]);
+    sheet.getRow(5).getCell(1).numFmt = '@'; // hàng trống đã định dạng
+    const data = await wb.xlsx.writeBuffer();
+    const res = await upload(new File([new Uint8Array(data)], 'NV.XLSX'));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ created: 1, updated: 0 });
+    const e = (await h.siteDeps.employees.list()).find((x) => x.personnelId === 'TNM100')!;
+    expect(e).toMatchObject({ startDate: '2026-12-01', attendanceRequired: true, logworkRequired: false });
+  });
+
+  test('đuôi file khác, file hỏng, file rỗng, thiếu file: 400 kèm câu báo', async () => {
+    const { upload } = await setup();
+    const cases: [File | null, string][] = [
+      [new File(['x'], 'nv.xls'), 'Chỉ nhận file .csv hoặc .xlsx.'],
+      [new File(['không phải zip'], 'nv.xlsx'), 'Không đọc được file. Kiểm tra lại file có đúng định dạng .csv hoặc .xlsx.'],
+      [csv(), 'File không có dòng nhân viên nào.'],
+      [null, 'Chưa chọn file.'],
+    ];
+    for (const [file, error] of cases) {
+      const res = await upload(file);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error, errors: [error] });
+    }
+  });
+
+  test('thiếu cột tiêu đề: báo ở dòng 1', async () => {
+    const { upload } = await setup();
+    const res = await upload(new File(['PersonnelID,FullName\nTNM100,A'], 'nv.csv'));
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual([
+      '1: Email thiếu cột tiêu đề',
+      '1: Role thiếu cột tiêu đề',
+      '1: StartDate thiếu cột tiêu đề',
+    ]);
+  });
+
+  test('file lớn hơn 2 MB: 413', async () => {
+    const { upload } = await setup();
+    const res = await upload(new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'nv.csv'));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'File lớn hơn 2 MB.', errors: ['File lớn hơn 2 MB.'] });
+  });
+});

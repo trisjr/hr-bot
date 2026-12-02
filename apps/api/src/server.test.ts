@@ -8,6 +8,7 @@ import { createPgRepos } from './data/postgres/index.js';
 import { openTestDatabase } from './data/testing/pglite.js';
 import { createReportBuilder, createReportDatasetLoader } from './reports/index.js';
 import { createServer, webDistDir } from './server.js';
+import { InMemoryEmployeeWriter } from './shared/fakes/in-memory-employee-writer.js';
 import { InMemoryExportStore } from './shared/fakes/in-memory-export-store.js';
 import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
@@ -54,6 +55,8 @@ async function setup(distDir = dist) {
     reports: createReportBuilder({ rules: deps.rules, shifts: deps.config.shifts }),
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
+    hrWriter: new InMemoryEmployeeWriter(repos.employees),
+    refreshCache: () => Promise.resolve(),
   };
   const pg = await createPgRepos({
     db: await openTestDatabase(),
