@@ -30,25 +30,33 @@ test('Member chỉ thấy Today', async () => {
 });
 
 test('Head có Unit thấy Approvals và Reports, không thấy trang Admin', async () => {
-  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Approvals', 'Reports']);
+  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Overview', 'Approvals', 'Reports']);
 });
 
 test('Head không có Unit không có Reports (khớp quyền của API)', async () => {
   expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Approvals']);
 });
 
-test('Admin thấy đủ sáu mục', async () => {
-  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Reports']);
+test('Admin thấy đủ bảy mục', async () => {
+  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Overview', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Reports']);
 });
 
 test('CEO không có Unit thấy Approvals và Reports, không thấy trang Admin', async () => {
-  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Approvals', 'Reports']);
+  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Overview', 'Approvals', 'Reports']);
 });
 
 test('owner không có employee vẫn thấy Employees và Reports, hiện UPN thay tên', async () => {
   const names = await renderShell({ upn: 'owner@x.vn', isOwner: true, employee: null });
-  expect(names).toEqual(['Today', 'Employees', 'Reports']);
+  expect(names).toEqual(['Today', 'Overview', 'Employees', 'Reports']);
   expect(screen.getByText('owner@x.vn')).toBeInTheDocument();
+});
+
+test('Overview nằm trong nhóm Management, trước Approvals, và trỏ tới /tong-quan', async () => {
+  await renderShell(employee('Admin'));
+  const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+  expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/tong-quan');
+  const management = within(nav).getByText('Management').closest('[data-sidebar="group"]') as HTMLElement;
+  expect(within(management).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Approvals']);
 });
 
 test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Sign out POST /auth/logout', async () => {

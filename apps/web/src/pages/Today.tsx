@@ -2,14 +2,12 @@ import type { TodayDto, ViewDto } from '@hr-bot/contract';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
-  BarChart3Icon,
-  CalendarDaysIcon,
   CheckCircle2Icon,
   ChevronRightIcon,
   ClipboardCheckIcon,
 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
 import { DayRing, daySlots, type DaySlot } from '@/components/DayRing';
 import { UnknownViewer } from '@/components/UnknownViewer';
@@ -300,42 +298,15 @@ function TodayHeader({ description }: { description: ReactNode }) {
 
 export function TodayPage() {
   const me = useMe();
-  const today = todayVn();
-  const longDate = formatLongDate(today);
+  const longDate = formatLongDate(todayVn());
 
   if (me.employee === null) {
+    // Owner không có hồ sơ chấm công: vào thẳng Overview (hiện là báo cáo ngày hôm nay).
+    if (me.isOwner) return <Navigate to="/tong-quan" replace />;
     return (
       <section>
         <TodayHeader description={longDate} />
-        {me.isOwner ? (
-          <section aria-labelledby="owner-overview" className="max-w-2xl rounded-md border bg-card p-5 sm:p-6">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h2 id="owner-overview" className="font-display text-lg font-semibold text-foreground">
-                Executive Attendance Overview
-              </h2>
-              <Badge variant="outline">System Owner</Badge>
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Owner accounts do not track personal attendance. You can view daily or weekly operational reports directly.
-            </p>
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg">
-                <Link to={`/bao-cao/ngay/${today}`}>
-                  <BarChart3Icon aria-hidden="true" />
-                  Today's report
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="lg">
-                <Link to={`/bao-cao/tuan/${today}`}>
-                  <CalendarDaysIcon aria-hidden="true" />
-                  This week's report
-                </Link>
-              </Button>
-            </div>
-          </section>
-        ) : (
-          <UnknownViewer />
-        )}
+        <UnknownViewer />
       </section>
     );
   }
