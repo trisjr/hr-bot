@@ -298,10 +298,10 @@ function ShellLayout() {
       </a>
 
       <Sidebar collapsible="icon" className="border-r border-sidebar-border">
-        <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
+        <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-3 py-0 group-data-[collapsible=icon]:px-2">
           <Link
             to="/"
-            className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-foreground group-data-[collapsible=icon]:px-0 no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark />
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
@@ -311,7 +311,7 @@ function ShellLayout() {
           </Link>
         </SidebarHeader>
 
-        <SidebarContent className="px-1 py-2">
+        <SidebarContent className="px-1 py-2 group-data-[collapsible=icon]:px-0">
           <SidebarNav items={items} />
         </SidebarContent>
 
