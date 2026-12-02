@@ -30,6 +30,8 @@
   /* Steel Blue: secondary edges and large display emphasis. Label: uppercase section labels. */
   --steel: #1f63a8;
   --label: #1f63a8;
+  /* Module Steel: unlit detector modules of the day ring. */
+  --module: #b4cadf;
 
   --secondary: #eaf2f8;
   --secondary-foreground: #0a1c2e;
@@ -102,17 +104,18 @@
   --popover: #0b2033;
   --popover-foreground: #c8d2da;
 
-  --primary: #d6bf62;
-  --primary-hover: #e3ce78;
+  --primary: #d7b340;
+  --primary-hover: #e4c35e;
   --primary-foreground: #010b14;
-  --primary-ink: #d6bf62;
-  --primary-edge: #d6bf62;
-  --primary-soft: #1e1a0a;
-  --primary-soft-foreground: #e8d58a;
-  --primary-border: #5c5124;
+  --primary-ink: #d7b340;
+  --primary-edge: #d7b340;
+  --primary-soft: #1f1906;
+  --primary-soft-foreground: #ecd27f;
+  --primary-border: #5e4c17;
 
   --steel: #3f72a3;
-  --label: #7298b8;
+  --label: #5b90bc;
+  --module: #28567c;
 
   --secondary: #0b2033;
   --secondary-foreground: #c8d2da;
@@ -141,25 +144,25 @@
   --warning-soft-foreground: #f6b07c;
   --warning-border: #6e3b14;
 
-  --info: #60c4d4;
+  --info: #06c0ea;
   --info-foreground: #010b14;
   --info-soft: #062228;
-  --info-soft-foreground: #9adce6;
-  --info-border: #1c5a65;
+  --info-soft-foreground: #8fdcf2;
+  --info-border: #0f5670;
 
   --border: #1d2d3c;
   --input: #587390;
-  --ring: #d6bf62;
+  --ring: #d7b340;
   --scrim: rgb(1 6 12 / 0.75);
 
   --sidebar: #03101b;
   --sidebar-foreground: #8d99a6;
-  --sidebar-primary: #d6bf62;
+  --sidebar-primary: #d7b340;
   --sidebar-primary-foreground: #010b14;
   --sidebar-accent: #0b2033;
   --sidebar-accent-foreground: #c8d2da;
   --sidebar-border: #1d2d3c;
-  --sidebar-ring: #d6bf62;
+  --sidebar-ring: #d7b340;
 
   --scrollbar-track: #061624;
   --scrollbar-thumb: #2a3f52;
@@ -176,17 +179,18 @@
     --popover: #0b2033;
     --popover-foreground: #c8d2da;
 
-    --primary: #d6bf62;
-    --primary-hover: #e3ce78;
+    --primary: #d7b340;
+    --primary-hover: #e4c35e;
     --primary-foreground: #010b14;
-    --primary-ink: #d6bf62;
-    --primary-edge: #d6bf62;
-    --primary-soft: #1e1a0a;
-    --primary-soft-foreground: #e8d58a;
-    --primary-border: #5c5124;
+    --primary-ink: #d7b340;
+    --primary-edge: #d7b340;
+    --primary-soft: #1f1906;
+    --primary-soft-foreground: #ecd27f;
+    --primary-border: #5e4c17;
 
     --steel: #3f72a3;
-    --label: #7298b8;
+    --label: #5b90bc;
+    --module: #28567c;
 
     --secondary: #0b2033;
     --secondary-foreground: #c8d2da;
@@ -215,25 +219,25 @@
     --warning-soft-foreground: #f6b07c;
     --warning-border: #6e3b14;
 
-    --info: #60c4d4;
+    --info: #06c0ea;
     --info-foreground: #010b14;
     --info-soft: #062228;
-    --info-soft-foreground: #9adce6;
-    --info-border: #1c5a65;
+    --info-soft-foreground: #8fdcf2;
+    --info-border: #0f5670;
 
     --border: #1d2d3c;
     --input: #587390;
-    --ring: #d6bf62;
+    --ring: #d7b340;
     --scrim: rgb(1 6 12 / 0.75);
 
     --sidebar: #03101b;
     --sidebar-foreground: #8d99a6;
-    --sidebar-primary: #d6bf62;
+    --sidebar-primary: #d7b340;
     --sidebar-primary-foreground: #010b14;
     --sidebar-accent: #0b2033;
     --sidebar-accent-foreground: #c8d2da;
     --sidebar-border: #1d2d3c;
-    --sidebar-ring: #d6bf62;
+    --sidebar-ring: #d7b340;
 
     --scrollbar-track: #061624;
     --scrollbar-thumb: #2a3f52;
@@ -263,6 +267,7 @@
 
   --color-steel: var(--steel);
   --color-label: var(--label);
+  --color-module: var(--module);
 
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);

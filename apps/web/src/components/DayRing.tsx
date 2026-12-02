@@ -64,29 +64,38 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
   return slots;
 }
 
-// Mặt 12 giờ: 12 giờ ở đỉnh, ca sáng là cung bên trái, ca chiều là cung bên phải.
-const W = 356;
-const CX = 178;
+// Mặt 12 giờ: 12 giờ ở đỉnh, ca sáng là cung bên trái, ca chiều là cung bên phải. Mỗi module là 15 phút (7,5°).
+const MODULE = 15;
 const PAD = 16;
 
 interface Geometry {
+  W: number;
   H: number;
+  CX: number;
   CY: number;
+  /** Cung ca; vòng thang giờ bên trong; vỏ ngoài cùng; lõi đồng hồ. */
   R: number;
   SHELL: number;
   CORE: number;
+  dial: number;
+  dialBand: number;
+  /** Khối calorimeter ngoài cung: bán kính lớp trong, bề dày mỗi lớp, khe giữa các lớp. */
+  wedge: { from: number; layer: number; gap: number };
   /** Đoạn leader đi thẳng ra ngoài vỏ trước khi gấp. */
   stub: number;
   /** Khoảng từ vỏ ra làn dọc của leader khi điểm track nằm khác nửa với callout. */
   gutter: number;
   rows: Record<'top' | 'bottom', { name: number; value: number; lead: number; edge: number }>;
-  /** Bề dày cung và bán kính điểm track, quầng của điểm đang mở. */
+  /** Bề dày cung và bán kính điểm track, quầng của điểm đang mở, nét track. */
   band: number;
   dot: number;
   halo: number;
-  /** Vạch giờ tính từ lõi; kim tính lùi vào và vươn ra từ cung. */
-  ticks: readonly [number, number];
+  trackWidth: number;
+  /** Kim tính lùi vào và vươn ra từ cung. */
   hand: readonly [number, number];
+  /** Cỡ chữ callout (px của viewBox; mỗi bản vẽ gần 1:1 với px màn hình). */
+  nameSize: number;
+  valueSize: number;
   clock: string;
   clockY: number;
   zone: string;
@@ -94,16 +103,21 @@ interface Geometry {
 }
 
 /**
- * Hai cỡ vòng cùng bề rộng: `compact` thấp để trên điện thoại nút chấm công vẫn nằm trong tầm ngón cái, `roomy` khi
- * vòng có cột riêng trên desktop.
+ * Hai cỡ vòng: `compact` thấp để trên điện thoại nút chấm công vẫn nằm trong tầm ngón cái, `roomy` vuông và lớn
+ * khi vòng có cột riêng trên desktop. Từ trong ra: lõi đồng hồ, vòng thang giờ, cung ca, khối calorimeter, vỏ.
  */
 const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
   compact: {
+    W: 356,
     H: 166,
+    CX: 178,
     CY: 86,
-    R: 60,
-    SHELL: 71,
+    R: 58,
+    SHELL: 78,
     CORE: 38,
+    dial: 45,
+    dialBand: 3,
+    wedge: { from: 65, layer: 3, gap: 1.2 },
     stub: 2,
     gutter: 8,
     rows: {
@@ -113,8 +127,10 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
     band: 7,
     dot: 5.5,
     halo: 9,
-    ticks: [4, 8],
-    hand: [16, 9],
+    trackWidth: 1,
+    hand: [12, 6],
+    nameSize: 11,
+    valueSize: 13,
     clock: 'text-[15px]',
     clockY: 5,
     zone: 'text-[8px]',
@@ -122,26 +138,33 @@ const GEOMETRY: Record<'compact' | 'roomy', Geometry> = {
   },
   // Vuông, vòng gần kín cột; callout vẫn ở bốn góc, ngoài vỏ.
   roomy: {
-    H: 356,
-    CY: 178,
-    R: 130,
-    SHELL: 144,
-    CORE: 86,
-    stub: 5,
+    W: 448,
+    H: 448,
+    CX: 224,
+    CY: 224,
+    R: 146,
+    SHELL: 192,
+    CORE: 88,
+    dial: 106,
+    dialBand: 6,
+    wedge: { from: 160, layer: 7, gap: 1.5 },
+    stub: 4,
     gutter: 10,
     rows: {
-      top: { name: 18, value: 35, lead: 14, edge: 43 },
-      bottom: { name: 332, value: 349, lead: 328, edge: 319 },
+      top: { name: 18, value: 37, lead: 14, edge: 47 },
+      bottom: { name: 421, value: 440, lead: 417, edge: 407 },
     },
-    band: 10,
-    dot: 7,
-    halo: 12,
-    ticks: [8, 16],
-    hand: [26, 12],
-    clock: 'text-[26px]',
-    clockY: 9,
-    zone: 'text-[10px]',
-    zoneY: 27,
+    band: 16,
+    dot: 7.5,
+    halo: 13,
+    trackWidth: 1.5,
+    hand: [30, 12],
+    nameSize: 12,
+    valueSize: 14,
+    clock: 'text-[30px]',
+    clockY: 10,
+    zone: 'text-[11px]',
+    zoneY: 30,
   },
 };
 
@@ -155,29 +178,33 @@ const CORNER: Record<string, { left: boolean; top: boolean }> = {
 
 const deg = (minute: number) => ((((minute % 720) + 720) % 720) / 720) * 360;
 const polar = (g: Geometry, r: number, d: number) => ({
-  x: CX + r * Math.sin((d * Math.PI) / 180),
+  x: g.CX + r * Math.sin((d * Math.PI) / 180),
   y: g.CY - r * Math.cos((d * Math.PI) / 180),
 });
 const f = (n: number) => n.toFixed(1);
 
-function arc(g: Geometry, from: number, to: number) {
+function arc(g: Geometry, from: number, to: number, r = g.R) {
   const span = (to - from) / 2;
-  const a = polar(g, g.R, deg(from));
-  const b = polar(g, g.R, deg(from) + span);
-  return `M${f(a.x)} ${f(a.y)}A${g.R} ${g.R} 0 ${span > 180 ? 1 : 0} 1 ${f(b.x)} ${f(b.y)}`;
+  const a = polar(g, r, deg(from));
+  const b = polar(g, r, deg(from) + span);
+  return `M${f(a.x)} ${f(a.y)}A${r} ${r} 0 ${span > 180 ? 1 : 0} 1 ${f(b.x)} ${f(b.y)}`;
 }
 
-/** Module đã làm (từ giờ vào tới giờ ra, hoặc tới giờ hiện tại) và module đi muộn của một ca. */
+/** Nét đứt chia một vòng bán kính `r` thành module 15 phút, khe `gap`. */
+const modules = (r: number, gap: number) => `${((Math.PI * r) / 24 - gap).toFixed(2)} ${gap}`;
+
+/** Module đã làm (từ giờ vào tới giờ ra, hoặc tới giờ hiện tại) và đoạn đi muộn của một ca (số lớp calorimeter theo số phút). */
 function track(g: Geometry, shift: ShiftName, start: number, end: number, slots: DaySlot[], now: number) {
   const inSlot = slots.find((s) => s.key === `checkIn-${shift}`);
   if (inSlot === undefined || inSlot.tone !== 'recorded' || inSlot.at === null) return null;
   const outSlot = slots.find((s) => s.key === `checkOut-${shift}`);
   const from = Math.max(start, Math.min(end, inSlot.minute));
   const to = Math.min(end, outSlot?.tone === 'recorded' && outSlot.at !== null ? outSlot.minute : now);
-  const floor = (m: number) => start + Math.floor((m - start) / 15) * 15;
-  const ceil = (m: number) => Math.min(end, start + Math.ceil((m - start) / 15) * 15);
+  const floor = (m: number) => start + Math.floor((m - start) / MODULE) * MODULE;
+  const ceil = (m: number) => Math.min(end, start + Math.ceil((m - start) / MODULE) * MODULE);
+  const lateBy = from - start;
   return {
-    late: inSlot.late && floor(from) > start ? arc(g, start, floor(from)) : null,
+    late: inSlot.late && lateBy > 0 ? { to: ceil(from), layers: lateBy < 15 ? 1 : lateBy < 30 ? 2 : 3 } : null,
     worked: to > from ? arc(g, floor(from), ceil(to)) : null,
   };
 }
@@ -190,8 +217,8 @@ const TONE = {
 } satisfies Record<PunchTone, { fill: string; stroke: string }>;
 
 /** Bề rộng ước tính của callout (JetBrains Mono: mỗi ký tự 0.6em). */
-const calloutWidth = (s: DaySlot) =>
-  Math.max(s.name.length * 11 * 0.72, (s.value.length + (s.late ? 5 : 0)) * 13 * 0.6);
+const calloutWidth = (g: Geometry, s: DaySlot) =>
+  Math.max(s.name.length * g.nameSize * 0.72, (s.value.length + (s.late ? 5 : 0)) * g.valueSize * 0.6);
 
 /** Đường dẫn gấp khúc từ điểm track ra callout ở góc, không cắt qua vòng. */
 function leader(g: Geometry, s: DaySlot, minute: number) {
@@ -200,20 +227,20 @@ function leader(g: Geometry, s: DaySlot, minute: number) {
   const d = deg(minute);
   const m = polar(g, g.R, d);
   const p = polar(g, g.SHELL + g.stub, d);
-  const ax = left ? PAD + calloutWidth(s) + 6 : W - PAD - calloutWidth(s) - 6;
+  const ax = left ? PAD + calloutWidth(g, s) + 6 : g.W - PAD - calloutWidth(g, s) - 6;
   const sameHalf = top ? p.y < g.CY : p.y > g.CY;
-  const sameSide = left ? p.x <= CX : p.x >= CX;
+  const sameSide = left ? p.x <= g.CX : p.x >= g.CX;
   let tail: { x: number; y: number }[];
   if (sameHalf && !sameSide) {
     // Điểm track nằm nửa bên kia: ra ngoài vỏ rồi chạy ngang sang callout.
-    const y = top ? Math.min(p.y, g.CY - g.SHELL - 2) : Math.max(p.y, g.CY + g.SHELL + 2);
+    const y = top ? Math.min(p.y, g.CY - g.SHELL - 2) : Math.min(g.H - 2, Math.max(p.y, g.CY + g.SHELL + 2));
     tail = [
       { x: p.x, y },
       { x: ax, y },
     ];
   } else {
     // Khác nửa trên/dưới thì dạt ra mép trước khi đi dọc, để không cắt qua vòng.
-    const x = sameHalf ? p.x : CX + (left ? -1 : 1) * (g.SHELL + g.gutter);
+    const x = sameHalf ? p.x : g.CX + (left ? -1 : 1) * (g.SHELL + g.gutter);
     const beyond = sameHalf && (top ? p.y <= row.lead : p.y >= row.lead);
     const inside = left ? x < ax : x > ax;
     tail = [
@@ -235,8 +262,9 @@ function leader(g: Geometry, s: DaySlot, minute: number) {
 }
 
 /**
- * Vòng ngày: mặt đồng hồ 12 giờ, hai cung là ca sáng và ca chiều (mỗi module 15 phút), bốn mốc là điểm track
- * có callout ở bốn góc. Module sáng Track Cyan khi đã làm, cam khi đi muộn; vạch đen là giờ hiện tại.
+ * Vòng ngày, dựng như lớp detector của ảnh tham chiếu: mặt đồng hồ 12 giờ, hai cung là ca sáng và ca chiều (mỗi module
+ * 15 phút), bốn mốc là điểm track có callout ở bốn góc. Module sáng Track Cyan khi đã làm; mốc đã ghi có track thẳng từ
+ * lõi ra; đi muộn và mốc hết hạn hiện thành khối calorimeter ngoài cung; kim là giờ hiện tại.
  */
 export function DayRing({
   slots,
@@ -258,8 +286,8 @@ export function DayRing({
   const place = (minute: number) => Math.min(minute, last);
   const showHand = nowMin >= first - 90 && nowMin <= last;
   const hand = [polar(g, g.R - g.hand[0], deg(nowMin)), polar(g, g.R + g.hand[1], deg(nowMin))] as const;
-  // Mỗi module của cung là 15 phút.
-  const dash = `${((Math.PI * g.R) / 24 - 2).toFixed(2)} 2`;
+  // Vòng thang giờ: module từ đầu ngày làm việc tới giờ hiện tại sáng hơn phần còn lại.
+  const elapsed = Math.min(last, first + Math.floor((nowMin - first) / MODULE) * MODULE);
 
   const present = (['Sáng', 'Chiều'] as const)
     .filter((shift) => slots.some((s) => s.shift === shift))
@@ -267,33 +295,86 @@ export function DayRing({
       const hours = shift === 'Sáng' ? shifts.morning : shifts.afternoon;
       const start = hm(hours.start);
       const end = hm(hours.end);
-      return { shift, base: arc(g, start, end), track: track(g, shift, start, end, slots, nowMin) };
+      return { shift, start, end, base: arc(g, start, end), track: track(g, shift, start, end, slots, nowMin) };
     });
+
+  // Khối calorimeter: đi muộn (cam, số lớp theo số phút) phủ từ đầu ca tới giờ vào; mốc hết hạn (đỏ, đủ 3 lớp) phủ module của mốc.
+  const wedges = [
+    ...present.flatMap(({ shift, start, track: t }) =>
+      t?.late ? [{ key: `late-${shift}`, from: start, to: t.late.to, layers: t.late.layers, tone: 'stroke-warning' }] : [],
+    ),
+    ...slots.flatMap((s) => {
+      if (s.tone !== 'expired') return [];
+      const hours = s.shift === 'Sáng' ? shifts.morning : shifts.afternoon;
+      const from = s.key.startsWith('checkIn') ? hm(hours.start) : hm(hours.end) - MODULE;
+      return [{ key: `expired-${s.key}`, from, to: from + MODULE, layers: 3, tone: 'stroke-destructive' }];
+    }),
+  ];
 
   const summary = slots.map((s) => `${s.name} ${s.value}${s.late ? ' late' : ''}`).join(', ');
 
   return (
     <svg
-      viewBox={`0 0 ${W} ${g.H}`}
+      viewBox={`0 0 ${g.W} ${g.H}`}
       role="img"
       aria-label={`Shift clock: ${summary}`}
       className="block h-auto w-full font-mono uppercase select-none"
     >
-      <circle cx={CX} cy={g.CY} r={g.SHELL} className="fill-none stroke-border" strokeDasharray="2 3" />
-      <circle cx={CX} cy={g.CY} r={g.CORE} className="fill-none stroke-border" />
-      {Array.from({ length: 12 }, (_, i) => {
-        const a = polar(g, g.CORE + g.ticks[0], i * 30);
-        const b = polar(g, g.CORE + g.ticks[1], i * 30);
-        return <line key={i} x1={f(a.x)} y1={f(a.y)} x2={f(b.x)} y2={f(b.y)} className="stroke-input" />;
-      })}
+      <circle cx={g.CX} cy={g.CY} r={g.SHELL} className="fill-none stroke-border" />
+      <circle cx={g.CX} cy={g.CY} r={g.CORE} className="fill-none stroke-border" />
+
+      <g fill="none" strokeWidth={g.dialBand} strokeDasharray={modules(g.dial, 1.5)}>
+        <circle
+          cx={g.CX}
+          cy={g.CY}
+          r={g.dial}
+          transform={`rotate(-90 ${g.CX} ${g.CY})`}
+          className="stroke-module opacity-45"
+        />
+        {elapsed > first && <path d={arc(g, first, elapsed, g.dial)} className="stroke-module" />}
+      </g>
 
       {present.map(({ shift, base, track: t }) => (
-        <g key={shift} fill="none" strokeWidth={g.band} strokeDasharray={dash}>
-          <path d={base} className="stroke-steel/30" />
-          {t?.late && <path d={t.late} className="stroke-warning" />}
+        <g key={shift} fill="none" strokeWidth={g.band} strokeDasharray={modules(g.R, 2)}>
+          <path d={base} className="stroke-module" />
           {t?.worked && <path d={t.worked} className="stroke-info" />}
         </g>
       ))}
+
+      {wedges.map((w) =>
+        Array.from({ length: w.layers }, (_, i) => {
+          const r = g.wedge.from + g.wedge.layer / 2 + i * (g.wedge.layer + g.wedge.gap);
+          return (
+            <path
+              key={`${w.key}-${i}`}
+              d={arc(g, w.from, w.to, r)}
+              fill="none"
+              strokeWidth={g.wedge.layer}
+              strokeDasharray={modules(r, 1.5)}
+              className={w.tone}
+            />
+          );
+        }),
+      )}
+
+      {/* Track: mốc đã ghi là một nét thẳng từ lõi ra điểm track, nối tiếp bằng leader ra callout. */}
+      {slots.map((s) => {
+        if (s.tone !== 'recorded') return null;
+        const d = deg(place(s.minute));
+        const a = polar(g, g.CORE, d);
+        const b = polar(g, g.R, d);
+        return (
+          <line
+            key={`track-${s.key}`}
+            x1={f(a.x)}
+            y1={f(a.y)}
+            x2={f(b.x)}
+            y2={f(b.y)}
+            strokeWidth={g.trackWidth}
+            className="stroke-info"
+          />
+        );
+      })}
 
       {showHand && (
         <g className="fill-foreground stroke-foreground">
@@ -308,7 +389,7 @@ export function DayRing({
         const m = polar(g, g.R, deg(minute));
         const tone = TONE[s.tone];
         const fresh = s.at !== null && now.getTime() - Date.parse(s.at) < 90_000;
-        const x = left ? PAD : W - PAD;
+        const x = left ? PAD : g.W - PAD;
         const anchor = left ? 'start' : 'end';
         return (
           <g key={s.key}>
@@ -342,8 +423,9 @@ export function DayRing({
               x={x}
               y={row.name}
               textAnchor={anchor}
-              // Amber chỉ ở điểm track, viền panel và nút; nhãn của mốc đang mở dùng màu chữ.
-              className={cn('text-[11px] font-semibold tracking-[0.12em]', s.tone === 'open' ? 'fill-foreground' : tone.fill)}
+              style={{ fontSize: g.nameSize }}
+              // Nhãn callout là Label Blue như "MUON CHAMBERS" của ảnh; mốc hết hạn giữ đỏ để trạng thái có chữ và màu.
+              className={cn('font-semibold tracking-[0.12em]', s.tone === 'expired' ? 'fill-destructive' : 'fill-label')}
             >
               {s.name}
             </text>
@@ -351,7 +433,8 @@ export function DayRing({
               x={x}
               y={row.value}
               textAnchor={anchor}
-              className={cn('text-[13px] font-semibold', s.tone === 'expired' ? 'fill-destructive' : 'fill-foreground')}
+              style={{ fontSize: g.valueSize }}
+              className={cn('font-semibold', s.tone === 'expired' ? 'fill-destructive' : 'fill-foreground')}
             >
               {s.value}
               {s.late && <tspan className="fill-warning"> late</tspan>}
@@ -360,10 +443,10 @@ export function DayRing({
         );
       })}
 
-      <text x={CX} y={g.CY + g.clockY} textAnchor="middle" className={cn('fill-foreground font-semibold', g.clock)}>
+      <text x={g.CX} y={g.CY + g.clockY} textAnchor="middle" className={cn('fill-foreground font-semibold', g.clock)}>
         {formatTimeSeconds(now)}
       </text>
-      <text x={CX} y={g.CY + g.zoneY} textAnchor="middle" className={cn('fill-muted-foreground tracking-[0.14em]', g.zone)}>
+      <text x={g.CX} y={g.CY + g.zoneY} textAnchor="middle" className={cn('fill-muted-foreground tracking-[0.14em]', g.zone)}>
         GMT+7
       </text>
     </svg>

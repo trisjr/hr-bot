@@ -120,9 +120,16 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'today' && (
-        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <div className="flex items-center justify-center rounded-md border bg-card py-4 lg:py-8">
-            <Skeleton className="size-36 rounded-full lg:size-72" />
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[28rem_minmax(0,1fr)]">
+          <div className="rounded-md border bg-card py-4 lg:border-0 lg:bg-transparent lg:py-0">
+            <div className="hidden items-center justify-between gap-3 border-b pb-2 lg:flex">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+            {/* Cùng khung với vòng ngày: điện thoại thấp, desktop vuông theo cột; vỏ vòng chiếm khoảng 86% bề rộng. */}
+            <div className="flex items-center justify-center lg:mt-4 lg:aspect-square">
+              <Skeleton className="size-36 rounded-full lg:size-[86%]" />
+            </div>
           </div>
           <div className="@container">
             <div className="grid gap-3 sm:gap-4 @2xl:grid-cols-2">
