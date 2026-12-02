@@ -13,7 +13,6 @@ import { DayRing, daySlots, type DaySlot } from '@/components/DayRing';
 import { UnknownViewer } from '@/components/UnknownViewer';
 import { punchTitle, ViewCard } from '@/components/ViewCard';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { PunchHead } from '@/components/view-cards/PunchCards';
