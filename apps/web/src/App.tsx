@@ -25,6 +25,7 @@ export const routes: RouteObject[] = [
       { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
       { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },
       { path: '/bao-cao', element: <ReportRedirect /> },
+      { path: '/tong-quan', element: <ReportRedirect /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
