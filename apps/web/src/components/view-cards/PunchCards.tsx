@@ -395,7 +395,12 @@ export function CheckOutCard({
       </Badge>
     );
 
-  const autoFilledBadge = autoFilled && <Badge variant="outline">Auto-filled</Badge>;
+  const outRow = (outAt: string, className?: string) => (
+    <div className="flex items-center gap-2">
+      <Mark size="small" label="Checked out at" iso={outAt} className={className} />
+      {autoFilled && <Badge variant="outline">Auto-filled</Badge>}
+    </div>
+  );
 
   const checkOut = (
     <>
@@ -464,10 +469,7 @@ export function CheckOutCard({
         {s.kind === 'done' && (
           <>
             <PunchHead title={title} tone="recorded">
-              <div className="flex items-center gap-2">
-                <Mark size="small" label="Checked out at" iso={s.outAt} className="text-[13px] [&_time]:text-info" />
-                {autoFilledBadge}
-              </div>
+              {outRow(s.outAt, 'text-[13px] [&_time]:text-info')}
             </PunchHead>
             <LogworkBlock v={v} act={act} />
           </>
@@ -475,12 +477,7 @@ export function CheckOutCard({
         {s.kind === 'expired' && (
           <>
             <ExpiredHead title={title} />
-            {s.outAt !== null && (
-              <div className="flex items-center gap-2">
-                <Mark size="small" label="Checked out at" iso={s.outAt} />
-                {autoFilledBadge}
-              </div>
-            )}
+            {s.outAt !== null && outRow(s.outAt)}
           </>
         )}
       </div>

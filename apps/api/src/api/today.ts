@@ -3,7 +3,7 @@ import { SHIFT_LABELS } from '../bot/labels.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import { pendingExplanations } from '../jobs/cards.js';
-import { isOnLeave, isScheduled } from '../jobs/recipients.js';
+import { isOnLeave, isScheduled, leaveOn } from '../jobs/recipients.js';
 import { linkFor } from '../notify/notification-card.js';
 import { formatDate, formatTime } from '../shared/format.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
@@ -52,40 +52,40 @@ export async function todayPage(
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
   const from = addDays(today, -EXPLANATION_LOOKBACK_DAYS) < goLiveDate ? goLiveDate : addDays(today, -EXPLANATION_LOOKBACK_DAYS);
-  const [holidays, leaves, records, pendingRequests, employees] = await Promise.all([
+  const [holidays, leaves, records, pending] = await Promise.all([
     deps.holidays.listInRange(from, addDays(today, 31)),
     deps.leaves.listInRange(today, today),
     deps.attendance.listInRange(from, today),
     pendingForViewer(deps, employee, today),
-    deps.employees.list(),
   ]);
   const holidayDates = holidays.map((h) => h.date).sort();
   const pid = employee.personnelId;
 
   // Ngày lễ thắng nghỉ phép; cuối tuần là ngày không làm việc mà không phải ngày lễ.
   const scheduled = isScheduled(employee, today, goLiveDate);
+  const workingDay = deps.rules.isWorkingDay(today, holidayDates);
   const holiday = holidays.find((h) => h.date === today);
-  const ownLeaves = leaves.filter((l) => l.personnelId === pid && l.date === today);
-  const fullDayLeave = ownLeaves.find((l) => l.half === 'Cả ngày');
+  const fullDayLeave = leaves.find((l) => l.personnelId === pid && l.date === today && l.half === 'Cả ngày');
   const dayOff: DayOff = !scheduled
     ? null
     : holiday !== undefined
       ? { kind: 'holiday', name: holiday.name }
-      : !deps.rules.isWorkingDay(today, holidayDates)
+      : !workingDay
         ? { kind: 'weekend' }
         : fullDayLeave !== undefined
           ? { kind: 'leave', type: fullDayLeave.type }
           : null;
+  // Không còn nghỉ cả ngày nên đơn nghỉ phủ ca nào cũng là đơn nửa ngày của đúng ca đó.
   const shiftsOnLeave =
     scheduled && dayOff === null
       ? SHIFTS.flatMap((shift) => {
-          const leave = ownLeaves.find((l) => l.half === shift);
+          const leave = leaveOn(leaves, pid, today, shift);
           return leave === undefined ? [] : [{ shift, type: leave.type }];
         })
       : [];
 
   const punches: View[] = [];
-  if (scheduled && deps.rules.isWorkingDay(today, holidayDates)) {
+  if (scheduled && workingDay) {
     for (const shift of SHIFTS) {
       if (isOnLeave(leaves, pid, today, shift)) continue;
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_IN', workDate: today, shift }, now));
@@ -113,10 +113,9 @@ export async function todayPage(
       todo.push({ text: `Submit explanation for missing ${what}, due ${due}`, href: linkFor(intent, '') });
     }
   }
-  const nameOf = (id: string) => employees.find((e) => e.personnelId === id)?.fullName ?? id;
-  const pending = pendingRequests
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.requestId.localeCompare(b.requestId))
-    .map((request) => ({ request, requesterName: nameOf(request.personnelId) }));
+  pending.sort(
+    (a, b) => a.request.createdAt.getTime() - b.request.createdAt.getTime() || a.request.requestId.localeCompare(b.request.requestId),
+  );
   const own = byId.get(recordIdOf(today, pid));
   const sources: TodaySources = {
     autoFilledMorningOut: own?.flags.includes('AUTO_OUT_MORNING') ?? false,

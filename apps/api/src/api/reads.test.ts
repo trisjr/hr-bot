@@ -160,6 +160,14 @@ describe('GET /api/today', () => {
     ]);
   });
 
+  test('pending: người nộp không có trong danh sách nhân viên thì tên là mã nhân viên', async () => {
+    const { get, newRequest } = setup();
+    const request = await newRequest({ personnelId: 'TNM999' });
+    expect(await pendingOf(get, HEAD)).toEqual([
+      { requestId: request.requestId, requesterName: 'TNM999', type: 'MISSING_PUNCH', date: DAY, shift: 'Sáng' },
+    ]);
+  });
+
   test('18:05 ca sáng Chờ giải trình: việc cần làm có link giải trình', async () => {
     const { get, seed } = setup('18:05');
     await seed('TNM001', { shift1Status: 'Chờ giải trình', inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') });

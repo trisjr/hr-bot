@@ -14,13 +14,14 @@ import { bodyLimit } from 'hono/body-limit';
 import { exportMonth } from '../bot/commands/export.js';
 import { routeAction } from '../bot/router.js';
 import type { HrRequest } from '../shared/model/request.js';
-import { parseLocalDate, type LocalDate } from '../shared/time.js';
+import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
 import { audienceFor, loadReport } from '../site/reports.js';
 import type { SiteDeps } from '../site/deps.js';
+import { pendingForViewer } from '../site/pending.js';
 import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
-import { approvalDetailView, pendingWithNames } from './approvals.js';
+import { approvalDetailView } from './approvals.js';
 import {
   addEmployee,
   canManageEmployees,
@@ -148,7 +149,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
 
   app.get('/api/approvals', async (c) => {
     const { employee } = c.get('viewer');
-    const pending = employee === null ? [] : await pendingWithNames(deps, employee);
+    const pending = employee === null ? [] : await pendingForViewer(deps, employee, localDateOf(deps.clock.now()));
     const list: ApprovalListDto = { items: pending.map(listItem) };
     return c.json(list);
   });

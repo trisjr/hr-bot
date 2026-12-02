@@ -2,23 +2,7 @@ import { canDecide } from '../bot/handlers/approval.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { HrRequest } from '../shared/model/request.js';
-import { localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
-import { pendingForViewer } from '../site/pending.js';
-
-/** Đơn `Chờ duyệt` của `employee` kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy), theo `pendingForViewer`. */
-export async function pendingWithNames(
-  deps: SiteDeps,
-  employee: Employee,
-): Promise<{ request: HrRequest; requesterName: string }[]> {
-  const [pending, employees] = await Promise.all([
-    pendingForViewer(deps, employee, localDateOf(deps.clock.now())),
-    deps.employees.list(),
-  ]);
-  const nameOf = (id: string) => employees.find((e) => e.personnelId === id)?.fullName ?? id;
-  return pending.map((request) => ({ request, requesterName: nameOf(request.personnelId) }));
-}
 
 /**
  * View chi tiết một đơn; `null` (404) khi không có đơn hoặc người xem không phải người duyệt lẫn người nộp.

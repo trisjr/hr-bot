@@ -293,7 +293,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
                       view={view}
                       returnTo="/"
                       inPanel
-                      autoFilled={view.kind === 'checkOut' && shift === 'Sáng' && data.sources.autoFilledMorningOut}
+                      autoFilled={view.kind === 'checkOut' && key === 'morning' && data.sources.autoFilledMorningOut}
                       onResult={onChanged}
                       onError={onChanged}
                     />
