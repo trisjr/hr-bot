@@ -203,9 +203,19 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
   }
 
   return (
-    <div className="grid gap-3 sm:gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6">
-      <section aria-label="Shift clock" className="rounded-md border bg-card py-1 lg:sticky lg:top-20">
-        <div className="mx-auto max-w-[26rem]">
+    <div className="grid gap-3 sm:gap-4 lg:grid-cols-[24rem_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[28rem_minmax(0,1fr)]">
+      {/* Điện thoại: vòng gọn trong panel. Desktop: vòng lớn đứng trần trên nền như detector của ảnh, kèm dòng đọc số mốc đã ghi. */}
+      <section
+        aria-label="Shift clock"
+        className="rounded-md border bg-card py-1 lg:sticky lg:top-20 lg:border-0 lg:bg-transparent lg:py-0"
+      >
+        <div className="hidden items-center justify-between gap-3 border-b pb-2 lg:flex">
+          <p className="label-caps text-label">Shift clock</p>
+          <p className="label-caps text-muted-foreground tabular-nums">
+            {slots.filter((s) => s.tone === 'recorded').length}/{slots.length} recorded
+          </p>
+        </div>
+        <div className="mx-auto max-w-[26rem] lg:mt-4 lg:max-w-none">
           <DayRing slots={slots} shifts={data.shifts} now={now} roomy={wide} />
         </div>
       </section>
