@@ -57,6 +57,7 @@ export async function employeeList(deps: SiteDeps): Promise<EmployeeDto[]> {
     active: e.active,
     startDate: e.startDate,
     endDate: e.endDate,
+    clickUpUserId: e.clickUpUserId,
   }));
 }
 
@@ -69,8 +70,8 @@ function emailConflicts(rows: NewEmployee[], existing: Employee[]): string[] {
   });
 }
 
-/** Thêm một người từ form. Mã đã có thì báo lỗi, không ghi đè (ghi đè dùng import). */
-export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>): Promise<EmployeeWrite<EmployeeDto>> {
+/** Đọc body JSON của form thành một hàng, cùng kiểm tra với import. */
+function parseFormBody(body: Record<string, unknown>): EmployeeWrite<NewEmployee> {
   const cell = (key: string) => {
     const v = body[key];
     return typeof v === 'string' ? v : typeof v === 'boolean' ? String(v) : '';
@@ -79,16 +80,45 @@ export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>)
   const parsed = parseEmployeeRows([[...COLUMNS], keys.map(cell)]);
   // Một hàng duy nhất: bỏ tiền tố số dòng ("2: ").
   if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors.map((e) => e.replace(/^\d+: /, '')) };
-  const row = parsed.rows[0]!;
-  const existing = await deps.employees.list();
-  if (existing.some((e) => e.personnelId === row.personnelId)) {
-    return { kind: 'invalid', errors: [`Employee ID "${row.personnelId}" already exists.`] };
-  }
+  return { kind: 'ok', value: parsed.rows[0]! };
+}
+
+/** Ghi một hàng từ form nếu email không thuộc người khác, rồi trả bản mới qua cache. */
+async function saveFormRow(deps: SiteDeps, row: NewEmployee, existing: Employee[]): Promise<EmployeeWrite<EmployeeDto>> {
   const conflicts = emailConflicts([row], existing);
   if (conflicts.length > 0) return { kind: 'invalid', errors: conflicts };
   await deps.hrWriter.upsertEmployee(row);
   await deps.refreshCache();
   return { kind: 'ok', value: (await employeeList(deps)).find((e) => e.personnelId === row.personnelId)! };
+}
+
+/** Thêm một người từ form. Mã đã có thì báo lỗi, không ghi đè (ghi đè dùng import). */
+export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>): Promise<EmployeeWrite<EmployeeDto>> {
+  const parsed = parseFormBody(body);
+  if (parsed.kind === 'invalid') return parsed;
+  const row = parsed.value;
+  const existing = await deps.employees.list();
+  if (existing.some((e) => e.personnelId === row.personnelId)) {
+    return { kind: 'invalid', errors: [`Employee ID "${row.personnelId}" already exists.`] };
+  }
+  return saveFormRow(deps, row, existing);
+}
+
+/**
+ * Sửa một người từ form: mã lấy từ đường dẫn (bỏ qua `personnelId` trong body), không có thì `not-found`.
+ * Form không có lịch sử Unit nên giữ `unitHistory` hiện tại.
+ */
+export async function updateEmployee(
+  deps: SiteDeps,
+  personnelId: string,
+  body: Record<string, unknown>,
+): Promise<EmployeeWrite<EmployeeDto> | { kind: 'not-found' }> {
+  const existing = await deps.employees.list();
+  const current = existing.find((e) => e.personnelId === personnelId);
+  if (current === undefined) return { kind: 'not-found' };
+  const parsed = parseFormBody({ ...body, personnelId });
+  if (parsed.kind === 'invalid') return parsed;
+  return saveFormRow(deps, { ...parsed.value, unitHistory: current.unitHistory }, existing);
 }
 
 function cellText(cell: ExcelJS.Cell): string {

@@ -26,6 +26,7 @@ import {
   employeeList,
   importEmployees,
   MAX_IMPORT_BYTES,
+  updateEmployee,
 } from './employees.js';
 import { explanationData } from './explanation.js';
 import { ACTION_FAILED, PHASE1_VERBS, REPORT_FORBIDDEN, UNKNOWN_ACTION, UNKNOWN_VIEWER } from './messages.js';
@@ -40,6 +41,7 @@ const BAD_BODY = 'Request body must be a JSON object.';
 const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
 const NO_FILE = 'No file selected.';
 const FILE_TOO_LARGE = 'File exceeds 2 MB.';
+const EMPLOYEE_NOT_FOUND = 'Employee not found.';
 
 const invalid = (errors: string[]): EmployeeErrorDto => ({
   error: errors.length === 1 ? errors[0]! : `${errors.length} errors found, nothing was saved.`,
@@ -60,7 +62,7 @@ async function readJsonObject(req: HonoRequest): Promise<Record<string, unknown>
 
 /**
  * Tầng JSON `/api/*`, cùng phiên `hr_session` với site. Khác site: không phiên → 401 JSON
- * (không redirect), POST sai `Origin` → 403 JSON. Đăng nhập vẫn qua `/auth/*` của site.
+ * (không redirect), POST/PUT sai `Origin` → 403 JSON. Đăng nhập vẫn qua `/auth/*` của site.
  */
 export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   const { site } = deps.config;
@@ -68,7 +70,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
 
   app.use('/api/*', async (c, next) => {
-    if (c.req.method === 'POST' && c.req.header('Origin') !== origin) {
+    if ((c.req.method === 'POST' || c.req.method === 'PUT') && c.req.header('Origin') !== origin) {
       return c.json({ error: BAD_ORIGIN } satisfies ApiError, 403);
     }
     const upn = await readSessionAndRenew(c, site, deps.clock);
@@ -195,6 +197,20 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
     const result = await addEmployee(deps, body);
     return result.kind === 'ok' ? c.json(result.value) : c.json(invalid(result.errors), 400);
+  });
+
+  app.put('/api/employees/:personnelId', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const result = await updateEmployee(deps, c.req.param('personnelId'), body);
+    switch (result.kind) {
+      case 'ok':
+        return c.json(result.value);
+      case 'invalid':
+        return c.json(invalid(result.errors), 400);
+      case 'not-found':
+        return c.json({ error: EMPLOYEE_NOT_FOUND } satisfies ApiError, 404);
+    }
   });
 
   app.post(

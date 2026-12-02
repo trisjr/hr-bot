@@ -1,5 +1,5 @@
-import type { EmployeeDto, EmployeeImportResultDto, NewEmployeeDto, Role } from '@hr-bot/contract';
-import { DownloadIcon, FileUpIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
+import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role } from '@hr-bot/contract';
+import { DownloadIcon, FileUpIcon, PencilIcon, SaveIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
@@ -61,19 +61,38 @@ function ServerErrors({ message, errors }: ServerError) {
 
 type FieldErrors = Partial<Record<'personnelId' | 'fullName' | 'email' | 'startDate', string>>;
 
-const emptyForm = (): NewEmployeeDto => ({
-  personnelId: '',
-  fullName: '',
-  email: '',
-  unit: '',
-  role: 'Member',
-  clickUpUserId: '',
-  attendanceRequired: true,
-  logworkRequired: true,
-  active: true,
-  startDate: todayVn(),
-  endDate: '',
-});
+/** Dialog form của trang: thêm người mới hoặc sửa một người đã có. */
+type EmployeeTarget = { kind: 'add' } | { kind: 'edit'; employee: EmployeeDto };
+
+/** Form trống khi thêm, form điền sẵn khi sửa (trường null thành chuỗi rỗng). */
+const formOf = (target: EmployeeTarget | null): NewEmployeeDto =>
+  target?.kind === 'edit'
+    ? {
+        personnelId: target.employee.personnelId,
+        fullName: target.employee.fullName,
+        email: target.employee.email,
+        unit: target.employee.unit ?? '',
+        role: target.employee.role,
+        clickUpUserId: target.employee.clickUpUserId ?? '',
+        attendanceRequired: target.employee.attendanceRequired,
+        logworkRequired: target.employee.logworkRequired,
+        active: target.employee.active,
+        startDate: target.employee.startDate,
+        endDate: target.employee.endDate ?? '',
+      }
+    : {
+        personnelId: '',
+        fullName: '',
+        email: '',
+        unit: '',
+        role: 'Member',
+        clickUpUserId: '',
+        attendanceRequired: true,
+        logworkRequired: true,
+        active: true,
+        startDate: todayVn(),
+        endDate: '',
+      };
 
 interface DialogProps {
   open: boolean;
@@ -81,24 +100,32 @@ interface DialogProps {
   onSaved: () => void;
 }
 
-function AddEmployeeDialog({ open, onOpenChange, onSaved }: DialogProps) {
-  const [form, setForm] = useState(emptyForm);
+interface EmployeeDialogProps {
+  /** `null` là dialog đóng. */
+  target: EmployeeTarget | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
+  // Giữ target vừa mở để tiêu đề và form không đổi trong lúc dialog chạy hiệu ứng đóng.
+  const [shown, setShown] = useState(target);
+  const [form, setForm] = useState(() => formOf(target));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<ServerError | null>(null);
   const [busy, setBusy] = useState(false);
+  // Mỗi lần mở là một target mới: nạp lại form và xóa lỗi của lần trước.
+  if (target !== null && target !== shown) {
+    setShown(target);
+    setForm(formOf(target));
+    setFieldErrors({});
+    setServerError(null);
+  }
+  const editing = shown?.kind === 'edit';
 
   const set = <K extends keyof NewEmployeeDto>(key: K, value: NewEmployeeDto[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     setFieldErrors((e) => ({ ...e, [key]: undefined }));
-  };
-
-  const changeOpen = (next: boolean) => {
-    if (!next) {
-      setForm(emptyForm());
-      setFieldErrors({});
-      setServerError(null);
-    }
-    onOpenChange(next);
   };
 
   const submit = (e: FormEvent) => {
@@ -113,13 +140,16 @@ function AddEmployeeDialog({ open, onOpenChange, onSaved }: DialogProps) {
     if (Object.keys(found).length > 0) return;
     setServerError(null);
     setBusy(true);
-    api
-      .post<EmployeeDto>('/api/employees', form)
+    const { personnelId, ...changes } = form;
+    const request = editing
+      ? api.put<EmployeeDto>(`/api/employees/${encodeURIComponent(personnelId)}`, changes satisfies EmployeeUpdateDto)
+      : api.post<EmployeeDto>('/api/employees', form);
+    request
       .then(
         (saved) => {
-          toast.success(`Added ${saved.fullName} (${saved.personnelId}).`);
+          toast.success(`${editing ? 'Updated' : 'Added'} ${saved.fullName} (${saved.personnelId}).`);
           onSaved();
-          changeOpen(false);
+          onClose();
         },
         (err: unknown) => setServerError(serverErrorOf(err)),
       )
@@ -127,17 +157,27 @@ function AddEmployeeDialog({ open, onOpenChange, onSaved }: DialogProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Add employee</DialogTitle>
+          <DialogTitle>{editing ? 'Edit employee' : 'Add employee'}</DialogTitle>
           <DialogDescription>This email is used by the employee to sign in to HR Portal.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           {serverError !== null && <ServerErrors {...serverError} />}
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Employee ID" required error={fieldErrors.personnelId}>
-              <Input value={form.personnelId} onChange={(e) => set('personnelId', e.target.value)} placeholder="TNM001" />
+            <FormField
+              label="Employee ID"
+              required
+              error={fieldErrors.personnelId}
+              hint={editing ? 'Employee ID cannot be changed.' : undefined}
+            >
+              <Input
+                value={form.personnelId}
+                onChange={(e) => set('personnelId', e.target.value)}
+                placeholder="TNM001"
+                disabled={editing}
+              />
             </FormField>
             <FormField label="Full name" required error={fieldErrors.fullName}>
               <Input value={form.fullName} onChange={(e) => set('fullName', e.target.value)} />
@@ -184,12 +224,12 @@ function AddEmployeeDialog({ open, onOpenChange, onSaved }: DialogProps) {
             </ChoiceRow>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
+            <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              <UserPlusIcon aria-hidden="true" />
-              Save employee
+              {editing ? <SaveIcon aria-hidden="true" /> : <UserPlusIcon aria-hidden="true" />}
+              {editing ? 'Save changes' : 'Save employee'}
             </Button>
           </DialogFooter>
         </form>
@@ -298,11 +338,11 @@ function ImportDialog({ open, onOpenChange, onSaved }: DialogProps) {
   );
 }
 
-function EmployeeTable({ people }: { people: EmployeeDto[] }) {
+function EmployeeTable({ people, onEdit }: { people: EmployeeDto[]; onEdit: (employee: EmployeeDto) => void }) {
   return (
     <DataTable
       caption="Employee list"
-      columns={['Employee ID', 'Full Name', 'Email', 'Unit', 'Role', 'Start Date', 'Status']}
+      columns={['Employee ID', 'Full Name', 'Email', 'Unit', 'Role', 'Start Date', 'Status', '']}
       rowHeader
       stack
       rows={people.map((p) => [
@@ -313,6 +353,9 @@ function EmployeeTable({ people }: { people: EmployeeDto[] }) {
         ROLE_LABELS[p.role],
         <span className="tabular-nums">{formatDate(p.startDate)}</span>,
         p.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
+        <Button variant="ghost" size="icon" aria-label={`Edit ${p.fullName}`} onClick={() => onEdit(p)}>
+          <PencilIcon aria-hidden="true" />
+        </Button>,
       ])}
     />
   );
@@ -320,7 +363,7 @@ function EmployeeTable({ people }: { people: EmployeeDto[] }) {
 
 function EmployeesContent() {
   const { state, retry, refresh } = useApi<EmployeeDto[]>('/api/employees');
-  const [dialog, setDialog] = useState<'add' | 'import' | null>(null);
+  const [dialog, setDialog] = useState<EmployeeTarget | { kind: 'import' } | null>(null);
 
   return (
     <section>
@@ -330,11 +373,11 @@ function EmployeesContent() {
         description="Employee directory for attendance, reports, and sign-in"
         actions={
           <>
-            <Button variant="outline" onClick={() => setDialog('import')}>
+            <Button variant="outline" onClick={() => setDialog({ kind: 'import' })}>
               <FileUpIcon aria-hidden="true" />
               Import CSV/Excel
             </Button>
-            <Button onClick={() => setDialog('add')}>
+            <Button onClick={() => setDialog({ kind: 'add' })}>
               <UserPlusIcon aria-hidden="true" />
               Add employee
             </Button>
@@ -349,10 +392,14 @@ function EmployeesContent() {
             Add employees individually or import a list from a CSV/Excel file.
           </EmptyState>
         ) : (
-          <EmployeeTable people={state.data} />
+          <EmployeeTable people={state.data} onEdit={(employee) => setDialog({ kind: 'edit', employee })} />
         ))}
-      <AddEmployeeDialog open={dialog === 'add'} onOpenChange={(o) => setDialog(o ? 'add' : null)} onSaved={refresh} />
-      <ImportDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} onSaved={refresh} />
+      <EmployeeDialog target={dialog?.kind === 'import' ? null : dialog} onClose={() => setDialog(null)} onSaved={refresh} />
+      <ImportDialog
+        open={dialog?.kind === 'import'}
+        onOpenChange={(o) => setDialog(o ? { kind: 'import' } : null)}
+        onSaved={refresh}
+      />
     </section>
   );
 }
