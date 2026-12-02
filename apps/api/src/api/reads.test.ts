@@ -15,7 +15,7 @@ import { formatDate } from '../shared/format.js';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { parseLocalDate } from '../shared/time.js';
-import { sessionCookie } from '../site/testing.js';
+import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const DAY = '2026-12-07';
@@ -753,5 +753,45 @@ describe('GET /api/admin/employees', () => {
       expect(res.status, upn).toBe(403);
       expect(await res.json()).toEqual({ error: expect.any(String) as string });
     }
+  });
+});
+
+describe('GET /api/today: sources', () => {
+  const post = async (h: ReturnType<typeof setup>['h'], upn: string, body: unknown) =>
+    createApi(h.siteDeps).request('/api/actions', {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN, 'Content-Type': 'application/json', Cookie: await sessionCookie(h.siteDeps, upn) },
+      body: JSON.stringify(body),
+    });
+  const punch = (card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') =>
+    ({ verb: 'punch', personnelId: 'TNM001', workDate: DAY, card, shift, choice: 'confirm' });
+  const sourcesOf = async (get: ReturnType<typeof setup>['get']) => ((await (await get('/api/today')).json()) as TodayDto).sources;
+
+  test('quên Out sáng, bấm In chiều: autoFilledMorningOut true', async () => {
+    const { h, get } = setup('08:05');
+    expect((await post(h, MEMBER, punch('CHECK_IN', 'Sáng'))).status).toBe(200);
+    h.clock.set(vn(DAY, '13:35'));
+    expect((await post(h, MEMBER, punch('CHECK_IN', 'Chiều'))).status).toBe(200);
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: true, hasProxyPunch: false });
+  });
+
+  test('Admin chấm hộ một mốc: hasProxyPunch true', async () => {
+    const { h, get } = setup('15:00');
+    const proxy = { verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'lỗi mạng sáng nay' };
+    expect((await post(h, ADMIN, proxy)).status).toBe(200);
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: true });
+  });
+
+  test('chưa có bản ghi, hoặc chỉ tự bấm: cả hai false', async () => {
+    const { h, get } = setup('08:05');
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
+    expect((await post(h, MEMBER, punch('CHECK_IN', 'Sáng'))).status).toBe(200);
+    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
+  });
+
+  test('người không nhận ra: cả hai false', async () => {
+    const { get } = setup();
+    const today = (await (await get('/api/today', OWNER_EMAIL)).json()) as TodayDto;
+    expect(today.sources).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
   });
 });

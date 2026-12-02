@@ -36,6 +36,7 @@ const today = (over: Partial<TodayDto> = {}): TodayDto => ({
   pending: [],
   dayOff: null,
   shiftsOnLeave: [],
+  sources: { autoFilledMorningOut: false, hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: NOON,
   ...over,
@@ -393,4 +394,38 @@ test('lỗi khi gửi vẫn tải lại /api/today (server có thể đã ghi m�
   expect(screen.getByRole('alert')).toHaveTextContent(ERROR);
   expect(screen.queryByRole('button', { name: 'Check-in' })).not.toBeInTheDocument();
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(2);
+});
+
+const morningAutoOut = [
+  checkIn('Sáng', doneIn('Sáng')),
+  checkOut('Sáng', { kind: 'done', outAt: NOON }),
+  checkIn('Chiều', doneIn('Chiều')),
+  checkOut('Chiều', { kind: 'done', outAt: '2026-12-01T10:30:00.000Z' }),
+];
+
+test('Out sáng do bot tự điền: nhãn Auto-filled cạnh giờ Out sáng, không ở ca chiều', async () => {
+  setup(today({ punches: morningAutoOut, sources: { autoFilledMorningOut: true, hasProxyPunch: false } }));
+  renderRoute('/');
+  const morning = await screen.findByRole('region', { name: 'Morning shift' });
+  expect(within(morning).getByText('Auto-filled')).toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Afternoon shift' })).queryByText('Auto-filled')).not.toBeInTheDocument();
+});
+
+test('không cờ tự điền: không có nhãn Auto-filled', async () => {
+  setup(today({ punches: morningAutoOut }));
+  renderRoute('/');
+  await screen.findByRole('region', { name: 'Morning shift' });
+  expect(screen.queryByText('Auto-filled')).not.toBeInTheDocument();
+});
+
+test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì không', async () => {
+  const NOTE = 'Some punches were recorded by Admin';
+  setup(today({ punches: morningAutoOut, sources: { autoFilledMorningOut: false, hasProxyPunch: true } }));
+  const { unmount } = renderRoute('/');
+  expect(await screen.findByText(NOTE)).toBeInTheDocument();
+  unmount();
+  setup(today({ punches: morningAutoOut }));
+  renderRoute('/');
+  await screen.findByRole('region', { name: 'Morning shift' });
+  expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
 });

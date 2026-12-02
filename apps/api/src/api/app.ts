@@ -114,8 +114,10 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       shifts: { morning: { start: morning.start, end: morning.end }, afternoon: { start: afternoon.start, end: afternoon.end } },
       now: now.toISOString(),
     };
-    if (employee === null)
-      return c.json({ punches: [], todo: [], pending: [], dayOff: null, shiftsOnLeave: [], ...day } satisfies TodayDto);
+    if (employee === null) {
+      const sources = { autoFilledMorningOut: false, hasProxyPunch: false };
+      return c.json({ punches: [], todo: [], pending: [], dayOff: null, shiftsOnLeave: [], sources, ...day } satisfies TodayDto);
+    }
     const page = await todayPage(deps, employee, now);
     const today: TodayDto = {
       punches: page.punches.map((v) => ({ view: toDto(v), opensAt: punchOpensAt(deps, v, now)?.toISOString() ?? null })),
@@ -123,6 +125,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       pending: page.pending.map(listItem),
       dayOff: page.dayOff,
       shiftsOnLeave: page.shiftsOnLeave,
+      sources: page.sources,
       ...day,
     };
     return c.json(today);

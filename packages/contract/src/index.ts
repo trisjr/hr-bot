@@ -147,6 +147,11 @@ export interface TodayDto {
   todo: { text: string; href: string }[];
   /** Mọi đơn người xem duyệt được, đơn nộp sớm nhất trước. */
   pending: ApprovalListItemDto[];
+  /**
+   * Nguồn mốc của bản ghi chấm công hôm nay: Out sáng do bot tự điền, và có mốc do Admin chấm hộ.
+   * Chấm hộ chỉ báo theo ngày vì `SourceAudit` là tập theo bản ghi, không theo từng mốc. Chưa có bản ghi thì cả hai `false`.
+   */
+  sources: { autoFilledMorningOut: boolean; hasProxyPunch: boolean };
   /** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người xem không phải chấm công hôm nay. */
   dayOff: { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
   /** Ca nghỉ nửa ngày: không có khối chấm công cho ca đó. */

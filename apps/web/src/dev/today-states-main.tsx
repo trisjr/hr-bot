@@ -184,6 +184,7 @@ const today = (): TodayDto => ({
   pending: scene.pending ?? [],
   dayOff: null,
   shiftsOnLeave: scene.shiftsOnLeave ?? [],
+  sources: { autoFilledMorningOut: false, hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: at(scene.now),
 });

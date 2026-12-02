@@ -19,6 +19,12 @@ export interface TodoItem {
   href: string;
 }
 
+/** Nguồn mốc của bản ghi hôm nay; chấm hộ chỉ biết theo ngày vì `sourceAudit` là tập theo bản ghi. */
+export interface TodaySources {
+  autoFilledMorningOut: boolean;
+  hasProxyPunch: boolean;
+}
+
 /** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người đó không phải chấm công hôm nay. */
 export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
 
@@ -28,8 +34,8 @@ const EXPLANATION_LOOKBACK_DAYS = 14;
 const shortDate = (date: Parameters<typeof formatDate>[0]) => formatDate(date).slice(0, 5);
 
 /**
- * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, việc giải trình còn nợ và đơn chờ `employee` duyệt
- * tại `now`: đơn nộp sớm nhất trước, kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
+ * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, việc giải trình còn nợ, nguồn mốc hôm nay và đơn chờ
+ * `employee` duyệt tại `now`: đơn nộp sớm nhất trước, kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
  */
 export async function todayPage(
   deps: SiteDeps,
@@ -41,6 +47,7 @@ export async function todayPage(
   shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
   todo: TodoItem[];
   pending: { request: HrRequest; requesterName: string }[];
+  sources: TodaySources;
 }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
@@ -110,7 +117,12 @@ export async function todayPage(
   const pending = pendingRequests
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.requestId.localeCompare(b.requestId))
     .map((request) => ({ request, requesterName: nameOf(request.personnelId) }));
-  return { punches, dayOff, shiftsOnLeave, todo, pending };
+  const own = byId.get(recordIdOf(today, pid));
+  const sources: TodaySources = {
+    autoFilledMorningOut: own?.flags.includes('AUTO_OUT_MORNING') ?? false,
+    hasProxyPunch: own?.sourceAudit.includes('ADMIN_PROXY') ?? false,
+  };
+  return { punches, dayOff, shiftsOnLeave, todo, pending, sources };
 }
 
 /**
