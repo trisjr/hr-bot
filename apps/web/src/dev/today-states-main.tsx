@@ -1,5 +1,6 @@
 import type {
   ActionResultDto,
+  ApprovalListItemDto,
   CheckInViewDto,
   CheckOutViewDto,
   DailyLogworkDto,
@@ -62,11 +63,20 @@ const TODO = [
   { text: 'Submit explanation for missing logwork on 03/12, due 10:00 07/12', href: '/giai-trinh/2026-12-03/NO_LOGWORK' },
 ];
 
+const PENDING: ApprovalListItemDto[] = [
+  { requestId: 'R1', requesterName: 'Trần Thị Bích', type: 'LATE_GRACE', date: '2026-12-01', shift: 'Sáng' },
+  { requestId: 'R2', requesterName: 'Lê Văn Cường', type: 'MISSING_PUNCH', date: '2026-12-01', shift: 'Chiều' },
+  { requestId: 'R3', requesterName: 'Phạm Minh Đức', type: 'NO_LOGWORK', date: '2026-12-02', shift: null },
+  { requestId: 'R4', requesterName: 'Võ Thị Hà', type: 'OT', date: '2026-12-02', shift: null },
+  { requestId: 'R5', requesterName: 'Đỗ Quang Huy', type: 'LATE_NOTICE', date: '2026-12-03', shift: 'Sáng' },
+  { requestId: 'R6', requesterName: 'Bùi Thu Lan', type: 'MISSING_PUNCH', date: '2026-12-03', shift: 'Sáng' },
+];
+
 interface Scene {
   now: string;
   punches: TodayPunchDto[];
   todo?: TodayDto['todo'];
-  pendingCount?: number;
+  pending?: ApprovalListItemDto[];
   role?: 'Member' | 'Head';
 }
 
@@ -153,7 +163,7 @@ const SCENES: Record<string, Scene> = {
       checkOut('Chiều', OPEN, at('17:30')),
     ],
     todo: TODO,
-    pendingCount: 3,
+    pending: PENDING,
   },
 };
 
@@ -169,7 +179,7 @@ const me: MeDto =
 const today = (): TodayDto => ({
   punches: scene.punches,
   todo: scene.todo ?? [],
-  pendingCount: scene.pendingCount ?? 0,
+  pending: scene.pending ?? [],
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: at(scene.now),
 });

@@ -19,7 +19,8 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { PunchHead } from '@/components/view-cards/PunchCards';
-import { formatLongDate, formatTime, todayVn } from '@/lib/format';
+import { formatDate, formatLongDate, formatTime, todayVn } from '@/lib/format';
+import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -118,57 +119,82 @@ function ShiftPanel({
   );
 }
 
-function TodoPanel({ todo }: { todo: TodayDto['todo'] }) {
+const PENDING_ROWS = 5;
+
+const rowLink =
+  'group flex min-h-12 items-center justify-between gap-3 px-3.5 py-3 text-sm font-medium text-foreground no-underline transition-colors hover:bg-accent focus-visible:-outline-offset-2';
+
+function RowChevron() {
   return (
-    <section aria-labelledby="today-todo" className="rounded-md border bg-card">
-      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
-        <h2 id="today-todo" className="label-caps flex items-center gap-2 text-warning">
-          <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
-          To-do
-        </h2>
-        <Badge variant="warning">{todo.length}</Badge>
-      </div>
-      <ul aria-label="To-do" className="divide-y border-t">
-        {todo.map((t) => (
-          <li key={t.href}>
-            <Link
-              to={t.href}
-              className="group flex min-h-12 items-center justify-between gap-3 px-3.5 py-3 text-sm font-medium text-foreground no-underline transition-colors hover:bg-accent focus-visible:-outline-offset-2"
-            >
-              <span className="leading-snug">{t.text}</span>
-              <ChevronRightIcon
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                aria-hidden="true"
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ChevronRightIcon
+      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+      aria-hidden="true"
+    />
   );
 }
 
-function PendingPanel({ count }: { count: number }) {
+/**
+ * Mọi việc người xem phải xử lý, luôn hiện: giải trình của chính mình (theo hạn) rồi tới đơn chờ mình duyệt
+ * (Head/Admin/CEO, tối đa 5 đơn chờ lâu nhất kèm "View all (n)"). Không có gì thì một dòng "Nothing to handle".
+ */
+function NeedsActionPanel({ todo, pending }: { todo: TodayDto['todo']; pending: TodayDto['pending'] }) {
+  const me = useMe();
+  const approvals = me.employee !== null && me.employee.role !== 'Member' ? pending : [];
+  const total = todo.length + approvals.length;
   return (
-    <section
-      aria-label="Pending approvals"
-      className="flex flex-col gap-3 rounded-md border bg-card px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <ClipboardCheckIcon className="mt-0.5 size-4 shrink-0 text-label" aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">
-            You have <span className="tabular-nums">{count}</span> pending {count === 1 ? 'request' : 'requests'} to review
-          </p>
-          <p className="text-xs text-muted-foreground">Review promptly to keep employee timesheets up to date.</p>
-        </div>
+    <section aria-label="Needs action" className="rounded-md border bg-card">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2">
+        <p className={cn('label-caps flex items-center gap-2', total > 0 ? 'text-warning' : 'text-label')}>
+          <AlertTriangleIcon className="size-3.5" aria-hidden="true" />
+          Needs action
+        </p>
+        {total > 0 && <Badge variant="warning">{total}</Badge>}
       </div>
-      <Button asChild variant="outline" size="lg" className="w-full shrink-0 sm:w-auto">
-        <Link to="/duyet">
-          Review requests ({count})
-          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-        </Link>
-      </Button>
+      {total === 0 && <p className="border-t px-3.5 py-3 text-sm text-muted-foreground">Nothing to handle</p>}
+      {todo.length > 0 && (
+        <ul aria-label="Your explanations" className="divide-y border-t">
+          {todo.map((t) => (
+            <li key={t.href}>
+              <Link to={t.href} className={rowLink}>
+                <span className="leading-snug">{t.text}</span>
+                <RowChevron />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {approvals.length > 0 && (
+        <div className="border-t">
+          <p className="label-caps flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-label">
+            <ClipboardCheckIcon className="size-3.5" aria-hidden="true" />
+            Waiting for your approval
+          </p>
+          <ul aria-label="Waiting for your approval" className="divide-y">
+            {approvals.slice(0, PENDING_ROWS).map((r) => (
+              <li key={r.requestId}>
+                <Link to={`/duyet/${encodeURIComponent(r.requestId)}`} className={rowLink}>
+                  <span className="min-w-0 leading-snug">
+                    <span className="block">{r.requesterName}</span>
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {REQUEST_TITLE[r.type]} · <span className="tabular-nums">{formatDate(r.date)}</span>
+                      {r.shift !== null && <> · {SHIFT_LABELS[r.shift]}</>}
+                    </span>
+                  </span>
+                  <RowChevron />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {approvals.length > PENDING_ROWS && (
+            <div className="border-t px-3.5 py-2.5">
+              <Link to="/duyet" className="inline-flex items-center gap-1.5 text-sm font-medium">
+                View all ({approvals.length})
+                <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -183,8 +209,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
       {data.punches.flatMap(({ view }, i) =>
         isPunch(view) ? [] : [<ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />],
       )}
-      {data.todo.length > 0 && <TodoPanel todo={data.todo} />}
-      {data.pendingCount > 0 && <PendingPanel count={data.pendingCount} />}
+      <NeedsActionPanel todo={data.todo} pending={data.pending} />
     </>
   );
 
@@ -195,7 +220,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
           title="You have no attendance shifts today."
           icon={<CheckCircle2Icon className="size-5 text-info" aria-hidden="true" />}
         >
-          Have a productive workday or a restful day off. Any pending explanations will appear in your To-do list.
+          Have a productive workday or a restful day off. Any pending explanations will appear under Needs action.
         </EmptyState>
         {extras}
       </div>
