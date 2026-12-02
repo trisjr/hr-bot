@@ -1,4 +1,4 @@
-import type { TodayDto, ViewDto } from '@hr-bot/contract';
+import type { LeaveType, TodayDto, ViewDto } from '@hr-bot/contract';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -117,6 +117,31 @@ function ShiftPanel({
   );
 }
 
+/** Ca nghỉ phép nửa ngày: panel mờ, ghi loại nghỉ như lưu trong dữ liệu, không có mốc. */
+function LeavePanel({ label, hours, type }: { label: string; hours: { start: string; end: string }; type: LeaveType }) {
+  return (
+    <section aria-label={label} className="rounded-md border border-dashed bg-muted/40">
+      <p className="label-caps px-3.5 py-2 text-muted-foreground">
+        {label} · {hours.start}–{hours.end}
+      </p>
+      <p className="border-t border-dashed px-3.5 py-3 text-sm font-medium text-muted-foreground">On leave ({type})</p>
+    </section>
+  );
+}
+
+/** Tiêu đề khi cả ngày không có khối chấm công: lý do nếu server biết, không thì câu chung. */
+function emptyTitle(dayOff: TodayDto['dayOff']): string {
+  if (dayOff === null) return 'You have no attendance shifts today.';
+  switch (dayOff.kind) {
+    case 'holiday':
+      return `Public holiday: ${dayOff.name}`;
+    case 'weekend':
+      return 'Weekend';
+    case 'leave':
+      return `On leave (${dayOff.type})`;
+  }
+}
+
 function TodoPanel({ todo }: { todo: TodayDto['todo'] }) {
   return (
     <section aria-labelledby="today-todo" className="rounded-md border bg-card">
@@ -193,11 +218,11 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
     </>
   );
 
-  if (slots.length === 0) {
+  if (slots.length === 0 && data.shiftsOnLeave.length === 0) {
     return (
       <div className="flex max-w-3xl flex-col gap-4">
         <EmptyState
-          title="You have no attendance shifts today."
+          title={emptyTitle(data.dayOff)}
           icon={<CheckCircle2Icon className="size-5 text-info" aria-hidden="true" />}
         >
           Have a productive workday or a restful day off. Any pending explanations will appear in your To-do list.
@@ -229,6 +254,8 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
         {/* Hai ca đứng cạnh nhau khi mỗi panel còn rộng chừng 21rem, theo cột chứ không theo màn hình. */}
         <div className="grid gap-3 sm:gap-4 @2xl:grid-cols-2 @2xl:items-start">
           {SHIFTS.map(({ shift, key, label }) => {
+            const leave = data.shiftsOnLeave.find((l) => l.shift === shift);
+            if (leave !== undefined) return <LeavePanel key={shift} label={label} hours={data.shifts[key]} type={leave.type} />;
             const own = slots.filter((s) => s.shift === shift);
             if (own.length === 0) return null;
             return (

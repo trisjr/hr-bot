@@ -67,6 +67,7 @@ interface Scene {
   punches: TodayPunchDto[];
   todo?: TodayDto['todo'];
   pendingCount?: number;
+  shiftsOnLeave?: TodayDto['shiftsOnLeave'];
   role?: 'Member' | 'Head';
 }
 
@@ -141,6 +142,7 @@ const SCENES: Record<string, Scene> = {
   halfday: {
     now: '13:42',
     punches: [checkIn('Chiều', OPEN), checkOut('Chiều', OPEN, at('17:30'))],
+    shiftsOnLeave: [{ shift: 'Sáng', type: 'P' }],
   },
   empty: { now: '09:00', punches: [], todo: TODO.slice(1) },
   head: {
@@ -170,6 +172,8 @@ const today = (): TodayDto => ({
   punches: scene.punches,
   todo: scene.todo ?? [],
   pendingCount: scene.pendingCount ?? 0,
+  dayOff: null,
+  shiftsOnLeave: scene.shiftsOnLeave ?? [],
   sources: { autoFilledMorningOut: false, hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: at(scene.now),
