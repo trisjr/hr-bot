@@ -31,8 +31,12 @@ Một thời điểm In hoặc Out của một ca. Mỗi ngày có 4 mốc: In s
 _Avoid_: lượt bấm, timestamp, check
 
 **Ca đang mở** (`OpenShift`):
-Ca mà khung giờ bấm mốc chưa đóng và chưa đủ mốc. Ca đang mở chưa có trạng thái, và báo cáo gọi là "chưa check-out".
-_Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc)
+Ca mà khung giờ bấm mốc chưa đóng và chưa đủ mốc. Ca đang mở chưa có trạng thái. Đếm theo ca.
+_Avoid_: thiếu dữ liệu (đó là ca đã đóng mà vẫn thiếu mốc), chưa check-out (đó là đếm theo người)
+
+**Chưa check-out** (`checkOut.notYet`):
+Người có ít nhất một ca đang mở đã có mốc In mà chưa có mốc Out. Đếm theo người; người đó có thể vẫn đang làm hoặc làm bù.
+_Avoid_: ca đang mở (đó là đếm theo ca), thiếu mốc Out (đó là ca đã đóng)
 
 **Nguồn mốc** (`SourceAudit`):
 Cách một mốc được ghi: tự bấm, tự điền, giải trình được duyệt, hoặc chấm hộ. Một bản ghi chấm công mang tập các nguồn đã ghi mốc vào nó.
