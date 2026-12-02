@@ -1,0 +1,364 @@
+import type { EmployeeDto, EmployeeImportResultDto, NewEmployeeDto, Role } from '@hr-bot/contract';
+import { DownloadIcon, FileUpIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+
+import { api, ApiHttpError } from '@/api';
+import { ChoiceRow, FormField } from '@/components/FormField';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { DataTable } from '@/components/ui/data-table';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { formatDate, todayVn } from '@/lib/format';
+import { ROLE_LABELS } from '@/lib/labels';
+import { useApi } from '@/lib/use-api';
+import { useMe } from '@/session';
+import { Forbidden } from './Forbidden';
+
+/** Câu 403 của trang (khớp `EMPLOYEES_FORBIDDEN` của API). */
+export const EMPLOYEES_FORBIDDEN = 'Only owner and Admin can access this page.';
+
+const ROLES: Role[] = ['Member', 'Head', 'Admin', 'CEO'];
+
+/** File mẫu: cột như `import:hr`; ô true/false nhận cả có/không/1/0, ô trống là true. */
+const TEMPLATE = [
+  'PersonnelID,FullName,Email,Unit,Role,ClickUpUserId,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate',
+  'TNM001,Nguyễn Văn A,a@tenomad.vn,Ocean,Member,,true,true,true,2026-01-01,',
+].join('\r\n');
+// BOM để Excel mở đúng tiếng Việt.
+const TEMPLATE_HREF = `data:text/csv;charset=utf-8,${encodeURIComponent(String.fromCharCode(0xfeff) + TEMPLATE)}`;
+
+type ServerError = { message: string; errors: string[] };
+
+const serverErrorOf = (err: unknown): ServerError =>
+  err instanceof ApiHttpError
+    ? { message: err.message, errors: err.errors.length > 1 ? err.errors : [] }
+    : { message: err instanceof Error ? err.message : String(err), errors: [] };
+
+/** Lỗi server trả: câu chính, kèm danh sách khi có nhiều lỗi. */
+function ServerErrors({ message, errors }: ServerError) {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{message}</AlertTitle>
+      {errors.length > 0 && (
+        <AlertDescription>
+          <ul className="max-h-48 list-disc overflow-y-auto pl-4">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </AlertDescription>
+      )}
+    </Alert>
+  );
+}
+
+type FieldErrors = Partial<Record<'personnelId' | 'fullName' | 'email' | 'startDate', string>>;
+
+const emptyForm = (): NewEmployeeDto => ({
+  personnelId: '',
+  fullName: '',
+  email: '',
+  unit: '',
+  role: 'Member',
+  clickUpUserId: '',
+  attendanceRequired: true,
+  logworkRequired: true,
+  active: true,
+  startDate: todayVn(),
+  endDate: '',
+});
+
+interface DialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: () => void;
+}
+
+function AddEmployeeDialog({ open, onOpenChange, onSaved }: DialogProps) {
+  const [form, setForm] = useState(emptyForm);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<ServerError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const set = <K extends keyof NewEmployeeDto>(key: K, value: NewEmployeeDto[K]) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setFieldErrors((e) => ({ ...e, [key]: undefined }));
+  };
+
+  const changeOpen = (next: boolean) => {
+    if (!next) {
+      setForm(emptyForm());
+      setFieldErrors({});
+      setServerError(null);
+    }
+    onOpenChange(next);
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const found: FieldErrors = {};
+    if (form.personnelId.trim() === '') found.personnelId = 'Enter an employee ID.';
+    if (form.fullName.trim() === '') found.fullName = 'Enter a full name.';
+    if (!/^[^\s@]+@[^\s@]+$/.test(form.email.trim())) found.email = 'Enter a valid login email.';
+    if (form.startDate === '') found.startDate = 'Select a start date.';
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) return;
+    setServerError(null);
+    setBusy(true);
+    api
+      .post<EmployeeDto>('/api/employees', form)
+      .then(
+        (saved) => {
+          toast.success(`Added ${saved.fullName} (${saved.personnelId}).`);
+          onSaved();
+          changeOpen(false);
+        },
+        (err: unknown) => setServerError(serverErrorOf(err)),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Add employee</DialogTitle>
+          <DialogDescription>This email is used by the employee to sign in to HR Portal.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          {serverError !== null && <ServerErrors {...serverError} />}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Employee ID" required error={fieldErrors.personnelId}>
+              <Input value={form.personnelId} onChange={(e) => set('personnelId', e.target.value)} placeholder="TNM001" />
+            </FormField>
+            <FormField label="Full name" required error={fieldErrors.fullName}>
+              <Input value={form.fullName} onChange={(e) => set('fullName', e.target.value)} />
+            </FormField>
+            <FormField label="Email" required error={fieldErrors.email}>
+              <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
+            </FormField>
+            <FormField label="Unit" hint="Leave blank for Admin or CEO not assigned to any Unit.">
+              <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} />
+            </FormField>
+            <FormField label="Role" required>
+              <Select value={form.role} onValueChange={(v) => set('role', v as Role)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLES.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label="ClickUp user ID">
+              <Input value={form.clickUpUserId} onChange={(e) => set('clickUpUserId', e.target.value)} />
+            </FormField>
+            <FormField label="Start date" required error={fieldErrors.startDate}>
+              <Input type="date" value={form.startDate} onChange={(e) => set('startDate', e.target.value)} className="tabular-nums" />
+            </FormField>
+            <FormField label="End date">
+              <Input type="date" value={form.endDate} onChange={(e) => set('endDate', e.target.value)} className="tabular-nums" />
+            </FormField>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            <ChoiceRow label="Attendance required">
+              <Checkbox checked={form.attendanceRequired} onCheckedChange={(v) => set('attendanceRequired', v === true)} />
+            </ChoiceRow>
+            <ChoiceRow label="Logwork required">
+              <Checkbox checked={form.logworkRequired} onCheckedChange={(v) => set('logworkRequired', v === true)} />
+            </ChoiceRow>
+            <ChoiceRow label="Active">
+              <Checkbox checked={form.active} onCheckedChange={(v) => set('active', v === true)} />
+            </ChoiceRow>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              <UserPlusIcon aria-hidden="true" />
+              Save employee
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ImportDialog({ open, onOpenChange, onSaved }: DialogProps) {
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<ServerError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const changeOpen = (next: boolean) => {
+    if (!next) {
+      setFile(null);
+      setFileError(null);
+      setServerError(null);
+    }
+    onOpenChange(next);
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (file === null) {
+      setFileError('Select a .csv or .xlsx file.');
+      inputRef.current?.focus();
+      return;
+    }
+    setServerError(null);
+    setBusy(true);
+    const form = new FormData();
+    form.set('file', file);
+    api
+      .postForm<EmployeeImportResultDto>('/api/employees/import', form)
+      .then(
+        ({ created, updated }) => {
+          toast.success(`Added ${created} and updated ${updated} employee(s).`);
+          onSaved();
+          changeOpen(false);
+        },
+        (err: unknown) => setServerError(serverErrorOf(err)),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Import employees</DialogTitle>
+          <DialogDescription>
+            Upload a .csv (UTF-8) or .xlsx file (first sheet) with column headers matching the template. If any row has an
+            error, no rows are saved.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          <Alert variant="warning" role="note">
+            <AlertTitle>Existing employee IDs will be overwritten by the file</AlertTitle>
+            <AlertDescription>
+              Blank cells clear optional fields (Unit, ClickUpUserId, EndDate) or default to &quot;true&quot;
+              (AttendanceRequired, LogworkRequired, Active). Columns omitted from the file keep their existing values.
+            </AlertDescription>
+          </Alert>
+          {serverError !== null && <ServerErrors {...serverError} />}
+          <FormField
+            label="Employee file"
+            required
+            error={fileError}
+            hint="Required columns: PersonnelID, FullName, Email, Role, StartDate (YYYY-MM-DD). Max 2 MB."
+          >
+            <Input
+              ref={inputRef}
+              type="file"
+              accept=".csv,.xlsx"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setFileError(null);
+                setServerError(null);
+              }}
+            />
+          </FormField>
+          <DialogFooter className="sm:justify-between">
+            <Button asChild variant="link" className="px-0">
+              <a href={TEMPLATE_HREF} download="employees-template.csv">
+                <DownloadIcon aria-hidden="true" />
+                Download template
+              </a>
+            </Button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={busy}>
+                <FileUpIcon aria-hidden="true" />
+                Import file
+              </Button>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EmployeeTable({ people }: { people: EmployeeDto[] }) {
+  return (
+    <DataTable
+      caption="Employee list"
+      columns={['Employee ID', 'Full Name', 'Email', 'Unit', 'Role', 'Start Date', 'Status']}
+      rowHeader
+      stack
+      rows={people.map((p) => [
+        <span className="font-mono text-xs">{p.personnelId}</span>,
+        p.fullName,
+        p.email,
+        p.unit ?? '—',
+        ROLE_LABELS[p.role],
+        <span className="tabular-nums">{formatDate(p.startDate)}</span>,
+        p.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
+      ])}
+    />
+  );
+}
+
+function EmployeesContent() {
+  const { state, retry, refresh } = useApi<EmployeeDto[]>('/api/employees');
+  const [dialog, setDialog] = useState<'add' | 'import' | null>(null);
+
+  return (
+    <section>
+      <PageHeader
+        title="Employees"
+        badge={state.status === 'ready' ? <Badge variant="primary">{state.data.length} people</Badge> : undefined}
+        description="Employee directory for attendance, reports, and sign-in"
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setDialog('import')}>
+              <FileUpIcon aria-hidden="true" />
+              Import CSV/Excel
+            </Button>
+            <Button onClick={() => setDialog('add')}>
+              <UserPlusIcon aria-hidden="true" />
+              Add employee
+            </Button>
+          </>
+        }
+      />
+      {state.status === 'loading' && <LoadingState variant="table" />}
+      {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
+      {state.status === 'ready' &&
+        (state.data.length === 0 ? (
+          <EmptyState title="No employees yet" icon={<UsersIcon className="size-5" aria-hidden="true" />}>
+            Add employees individually or import a list from a CSV/Excel file.
+          </EmptyState>
+        ) : (
+          <EmployeeTable people={state.data} />
+        ))}
+      <AddEmployeeDialog open={dialog === 'add'} onOpenChange={(o) => setDialog(o ? 'add' : null)} onSaved={refresh} />
+      <ImportDialog open={dialog === 'import'} onOpenChange={(o) => setDialog(o ? 'import' : null)} onSaved={refresh} />
+    </section>
+  );
+}
+
+export function EmployeesPage() {
+  const me = useMe();
+  if (!me.isOwner && me.employee?.role !== 'Admin') return <Forbidden message={EMPLOYEES_FORBIDDEN} />;
+  return <EmployeesContent />;
+}

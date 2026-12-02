@@ -37,17 +37,17 @@ test('Head không có Unit không có Reports (khớp quyền của API)', async
   expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Approvals']);
 });
 
-test('Admin thấy đủ năm mục', async () => {
-  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Approvals', 'Proxy punch', 'Export timesheet', 'Reports']);
+test('Admin thấy đủ sáu mục', async () => {
+  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Reports']);
 });
 
 test('CEO không có Unit thấy Approvals và Reports, không thấy trang Admin', async () => {
   expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Approvals', 'Reports']);
 });
 
-test('owner không có employee vẫn thấy Reports, hiện UPN thay tên', async () => {
+test('owner không có employee vẫn thấy Employees và Reports, hiện UPN thay tên', async () => {
   const names = await renderShell({ upn: 'owner@x.vn', isOwner: true, employee: null });
-  expect(names).toEqual(['Today', 'Reports']);
+  expect(names).toEqual(['Today', 'Employees', 'Reports']);
   expect(screen.getByText('owner@x.vn')).toBeInTheDocument();
 });
 

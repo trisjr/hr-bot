@@ -180,6 +180,46 @@ export interface ApprovalListDto {
   items: ApprovalListItemDto[];
 }
 
+/** Một dòng của trang Nhân viên (`GET /api/employees`), sắp theo mã nhân viên. */
+export interface EmployeeDto {
+  personnelId: string;
+  fullName: string;
+  email: string;
+  unit: string | null;
+  role: Role;
+  attendanceRequired: boolean;
+  logworkRequired: boolean;
+  active: boolean;
+  startDate: LocalDateStr;
+  endDate: LocalDateStr | null;
+}
+
+/** Body của `POST /api/employees` (thêm một người). Chuỗi rỗng ở trường không bắt buộc là bỏ trống. */
+export interface NewEmployeeDto {
+  personnelId: string;
+  fullName: string;
+  email: string;
+  unit: string;
+  role: Role;
+  clickUpUserId: string;
+  attendanceRequired: boolean;
+  logworkRequired: boolean;
+  active: boolean;
+  startDate: LocalDateStr;
+  endDate: LocalDateStr;
+}
+
+/** Kết quả `POST /api/employees/import`: số người thêm mới và số người đã có được ghi đè. */
+export interface EmployeeImportResultDto {
+  created: number;
+  updated: number;
+}
+
+/** Lỗi 400 của trang Nhân viên: `errors` là từng lỗi, với file import có dạng `"<số dòng>: <cột> <lý do>"`. */
+export interface EmployeeErrorDto extends ApiError {
+  errors: string[];
+}
+
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */
 export interface AdminEmployeeOptionDto {
   personnelId: string;

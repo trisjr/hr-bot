@@ -1,4 +1,4 @@
-import type { RequestStatus, RequestType, ShiftName } from '@hr-bot/contract';
+import type { RequestStatus, RequestType, Role, ShiftName } from '@hr-bot/contract';
 
 /** Display labels matching `apps/api/src/bot/labels.ts`. */
 
@@ -15,6 +15,13 @@ export const REQUEST_TITLE: Record<RequestType, string> = {
   NO_LOGWORK: 'Missing logwork explanation',
   OT: 'OT request',
   LATE_NOTICE: 'Late notice',
+};
+
+export const ROLE_LABELS: Record<Role, string> = {
+  Member: 'Member',
+  Head: 'Head of Unit',
+  Admin: 'HR Admin',
+  CEO: 'Executive',
 };
 
 export const SLOT_LABELS = {

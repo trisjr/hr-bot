@@ -1,5 +1,15 @@
-import type { AdminEmployeeOptionDto, ApiError, ApprovalListDto, MeDto, ReportDto, TodayDto, ViewDto } from '@hr-bot/contract';
+import type {
+  AdminEmployeeOptionDto,
+  ApiError,
+  ApprovalListDto,
+  EmployeeErrorDto,
+  MeDto,
+  ReportDto,
+  TodayDto,
+  ViewDto,
+} from '@hr-bot/contract';
 import { Hono, type HonoRequest } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { exportMonth } from '../bot/commands/export.js';
 import { routeAction } from '../bot/router.js';
 import { parseLocalDate, type LocalDate } from '../shared/time.js';
@@ -9,6 +19,14 @@ import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { approvalDetailView, pendingWithNames } from './approvals.js';
+import {
+  addEmployee,
+  canManageEmployees,
+  EMPLOYEES_FORBIDDEN,
+  employeeList,
+  importEmployees,
+  MAX_IMPORT_BYTES,
+} from './employees.js';
 import { explanationData } from './explanation.js';
 import { ACTION_FAILED, PHASE1_VERBS, REPORT_FORBIDDEN, UNKNOWN_ACTION, UNKNOWN_VIEWER } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
@@ -20,6 +38,13 @@ const NOT_FOUND = 'Not found.';
 const UNRECOGNIZED = 'Account not recognized. Please contact HR.';
 const BAD_BODY = 'Request body must be a JSON object.';
 const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
+const NO_FILE = 'No file selected.';
+const FILE_TOO_LARGE = 'File exceeds 2 MB.';
+
+const invalid = (errors: string[]): EmployeeErrorDto => ({
+  error: errors.length === 1 ? errors[0]! : `${errors.length} errors found, nothing was saved.`,
+  errors,
+});
 
 export type ApiEnv = { Variables: { viewer: Viewer } };
 
@@ -156,6 +181,33 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       return c.json({ error: ACTION_FAILED } satisfies ApiError, 500);
     }
   });
+
+  // Trang Nhân viên: owner (kể cả khi không có hồ sơ) và Admin.
+  app.use('/api/employees/*', async (c, next) => {
+    if (!canManageEmployees(c.get('viewer'))) return c.json({ error: EMPLOYEES_FORBIDDEN } satisfies ApiError, 403);
+    await next();
+  });
+
+  app.get('/api/employees', async (c) => c.json(await employeeList(deps)));
+
+  app.post('/api/employees', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const result = await addEmployee(deps, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json(invalid(result.errors), 400);
+  });
+
+  app.post(
+    '/api/employees/import',
+    bodyLimit({ maxSize: MAX_IMPORT_BYTES, onError: (c) => c.json(invalid([FILE_TOO_LARGE]), 413) }),
+    async (c) => {
+      const form = await c.req.parseBody().catch(() => null);
+      const file = form?.file;
+      if (!(file instanceof File)) return c.json(invalid([NO_FILE]), 400);
+      const result = await importEmployees(deps, file);
+      return result.kind === 'ok' ? c.json(result.value) : c.json(invalid(result.errors), 400);
+    },
+  );
 
   app.use('/api/admin/*', async (c, next) => {
     if (c.get('viewer').employee?.role !== 'Admin') return c.json({ error: ADMIN_ONLY } satisfies ApiError, 403);

@@ -1,0 +1,152 @@
+import type { EmployeeDto, EmployeeImportResultDto } from '@hr-bot/contract';
+import ExcelJS from 'exceljs';
+import { parseCsv } from '../data/import/csv.js';
+import { parseEmployeeRows } from '../data/import/hr-csv.js';
+import type { Employee } from '../shared/model/employee.js';
+import type { SiteDeps } from '../site/deps.js';
+import type { Viewer } from '../site/viewer.js';
+
+export const EMPLOYEES_FORBIDDEN = 'Only owner and Admin can access this page.';
+export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+/** Cột của file import, cũng là thứ tự cột của file mẫu. */
+const COLUMNS = [
+  'PersonnelID',
+  'FullName',
+  'Email',
+  'Unit',
+  'Role',
+  'ClickUpUserId',
+  'AttendanceRequired',
+  'LogworkRequired',
+  'Active',
+  'StartDate',
+  'EndDate',
+] as const;
+
+type NewEmployee = Omit<Employee, 'id'>;
+
+/** Cột không bắt buộc của file import và trường tương ứng: thiếu cột thì người đã có giữ giá trị cũ. */
+const OPTIONAL_FIELDS = {
+  Unit: 'unit',
+  ClickUpUserId: 'clickUpUserId',
+  AttendanceRequired: 'attendanceRequired',
+  LogworkRequired: 'logworkRequired',
+  Active: 'active',
+  EndDate: 'endDate',
+  UnitHistory: 'unitHistory',
+} as const satisfies Record<string, keyof NewEmployee>;
+
+/** Kết quả đọc và kiểm tra: `errors` khác rỗng thì không ghi gì. */
+export type EmployeeWrite<T> = { kind: 'invalid'; errors: string[] } | { kind: 'ok'; value: T };
+
+export const canManageEmployees = (v: Viewer) => v.isOwner || v.employee?.role === 'Admin';
+
+const byPersonnelId = (a: Employee, b: Employee) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0);
+
+export async function employeeList(deps: SiteDeps): Promise<EmployeeDto[]> {
+  // Đọc qua cache như các trang khác; ghi xong luôn `refreshCache` nên danh sách thấy ngay người mới.
+  return (await deps.employees.list()).sort(byPersonnelId).map((e) => ({
+    personnelId: e.personnelId,
+    fullName: e.fullName,
+    email: e.email,
+    unit: e.unit,
+    role: e.role,
+    attendanceRequired: e.attendanceRequired,
+    logworkRequired: e.logworkRequired,
+    active: e.active,
+    startDate: e.startDate,
+    endDate: e.endDate,
+  }));
+}
+
+/** Email đã thuộc người khác trong DB (không tính người cùng mã, vì cùng mã là ghi đè). */
+function emailConflicts(rows: NewEmployee[], existing: Employee[]): string[] {
+  const owners = new Map(existing.map((e) => [e.email.toLowerCase(), e.personnelId]));
+  return rows.flatMap((r) => {
+    const owner = owners.get(r.email.toLowerCase());
+    return owner !== undefined && owner !== r.personnelId ? [`Email "${r.email}" is already assigned to ${owner}`] : [];
+  });
+}
+
+/** Thêm một người từ form. Mã đã có thì báo lỗi, không ghi đè (ghi đè dùng import). */
+export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>): Promise<EmployeeWrite<EmployeeDto>> {
+  const cell = (key: string) => {
+    const v = body[key];
+    return typeof v === 'string' ? v : typeof v === 'boolean' ? String(v) : '';
+  };
+  const keys = ['personnelId', 'fullName', 'email', 'unit', 'role', 'clickUpUserId', 'attendanceRequired', 'logworkRequired', 'active', 'startDate', 'endDate'];
+  const parsed = parseEmployeeRows([[...COLUMNS], keys.map(cell)]);
+  // Một hàng duy nhất: bỏ tiền tố số dòng ("2: ").
+  if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors.map((e) => e.replace(/^\d+: /, '')) };
+  const row = parsed.rows[0]!;
+  const existing = await deps.employees.list();
+  if (existing.some((e) => e.personnelId === row.personnelId)) {
+    return { kind: 'invalid', errors: [`Employee ID "${row.personnelId}" already exists.`] };
+  }
+  const conflicts = emailConflicts([row], existing);
+  if (conflicts.length > 0) return { kind: 'invalid', errors: conflicts };
+  await deps.hrWriter.upsertEmployee(row);
+  await deps.refreshCache();
+  return { kind: 'ok', value: (await employeeList(deps)).find((e) => e.personnelId === row.personnelId)! };
+}
+
+function cellText(cell: ExcelJS.Cell): string {
+  const v = cell.value;
+  // Ô ngày của Excel về dạng `Date` theo UTC; ô true/false về dạng boolean.
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'boolean') return String(v);
+  return cell.text;
+}
+
+/** Sheet đầu tiên thành bảng chuỗi; bỏ các hàng trống ở cuối (Excel hay để lại hàng đã định dạng). */
+async function readXlsx(data: ArrayBuffer): Promise<string[][]> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(data);
+  const sheet = wb.worksheets[0];
+  if (sheet === undefined) return [];
+  const table: string[][] = [];
+  for (let r = 1; r <= sheet.rowCount; r++) {
+    const row = sheet.getRow(r);
+    const cells: string[] = [];
+    for (let c = 1; c <= sheet.columnCount; c++) cells.push(cellText(row.getCell(c)));
+    table.push(cells);
+  }
+  while (table.length > 0 && table.at(-1)!.every((c) => c.trim() === '')) table.pop();
+  return table;
+}
+
+/**
+ * Nhập nhân viên từ file `.csv` (UTF-8) hoặc `.xlsx` (sheet đầu), cột như `import:hr`.
+ * Có lỗi ở bất kỳ dòng nào thì không ghi gì; hợp lệ hết thì thêm người mới, ghi đè người cùng mã.
+ * Ghi đè chỉ theo các cột có trong file: cột không bắt buộc mà file không có thì người đã có giữ giá trị cũ
+ * (ô trống trong cột có mặt vẫn theo quy ước của `import:hr`: trống là true hoặc xóa).
+ */
+export async function importEmployees(deps: SiteDeps, file: File): Promise<EmployeeWrite<EmployeeImportResultDto>> {
+  const name = file.name.toLowerCase();
+  let table: string[][];
+  try {
+    if (name.endsWith('.csv')) table = parseCsv(await file.text());
+    else if (name.endsWith('.xlsx')) table = await readXlsx(await file.arrayBuffer());
+    else return { kind: 'invalid', errors: ['Only .csv or .xlsx files are supported.'] };
+  } catch {
+    return { kind: 'invalid', errors: ['Could not read file. Please check that it is a valid .csv or .xlsx file.'] };
+  }
+  const parsed = parseEmployeeRows(table);
+  if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors };
+  if (parsed.rows.length === 0) return { kind: 'invalid', errors: ['File contains no employee rows.'] };
+  const existing = await deps.employees.list();
+  const conflicts = emailConflicts(parsed.rows, existing);
+  if (conflicts.length > 0) return { kind: 'invalid', errors: conflicts };
+  const header = new Set(table[0]!.map((h) => h.trim()));
+  const absent = Object.entries(OPTIONAL_FIELDS).filter(([col]) => !header.has(col)).map(([, field]) => field);
+  const known = new Map(existing.map((e) => [e.personnelId, e]));
+  for (const row of parsed.rows) {
+    const current = known.get(row.personnelId);
+    const kept = current === undefined ? {} : Object.fromEntries(absent.map((f) => [f, current[f]]));
+    await deps.hrWriter.upsertEmployee({ ...row, ...kept });
+  }
+  await deps.refreshCache();
+  const updated = parsed.rows.filter((r) => known.has(r.personnelId)).length;
+  return { kind: 'ok', value: { created: parsed.rows.length - updated, updated } };
+}

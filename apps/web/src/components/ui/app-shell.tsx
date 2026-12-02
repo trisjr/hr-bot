@@ -1,4 +1,4 @@
-import type { MeDto, Role } from '@hr-bot/contract';
+import type { MeDto } from '@hr-bot/contract';
 import {
   BarChart3Icon,
   ChevronDownIcon,
@@ -10,6 +10,7 @@ import {
   MoonIcon,
   SunIcon,
   UserCheckIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Fragment } from 'react';
@@ -54,6 +55,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/sonner';
 import { initialsOf } from '@/lib/format';
+import { ROLE_LABELS } from '@/lib/labels';
 import { useColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/session';
@@ -66,13 +68,6 @@ export interface NavItem {
   Icon: LucideIcon;
   end?: boolean;
 }
-
-const ROLE_LABELS: Record<Role, string> = {
-  Member: 'Member',
-  Head: 'Head of Unit',
-  Admin: 'HR Admin',
-  CEO: 'Executive',
-};
 
 /** Người xem vào được báo cáo: owner, Admin, CEO, hoặc Head có Unit (khớp `audienceFor` của API). */
 function canSeeReports(me: MeDto): boolean {
@@ -96,6 +91,10 @@ export function navItemsFor(me: MeDto): NavItem[] {
       { to: '/admin/xuat-cong', label: 'Export timesheet', shortLabel: 'Export', group: 'HR Admin', Icon: FileSpreadsheetIcon },
     );
   }
+  // Khớp `canManageEmployees` của API: owner (kể cả khi không có hồ sơ) và Admin.
+  if (me.isOwner || role === 'Admin') {
+    items.push({ to: '/admin/nhan-vien', label: 'Employees', shortLabel: 'Employees', group: 'HR Admin', Icon: UsersIcon });
+  }
   if (canSeeReports(me)) {
     items.push({ to: '/bao-cao', label: 'Reports', shortLabel: 'Reports', group: 'Analytics', Icon: BarChart3Icon });
   }
@@ -114,6 +113,7 @@ function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname.startsWith('/duyet/')) return [{ label: 'Approvals', to: '/duyet' }, { label: 'Request details' }];
   if (pathname === '/admin/cham-ho') return [{ label: 'HR Admin' }, { label: 'Proxy punch' }];
   if (pathname === '/admin/xuat-cong') return [{ label: 'HR Admin' }, { label: 'Export timesheet' }];
+  if (pathname === '/admin/nhan-vien') return [{ label: 'HR Admin' }, { label: 'Employees' }];
   if (pathname.startsWith('/bao-cao/ngay')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Daily report' }];
   if (pathname.startsWith('/bao-cao/tuan')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Weekly report' }];
   if (pathname.startsWith('/bao-cao')) return [{ label: 'Reports' }];

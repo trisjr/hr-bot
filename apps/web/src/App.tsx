@@ -4,6 +4,7 @@ import { ExportPage } from './pages/AdminExport';
 import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
+import { EmployeesPage } from './pages/Employees';
 import { ExplanationPage } from './pages/Explanation';
 import { NotFoundPage } from './pages/NotFound';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
@@ -20,6 +21,7 @@ export const routes: RouteObject[] = [
       { path: '/duyet/:id', element: <ApprovalPage /> },
       { path: '/admin/cham-ho', element: <AdminProxyPage /> },
       { path: '/admin/xuat-cong', element: <ExportPage /> },
+      { path: '/admin/nhan-vien', element: <EmployeesPage /> },
       { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
       { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },
       { path: '/bao-cao', element: <ReportRedirect /> },
