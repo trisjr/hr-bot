@@ -159,10 +159,14 @@ describe('contract DTO types', () => {
       ],
       todo: [{ text: 'x', href: '/y' }],
       pendingCount: 2,
+      shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
+      now: ISO,
     };
     expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt: string | null }[]>();
     expectTypeOf(today.todo).toEqualTypeOf<{ text: string; href: string }[]>();
     expectTypeOf(today.pendingCount).toEqualTypeOf<number>();
+    expectTypeOf(today.shifts.morning).toEqualTypeOf<{ start: string; end: string }>();
+    expectTypeOf(today.now).toEqualTypeOf<string>();
   });
 
   it('ReportDto and ApiError', () => {

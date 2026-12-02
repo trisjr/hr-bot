@@ -144,6 +144,10 @@ export interface TodayDto {
   punches: TodayPunchDto[];
   todo: { text: string; href: string }[];
   pendingCount: number;
+  /** Giờ ca theo cấu hình, `HH:MM` giờ VN. */
+  shifts: { morning: { start: string; end: string }; afternoon: { start: string; end: string } };
+  /** Giờ server lúc trả trang. */
+  now: IsoDateTime;
 }
 
 export type ReportSectionDto =

@@ -10,7 +10,7 @@ import {
   SunriseIcon,
   SunsetIcon,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -20,11 +20,41 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Textarea } from '@/components/ui/textarea';
 import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { busyProps, dateLine, Mark, shiftLabel, type Act } from './shared';
+import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
 /** Tiêu đề thẻ chấm công, dùng chung với khối "chưa mở" của trang Hôm nay. */
 export const punchTitle = (kind: 'checkIn' | 'checkOut', shift: 'Sáng' | 'Chiều') =>
   `${shiftLabel(shift).charAt(0).toUpperCase() + shiftLabel(shift).slice(1)} ${kind === 'checkIn' ? 'Check-in' : 'Check-out'}`;
+
+const DOT: Record<PunchTone, string> = {
+  recorded: 'bg-info',
+  open: 'bg-primary-ink',
+  upcoming: 'border-[1.5px] border-muted-foreground',
+  expired: 'bg-destructive',
+};
+
+/** Dòng đầu của một mốc trong panel ca (trang Hôm nay): chấm trạng thái, tiêu đề, giá trị bên phải. */
+export function PunchHead({ title, tone, children }: { title: string; tone: PunchTone; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', DOT[tone])} />
+        <h2 className="font-display text-[15px] leading-snug font-semibold whitespace-nowrap">{title}</h2>
+      </div>
+      {children !== undefined && <div className="ml-auto">{children}</div>}
+    </div>
+  );
+}
+
+/** Dòng hết hạn trong panel ca, thẳng hàng với tiêu đề (bỏ qua chấm trạng thái). */
+function ExpiredHead({ title }: { title: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <PunchHead title={title} tone="expired" />
+      <p className="pl-4.5 text-sm font-medium text-destructive">{EXPIRED_TEXT}</p>
+    </div>
+  );
+}
 
 function ShiftIcon({ shift, active }: { shift: 'Sáng' | 'Chiều'; active?: boolean }) {
   const Icon = shift === 'Sáng' ? SunriseIcon : SunsetIcon;
@@ -98,7 +128,7 @@ function LateReasonForm({ v, act }: { v: CheckInViewDto; act: Act }) {
     act.run('reason', { verb: 'lateReason', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason });
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3.5">
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3.5">
       <FormField label="Reason for being late" counter={`${reason.length}/500`}>
         <Textarea
           name="reason"
@@ -109,14 +139,18 @@ function LateReasonForm({ v, act }: { v: CheckInViewDto; act: Act }) {
           onChange={(e) => setReason(e.target.value)}
         />
       </FormField>
-      <Button type="submit" size="sm" className="self-start" {...busyProps(act, 'reason')}>
+      <Button type="submit" size="lg" className="self-start" {...busyProps(act, 'reason')}>
         Submit reason
       </Button>
     </form>
   );
 }
 
-export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }) {
+/**
+ * Thẻ Check-in. `inPanel`: dựng như một mốc trong panel ca của trang Hôm nay (không khung riêng; mốc đã ghi gọn
+ * một dòng, chỉ mở rộng khi còn thao tác hoặc thông báo).
+ */
+export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkIn', v.shift);
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_IN' };
   const s = v.state;
@@ -128,7 +162,7 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
         Open
       </Badge>
     ) : s.kind === 'done' ? (
-      <Badge variant="success">
+      <Badge variant="info">
         <CheckCircle2Icon aria-hidden="true" />
         Recorded
       </Badge>
@@ -139,15 +173,78 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
       </Badge>
     );
 
+  const checkIn = (
+    <>
+      <p className="text-sm text-muted-foreground">Click to record your shift check-in.</p>
+      <Button size="punch" onClick={() => act.run('confirm', { ...base, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
+        <LogInIcon aria-hidden="true" />
+        Check-in
+      </Button>
+    </>
+  );
+
+  const doneDetails = s.kind === 'done' && (
+    <>
+      <LateBlock late={s.late} />
+      {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} />}
+      {s.outAt !== null ? (
+        <Mark size="small" label="Left early at" iso={s.outAt} />
+      ) : (
+        s.canLeaveEarly && (
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-full"
+            onClick={() => act.run('early', { ...base, choice: 'early' })}
+            {...busyProps(act, 'early')}
+          >
+            <LogOutIcon aria-hidden="true" />
+            Leave early
+          </Button>
+        )
+      )}
+    </>
+  );
+
+  const expiredMarks = s.kind === 'expired' && (
+    <>
+      {s.inAt !== null && <Mark size="small" label="Checked in at" iso={s.inAt} />}
+      {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
+    </>
+  );
+
+  if (inPanel) {
+    return (
+      <div className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' ? 'py-3.5' : 'py-2.5')}>
+        {s.kind === 'open' && (
+          <>
+            <PunchHead title={title} tone="open" />
+            {checkIn}
+          </>
+        )}
+        {s.kind === 'done' && (
+          <>
+            <PunchHead title={title} tone="recorded">
+              <Mark size="small" label="Checked in at" iso={s.inAt} className="text-[13px] [&_time]:text-info" />
+            </PunchHead>
+            {doneDetails}
+          </>
+        )}
+        {s.kind === 'expired' && (
+          <>
+            <ExpiredHead title={title} />
+            {expiredMarks}
+          </>
+        )}
+      </div>
+    );
+  }
+
   const cardTone =
-    s.kind === 'open'
-      ? 'border-primary-edge ring-1 ring-primary-edge/20'
-      : s.kind === 'done'
-        ? 'border-success-border/70'
-        : 'border-destructive-border/80';
+    s.kind === 'open' ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
 
   return (
-    <Card className={cn('gap-4 py-5 shadow-2xs transition-shadow', cardTone)}>
+    <Card className={cn('gap-4 py-5', cardTone)}>
       <CardHeader className="flex flex-row items-start justify-between gap-2 px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <ShiftIcon shift={v.shift} active={s.kind === 'open'} />
@@ -170,49 +267,18 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
                 <p className="font-medium">{EXPIRED_TEXT}</p>
               </AlertDescription>
             </Alert>
-            {s.inAt !== null && <Mark size="small" label="Checked in at" iso={s.inAt} />}
-            {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
+            {expiredMarks}
           </div>
         )}
 
-        {s.kind === 'open' && (
-          <>
-            <p className="text-sm text-muted-foreground">Click to record your shift check-in.</p>
-            <Button
-              size="xl"
-              className="mt-auto w-full"
-              onClick={() => act.run('confirm', { ...base, choice: 'confirm' })}
-              {...busyProps(act, 'confirm')}
-            >
-              <LogInIcon aria-hidden="true" />
-              Check-in
-            </Button>
-          </>
-        )}
+        {s.kind === 'open' && checkIn}
 
         {s.kind === 'done' && (
           <div className="flex flex-col gap-3">
-            <div className="rounded-lg border border-success-border/60 bg-success-soft/40 px-3.5 py-2.5">
-              <Mark label="Checked in at" iso={s.inAt} className="[&_time]:text-success-soft-foreground" />
+            <div className="rounded-md border border-info-border bg-info-soft px-3.5 py-2.5">
+              <Mark label="Checked in at" iso={s.inAt} className="[&_time]:text-info-soft-foreground" />
             </div>
-            <LateBlock late={s.late} />
-            {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} />}
-            {s.outAt !== null ? (
-              <Mark size="small" label="Left early at" iso={s.outAt} />
-            ) : (
-              s.canLeaveEarly && (
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="w-full"
-                  onClick={() => act.run('early', { ...base, choice: 'early' })}
-                  {...busyProps(act, 'early')}
-                >
-                  <LogOutIcon aria-hidden="true" />
-                  Leave early
-                </Button>
-              )
-            )}
+            {doneDetails}
           </div>
         )}
       </CardContent>
@@ -228,7 +294,7 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
   const recheck = (
     <Button
       variant="outline"
-      size="sm"
+      size="lg"
       className="w-full"
       onClick={() => act.run('recheck', { verb: 'recheckLogwork', personnelId: v.personnelId, workDate: v.workDate })}
       {...busyProps(act, 'recheck')}
@@ -241,10 +307,10 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
   switch (lw.status) {
     case 'Có':
       return (
-        <div className="rounded-lg border bg-muted/35 p-3">
+        <div className="rounded-md border bg-muted/35 p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <ClipboardListIcon className="size-3.5 text-primary-ink" aria-hidden="true" />
+              <ClipboardListIcon className="size-3.5 text-info" aria-hidden="true" />
               Today's logwork:
             </p>
             <Badge variant="outline" className="text-[11px] tabular-nums">
@@ -288,7 +354,10 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
   }
 }
 
-export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act }) {
+const CHOICE = 'px-3 text-base leading-tight text-balance whitespace-normal';
+
+/** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
+export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkOut', v.shift);
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_OUT' };
   const s = v.state;
@@ -305,7 +374,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
         Needs confirmation
       </Badge>
     ) : s.kind === 'done' ? (
-      <Badge variant="success">
+      <Badge variant="info">
         <CheckCircle2Icon aria-hidden="true" />
         Recorded
       </Badge>
@@ -316,17 +385,99 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
       </Badge>
     );
 
+  const checkOut = (
+    <>
+      {v.shift === 'Chiều' && v.logwork === null ? (
+        <Button
+          variant="outline"
+          size="lg"
+          className="w-full"
+          onClick={() => act.run('recheck', { verb: 'recheckLogwork', personnelId: v.personnelId, workDate: v.workDate })}
+          {...busyProps(act, 'recheck')}
+        >
+          <ClipboardListIcon aria-hidden="true" />
+          Check logwork
+        </Button>
+      ) : (
+        <LogworkBlock v={v} act={act} />
+      )}
+      <Button size="punch" onClick={() => act.run('confirm', { ...base, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
+        <LogOutIcon aria-hidden="true" />
+        Confirm check-out
+      </Button>
+    </>
+  );
+
+  const choices = (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm font-medium text-foreground">It is past 18:00. Choose one of the two options:</p>
+      {/* Hai lựa chọn đứng cạnh nhau cho cả hai nằm trên thanh điều hướng dưới của điện thoại; nhãn được xuống dòng. */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <Button
+          size="punch"
+          variant="outline"
+          className={CHOICE}
+          onClick={() => act.run('forgot', { ...base, choice: 'forgot' })}
+          {...busyProps(act, 'forgot')}
+        >
+          Forgot to punch
+        </Button>
+        <Button
+          size="punch"
+          className={CHOICE}
+          onClick={() => act.run('actual', { ...base, choice: 'actual' })}
+          {...busyProps(act, 'actual')}
+        >
+          Record actual check-out
+        </Button>
+      </div>
+    </div>
+  );
+
+  if (inPanel) {
+    return (
+      <div
+        className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' || s.kind === 'choices' ? 'py-3.5' : 'py-2.5')}
+      >
+        {s.kind === 'open' && <PunchHead title={title} tone="open" />}
+        {s.kind === 'choices' && (
+          // Badge này dài, đặt hẳn dưới tiêu đề thay vì để rớt dòng lệch phải.
+          <div className="flex flex-col gap-1.5">
+            <PunchHead title={title} tone="open" />
+            <div className="pl-4.5">{badge}</div>
+          </div>
+        )}
+        {s.kind === 'open' && checkOut}
+        {s.kind === 'choices' && choices}
+        {s.kind === 'done' && (
+          <>
+            <PunchHead title={title} tone="recorded">
+              <Mark size="small" label="Checked out at" iso={s.outAt} className="text-[13px] [&_time]:text-info" />
+            </PunchHead>
+            <LogworkBlock v={v} act={act} />
+          </>
+        )}
+        {s.kind === 'expired' && (
+          <>
+            <ExpiredHead title={title} />
+            {s.outAt !== null && <Mark size="small" label="Checked out at" iso={s.outAt} />}
+          </>
+        )}
+      </div>
+    );
+  }
+
   const cardTone =
     s.kind === 'open'
-      ? 'border-primary-edge ring-1 ring-primary-edge/20'
+      ? 'border-primary-edge'
       : s.kind === 'choices'
-        ? 'border-warning-border ring-1 ring-warning/15'
+        ? 'border-warning-border'
         : s.kind === 'done'
-          ? 'border-success-border/70'
-          : 'border-destructive-border/80';
+          ? 'border-info-border'
+          : 'border-destructive-border';
 
   return (
-    <Card className={cn('gap-4 py-5 shadow-2xs transition-shadow', cardTone)}>
+    <Card className={cn('gap-4 py-5', cardTone)}>
       <CardHeader className="flex flex-row items-start justify-between gap-2 px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <ShiftIcon shift={v.shift} active={s.kind === 'open' || s.kind === 'choices'} />
@@ -353,63 +504,14 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
           </div>
         )}
 
-        {s.kind === 'open' && (
-          <>
-            {v.shift === 'Chiều' && v.logwork === null ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                onClick={() => act.run('recheck', { verb: 'recheckLogwork', personnelId: v.personnelId, workDate: v.workDate })}
-                {...busyProps(act, 'recheck')}
-              >
-                <ClipboardListIcon aria-hidden="true" />
-                Check logwork
-              </Button>
-            ) : (
-              <LogworkBlock v={v} act={act} />
-            )}
-            <Button
-              size="xl"
-              className="mt-auto w-full"
-              onClick={() => act.run('confirm', { ...base, choice: 'confirm' })}
-              {...busyProps(act, 'confirm')}
-            >
-              <LogOutIcon aria-hidden="true" />
-              Confirm check-out
-            </Button>
-          </>
-        )}
+        {s.kind === 'open' && checkOut}
 
-        {s.kind === 'choices' && (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm font-medium text-foreground">It is past 18:00. Choose one of the two options:</p>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full"
-                onClick={() => act.run('forgot', { ...base, choice: 'forgot' })}
-                {...busyProps(act, 'forgot')}
-              >
-                Forgot to punch
-              </Button>
-              <Button
-                size="lg"
-                className="w-full"
-                onClick={() => act.run('actual', { ...base, choice: 'actual' })}
-                {...busyProps(act, 'actual')}
-              >
-                Record actual check-out
-              </Button>
-            </div>
-          </div>
-        )}
+        {s.kind === 'choices' && choices}
 
         {s.kind === 'done' && (
           <div className="flex flex-col gap-3">
-            <div className="rounded-lg border border-success-border/60 bg-success-soft/40 px-3.5 py-2.5">
-              <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-success-soft-foreground" />
+            <div className="rounded-md border border-info-border bg-info-soft px-3.5 py-2.5">
+              <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-info-soft-foreground" />
             </div>
             <LogworkBlock v={v} act={act} />
           </div>

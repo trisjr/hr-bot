@@ -150,7 +150,16 @@ describe('GET /api/today', () => {
     for (const upn of [OWNER_EMAIL, STRANGER]) {
       const res = await get('/api/today', upn);
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ punches: [], todo: [], pendingCount: 0 });
+      expect(await res.json()).toMatchObject({ punches: [], todo: [], pendingCount: 0 });
+    }
+  });
+
+  test('shifts theo cấu hình ca, now là giờ server', async () => {
+    const { get } = setup('13:40');
+    for (const upn of [MEMBER, OWNER_EMAIL]) {
+      const today = (await (await get('/api/today', upn)).json()) as TodayDto;
+      expect(today.shifts).toEqual({ morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } });
+      expect(today.now).toBe(vn(DAY, '13:40').toISOString());
     }
   });
 

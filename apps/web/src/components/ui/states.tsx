@@ -120,37 +120,26 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'today' && (
-        <div className="flex flex-col gap-6">
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="grid gap-4 sm:grid-cols-2 lg:col-span-8">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Card key={i}>
-                  <CardHeader className="gap-2">
-                    <div className="flex items-center justify-between">
-                      <Skeleton className="h-5 w-32" />
-                      <Skeleton className="h-5 w-20 rounded-full" />
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+          <div className="flex items-center justify-center rounded-md border bg-card py-4 lg:py-8">
+            <Skeleton className="size-36 rounded-full lg:size-72" />
+          </div>
+          <div className="@container">
+            <div className="grid gap-3 sm:gap-4 @2xl:grid-cols-2">
+              {Array.from({ length: 2 }, (_, i) => (
+                <div key={i} className="rounded-md border bg-card">
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                    <Skeleton className="h-3 w-44" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                  {Array.from({ length: 2 }, (_, j) => (
+                    <div key={j} className="flex items-center justify-between gap-3 border-t px-3.5 py-4">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-4 w-24" />
                     </div>
-                    <Skeleton className="h-3.5 w-24" />
-                  </CardHeader>
-                  <CardContent className="gap-3">
-                    <Skeleton className="h-9 w-28" />
-                    <Skeleton className="h-11 w-full rounded-lg" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="flex flex-col gap-4 lg:col-span-4">
-              <Card>
-                <CardHeader>
-                  <Skeleton className="h-5 w-36" />
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  {Array.from({ length: 4 }, (_, i) => (
-                    <Skeleton key={i} className="h-10 w-full rounded-md" />
                   ))}
-                </CardContent>
-              </Card>
+                </div>
+              ))}
             </div>
           </div>
         </div>

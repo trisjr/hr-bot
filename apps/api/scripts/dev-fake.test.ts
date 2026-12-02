@@ -93,6 +93,14 @@ describe('/dev-login', () => {
     expect(cookie).not.toContain('Secure');
   });
 
+  test('theme=light|dark chuyển tiếp sang SPA, giá trị khác thì bỏ', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const location = async (q: string) => (await app.request(`/dev-login?as=member&${q}`)).headers.get('Location');
+    expect(await location('theme=dark')).toBe('/?theme=dark');
+    expect(await location('theme=light')).toBe('/?theme=light');
+    expect(await location('theme=evil')).toBe('/');
+  });
+
   test.each([
     ['member', 'TNM001', 'Member', false],
     ['head', 'TNM010', 'Head', false],

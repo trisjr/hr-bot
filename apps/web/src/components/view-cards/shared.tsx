@@ -14,6 +14,9 @@ export function busyProps(act: Act, key: string) {
   return { loading: act.busy === key, disabled: act.busy !== null };
 }
 
+/** Trạng thái hiển thị của một mốc chấm công, dùng chung cho dòng mốc trong panel ca và điểm track trên vòng ngày. */
+export type PunchTone = 'recorded' | 'open' | 'upcoming' | 'expired';
+
 export const shiftLabel = (shift: ShiftName) => (shift === 'Sáng' ? 'morning' : 'afternoon');
 
 /** Line "Date dd/mm/yyyy" below punch card title. */
