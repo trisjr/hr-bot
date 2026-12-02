@@ -8,6 +8,7 @@ import { linkFor } from '../notify/notification-card.js';
 import { formatDate, formatTime } from '../shared/format.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
+import type { HrRequest } from '../shared/model/request.js';
 import { addDays, localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
@@ -22,20 +23,24 @@ const EXPLANATION_LOOKBACK_DAYS = 14;
 
 const shortDate = (date: Parameters<typeof formatDate>[0]) => formatDate(date).slice(0, 5);
 
-/** Các khối chấm công hôm nay, việc giải trình còn nợ và số đơn chờ duyệt của `employee` tại `now`. */
+/**
+ * Các khối chấm công hôm nay, việc giải trình còn nợ và đơn chờ `employee` duyệt tại `now`: đơn nộp sớm nhất trước,
+ * kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
+ */
 export async function todayPage(
   deps: SiteDeps,
   employee: Employee,
   now: Date,
-): Promise<{ punches: View[]; todo: TodoItem[]; pendingCount: number }> {
+): Promise<{ punches: View[]; todo: TodoItem[]; pending: { request: HrRequest; requesterName: string }[] }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
   const from = addDays(today, -EXPLANATION_LOOKBACK_DAYS) < goLiveDate ? goLiveDate : addDays(today, -EXPLANATION_LOOKBACK_DAYS);
-  const [holidays, leaves, records, pending] = await Promise.all([
+  const [holidays, leaves, records, pendingRequests, employees] = await Promise.all([
     deps.holidays.listInRange(from, addDays(today, 31)),
     deps.leaves.listInRange(today, today),
     deps.attendance.listInRange(from, today),
     pendingForViewer(deps, employee, today),
+    deps.employees.list(),
   ]);
   const holidayDates = holidays.map((h) => h.date).sort();
   const pid = employee.personnelId;
@@ -69,7 +74,11 @@ export async function todayPage(
       todo.push({ text: `Submit explanation for missing ${what}, due ${due}`, href: linkFor(intent, '') });
     }
   }
-  return { punches, todo, pendingCount: pending.length };
+  const nameOf = (id: string) => employees.find((e) => e.personnelId === id)?.fullName ?? id;
+  const pending = pendingRequests
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.requestId.localeCompare(b.requestId))
+    .map((request) => ({ request, requesterName: nameOf(request.personnelId) }));
+  return { punches, todo, pending };
 }
 
 /**

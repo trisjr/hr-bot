@@ -143,7 +143,8 @@ export interface TodayPunchDto {
 export interface TodayDto {
   punches: TodayPunchDto[];
   todo: { text: string; href: string }[];
-  pendingCount: number;
+  /** Mọi đơn người xem duyệt được, đơn nộp sớm nhất trước. */
+  pending: ApprovalListItemDto[];
   /** Giờ ca theo cấu hình, `HH:MM` giờ VN. */
   shifts: { morning: { start: string; end: string }; afternoon: { start: string; end: string } };
   /** Giờ server lúc trả trang. */
