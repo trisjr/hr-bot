@@ -15,7 +15,7 @@ Cùng Project → **Create Service → Database → PostgreSQL**, đặt tên `h
 ## 3. Tạo Application trong Dokploy
 
 1. Project → **Create Service → Application**, đặt tên `hr-bot`.
-2. **General → Provider:** GitHub, repo `hr-bot`, branch `main`. **Build Type:** `Dockerfile`, Docker File `Dockerfile`, Docker Context Path `.`.
+2. **General → Provider:** GitHub, repo `hr-bot`, branch `main`. **Build Type:** `Dockerfile`, Docker File `Dockerfile`, Docker Context Path `.`. Bật **Autodeploy**: mỗi push lên `main` Dokploy tự build và deploy (webhook đi qua GitHub App của Dokploy, không cần cấu hình thêm bên GitHub).
 3. **Environment:** dán các biến dưới (không commit chỗ khác):
 
    ```bash
@@ -78,7 +78,7 @@ curl -sI 'https://hr-bot.nomad.id.vn/auth/verify?token=x' | grep -i referrer    
 
 - **Sửa dữ liệu** (`import:hr`, [deploy.md mục 4.2](deploy.md#42-sửa-dữ-liệu-trước-khi-có-trang-quản-trị)): chạy được khi service đang chạy, dùng `hrbot import:hr ...` như trên, hoặc mở **Docker Terminal** của app trong Dokploy rồi gõ `pnpm import:hr ...` (thư mục làm việc đã là `apps/api`; file CSV phải nằm trong container, ví dụ chép vào `/data/import/`).
 - **Link đăng nhập khi flow lỗi:** Docker Terminal của app, `pnpm login-link owner@congty.com`.
-- **Cập nhật phiên bản:** merge vào `main` rồi bấm **Deploy** (hoặc bật Autodeploy). Migration DB chạy khi khởi động; giữ nguyên `SESSION_SECRET` thì người dùng không bị đăng xuất.
+- **Cập nhật phiên bản:** merge vào `main` là tự deploy (Autodeploy, bước 3.2). Autodeploy không chạy test: kiểm `pnpm test` trước khi merge. Theo dõi ở tab **Deployments**; cần deploy lại tay thì bấm **Deploy**. Migration DB chạy khi khởi động; giữ nguyên `SESSION_SECRET` thì người dùng không bị đăng xuất.
 - **Đổi biến môi trường:** sửa ở tab Environment rồi **Redeploy**.
 
 ## 6. Sao lưu ra ngoài VPS
