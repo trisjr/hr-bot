@@ -3,7 +3,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const DAY = '2026-12-01';
 // 05:00Z = 12:00 giờ VN
@@ -182,12 +185,27 @@ test('employee null hiện lời nhắn liên hệ HR', async () => {
   expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
 });
 
-test('owner thấy link báo cáo', async () => {
-  setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null });
+test('owner không có hồ sơ vào / thì tới báo cáo ngày hôm nay, không còn màn hai nút', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-01T05:00:00.000Z'));
+  const mock = setup(today(), { upn: 'o@x.vn', isOwner: true, employee: null }, {
+    'GET /api/reports/ngay/2026-12-01': () => json({ title: 'Báo cáo hôm nay', sections: [] }),
+  });
   renderRoute('/');
-  const link = await screen.findByRole('link', { name: "Today's report" });
-  expect(link.getAttribute('href')).toMatch(/^\/bao-cao\/ngay\/\d{4}-\d{2}-\d{2}$/);
-  expect(screen.queryByText('Account not recognized. Please contact HR.')).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Báo cáo hôm nay' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: "Today's report" })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: "This week's report" })).not.toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/today')).toHaveLength(0);
+});
+
+test('owner có hồ sơ vẫn thấy khối chấm công ở /', async () => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })] }), {
+    upn: 'o@x.vn',
+    isOwner: true,
+    employee: { personnelId: 'P9', fullName: 'Chủ A', role: 'Member', unit: null },
+  });
+  renderRoute('/');
+  expect(await screen.findByRole('button', { name: 'Check-in' })).toBeInTheDocument();
 });
 
 test('đang tải hiện trạng thái đang tải', async () => {

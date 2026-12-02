@@ -1,6 +1,7 @@
 import type { MeDto } from '@hr-bot/contract';
 import {
   BarChart3Icon,
+  BuildingIcon,
   ChevronDownIcon,
   ClipboardCheckIcon,
   Clock3Icon,
@@ -83,6 +84,9 @@ export function navItemsFor(me: MeDto): NavItem[] {
   const items: NavItem[] = [
     { to: '/', label: 'Today', shortLabel: 'Today', group: 'Personal', Icon: Clock3Icon, end: true },
   ];
+  if (canSeeReports(me)) {
+    items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: BuildingIcon });
+  }
   if (role === 'Head' || role === 'Admin' || role === 'CEO') {
     items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
   }
