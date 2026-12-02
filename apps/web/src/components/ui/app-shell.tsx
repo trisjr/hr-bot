@@ -146,7 +146,7 @@ function SidebarNav({ items }: { items: NavItem[] }) {
     <nav aria-label={isMobile ? 'Navigation menu' : 'Primary navigation'} className="flex flex-1 flex-col gap-1">
       {grouped.map(({ group, items: groupItems }) => (
         <SidebarGroup key={group} className="py-1.5">
-          <SidebarGroupLabel className="text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase">
+          <SidebarGroupLabel className="label-caps text-label">
             {group}
           </SidebarGroupLabel>
           <SidebarGroupContent>
@@ -160,9 +160,9 @@ function SidebarNav({ items }: { items: NavItem[] }) {
                       isActive={active}
                       tooltip={item.label}
                       className={cn(
-                        'relative h-9 font-medium text-sidebar-foreground transition-colors',
+                        'relative h-10 font-mono text-xs font-medium tracking-[0.12em] text-sidebar-foreground uppercase transition-colors',
                         active &&
-                          'bg-primary-soft font-semibold text-primary-soft-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary hover:bg-primary-soft hover:text-primary-soft-foreground',
+                          'font-semibold text-primary-ink after:absolute after:inset-x-2 after:bottom-0.5 after:h-px after:bg-primary-ink hover:text-primary-ink data-[active=true]:bg-transparent data-[active=true]:text-primary-ink data-[active=true]:hover:bg-sidebar-accent',
                       )}
                     >
                       <NavLink to={item.to} end={item.end} onClick={() => setOpenMobile(false)}>
@@ -188,7 +188,7 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="m-0 grid list-none auto-cols-fr grid-flow-col p-0">
         {items.map((item) => (
@@ -200,7 +200,7 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
                 cn(
                   'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground',
                   isActive &&
-                    'font-semibold text-primary before:absolute before:top-0 before:left-1/2 before:h-0.5 before:w-8 before:-translate-x-1/2 before:rounded-b-full before:bg-primary',
+                    'font-semibold text-primary-ink before:absolute before:top-0 before:left-1/2 before:h-0.5 before:w-8 before:-translate-x-1/2 before:bg-primary-ink',
                 )
               }
             >
@@ -225,7 +225,7 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
         <Button
           variant="ghost"
           size="sm"
-          className="h-9 gap-2 rounded-lg px-2 text-left hover:bg-accent"
+          className="h-9 gap-2 rounded-md px-2 text-left hover:bg-accent"
           aria-label="Account and appearance"
         >
           <Avatar className="size-7 border border-border">
@@ -246,9 +246,9 @@ function UserProfileMenu({ me, displayName, roleText }: { me: MeDto; displayName
             <span className="text-sm font-semibold text-foreground">{displayName}</span>
             <span className="truncate text-xs text-muted-foreground">{me.upn}</span>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              <Badge variant="primary">{roleText}</Badge>
+              <Badge variant="outline">{roleText}</Badge>
               {me.employee !== null && (
-                <Badge variant="outline" className="font-mono text-[11px]">
+                <Badge variant="outline">
                   {me.employee.personnelId}
                 </Badge>
               )}
@@ -291,7 +291,7 @@ function ShellLayout() {
     <>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
       >
         Skip to main content
       </a>
@@ -302,12 +302,12 @@ function ShellLayout() {
             to="/"
             className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-primary-edge bg-primary text-primary-foreground">
               <Clock3Icon className="size-4.5" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-              <span className="truncate text-sm font-semibold tracking-tight text-foreground">HR Portal</span>
-              <span className="truncate text-[11px] text-muted-foreground">Attendance Management</span>
+              <span className="truncate font-display text-sm font-semibold tracking-[0.18em] text-foreground uppercase">HR Portal</span>
+              <span className="label-caps truncate text-muted-foreground">Attendance Management</span>
             </div>
           </Link>
         </SidebarHeader>
@@ -317,10 +317,10 @@ function ShellLayout() {
         </SidebarContent>
 
         <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-          <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
+          <div className="flex items-center gap-2 rounded-md border border-sidebar-border px-2.5 py-2 text-xs text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:p-0">
             <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
             <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-              <p className="truncate font-medium text-foreground">Vietnam Time (GMT+7)</p>
+              <p className="label-caps truncate text-subtle-foreground">Vietnam Time (GMT+7)</p>
               <p className="truncate text-[11px] text-muted-foreground">{roleText}</p>
             </div>
           </div>
@@ -329,7 +329,7 @@ function ShellLayout() {
       </Sidebar>
 
       <div className="relative flex min-h-svh min-w-0 flex-1 flex-col bg-background">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-xs lg:px-6">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" aria-label="Toggle navigation sidebar" />
             <Separator orientation="vertical" className="h-4" />
@@ -387,7 +387,7 @@ function ShellLayout() {
 }
 
 /**
- * Khung ứng dụng Enterprise B2B HR SaaS.
+ * Khung ứng dụng theo hướng Event Display (DESIGN.md).
  * - Desktop (`>= 768px`): Collapsible Sidebar bên trái + Sticky Topbar với Breadcrumb, Profile/Theme menu & Đăng xuất.
  * - Mobile (`< 768px`): Topbar gọn + Drawer menu + Bottom Navigation bar vừa tầm ngón cái.
  */

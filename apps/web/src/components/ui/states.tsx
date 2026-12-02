@@ -19,12 +19,12 @@ interface StateProps {
 /** Trạng thái trống chuẩn Enterprise: có biểu tượng, tiêu đề, hướng dẫn và nút điều hướng tiếp. */
 export function EmptyState({ title, children, icon, action, className }: StateProps) {
   return (
-    <Empty className={cn('rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center', className)}>
+    <Empty className={cn('rounded-lg border border-dashed border-input bg-card px-6 py-10 text-center', className)}>
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="size-11 rounded-full border border-border bg-muted text-muted-foreground">
+        <EmptyMedia variant="icon" className="size-11 rounded-md border border-border bg-muted text-muted-foreground">
           {icon ?? <InboxIcon className="size-5" aria-hidden="true" />}
         </EmptyMedia>
-        <EmptyTitle className="text-base font-semibold text-foreground">{title}</EmptyTitle>
+        <EmptyTitle className="font-display text-lg font-semibold text-foreground">{title}</EmptyTitle>
         {children !== undefined && <EmptyDescription className="max-w-md text-sm text-muted-foreground">{children}</EmptyDescription>}
       </EmptyHeader>
       {action !== undefined && <EmptyContent className="mt-2 flex-row flex-wrap justify-center">{action}</EmptyContent>}
@@ -45,20 +45,20 @@ export function ErrorState({ title = 'Unable to load data', children, icon, onRe
     <Empty
       role="alert"
       className={cn(
-        'rounded-xl border border-destructive-border bg-destructive-soft/50 px-6 py-10 text-center',
+        'rounded-lg border border-destructive-border bg-destructive-soft px-6 py-10 text-center',
         className,
       )}
     >
       <EmptyHeader>
         <EmptyMedia
           variant="icon"
-          className="size-11 rounded-full border border-destructive-border bg-destructive-soft text-destructive"
+          className="size-11 rounded-md border border-destructive-border bg-card text-destructive"
         >
           {icon ?? <AlertCircleIcon className="size-5" aria-hidden="true" />}
         </EmptyMedia>
-        <EmptyTitle className="text-base font-semibold text-destructive-soft-foreground">{title}</EmptyTitle>
+        <EmptyTitle className="font-display text-lg font-semibold text-destructive-soft-foreground">{title}</EmptyTitle>
         {children !== undefined && (
-          <EmptyDescription className="max-w-md text-sm text-destructive-soft-foreground/85">{children}</EmptyDescription>
+          <EmptyDescription className="max-w-md text-sm text-destructive-soft-foreground">{children}</EmptyDescription>
         )}
       </EmptyHeader>
       {hasActions && (
@@ -107,8 +107,8 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
 
       {variant === 'session' && (
         <div className="flex min-h-dvh items-center justify-center bg-background p-6">
-          <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border bg-card p-8 shadow-xs">
-            <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+          <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border bg-card p-8">
+            <div className="flex size-11 items-center justify-center rounded-md border border-primary-edge bg-primary text-primary-foreground">
               <Clock3Icon className="size-6" aria-hidden="true" />
             </div>
             <div className="w-full space-y-2 text-center">
