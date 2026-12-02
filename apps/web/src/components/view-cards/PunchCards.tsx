@@ -124,7 +124,7 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
   const badge =
     s.kind === 'open' ? (
       <Badge variant="primary">
-        <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+        <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
       </Badge>
     ) : s.kind === 'done' ? (
@@ -141,7 +141,7 @@ export function CheckInCard({ view: v, act }: { view: CheckInViewDto; act: Act }
 
   const cardTone =
     s.kind === 'open'
-      ? 'border-primary/40 ring-1 ring-primary/15'
+      ? 'border-primary-edge ring-1 ring-primary-edge/20'
       : s.kind === 'done'
         ? 'border-success-border/70'
         : 'border-destructive-border/80';
@@ -244,7 +244,7 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
         <div className="rounded-lg border bg-muted/35 p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <ClipboardListIcon className="size-3.5 text-primary" aria-hidden="true" />
+              <ClipboardListIcon className="size-3.5 text-primary-ink" aria-hidden="true" />
               Today's logwork:
             </p>
             <Badge variant="outline" className="text-[11px] tabular-nums">
@@ -296,7 +296,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
   const badge =
     s.kind === 'open' ? (
       <Badge variant="primary">
-        <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+        <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
       </Badge>
     ) : s.kind === 'choices' ? (
@@ -318,7 +318,7 @@ export function CheckOutCard({ view: v, act }: { view: CheckOutViewDto; act: Act
 
   const cardTone =
     s.kind === 'open'
-      ? 'border-primary/40 ring-1 ring-primary/15'
+      ? 'border-primary-edge ring-1 ring-primary-edge/20'
       : s.kind === 'choices'
         ? 'border-warning-border ring-1 ring-warning/15'
         : s.kind === 'done'

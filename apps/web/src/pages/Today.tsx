@@ -38,7 +38,7 @@ function LiveVnClock() {
 
   return (
     <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-muted/40 px-4 py-2.5">
-      <Clock3Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
+      <Clock3Icon className="size-5 shrink-0 text-primary-ink" aria-hidden="true" />
       <div className="leading-tight">
         <p className="font-mono text-xl font-bold tracking-tight text-foreground tabular-nums">
           {formatTimeSeconds(now)}
@@ -160,7 +160,7 @@ function DailyTimelineCard({ punches }: { punches: TodayPunchDto[] }) {
                   className={cn(
                     'size-2 shrink-0 rounded-full',
                     slot.status === 'done' && 'bg-success',
-                    slot.status === 'open' && 'bg-primary',
+                    slot.status === 'open' && 'bg-primary-ink',
                     slot.status === 'upcoming' && 'bg-muted-foreground/40',
                     slot.status === 'expired' && 'bg-destructive',
                   )}
@@ -171,7 +171,7 @@ function DailyTimelineCard({ punches }: { punches: TodayPunchDto[] }) {
                 className={cn(
                   'shrink-0 text-xs font-semibold tabular-nums',
                   slot.status === 'done' && 'text-success-soft-foreground',
-                  slot.status === 'open' && 'text-primary',
+                  slot.status === 'open' && 'text-primary-ink',
                   slot.status === 'upcoming' && 'text-muted-foreground',
                   slot.status === 'expired' && 'text-destructive',
                 )}
@@ -257,11 +257,11 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
                     <li key={t.href}>
                       <Link
                         to={t.href}
-                        className="group flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground no-underline transition-colors hover:border-primary/40 hover:bg-primary-soft/40 hover:text-primary-soft-foreground"
+                        className="group flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5 text-sm font-medium text-foreground no-underline transition-colors hover:border-primary-edge hover:bg-primary-soft/40 hover:text-primary-soft-foreground"
                       >
                         <span className="leading-snug">{t.text}</span>
                         <ChevronRightIcon
-                          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary-ink"
                           aria-hidden="true"
                         />
                       </Link>

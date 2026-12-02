@@ -42,7 +42,7 @@ Hạn chế (Restrained): neutral ngả navy cùng một màu hành động là 
 - **Track Cyan** (tối #60C4D4 / sáng #00788A, nền pastel #DFF5F8): mốc đã ghi, thông tin, dữ liệu đã nhận.
 - **Nominal Green** (tối #2FBF80 / sáng #0A7C4D, nền pastel #E2F6EC): đã duyệt, đủ công, hệ thống bình thường.
 - **Alarm Red** (tối #E5484D / sáng #C8202B, nền pastel #FDECEC): hết hạn, thiếu mốc, từ chối, lỗi, thao tác phá hủy.
-- **Warning**: [to be resolved during implementation]. Phải khác hẳn Signal Amber (ví dụ cam ngả đỏ) để "đi muộn" không trông giống nút hành động, và luôn đi kèm chữ.
+- **Signal Orange** (tối #F0883E / sáng #C2410C, nền pastel tối #2A1608 / sáng #FFEDDF): cảnh báo (đi muộn, chờ xử lý). Khác hẳn Signal Amber để "đi muộn" không trông giống nút hành động, và luôn đi kèm chữ.
 
 ### Neutral
 - **Void Navy** (tối #010B14 / sáng Sky White #F5F9FC): nền trang.
