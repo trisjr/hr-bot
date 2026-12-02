@@ -465,8 +465,8 @@ export function CheckOutCard({
           <>
             <PunchHead title={title} tone="recorded">
               <div className="flex items-center gap-2">
-                {autoFilledBadge}
                 <Mark size="small" label="Checked out at" iso={s.outAt} className="text-[13px] [&_time]:text-info" />
+                {autoFilledBadge}
               </div>
             </PunchHead>
             <LogworkBlock v={v} act={act} />
