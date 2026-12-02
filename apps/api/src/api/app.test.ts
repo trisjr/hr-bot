@@ -100,14 +100,16 @@ test('GET /api/me với UPN không khớp ai và không phải owner: employee n
   expect(await res.json()).toEqual({ upn: 'stranger@tenomad.test', isOwner: false, employee: null });
 });
 
-test('POST sai Origin: 403 JSON, kể cả khi có phiên', async () => {
+test('POST/PUT sai Origin: 403 JSON, kể cả khi có phiên', async () => {
   const { app, deps } = setup();
   const cookie = await sessionCookie(deps, 'tnm001@tenomad.test');
-  for (const headers of [{ Cookie: cookie, Origin: 'https://evil.example.com' }, { Cookie: cookie }]) {
-    const res = await app.request('/api/me', { method: 'POST', headers });
-    expect(res.status).toBe(403);
-    expect(res.headers.get('Content-Type')).toContain('application/json');
-    expect(await res.json()).toEqual({ error: expect.any(String) as string });
+  for (const method of ['POST', 'PUT']) {
+    for (const headers of [{ Cookie: cookie, Origin: 'https://evil.example.com' }, { Cookie: cookie }]) {
+      const res = await app.request('/api/me', { method, headers });
+      expect(res.status).toBe(403);
+      expect(res.headers.get('Content-Type')).toContain('application/json');
+      expect(await res.json()).toEqual({ error: expect.any(String) as string });
+    }
   }
 });
 

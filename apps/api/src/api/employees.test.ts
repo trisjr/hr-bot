@@ -1,4 +1,4 @@
-import type { EmployeeDto, EmployeeErrorDto, EmployeeImportResultDto, NewEmployeeDto } from '@hr-bot/contract';
+import type { EmployeeDto, EmployeeErrorDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto } from '@hr-bot/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
@@ -23,6 +23,12 @@ async function setup() {
       headers: { Cookie: await cookie(upn), Origin: origin, 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...NEW, ...body }),
     });
+  const edit = async (personnelId: string, body: Partial<EmployeeUpdateDto>, upn = ADMIN) =>
+    app.request(`/api/employees/${personnelId}`, {
+      method: 'PUT',
+      headers: { Cookie: await cookie(upn), Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...EDIT, ...body }),
+    });
   const upload = async (file: File | null, upn = ADMIN) => {
     const form = new FormData();
     if (file !== null) form.set('file', file);
@@ -34,7 +40,7 @@ async function setup() {
   };
   /** Danh sách bot đang thấy (qua cache). */
   const cached = async () => (await deps.employees.list()).map((e) => e.personnelId).sort();
-  return { h, get, add, upload, cached };
+  return { h, get, add, edit, upload, cached };
 }
 
 const NEW: NewEmployeeDto = {
@@ -51,15 +57,29 @@ const NEW: NewEmployeeDto = {
   endDate: '',
 };
 
+/** Form sửa TNM001 như đang có (fixture), trừ khi test đổi trường. */
+const EDIT: EmployeeUpdateDto = {
+  fullName: 'Nguyễn Văn A',
+  email: 'tnm001@tenomad.test',
+  unit: 'Ocean',
+  role: 'Member',
+  clickUpUserId: 'cu1',
+  attendanceRequired: true,
+  logworkRequired: true,
+  active: true,
+  startDate: '2026-01-01',
+  endDate: '',
+};
+
 const HEADER = 'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate';
 const csv = (...lines: string[]) => new File([[HEADER, ...lines].join('\n')], 'nv.csv', { type: 'text/csv' });
 
 describe('quyền', () => {
   test.each(['tnm001@tenomad.test', 'tnm010@tenomad.test', 'tnm030@tenomad.test', 'la@tenomad.test'])(
-    '%s nhận 403 ở cả ba route',
+    '%s nhận 403 ở mọi route',
     async (upn) => {
-      const { get, add, upload } = await setup();
-      for (const res of [await get(upn), await add({}, upn), await upload(csv(), upn)]) {
+      const { get, add, edit, upload } = await setup();
+      for (const res of [await get(upn), await add({}, upn), await edit('TNM001', {}, upn), await upload(csv(), upn)]) {
         expect(res.status).toBe(403);
         expect(await res.json()).toEqual({ error: 'Only owner and Admin can access this page.' });
       }
@@ -82,7 +102,19 @@ test('GET trả mọi người (kể cả nghỉ việc), sắp theo mã, chỉ 
   expect(list).toHaveLength(h.people.length);
   expect(list.find((e) => e.personnelId === 'TNM002')!.active).toBe(false);
   expect(Object.keys(list[0]!).sort()).toEqual(
-    ['active', 'attendanceRequired', 'email', 'endDate', 'fullName', 'logworkRequired', 'personnelId', 'role', 'startDate', 'unit'],
+    [
+      'active',
+      'attendanceRequired',
+      'clickUpUserId',
+      'email',
+      'endDate',
+      'fullName',
+      'logworkRequired',
+      'personnelId',
+      'role',
+      'startDate',
+      'unit',
+    ],
   );
 });
 
@@ -137,6 +169,77 @@ describe('POST /api/employees', () => {
       body: '[]',
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe('PUT /api/employees/:personnelId', () => {
+  test('sửa: lưu mọi trường của form, giữ lịch sử Unit, bot thấy ngay qua cache', async () => {
+    const { h, edit } = await setup();
+    h.repos.employees.update(h.people.find((p) => p.personnelId === 'TNM001')!.id, { unitHistory: 'Pixel→Ocean' });
+    await h.cache.refresh();
+    const res = await edit('TNM001', {
+      fullName: 'Nguyễn Văn A (đổi)',
+      email: 'A.Moi@tenomad.test',
+      unit: 'Pixel',
+      role: 'Head',
+      clickUpUserId: '',
+      logworkRequired: false,
+      active: false,
+      endDate: '2026-11-30',
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A (đổi)', unit: 'Pixel', clickUpUserId: null });
+    const after = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
+    expect(after).toMatchObject({
+      fullName: 'Nguyễn Văn A (đổi)',
+      email: 'A.Moi@tenomad.test',
+      unit: 'Pixel',
+      role: 'Head',
+      clickUpUserId: null,
+      logworkRequired: false,
+      active: false,
+      endDate: '2026-11-30',
+      unitHistory: 'Pixel→Ocean',
+    });
+  });
+
+  test('owner sửa được; giữ nguyên email của chính mình không bị coi là trùng', async () => {
+    const { edit } = await setup();
+    expect((await edit('TNM001', { email: 'TNM001@tenomad.test' }, OWNER_EMAIL)).status).toBe(200);
+  });
+
+  test('mã không có: 404', async () => {
+    const { edit, cached } = await setup();
+    const res = await edit('TNM999', { email: 'moi@tenomad.test' });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'Employee not found.' });
+    expect(await cached()).not.toContain('TNM999');
+  });
+
+  test('email đã thuộc người khác: 400, không ghi', async () => {
+    const { h, edit } = await setup();
+    const res = await edit('TNM001', { email: 'tnm002@tenomad.test', fullName: 'Tên mới' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "tnm002@tenomad.test" is already assigned to TNM002']);
+    expect((await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!.fullName).toBe('Nguyễn Văn A');
+  });
+
+  test('thiếu trường bắt buộc, sai định dạng: 400 kèm từng lỗi', async () => {
+    const { edit } = await setup();
+    const res = await edit('TNM001', { fullName: '', email: 'sai' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Email "sai" không hợp lệ', 'FullName bị trống']);
+  });
+
+  test('thiếu Origin: 403, không ghi', async () => {
+    const { h } = await setup();
+    const res = await createApi(h.siteDeps).request('/api/employees/TNM001', {
+      method: 'PUT',
+      headers: { Cookie: await sessionCookie(h.siteDeps, ADMIN), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...EDIT, fullName: 'Tên mới' }),
+    });
+    expect(res.status).toBe(403);
+    expect((await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!.fullName).toBe('Nguyễn Văn A');
   });
 });
 

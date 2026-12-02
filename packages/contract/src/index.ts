@@ -192,6 +192,7 @@ export interface EmployeeDto {
   active: boolean;
   startDate: LocalDateStr;
   endDate: LocalDateStr | null;
+  clickUpUserId: string | null;
 }
 
 /** Body của `POST /api/employees` (thêm một người). Chuỗi rỗng ở trường không bắt buộc là bỏ trống. */
@@ -208,6 +209,9 @@ export interface NewEmployeeDto {
   startDate: LocalDateStr;
   endDate: LocalDateStr;
 }
+
+/** Body của `PUT /api/employees/:personnelId` (sửa một người): mã nhân viên là khóa trên đường dẫn, không đổi được. */
+export type EmployeeUpdateDto = Omit<NewEmployeeDto, 'personnelId'>;
 
 /** Kết quả `POST /api/employees/import`: số người thêm mới và số người đã có được ghi đè. */
 export interface EmployeeImportResultDto {

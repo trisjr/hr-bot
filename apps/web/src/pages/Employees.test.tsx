@@ -19,6 +19,7 @@ const person = (personnelId: string, patch: Partial<EmployeeDto> = {}): Employee
   active: true,
   startDate: '2026-01-01',
   endDate: null,
+  clickUpUserId: null,
   ...patch,
 });
 
@@ -39,7 +40,9 @@ test('hiện danh sách: mã, tên, email, đơn vị, vai trò, ngày, trạng 
     'Head of Unit',
     '05/03/2026',
     'Inactive',
+    '',
   ]);
+  expect(within(rows[2]!).getByRole('button', { name: 'Edit Người P2' })).toBeInTheDocument();
   expect(screen.getByText('2 people')).toBeInTheDocument();
 });
 
@@ -121,6 +124,64 @@ test('thêm nhân viên: lỗi server hiện trong dialog, dialog vẫn mở', a
   const dialog = await fillAdd();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' }));
   expect(await within(dialog).findByText('Employee ID "P9" already exists.')).toBeInTheDocument();
+});
+
+test('sửa nhân viên: dialog điền sẵn, mã nhân viên khóa', async () => {
+  setup([person('P1'), person('P2', { unit: null, role: 'Head', clickUpUserId: 'cu2', endDate: '2026-12-31', logworkRequired: false })]);
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P2' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit employee' });
+  expect(within(dialog).getByLabelText('Employee ID')).toHaveValue('P2');
+  expect(within(dialog).getByLabelText('Employee ID')).toBeDisabled();
+  expect(within(dialog).getByLabelText('Full name')).toHaveValue('Người P2');
+  expect(within(dialog).getByLabelText('Unit')).toHaveValue('');
+  expect(within(dialog).getByLabelText('ClickUp user ID')).toHaveValue('cu2');
+  expect(within(dialog).getByLabelText('End date')).toHaveValue('2026-12-31');
+  expect(within(dialog).getByRole('checkbox', { name: 'Logwork required' })).not.toBeChecked();
+  expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+});
+
+test('sửa nhân viên: gửi PUT không kèm mã, đóng dialog và tải lại danh sách', async () => {
+  let list = [person('P1'), person('P2')];
+  const mock = setup([], {
+    'GET /api/employees': () => json(list),
+    'PUT /api/employees/P2': () => {
+      list = [list[0]!, person('P2', { fullName: 'Tên Mới' })];
+      return json(list[1]);
+    },
+  });
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P2' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit employee' });
+  fireEvent.change(within(dialog).getByLabelText('Full name'), { target: { value: 'Tên Mới' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(bodyOf(callsTo(mock, 'PUT /api/employees/P2')[0]!)).toEqual({
+    fullName: 'Tên Mới',
+    email: 'p2@x.vn',
+    unit: 'Ocean',
+    role: 'Member',
+    clickUpUserId: '',
+    attendanceRequired: true,
+    logworkRequired: true,
+    active: true,
+    startDate: '2026-01-01',
+    endDate: '',
+  });
+  expect(await within(await table()).findByText('Tên Mới')).toBeInTheDocument();
+});
+
+test('sửa xong rồi bấm Add employee: form trống lại', async () => {
+  setup([person('P1')]);
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P1' }));
+  const edit = await screen.findByRole('dialog', { name: 'Edit employee' });
+  fireEvent.click(within(edit).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Add employee' }));
+  const add = await screen.findByRole('dialog', { name: 'Add employee' });
+  expect(within(add).getByLabelText('Employee ID')).toHaveValue('');
+  expect(within(add).getByLabelText('Employee ID')).toBeEnabled();
 });
 
 async function openImport() {
