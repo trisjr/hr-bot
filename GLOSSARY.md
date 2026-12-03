@@ -5,7 +5,7 @@ Chấm công 2 ca mỗi ngày qua Teams, kiểm tra logwork ClickUp, báo cáo v
 ## Con người
 
 **Admin** (`Admin`):
-Role duyệt đơn `LATE_GRACE`, đơn của Head, chấm hộ và nhận báo cáo vận hành. Người làm HR mang role này.
+Role duyệt mọi đơn và xử lý mọi ca vắng, ngày thiếu logwork trong Nhóm Admin; chấm hộ và nhận báo cáo vận hành. Admin không xử lý việc của chính mình. Người làm HR mang role này.
 _Avoid_: HR (khi nói về role), quản trị viên
 
 **HR**:
@@ -13,7 +13,7 @@ Chức năng nhập và sửa dữ liệu nhân sự, nghỉ phép, ngày lễ t
 _Avoid_: dùng "HR" để chỉ người duyệt đơn
 
 **Head** (`Head`):
-Role trưởng một Unit, duyệt đơn của các thành viên Unit đó. Mỗi Unit phải có đúng 1 Head đang hoạt động.
+Role trưởng một Unit. Không duyệt đơn; nhận cảnh báo và báo cáo của Unit mình. Mỗi Unit phải có đúng 1 Head đang hoạt động.
 _Avoid_: leader, trưởng nhóm
 
 **Unit**:
@@ -39,15 +39,11 @@ Người có ít nhất một ca đang mở đã có mốc In mà chưa có mố
 _Avoid_: ca đang mở (đó là đếm theo ca), thiếu mốc Out (đó là ca đã đóng)
 
 **Nguồn mốc** (`SourceAudit`):
-Cách một mốc được ghi: tự bấm, tự điền, giải trình được duyệt, hoặc chấm hộ. Một bản ghi chấm công mang tập các nguồn đã ghi mốc vào nó.
+Cách một mốc được ghi: tự bấm hoặc chấm hộ. Một bản ghi chấm công mang tập các nguồn đã ghi mốc vào nó.
 _Avoid_: audit, PunchSource
 
-**Tự điền** (`AutoFill`):
-Mốc do bot tự ghi theo quy tắc, không cần ai duyệt. Ví dụ: Out sáng 12:00 khi người đó quên bấm nhưng vẫn check-in chiều.
-_Avoid_: auto punch
-
 **Chấm hộ** (`ProxyPunch`):
-Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do.
+Mốc do Admin ghi thay cho nhân viên, bắt buộc có lý do. Là cách duy nhất để bổ sung mốc bị thiếu hoặc cho về trước giờ.
 _Avoid_: ADMIN_PROXY (đó là giá trị lưu, không phải tên khái niệm)
 
 ## Vi phạm và trừ công
@@ -60,18 +56,32 @@ _Avoid_: phút phạt, penalty
 Tổng phút thiếu hụt của mọi ngày trong tháng. Đây là con số tính ra, không phải một bộ đếm riêng.
 _Avoid_: bộ đếm lũy kế, counter
 
+**Vi phạm** (`Violation`):
+Một lần không tuân thủ được ghi nhận: đi muộn không được ân hạn, về sớm, thiếu logwork bị Admin từ chối, vắng không phép, hoặc vi phạm nội quy về thời gian do Admin đánh dấu. Ca thiếu mốc không phải vi phạm.
+_Avoid_: lỗi, lần phạt
+
+**Người vi phạm lặp lại** (`RepeatViolator`):
+Người có từ 2 vi phạm trở lên trong một tuần.
+_Avoid_: người vi phạm nhiều
+
 **Ân hạn** (`Grace`):
 Quyền được làm bù cuối ngày cho một lần đi muộn dưới 30 phút, khi Admin duyệt. Mỗi tuần tối đa 1 lần; đơn bị từ chối không tính là đã dùng.
 _Avoid_: miễn trừ, tha muộn
-
-**Báo trước** (`LateNotice`):
-Lời nhân viên báo trước sẽ đi muộn ở một ca. Không cần duyệt và không tính là đã dùng ân hạn.
-_Avoid_: xin phép muộn, đơn đi muộn
 
 **Làm bù** (`Compensation`):
 Ở lại sau giờ kết thúc ca cuối để bù phút muộn đã được ân hạn; chỉ tính phút làm sau giờ đó (design mục 7).
 _Avoid_: bù giờ, OT (làm bù không phải OT)
 
-**Giải trình** (`Explanation`):
-Đơn nhân viên nộp để giải thích một ca thiếu mốc hoặc một ngày thiếu logwork.
-_Avoid_: khiếu nại, appeal
+## Xử lý của Admin
+
+**Nhóm Admin** (`AdminChat`):
+Group Chat trên Teams gồm các Admin và bot, nơi bot gửi mọi việc cần Admin quyết: đơn ân hạn, ca vắng, ngày thiếu logwork. Một Admin xử lý là xong.
+_Avoid_: group HR, kênh duyệt
+
+**Ca vắng** (`AbsentShift`):
+Ca mà đến 08:30 (sáng) hoặc 14:00 (chiều) người đó chưa có mốc In, chờ Admin xác nhận. Ca thôi là ca vắng ngay khi người đó tự bấm In.
+_Avoid_: nghỉ (đó là mã P hoặc KL), absent
+
+**Hoạt động ClickUp** (`ClickUpActivity`):
+Dấu hiệu người đó làm việc trên ClickUp trong ngày: một task được giao cho họ có cập nhật, hoặc họ có thời gian ghi nhận. Ngày không có hoạt động ClickUp là ngày thiếu logwork.
+_Avoid_: task logwork, task report, giải trình (không còn đơn giải trình)
