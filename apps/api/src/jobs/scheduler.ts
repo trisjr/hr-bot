@@ -2,7 +2,7 @@
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { cardKey } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
-import { alertLogworkErrors, explanationItems, otCardItems, punchCardItems } from './cards.js';
+import { alertLogworkErrors, explanationItems, punchCardItems } from './cards.js';
 import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
@@ -41,8 +41,6 @@ const SLOT_NAMES: Record<SlotKind, string> = {
   CHAIN_1800: '18:00 report',
   CHAIN_1815: '18:15 report',
   END_OF_DAY: '23:59 end-of-day job',
-  OT_IN: 'OT In card',
-  OT_OUT: 'OT Out card',
   MONTH_CLOSE: 'month-end export',
 };
 
@@ -87,10 +85,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
 
   async function loadSchedule(now: Date): Promise<Slot[]> {
     const holidays = await holidaysAround(now);
-    const today = localDateOf(now);
-    // Đơn OT chỉ sinh slot ở ngày không làm việc; ngày làm việc không cần đọc `HR_Requests`.
-    const requestsToday = deps.rules.isWorkingDay(today, holidays) ? [] : await deps.requests.listInRange(today, today);
-    return candidateSlots({ now, holidays, shifts: deps.config.shifts, goLiveDate, requestsToday, rules: deps.rules });
+    return candidateSlots({ now, holidays, shifts: deps.config.shifts, goLiveDate, rules: deps.rules });
   }
 
   /** 18:00 báo cáo ngày; 18:15 báo cáo tuần ở ngày làm việc cuối tuần. Cả hai chỉ gửi tới Admin và owner. */
@@ -115,9 +110,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'CHAIN_1800':
       case 'CHAIN_1815':
         return reportItems(ctx, d, await reportPlans(slot));
-      case 'OT_IN':
-      case 'OT_OUT':
-        return otCardItems(ctx, slot);
       default:
         return [];
     }
@@ -138,8 +130,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     const refreshDay = () => refreshRecords(ctx, { from: d, to: d }, now);
     switch (slot.kind) {
       case 'CHECK_IN_AM':
-      case 'OT_IN':
-      case 'OT_OUT':
         await refreshCacheSafe();
         await send(await plannedItems(slot));
         break;

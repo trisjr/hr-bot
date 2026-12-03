@@ -23,14 +23,11 @@ const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
   shift: 'Sáng',
   reason: 'Kẹt xe',
   note: null,
-  preNotified: false,
   status: 'Chờ duyệt',
   approver: 'H1',
   decidedBy: null,
   decidedAt: null,
   submitDeadline: null,
-  otStart: null,
-  otEnd: null,
   createdAt: '2026-11-30T01:00:00.000Z',
   ...over,
 });
@@ -63,7 +60,7 @@ const decided = (status: 'Đã duyệt' | 'Từ chối', over: Partial<Extract<A
   approval({ kind: 'decided', status, decidedByName: 'Trần Thị Head', decidedAt: '2026-11-30T03:30:00.000Z', ...over });
 
 test('hiện tóm tắt đơn', async () => {
-  setup(approval({ kind: 'pending', approveBlocked: null }, {}, { preNotified: true, shift: 'Sáng' }));
+  setup(approval({ kind: 'pending', approveBlocked: null }, {}, { shift: 'Sáng' }));
   renderRoute(PATH);
   expect(await screen.findByText('Late grace request')).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
@@ -71,38 +68,26 @@ test('hiện tóm tắt đơn', async () => {
   expect(main.getByText('Date').nextElementSibling).toHaveTextContent('30/11/2026');
   expect(main.getByText('Shift').nextElementSibling).toHaveTextContent('Morning');
   expect(main.getByText('Reason').nextElementSibling).toHaveTextContent('Kẹt xe');
-  expect(main.getByText('Pre-notified').nextElementSibling).toHaveTextContent('Yes');
-  expect(main.queryByText('OT hours')).not.toBeInTheDocument();
 });
 
-test('lý do trống hiện dấu gạch, không báo trước và không ca thì ẩn dòng', async () => {
-  setup(approval(undefined, {}, { reason: '', shift: null, preNotified: false }));
+test('lý do trống hiện dấu gạch và không ca thì ẩn dòng', async () => {
+  setup(approval(undefined, {}, { reason: '', shift: null }));
   renderRoute(PATH);
   const main = within(await screen.findByRole('main'));
   expect((await main.findByText('Reason')).nextElementSibling).toHaveTextContent('—');
   expect(main.queryByText('Shift')).not.toBeInTheDocument();
-  expect(main.queryByText('Pre-notified')).not.toBeInTheDocument();
 });
 
-test('hiện các mốc và OT', async () => {
-  setup(
-    approval(
-      undefined,
-      {},
-      { type: 'OT', note: 'Làm cuối tuần', otStart: '2026-11-30T11:00:00.000Z', otEnd: '2026-11-30T13:30:00.000Z' },
-    ),
-  );
+test('hiện ghi chú và các mốc', async () => {
+  setup(approval(undefined, {}, { type: 'MISSING_PUNCH', note: 'Làm cuối tuần' }));
   renderRoute(PATH);
   const main = within(await screen.findByRole('main'));
-  expect(await main.findByRole('heading', { level: 2, name: 'OT request' })).toBeInTheDocument();
+  expect(await main.findByRole('heading', { level: 2, name: 'Missing punch explanation' })).toBeInTheDocument();
   expect(main.getByText('Note').nextElementSibling).toHaveTextContent('Làm cuối tuần');
   expect(main.getByText('Morning In').nextElementSibling).toHaveTextContent('09:15');
   expect(main.getByText('Morning Out').nextElementSibling).toHaveTextContent('—');
   expect(main.getByText('Afternoon In').nextElementSibling).toHaveTextContent('—');
   expect(main.getByText('Afternoon Out').nextElementSibling).toHaveTextContent('—');
-  expect(main.getByText('OT hours').nextElementSibling).toHaveTextContent('18:00–20:30');
-  expect(main.getByText('OTStart').nextElementSibling).toHaveTextContent('18:00');
-  expect(main.getByText('OTEnd').nextElementSibling).toHaveTextContent('20:30');
 });
 
 test('chưa có bản ghi chấm công', async () => {
@@ -293,7 +278,6 @@ test('mốc hoặc giờ quyết null/sai không hiện Invalid Date', async () 
     approval(
       { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Trần Thị Head', decidedAt: 'không phải ngày' },
       { punches: { inMorning: null, outMorning: 'hỏng', inAfternoon: null, outAfternoon: null } },
-      { otStart: null, otEnd: null },
     ),
   );
   renderRoute(PATH);

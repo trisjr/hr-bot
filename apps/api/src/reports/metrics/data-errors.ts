@@ -29,7 +29,7 @@ function punchPairs(
       { part: L.parts.afternoon, inAt: r.inAfternoon, outAt: r.outAfternoon },
     ];
   }
-  // Ngày không phải ngày làm việc (OT): một khoảng từ In sáng tới Out chiều.
+  // Ngày không phải ngày làm việc: một khoảng từ In sáng tới Out chiều.
   return [{ part: L.parts.weekend, inAt: r.inMorning, outAt: r.outAfternoon }];
 }
 

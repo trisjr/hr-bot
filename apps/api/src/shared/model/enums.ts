@@ -17,14 +17,13 @@ export const ROLES = ['Member', 'Head', 'Admin', 'CEO'] as const;
 export const LEAVE_TYPES = ['P', 'Ô', 'KL'] as const;
 export const LEAVE_HALVES = ['Cả ngày', 'Sáng', 'Chiều'] as const;
 export const SHIFTS = ['Sáng', 'Chiều'] as const;
-export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK', 'OT', 'LATE_NOTICE'] as const;
-export const REQUEST_STATUSES = ['Chờ duyệt', 'Đã duyệt', 'Từ chối', 'Quá hạn', 'Đã ghi nhận'] as const;
+export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK'] as const;
+export const REQUEST_STATUSES = ['Chờ duyệt', 'Đã duyệt', 'Từ chối', 'Quá hạn'] as const;
 export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Giải trình duyệt', 'Tự điền'] as const;
 export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
 export const CARD_KINDS = [
   'CHECK_IN',
   'CHECK_OUT',
-  'OT_PUNCH',
   'EXPLANATION',
   'APPROVAL',
   'REPORT',
@@ -35,7 +34,6 @@ export const CARD_KINDS = [
 export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   CHECK_IN: 'Check-in',
   CHECK_OUT: 'Check-out',
-  OT_PUNCH: 'OT punch',
   EXPLANATION: 'Explanation',
   APPROVAL: 'Approval',
   REPORT: 'Report',

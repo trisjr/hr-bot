@@ -105,9 +105,7 @@ function LateBlock({ late }: { late: LatePromptDto }) {
           <CheckCircle2Icon aria-hidden="true" />
           <AlertDescription>
             <p>
-              {late.preNotified
-                ? `You are ${late.lateMinutes} minutes late. A grace request was sent to Admin using your late notice.`
-                : `You are ${late.lateMinutes} minutes late. Your reason has been sent to Admin for grace approval.`}
+              {`You are ${late.lateMinutes} minutes late. Your reason has been sent to Admin for grace approval.`}
             </p>
           </AlertDescription>
         </Alert>

@@ -1,8 +1,11 @@
 // D1 (plan P2 mục 5): mọi mốc giờ có job; 4 kịch bản ngày, tua `FakeClock` theo nhịp 30 giây, so khớp toàn bộ
 // danh sách thẻ (giờ, người nhận, loại). Thẻ gửi ở nhịp `tick` đầu tiên của slot, nên giờ gửi đúng bằng `slot.at`.
 import { describe, expect, test } from 'vitest';
-import { vn } from '../bot/testing/fixtures.js';
+import { SHIFTS, vn } from '../bot/testing/fixtures.js';
+import { attendanceRules } from '../domain/index.js';
+import { recordIdOf } from '../shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
+import { daySlots } from './schedule.js';
 import { punch, runClock, sentCards, type ClockEvent } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
@@ -135,51 +138,36 @@ describe('D1: kịch bản ngày', () => {
     await expectNoMoreCards(h, vn('2026-12-12', '07:55'));
   });
 
-  test('Thứ 7 có OT đã duyệt: chỉ thẻ OT In lúc OTStart và Out lúc OTEnd; duyệt trong khung thì job chỉ gửi Out', async () => {
-    const sat = parseLocalDate('2026-12-12');
-    const h = createHarness({ now: vn(sat, '07:55'), goLiveDate: sat });
-    const ot = {
-      type: 'OT' as const,
-      workDate: sat,
-      shift: null,
-      reason: 'Deploy',
-      note: null,
-      preNotified: false,
-      status: 'Đã duyệt' as const,
-      approver: 'TNM010',
-      decidedBy: 'TNM010',
-      submitDeadline: null,
-    };
-    await h.repos.requests.create({
-      ...ot,
-      personnelId: 'TNM001',
-      decidedAt: vn('2026-12-11', '15:00'),
-      otStart: vn(sat, '09:00'),
-      otEnd: vn(sat, '12:00'),
-    });
-    // Duyệt lúc 14:30, trong khung 14:00–16:00: thẻ In do handler duyệt gửi (p1-decisions J), job chỉ gửi Out.
-    const lateApproval: ClockEvent = {
-      at: vn(sat, '14:30'),
-      run: () =>
-        h.repos.requests.create({
-          ...ot,
-          personnelId: 'TNM003',
-          decidedAt: vn(sat, '14:30'),
-          otStart: vn(sat, '14:00'),
-          otEnd: vn(sat, '16:00'),
-        }),
-    };
+  test('ngày thường, Out chiều lúc 19:30: không thẻ OT, không slot OT, bản ghi không có giờ OT', async () => {
+    const D = parseLocalDate('2026-12-08');
+    const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
+    logworkOk(h, D);
+    const events: ClockEvent[] = [
+      ...fullDay(h, D, except(REQUIRED, 'TNM001')),
+      ...fullDay(h, D, ['TNM001']).slice(0, 3),
+      { at: vn(D, '19:30'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều', 'actual') },
+    ];
     await h.jobs.bootstrap();
-    await runClock(h, vn('2026-12-13', '00:00'), [lateApproval]);
+    await runClock(h, vn('2026-12-09', '00:00'), events);
 
     expect(sentCards(h)).toEqual(
       sorted([
-        ...rows('09:00', 'OT_PUNCH In', ['TNM001']),
-        ...rows('12:00', 'OT_PUNCH Out', ['TNM001']),
-        ...rows('16:00', 'OT_PUNCH Out', ['TNM003']),
+        ...rows('08:00', 'CHECK_IN Sáng', REQUIRED),
+        ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
+        ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
+        ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
+        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
       ]),
     );
-    await expectNoMoreCards(h, vn('2026-12-13', '07:55'));
+    expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
+    const slotKinds = daySlots({ date: D, holidays: [], shifts: SHIFTS, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
+    expect(slotKinds.sort()).toEqual(
+      ['CHAIN_1800', 'CHAIN_1815', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'DEADLINE_1000', 'END_OF_DAY'],
+    );
+    const record = await h.repos.attendance.get(recordIdOf(D, 'TNM001'));
+    expect(record).toMatchObject({ outAfternoon: vn(D, '19:30'), dailyCode: 'X', shortfallMinutes: 0 });
+    expect(Object.keys(record!).filter((k) => /^ot/i.test(k))).toEqual([]);
+    await expectNoMoreCards(h, vn('2026-12-09', '07:55'));
   });
 
   test('bộ ca khác (07:30–11:30, 13:00–17:00): giờ thẻ theo `config.shifts`, giờ báo cáo giữ 18:00 và 18:15', async () => {

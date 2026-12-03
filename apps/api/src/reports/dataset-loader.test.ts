@@ -29,14 +29,11 @@ async function seedAllLists(repos: InMemoryRepos): Promise<void> {
       shift: null,
       reason: 'x',
       note: null,
-      preNotified: false,
       status: 'Chờ duyệt',
       approver: null,
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: null,
-      otEnd: null,
     });
     await repos.notifications.enqueue({ key: `CARD-${date}`, recipient: 'a@example.test', kind: 'CHECK_IN', workDate: date, card: {} });
   }

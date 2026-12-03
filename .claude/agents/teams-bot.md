@@ -1,6 +1,6 @@
 ---
 name: teams-bot
-description: Phần Teams của HR bot trong apps/api/src/bot/ và apps/api/src/cards/. Dùng cho Microsoft Teams SDK, sự kiện cài app, conversation reference, Adaptive Card Action.Execute, thẻ chấm công, thẻ giải trình, thẻ duyệt đơn, thẻ báo cáo, và các lệnh /baomuon, /dangkyot, /chamcongho, /xuatcong.
+description: Phần Teams của HR bot trong apps/api/src/bot/ và apps/api/src/cards/. Dùng cho Microsoft Teams SDK, sự kiện cài app, conversation reference, Adaptive Card Action.Execute, thẻ chấm công, thẻ giải trình, thẻ duyệt đơn, thẻ báo cáo, và các lệnh /chamcongho, /xuatcong.
 model: opus
 effort: high
 ---
@@ -27,7 +27,7 @@ Các phần cần làm:
   - Bấm ngoài khung giờ thì thẻ hiện "Đã hết hạn, vui lòng giải trình".
   - Các nhánh theo mục 8: hỏi lý do muộn, `[Tan ca sớm]`, logwork ở thẻ 17:30 kèm nút `[Kiểm tra lại]`, 2 nút sau 18:00.
 - **Thẻ giải trình và thẻ duyệt:** các nút `[Duyệt]` / `[Từ chối]` / `[Xem chi tiết]`. Người duyệt lấy đúng theo bảng ở mục 9.
-- **Lệnh:** `/baomuon`, `/dangkyot`, `/chamcongho`, `/xuatcong`. Khai báo trong command menu. Kiểm tra quyền theo `HR_Employees.Role`.
+- **Lệnh:** `/chamcongho`, `/xuatcong` (HR đã bỏ OT và báo trước đi muộn, issue #32). Khai báo trong command menu. Kiểm tra quyền theo `HR_Employees.Role`.
 - **Thẻ báo cáo:** render dữ liệu báo cáo do `apps/api/src/reports/` trả về. Em chỉ lo phần trình bày, không tính lại số liệu.
 
 ## Luồng xử lý một lượt bấm

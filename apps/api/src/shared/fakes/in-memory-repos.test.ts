@@ -26,7 +26,6 @@ function record(date: LocalDate, personnelId: string, patch: Partial<AttendanceR
     lateMinutes: 0,
     earlyMinutes: 0,
     shortfallMinutes: 0,
-    otMinutes: 0,
     isCompensated: false,
     logworkStatus: null,
     clickUpTasks: null,
@@ -38,20 +37,17 @@ function record(date: LocalDate, personnelId: string, patch: Partial<AttendanceR
 
 function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
   return {
-    type: 'OT',
+    type: 'NO_LOGWORK',
     personnelId: 'TNM001',
     workDate: d('2026-12-07'),
     shift: null,
     reason: 'Release',
     note: null,
-    preNotified: false,
     status: 'Chờ duyệt',
     approver: 'TNM010',
     decidedBy: null,
     decidedAt: null,
     submitDeadline: null,
-    otStart: new Date('2026-12-07T11:00:00Z'),
-    otEnd: new Date('2026-12-07T13:00:00Z'),
     ...patch,
   };
 }
@@ -148,7 +144,6 @@ describe('attendance', () => {
       lateMinutes: 20,
       earlyMinutes: 0,
       shortfallMinutes: 5,
-      otMinutes: 30,
       isCompensated: true,
       logworkStatus: 'Có',
       clickUpTasks: '09:00 Dev',
@@ -227,11 +222,8 @@ describe('requests', () => {
       type: 'LATE_GRACE',
       shift: 'Sáng',
       reason: 'Kẹt xe',
-      note: 'Có báo trước',
-      preNotified: true,
+      note: 'Ghi chú',
       submitDeadline: new Date('2026-12-08T10:00:00Z'),
-      otStart: null,
-      otEnd: null,
     });
     const expected = {
       ...input,
@@ -257,20 +249,15 @@ describe('requests', () => {
     expect(await repos.requests.listInRange(d('2026-12-07'), d('2026-12-07'))).toHaveLength(1);
   });
 
-  test('đơn OT bị từ chối được mở lại với dữ liệu mới', async () => {
+  test('đơn bị từ chối thì create lại vẫn trả đơn cũ', async () => {
     const created = await repos.requests.create(request());
-    await repos.requests.mutate(created.requestId, (r) => ({
+    const rejected = await repos.requests.mutate(created.requestId, (r) => ({
       ...r,
       status: 'Từ chối',
       decidedBy: 'TNM010',
       decidedAt: clock.now(),
     }));
-    const newEnd = new Date('2026-12-07T14:00:00Z');
-    const reopened = await repos.requests.create(request({ otEnd: newEnd }));
-    expect(reopened.status).toBe('Chờ duyệt');
-    expect(reopened.otEnd).toEqual(newEnd);
-    expect(reopened.decidedBy).toBeNull();
-    expect(reopened.decidedAt).toBeNull();
+    expect(await repos.requests.create(request({ reason: 'khác' }))).toEqual(rejected);
   });
 
   test('đơn NO_LOGWORK bị từ chối thì create lại vẫn trả đơn cũ', async () => {

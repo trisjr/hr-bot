@@ -12,6 +12,7 @@ import type {
 import { Hono, type HonoRequest } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { exportMonth } from '../bot/commands/export.js';
+import { REMOVED_VERB_MESSAGE, REMOVED_VERBS } from '../bot/action-data.js';
 import { routeAction } from '../bot/router.js';
 import type { HrRequest } from '../shared/model/request.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../shared/time.js';
@@ -181,6 +182,9 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    if (typeof body.verb === 'string' && REMOVED_VERBS.has(body.verb)) {
+      return c.json({ error: REMOVED_VERB_MESSAGE } satisfies ApiError, 400);
+    }
     if (typeof body.verb !== 'string' || !PHASE1_VERBS.has(body.verb)) {
       return c.json({ error: UNKNOWN_ACTION } satisfies ApiError, 400);
     }

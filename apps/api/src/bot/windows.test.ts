@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { HrRequest } from '../shared/model/request.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
 import { parseLocalDate, parseLocalTime } from '../shared/time.js';
 import { vn } from './testing/fixtures.js';
-import { isOpen, otWindow, punchWindow } from './windows.js';
+import { isOpen, punchWindow } from './windows.js';
 
 const D = parseLocalDate('2026-12-07');
 const SHIFTS: ShiftConfig = {
@@ -57,23 +56,5 @@ describe('khung bấm', () => {
     const w = punchWindow(D, 'CHECK_IN', 'Sáng', shifts);
     expect(isOpen(w, at('08:15'))).toBe(false);
     expect(isOpen(w, at('08:30'))).toBe(true);
-  });
-
-  test('OT: In mở trong [otStart, otEnd), Out mở từ otEnd tới 24:00', () => {
-    const req = {
-      requestId: 'REQ-OT',
-      workDate: parseLocalDate('2026-12-12'),
-      otStart: vn('2026-12-12', '09:00'),
-      otEnd: vn('2026-12-12', '12:00'),
-    } as HrRequest;
-    const inW = otWindow(req, 'In');
-    expect(isOpen(inW, vn('2026-12-12', '08:59'))).toBe(false);
-    expect(isOpen(inW, vn('2026-12-12', '09:00'))).toBe(true);
-    expect(isOpen(inW, vn('2026-12-12', '12:00'))).toBe(false);
-    const outW = otWindow(req, 'Out');
-    expect(isOpen(outW, vn('2026-12-12', '11:59'))).toBe(false);
-    expect(isOpen(outW, vn('2026-12-12', '12:00'))).toBe(true);
-    expect(isOpen(outW, vn('2026-12-12', '23:59'))).toBe(true);
-    expect(isOpen(outW, vn('2026-12-13', '00:00'))).toBe(false);
   });
 });

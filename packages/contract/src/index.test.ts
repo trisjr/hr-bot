@@ -30,7 +30,7 @@ describe('contract DTO types', () => {
 
   it('ViewDto kinds', () => {
     expectTypeOf<ViewDto['kind']>().toEqualTypeOf<
-      'checkIn' | 'checkOut' | 'otPunch' | 'explanation' | 'approval' | 'exportReady' | 'notice'
+      'checkIn' | 'checkOut' | 'explanation' | 'approval' | 'exportReady' | 'notice'
     >();
   });
 
@@ -57,7 +57,7 @@ describe('contract DTO types', () => {
       { kind: 'askReason', lateMinutes: 1 },
       { kind: 'ineligible', lateMinutes: 1, why: 'TOO_LATE' },
       { kind: 'ineligible', lateMinutes: 1, why: 'WEEK_USED' },
-      { kind: 'graceRequested', lateMinutes: 1, preNotified: true },
+      { kind: 'graceRequested', lateMinutes: 1 },
       { kind: 'reasonSkipped', lateMinutes: 1 },
     ] as const;
     expectTypeOf([open, expired, done, lates]).not.toBeAny();
@@ -79,16 +79,6 @@ describe('contract DTO types', () => {
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
   });
 
-  it('ViewDto otPunch: every state', () => {
-    const base = { personnelId: 'E1', requestId: 'R1', workDate: DAY, punch: 'In', otStart: ISO, otEnd: ISO } as const;
-    const views: ViewDto[] = [
-      { kind: 'otPunch', view: { ...base, state: { kind: 'open' } } },
-      { kind: 'otPunch', view: { ...base, punch: 'Out', state: { kind: 'expired', at: null } } },
-      { kind: 'otPunch', view: { ...base, state: { kind: 'done', at: ISO } } },
-    ];
-    expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
-  });
-
   it('ViewDto explanation: every state', () => {
     const base = { personnelId: 'E1', workDate: DAY, requestType: 'MISSING_PUNCH', shift: null, deadline: ISO, issue: 'i' } as const;
     const views: ViewDto[] = [
@@ -104,20 +94,17 @@ describe('contract DTO types', () => {
   it('ViewDto approval: every state, request and punches', () => {
     const request = {
       requestId: 'REQ-1',
-      type: 'OT',
+      type: 'LATE_GRACE',
       personnelId: 'E1',
       workDate: DAY,
-      shift: null,
+      shift: 'Sáng',
       reason: 'r',
       note: null,
-      preNotified: false,
       status: 'Chờ duyệt',
       approver: 'E2',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: ISO,
-      otEnd: ISO,
       createdAt: ISO,
     } as const;
     const requester = { personnelId: 'E1', fullName: 'A', unit: null } as const;

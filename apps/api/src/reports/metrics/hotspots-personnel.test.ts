@@ -50,10 +50,10 @@ test('hotspots: On-time giảm xét riêng từng Unit', () => {
   expect(result.map((h) => h.unit)).toEqual(['Ocean']);
 });
 
-function pendingAt(createdAt: string, approver: string, type: 'MISSING_PUNCH' | 'LATE_NOTICE' = 'MISSING_PUNCH') {
+function pendingAt(createdAt: string, approver: string) {
   return makeRequest({
     personnelId: PEOPLE.dung.personnelId,
-    type,
+    type: 'MISSING_PUNCH',
     shift: 'Sáng',
     approver,
     createdAt: new Date(createdAt),
@@ -81,7 +81,6 @@ test('hotspots: Head để đơn chờ quá 24 giờ', () => {
     },
   ]);
   expect(run([pendingAt('2026-12-01T00:00:00Z', PEOPLE.giang.personnelId)])).toEqual([]); // chờ Admin
-  expect(run([pendingAt('2026-12-01T00:00:00Z', em, 'LATE_NOTICE')])).toEqual([]);
   expect(run([pendingAt('2026-12-10T11:14:00Z', em), pendingAt('2026-12-01T00:00:00Z', PEOPLE.chi.personnelId)]).map((h) => h.unit)).toEqual([
     'Mountain',
     'Ocean',

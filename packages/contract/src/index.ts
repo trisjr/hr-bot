@@ -13,8 +13,8 @@ export type Role = 'Member' | 'Head' | 'Admin' | 'CEO';
 export type ShiftName = 'Sáng' | 'Chiều';
 /** Loại nghỉ phép, như `LeaveType` của domain. */
 export type LeaveType = 'P' | 'Ô' | 'KL';
-export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'OT' | 'LATE_NOTICE';
-export type RequestStatus = 'Chờ duyệt' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã ghi nhận';
+export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK';
+export type RequestStatus = 'Chờ duyệt' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn';
 
 export interface MeDto {
   upn: string;
@@ -31,14 +31,11 @@ export interface HrRequestDto {
   shift: ShiftName | null;
   reason: string;
   note: string | null;
-  preNotified: boolean;
   status: RequestStatus;
   approver: string | null;
   decidedBy: string | null;
   decidedAt: IsoDateTime | null;
   submitDeadline: IsoDateTime | null;
-  otStart: IsoDateTime | null;
-  otEnd: IsoDateTime | null;
   createdAt: IsoDateTime;
 }
 
@@ -61,7 +58,7 @@ export type LatePromptDto =
   | { kind: 'none' }
   | { kind: 'askReason'; lateMinutes: number }
   | { kind: 'ineligible'; lateMinutes: number; why: 'TOO_LATE' | 'WEEK_USED' }
-  | { kind: 'graceRequested'; lateMinutes: number; preNotified: boolean }
+  | { kind: 'graceRequested'; lateMinutes: number }
   | { kind: 'reasonSkipped'; lateMinutes: number };
 
 export interface CheckInViewDto {
@@ -84,16 +81,6 @@ export interface CheckOutViewDto {
     | { kind: 'choices' }
     | { kind: 'expired'; outAt: IsoDateTime | null }
     | { kind: 'done'; outAt: IsoDateTime };
-}
-
-export interface OtPunchViewDto {
-  personnelId: string;
-  requestId: string;
-  workDate: LocalDateStr;
-  punch: 'In' | 'Out';
-  otStart: IsoDateTime;
-  otEnd: IsoDateTime;
-  state: { kind: 'open' } | { kind: 'expired'; at: IsoDateTime | null } | { kind: 'done'; at: IsoDateTime };
 }
 
 export interface ExplanationViewDto {
@@ -124,7 +111,6 @@ export interface ApprovalViewDto {
 export type ViewDto =
   | { kind: 'checkIn'; view: CheckInViewDto }
   | { kind: 'checkOut'; view: CheckOutViewDto }
-  | { kind: 'otPunch'; view: OtPunchViewDto }
   | { kind: 'explanation'; view: ExplanationViewDto }
   | { kind: 'approval'; view: ApprovalViewDto }
   | { kind: 'exportReady'; month: string; url: string }

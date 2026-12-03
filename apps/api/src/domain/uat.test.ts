@@ -16,7 +16,7 @@ describe('UAT', () => {
     const r = computeDay(
       dayInput({
         record: fullDay({ in1: '08:20', out1: '12:00', in2: '13:30', out2: '17:50' }),
-        requests: [request('LATE_GRACE', 'Đã duyệt', { shift: 'Sáng', preNotified: true })],
+        requests: [request('LATE_GRACE', 'Đã duyệt', { shift: 'Sáng' })],
       }),
     );
     expect(r).toMatchObject({ dailyCode: 'X', isCompensated: true, shortfallMinutes: 0, lateMinutes: 20 });

@@ -8,7 +8,7 @@ import { notice, type BotDeps } from '../deps.js';
 import { applyPunch, slotOf, standardTime } from '../punches.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { CHECKOUT_CHOICE_TIME, isOpen, punchWindow } from '../windows.js';
-import { checkInDoneView, decideLatePrompt, expiredCheckInView } from './late.js';
+import { assessLate, checkInDoneView, expiredCheckInView } from './late.js';
 import { formatLogworkLines, readLogwork } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
@@ -67,14 +67,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
 
   if (a.choice === 'confirm') {
     const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null });
-    const late = await decideLatePrompt(deps, {
-      employee: actor,
-      workDate: a.workDate,
-      shift: a.shift,
-      inAt: record[inSlot]!,
-      now,
-      createFromNotice: true,
-    });
+    const late = await assessLate(deps, { ...base, inAt: record[inSlot]! });
     return viewResult(checkInDoneView(deps, { ...base, record, late, now }));
   }
 
@@ -87,14 +80,7 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
     const daily = outSlot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;
     record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: outSlot, at: now, now, daily });
   }
-  const late = await decideLatePrompt(deps, {
-    employee: actor,
-    workDate: a.workDate,
-    shift: a.shift,
-    inAt: record[inSlot]!,
-    now,
-    createFromNotice: false,
-  });
+  const late = await assessLate(deps, { ...base, inAt: record[inSlot]! });
   return viewResult(checkInDoneView(deps, { ...base, record, late, now }));
 }
 

@@ -154,14 +154,6 @@ function Body({ view, act, inPanel, autoFilled }: { view: ViewDto; act: Act; inP
           </CardContent>
         </Card>
       );
-    case 'otPunch':
-      return (
-        <Card className="py-5 shadow-2xs">
-          <CardContent className="px-5 text-sm text-muted-foreground">
-            <p>This view is not available on the web portal yet.</p>
-          </CardContent>
-        </Card>
-      );
     case 'approval':
       return <ApprovalCard view={view.view} act={act} />;
   }

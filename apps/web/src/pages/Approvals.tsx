@@ -191,7 +191,7 @@ export function ApprovalsPage() {
     <section>
       <PageHeader
         title="Approvals"
-        description="Review and decide on late grace, explanation, and OT requests"
+        description="Review and decide on late grace and explanation requests"
       />
       {me.employee === null ? <UnknownViewer /> : <ApprovalList />}
     </section>

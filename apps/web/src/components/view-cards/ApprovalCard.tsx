@@ -109,7 +109,6 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
   const [rejecting, setRejecting] = useState(false);
   const r = v.request;
   const s = v.state;
-  const hasOt = r.otStart !== null && r.otEnd !== null;
   const who = `${v.requester.fullName} (${v.requester.personnelId})${v.requester.unit ? ` · ${v.requester.unit}` : ''}`;
 
   const decide = (decision: 'approve' | 'reject', note = '') =>
@@ -120,8 +119,6 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
     ['Date', formatDate(r.workDate)],
   ];
   if (r.shift) detailRows.push(['Shift', SHIFT_LABELS[r.shift]]);
-  if (hasOt) detailRows.push(['OT hours', `${formatTime(r.otStart)}–${formatTime(r.otEnd)}`]);
-  if (r.preNotified) detailRows.push(['Pre-notified', 'Yes']);
   detailRows.push(['Reason', r.reason || '—']);
   detailRows.push(['Note', r.note ?? '—']);
 
@@ -189,13 +186,6 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                 <PunchTile label={SLOT_LABELS.outMorning} iso={v.punches.outMorning} />
                 <PunchTile label={SLOT_LABELS.inAfternoon} iso={v.punches.inAfternoon} />
                 <PunchTile label={SLOT_LABELS.outAfternoon} iso={v.punches.outAfternoon} />
-              </dl>
-            )}
-
-            {hasOt && (
-              <dl className="mt-3 grid grid-cols-2 gap-2.5">
-                <PunchTile label="OTStart" iso={r.otStart} />
-                <PunchTile label="OTEnd" iso={r.otEnd} />
               </dl>
             )}
           </CardContent>

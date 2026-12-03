@@ -43,7 +43,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
     const { h, sim, lateCard, afterReason } = await lateWithReason();
     expect(checkInOf(lateCard).state).toMatchObject({ kind: 'done', late: { kind: 'askReason', lateMinutes: 20 } });
     expect((await sim.record('TNM001', MON))?.inMorning).toEqual(vn(MON, '08:20'));
-    expect(checkInOf(afterReason).state).toMatchObject({ kind: 'done', late: { kind: 'graceRequested', lateMinutes: 20, preNotified: false } });
+    expect(checkInOf(afterReason).state).toMatchObject({ kind: 'done', late: { kind: 'graceRequested', lateMinutes: 20 } });
 
     expect(await h.repos.requests.get(GRACE)).toMatchObject({
       type: 'LATE_GRACE',
@@ -51,7 +51,6 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
       status: 'Chờ duyệt',
       approver: 'TNM020',
       reason: 'Kẹt xe trên cầu Sài Gòn',
-      preNotified: false,
     });
     const approvals = h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL');
     expect(approvals.map((s) => s.target)).toEqual([{ kind: 'person', personnelId: 'TNM020' }]);

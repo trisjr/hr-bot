@@ -43,7 +43,7 @@ const report: ReportDto = {
       emptyText: 'Không có đơn chờ.',
       items: [
         { text: 'Nguyễn Văn A xin ân hạn đi muộn', approvalRequestId: 'R1' },
-        { text: 'Lê Thị B đăng ký OT', approvalRequestId: 'R/2' },
+        { text: 'Lê Thị B giải trình thiếu mốc', approvalRequestId: 'R/2' },
         { text: 'Ghi chú không có đơn', approvalRequestId: null },
       ],
     },

@@ -80,7 +80,6 @@ export function record(p: Punches = {}, overrides: Partial<AttendanceRecord> = {
     lateMinutes: 0,
     earlyMinutes: 0,
     shortfallMinutes: 0,
-    otMinutes: 0,
     isCompensated: false,
     logworkStatus: p.logworkStatus === undefined ? 'Có' : p.logworkStatus,
     clickUpTasks: null,
@@ -102,11 +101,8 @@ export function leave(half: LeaveHalf, type: LeaveType, date: LocalDate = D): Le
 export interface RequestOptions {
   shift?: ShiftName | null;
   workDate?: LocalDate;
-  otStart?: Date | null;
-  otEnd?: Date | null;
   createdAt?: Date;
   decidedAt?: Date | null;
-  preNotified?: boolean;
   reason?: string;
   requestId?: string;
 }
@@ -122,14 +118,11 @@ export function request(type: RequestType, status: RequestStatus, o: RequestOpti
     shift,
     reason: o.reason ?? 'Kẹt xe',
     note: null,
-    preNotified: o.preNotified ?? false,
     status,
     approver: 'TNM900',
     decidedBy: status === 'Đã duyệt' || status === 'Từ chối' ? 'TNM900' : null,
     decidedAt: o.decidedAt ?? null,
     submitDeadline: null,
-    otStart: o.otStart ?? null,
-    otEnd: o.otEnd ?? null,
     createdAt: o.createdAt ?? at(workDate, '08:30'),
   };
 }
@@ -152,12 +145,10 @@ export function dayInput(overrides: Partial<DayInput> = {}): DayInput {
 }
 
 const graced = (shift: ShiftName, status: RequestStatus = 'Đã duyệt') => request('LATE_GRACE', status, { shift });
-const otRequest = (date: LocalDate, from: string, to: string, status: RequestStatus = 'Đã duyệt') =>
-  request('OT', status, { workDate: date, otStart: at(date, from), otEnd: at(date, to) });
 
 /**
  * Bảng kịch bản dùng chung cho các test bất biến (R11, R33). Mỗi kịch bản là một `DayInput`
- * phủ một nhánh của `evaluateDay`: muộn, sớm, ân hạn, làm bù, thiếu mốc, nghỉ, lễ, OT, ngoài phạm vi.
+ * phủ một nhánh của `evaluateDay`: muộn, sớm, ân hạn, làm bù, thiếu mốc, nghỉ, lễ, cuối tuần, ngoài phạm vi.
  */
 export const SCENARIOS: Array<[string, DayInput]> = [
   ['đủ 4 mốc đúng giờ', dayInput({ record: fullDay() })],
@@ -227,18 +218,17 @@ export const SCENARIOS: Array<[string, DayInput]> = [
   ['ngày lễ', dayInput({ holidays: [D], record: fullDay({ in1: '08:40' }) })],
   ['trước GoLive', dayInput({ workDate: d('2026-12-04'), record: fullDay({ in1: '08:40', date: d('2026-12-04') }) })],
   [
-    'OT ngày thường, bù trước',
+    'làm bù tới 18:30, dư phút sau giờ',
     dayInput({
       record: fullDay({ in1: '08:20', out2: '18:30' }),
-      requests: [graced('Sáng'), otRequest(D, '17:30', '19:00')],
+      requests: [graced('Sáng')],
     }),
   ],
   [
-    'OT Thứ 7',
+    'Thứ 7 có mốc',
     dayInput({
       workDate: d('2026-12-12'),
       record: record({ in1: '08:10', out2: '17:30', date: d('2026-12-12') }),
-      requests: [otRequest(d('2026-12-12'), '08:00', '17:00')],
     }),
   ],
 ];

@@ -39,7 +39,6 @@ export interface AttendanceRecord {
   earlyMinutes: number;
   /** Phút thiếu hụt của riêng ngày này. Lũy kế tháng là tổng của trường này. */
   shortfallMinutes: number;
-  otMinutes: number;
   isCompensated: boolean;
   logworkStatus: LogworkStatus | null;
   clickUpTasks: string | null;

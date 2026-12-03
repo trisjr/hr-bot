@@ -86,7 +86,6 @@ describe('describeDay: ô và vi phạm từng ca', () => {
       expect(r.morning).toMatchObject({ cell: '—', violations: [] });
       expect(r.afternoon).toMatchObject({ cell: '—', violations: [] });
       expect(r.dayViolations).toEqual([]);
-      expect(r.otDayType).toBeNull();
     }
   });
 
@@ -165,24 +164,9 @@ describe('describeDay: ô và vi phạm từng ca', () => {
     }
   });
 
-  it('R33 otDayType', () => {
-    const otReq = (date: string, from: string, to: string) =>
-      request('OT', 'Đã duyệt', { workDate: d(date), otStart: at(date, from), otEnd: at(date, to) });
-    expect(
-      describeDay(dayInput({ record: fullDay({ out2: '19:00' }), requests: [otReq('2026-12-08', '18:00', '20:00')] }))
-        .otDayType,
-    ).toBe('Ngày thường');
-    expect(describeDay(dayInput({ record: fullDay({ out2: '19:00' }) })).otDayType).toBeNull();
-    const sat = d('2026-12-12');
-    expect(
-      describeDay(
-        dayInput({
-          workDate: sat,
-          record: record({ in1: '08:00', out2: '10:00', date: sat }),
-          requests: [otReq('2026-12-12', '08:00', '12:00')],
-        }),
-      ).otDayType,
-    ).toBe('Cuối tuần');
+  it('R33 Out 19:30 không sinh trường OT nào', () => {
+    const detail = describeDay(dayInput({ record: fullDay({ out2: '19:30' }) }));
+    expect(Object.keys(detail).sort()).toEqual(['afternoon', 'dayViolations', 'morning']);
   });
 
   it.each(SCENARIOS)('R33 khớp computeDay: %s', (_name, input) => {

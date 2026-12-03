@@ -34,7 +34,6 @@ export type DayResult = Pick<
   | 'lateMinutes'
   | 'earlyMinutes'
   | 'shortfallMinutes'
-  | 'otMinutes'
   | 'isCompensated'
 >;
 
@@ -42,15 +41,13 @@ export interface GraceCheckInput {
   /** Ngày của lượt muộn; domain tự lọc `weekRequests` theo tuần Thứ 2 đến CN chứa ngày này. */
   workDate: LocalDate;
   lateMinutes: number;
-  /** Có báo trước (`/baomuon`) hoặc nhập lý do lúc bấm thẻ muộn. */
+  /** Có nhập lý do lúc bấm thẻ muộn. */
   hasReason: boolean;
   /** Các đơn của người đó quanh `workDate` (ít nhất [`workDate − 6`, `workDate + 6`]), mọi loại. */
   weekRequests: HrRequest[];
   /** Bỏ qua đơn này khi đếm, dùng lúc kiểm tra lại khi duyệt. */
   excludeRequestId: string | null;
 }
-
-export type OtDayType = 'Ngày thường' | 'Cuối tuần' | 'Ngày lễ';
 
 /** Mã của một ca trong bảng công. `null`: ca đang mở, chưa tới, hoặc Thứ 7/CN không phải ngày lễ. */
 export type ShiftCell = 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'Chờ' | '—' | null;
@@ -71,7 +68,6 @@ export interface DayDetail {
   afternoon: ShiftDetail;
   /** Chỉ `NO_LOGWORK`. */
   dayViolations: Violation[];
-  otDayType: OtDayType | null;
 }
 
 export interface LogworkStatusInput {
@@ -98,5 +94,4 @@ export interface AttendanceRules {
   explanationDeadline(workDate: LocalDate, holidays: LocalDate[]): Date;
   isGraceEligible(input: GraceCheckInput): boolean;
   isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean;
-  classifyOtDay(date: LocalDate, holidays: LocalDate[]): OtDayType;
 }

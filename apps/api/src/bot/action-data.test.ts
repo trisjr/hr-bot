@@ -6,7 +6,6 @@ const samples: Record<string, { data: Record<string, unknown>; required: string 
     data: { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' },
     required: 'choice',
   },
-  otPunch: { data: { personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' }, required: 'requestId' },
   lateReason: { data: { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng', reason: 'kẹt xe' }, required: 'shift' },
   recheckLogwork: { data: { personnelId: 'TNM001', workDate: '2026-12-07' }, required: 'workDate' },
   explain: {
@@ -21,8 +20,6 @@ const samples: Record<string, { data: Record<string, unknown>; required: string 
     required: 'requestType',
   },
   decide: { data: { requestId: 'REQ-1', decision: 'approve', note: '', from: 'approval' }, required: 'decision' },
-  lateNotice: { data: { workDate: '2026-12-08', shift: 'Sáng', reason: 'đi khám' }, required: 'workDate' },
-  otRequest: { data: { workDate: '2026-12-12', start: '09:00', end: '12:00', reason: 'release' }, required: 'end' },
   proxy: {
     data: { mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: '2026-12-07', time: '08:00', reason: 'lỗi mạng' },
     required: 'slot',

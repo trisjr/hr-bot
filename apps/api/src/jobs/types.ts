@@ -30,8 +30,6 @@ export type SlotKind =
   | 'CHAIN_1800'
   | 'CHAIN_1815'
   | 'END_OF_DAY'
-  | 'OT_IN'
-  | 'OT_OUT'
   | 'MONTH_CLOSE';
 
 export interface MonthRef {
@@ -47,8 +45,6 @@ export interface Slot {
   workDate: LocalDate;
   at: Date;
   until: Date;
-  /** Đơn OT của `OT_IN`, `OT_OUT`. */
-  requestId: string | null;
   /** Tháng được chốt của `MONTH_CLOSE`. */
   month: MonthRef | null;
 }

@@ -6,12 +6,12 @@ import { resolveApprover } from './approver.js';
 
 export type RequestDraft = Pick<
   NewHrRequest,
-  'type' | 'workDate' | 'shift' | 'reason' | 'note' | 'preNotified' | 'submitDeadline' | 'otStart' | 'otEnd'
+  'type' | 'workDate' | 'shift' | 'reason' | 'note' | 'submitDeadline'
 >;
 
 /**
  * Tạo đơn `Chờ duyệt` và gửi thẻ duyệt cho người duyệt (design mục 9).
- * Đơn trùng mã thì dùng lại, không gửi thẻ lần nữa; riêng `OT` đang `Từ chối` thì mở lại và gửi lại.
+ * Đơn trùng mã thì dùng lại, không gửi thẻ lần nữa.
  */
 export async function submitRequest(
   deps: BotDeps,
@@ -20,7 +20,7 @@ export async function submitRequest(
   const { requester, draft, now } = i;
   const requestId = requestIdOf(draft.type, draft.workDate, requester.personnelId, draft.shift);
   const [existing, employees] = await Promise.all([deps.requests.get(requestId), deps.employees.list()]);
-  const created = existing === null || (existing.type === 'OT' && existing.status === 'Từ chối');
+  const created = existing === null;
   const approver = resolveApprover(requester, draft.type, employees);
 
   const request = await deps.requests.create({

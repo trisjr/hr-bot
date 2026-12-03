@@ -15,7 +15,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
-import { DAY2, OT_REQUEST, reportDay, UNREACHED_NAME } from './report-day.js';
+import { DAY2, reportDay, TNM001_EXPLANATION, UNREACHED_NAME } from './report-day.js';
 import { d, listOf, messageIn, metricsOf, sectionOf, type SiteSim, textOf } from './support.js';
 
 let h: Harness;
@@ -47,11 +47,11 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });
 
-  it('đơn chờ Head Ocean: chỉ đơn OT của Nguyễn Văn A, không có đơn LATE_GRACE (chờ Admin) dù cùng người, có nút duyệt', () => {
+  it('đơn chờ Head Ocean: chỉ giải trình thiếu mốc của Nguyễn Văn A, không có đơn LATE_GRACE (chờ Admin) dù cùng người, có nút duyệt', () => {
     const s = sectionOf(ocean, 'Pending Your Approval');
     if (s.kind !== 'list') throw new Error('cần danh sách');
     expect(s.items).toEqual([
-      { text: 'Nguyễn Văn A: OT request on 08/12/2026 (Hỗ trợ release)', approvalRequestId: OT_REQUEST },
+      { text: 'Nguyễn Văn A: Missing punch explanation on 07/12/2026 (Quên bấm)', approvalRequestId: TNM001_EXPLANATION },
     ]);
     expect(textOf(ocean)).not.toContain('Late grace');
     // Pixel có 2 Head nên đơn của Pixel về Admin: báo cáo Pixel (cả hai Head cùng thấy) không có đơn chờ.
@@ -61,13 +61,13 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
   it('bấm Duyệt 1 chạm trên trang báo cáo: Head khác Unit bị từ chối riêng; Head Ocean duyệt thì đơn thành Đã duyệt', async () => {
     sim.at(DAY2, '18:30');
     // Nút Duyệt và Từ chối của trang báo cáo gắn với `approvalRequestId` của dòng (đã kiểm ở test trên).
-    expect(messageIn(await sim.pressDecision('TNM011', OT_REQUEST, 'approve', { from: 'report' }))).toBe(
+    expect(messageIn(await sim.pressDecision('TNM011', TNM001_EXPLANATION, 'approve', { from: 'report' }))).toBe(
       'You do not have permission to decide on this request.',
     );
-    expect((await h.repos.requests.get(OT_REQUEST))?.status).toBe('Chờ duyệt');
+    expect((await h.repos.requests.get(TNM001_EXPLANATION))?.status).toBe('Chờ duyệt');
 
-    const reply = messageIn(await sim.pressDecision('TNM010', OT_REQUEST, 'approve', { from: 'report' }));
+    const reply = messageIn(await sim.pressDecision('TNM010', TNM001_EXPLANATION, 'approve', { from: 'report' }));
     expect(reply).toContain('Approved');
-    expect(await h.repos.requests.get(OT_REQUEST)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM010', decidedAt: vn(DAY2, '18:30') });
+    expect(await h.repos.requests.get(TNM001_EXPLANATION)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM010', decidedAt: vn(DAY2, '18:30') });
   });
 });

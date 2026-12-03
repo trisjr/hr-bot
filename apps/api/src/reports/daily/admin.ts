@@ -154,7 +154,7 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         heading: H.late,
         emptyText: L.emptyText.late,
         items: data.late.map((l) =>
-          item(L.lateLine(l.fullName, l.lateMinutes, l.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon, l.preNotified, l.graced)),
+          item(L.lateLine(l.fullName, l.lateMinutes, l.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon, l.graced)),
         ),
       },
       {

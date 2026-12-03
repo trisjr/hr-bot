@@ -152,6 +152,11 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX login_attempts_lookup ON login_attempts (scope, key, at);
   `,
+  // Gỡ OT và báo trước đi muộn (issue #32).
+  `
+  ALTER TABLE requests DROP COLUMN pre_notified, DROP COLUMN ot_start, DROP COLUMN ot_end;
+  ALTER TABLE attendance_records DROP COLUMN ot_minutes;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

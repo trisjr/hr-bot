@@ -18,14 +18,14 @@ describe('resolveApprover', () => {
     expect(approverOf('TNM001', 'LATE_GRACE')).toBe('TNM020');
   });
 
-  test('dòng 2: MISSING_PUNCH, NO_LOGWORK, OT về Head của Unit', () => {
-    for (const type of ['MISSING_PUNCH', 'NO_LOGWORK', 'OT'] as const) {
+  test('dòng 2: MISSING_PUNCH, NO_LOGWORK về Head của Unit', () => {
+    for (const type of ['MISSING_PUNCH', 'NO_LOGWORK'] as const) {
       expect(approverOf('TNM001', type)).toBe('TNM010');
     }
   });
 
   test('dòng 3: đơn của Head về Admin', () => {
-    expect(approverOf('TNM010', 'OT')).toBe('TNM020');
+    expect(approverOf('TNM010', 'MISSING_PUNCH')).toBe('TNM020');
   });
 
   test('dòng 4: đơn của Admin về CEO', () => {
@@ -38,10 +38,10 @@ describe('resolveApprover', () => {
 
   test('nhiều Admin: lấy PersonnelID nhỏ nhất trừ người nộp', () => {
     // TNM020 nộp thì về CEO (bước 1); bỏ CEO đi thì cũng không bao giờ là chính TNM020.
-    expect(approverOf('TNM020', 'OT')).toBe('TNM030');
-    expect(approverOf('TNM010', 'OT')).toBe('TNM020');
+    expect(approverOf('TNM020', 'MISSING_PUNCH')).toBe('TNM030');
+    expect(approverOf('TNM010', 'MISSING_PUNCH')).toBe('TNM020');
     const noFirstAdmin = all.map((e) => (e.personnelId === 'TNM020' ? { ...e, active: false } : e));
-    expect(approverOf('TNM010', 'OT', noFirstAdmin)).toBe('TNM021');
+    expect(approverOf('TNM010', 'MISSING_PUNCH', noFirstAdmin)).toBe('TNM021');
   });
 
   test('Unit có 2 Head thì về Admin', () => {
@@ -49,7 +49,7 @@ describe('resolveApprover', () => {
   });
 
   test('Member không có Unit thì về Admin', () => {
-    expect(approverOf('TNM002', 'OT')).toBe('TNM020');
+    expect(approverOf('TNM002', 'MISSING_PUNCH')).toBe('TNM020');
   });
 
   test('Head không active bị bỏ qua: Unit còn 0 Head thì về Admin', () => {

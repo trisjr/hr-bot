@@ -4,7 +4,6 @@ import type { HrRequest } from '../shared/model/request.js';
 import type {
   AttendanceRules,
   DayInput,
-  OtDayType,
   ShiftCell,
   ShiftConfig,
   Violation,
@@ -40,8 +39,6 @@ export interface DayFact {
   shifts: [ShiftFact, ShiftFact];
   dayViolations: Violation[];
   shortfallMinutes: number;
-  otMinutes: number;
-  otDayType: OtDayType | null;
   isCompensated: boolean;
   logworkStatus: LogworkStatus | null;
   sourceAudit: SourceAudit[];
@@ -120,8 +117,8 @@ export function buildFacts(input: FactsInput): DayFact[] {
       };
       const result = rules.computeDay(dayInput);
       const detail = rules.describeDay(dayInput);
-      // Ngày không làm việc (cuối tuần, ngày lễ): mốc trong bản ghi là mốc OT (In ghi vào
-      // `inMorning`, Out vào `outAfternoon`), không phải check-in/check-out của ca.
+      // Ngày không làm việc (cuối tuần, ngày lễ): mốc trong bản ghi (nếu Admin chấm hộ) không phải
+      // check-in/check-out của ca.
       const workingDay = rules.isWorkingDay(date, holidays);
       const lateOf = (shift: ShiftName, at: Date | null) =>
         !workingDay || at === null ? 0 : rules.shiftLateMinutes(date, shift, at, shifts);
@@ -160,8 +157,6 @@ export function buildFacts(input: FactsInput): DayFact[] {
         ],
         dayViolations: detail.dayViolations,
         shortfallMinutes: result.shortfallMinutes,
-        otMinutes: result.otMinutes,
-        otDayType: detail.otDayType,
         isCompensated: result.isCompensated,
         logworkStatus: record?.logworkStatus ?? null,
         sourceAudit: record?.sourceAudit ?? [],

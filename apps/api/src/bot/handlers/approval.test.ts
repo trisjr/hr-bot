@@ -258,37 +258,3 @@ describe('duyệt LATE_GRACE', () => {
     expect((await t.repos.requests.get(requestId))?.status).toBe('Từ chối');
   });
 });
-
-describe('duyệt OT', () => {
-  const SAT = parseLocalDate('2026-12-12');
-  const ot = {
-    type: 'OT' as const,
-    shift: null,
-    workDate: SAT,
-    otStart: vn('2026-12-12', '09:00'),
-    otEnd: vn('2026-12-12', '12:00'),
-  };
-
-  test('duyệt OT cuối tuần trong khung OT: gửi thẻ OT_PUNCH In', async () => {
-    const { t, requestId } = await setup(ot, vn('2026-12-12', '09:30'));
-    await decide(t, 'TNM010', requestId);
-    expect(t.cards.sent.map((s) => [s.target, s.intent])).toEqual([
-      [{ kind: 'person', personnelId: 'TNM001' }, { kind: 'OT_PUNCH', workDate: SAT, punch: 'In', requestId }],
-    ]);
-  });
-
-  test('duyệt sau OTEnd: không gửi', async () => {
-    const { t, requestId } = await setup(ot, vn('2026-12-12', '12:00'));
-    await decide(t, 'TNM010', requestId);
-    expect(t.cards.sent).toEqual([]);
-  });
-
-  test('duyệt OT ngày thường trong khung: không gửi thẻ OT', async () => {
-    const { t, requestId } = await setup(
-      { ...ot, workDate: D, otStart: at('18:00'), otEnd: at('20:00') },
-      at('18:30'),
-    );
-    await decide(t, 'TNM010', requestId);
-    expect(t.cards.sent).toEqual([]);
-  });
-});

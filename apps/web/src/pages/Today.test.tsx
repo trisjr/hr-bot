@@ -154,7 +154,7 @@ const TODO: TodayDto['todo'] = [
 
 const PENDING: ApprovalListItemDto[] = [
   { requestId: 'R1', requesterName: 'Lê Thị B', type: 'LATE_GRACE', date: '2026-11-30', shift: 'Sáng' },
-  { requestId: 'R/2', requesterName: 'Trần Văn C', type: 'OT', date: '2026-12-01', shift: null },
+  { requestId: 'R/2', requesterName: 'Trần Văn C', type: 'NO_LOGWORK', date: '2026-12-01', shift: null },
 ];
 
 const manyPending = (n: number): ApprovalListItemDto[] =>
@@ -194,7 +194,7 @@ test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp
   expect(links[0]).toHaveTextContent('30/11/2026');
   expect(links[0]).toHaveTextContent('Morning');
   expect(links[1]).toHaveTextContent('Trần Văn C');
-  expect(links[1]).toHaveTextContent('OT request');
+  expect(links[1]).toHaveTextContent('Missing logwork explanation');
   expect(within(block).queryByRole('list', { name: 'Your explanations' })).not.toBeInTheDocument();
   expect(within(block).queryByRole('link', { name: /View all/ })).not.toBeInTheDocument();
   expect(within(block).queryByText('Nothing to handle')).not.toBeInTheDocument();

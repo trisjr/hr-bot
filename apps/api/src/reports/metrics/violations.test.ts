@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { makeFact, makeRequest, PEOPLE } from '../testing/fixtures.js';
+import { makeFact, PEOPLE } from '../testing/fixtures.js';
 import { lateItems, repeatViolators, violationsOf } from './violations.js';
 
 const chi = PEOPLE.chi;
@@ -57,13 +57,12 @@ test('repeatViolators: 2 vi phạm là Repeat Violator, 1 thì không', () => {
   expect(repeatViolators(facts, 3)).toEqual([]);
 });
 
-test('lateItems: kèm số phút, cờ báo trước và graced', () => {
+test('lateItems: kèm số phút và graced', () => {
   const an = PEOPLE.an.personnelId;
   const facts = [
     makeFact({
       personnelId: an,
       shifts: [{ lateMinutes: 20, status: 'Muộn' }, {}],
-      requests: [makeRequest({ personnelId: an, type: 'LATE_NOTICE', shift: 'Sáng', status: 'Đã ghi nhận' })],
     }),
     makeFact({
       personnelId: PEOPLE.dung.personnelId,
@@ -73,24 +72,13 @@ test('lateItems: kèm số phút, cờ báo trước và graced', () => {
     makeFact({ personnelId: PEOPLE.binh.personnelId }),
   ];
   expect(lateItems(facts)).toEqual([
-    { personnelId: an, fullName: PEOPLE.an.fullName, shift: 'Sáng', lateMinutes: 20, preNotified: true, graced: false },
+    { personnelId: an, fullName: PEOPLE.an.fullName, shift: 'Sáng', lateMinutes: 20, graced: false },
     {
       personnelId: PEOPLE.dung.personnelId,
       fullName: PEOPLE.dung.fullName,
       shift: 'Chiều',
       lateMinutes: 35,
-      preNotified: false,
       graced: true,
     },
   ]);
-});
-
-test('lateItems: báo trước ca sáng không tính cho ca chiều', () => {
-  const an = PEOPLE.an.personnelId;
-  const fact = makeFact({
-    personnelId: an,
-    shifts: [{}, { lateMinutes: 20, status: 'Muộn' }],
-    requests: [makeRequest({ personnelId: an, type: 'LATE_NOTICE', shift: 'Sáng', status: 'Đã ghi nhận' })],
-  });
-  expect(lateItems([fact])[0]!.preNotified).toBe(false);
 });

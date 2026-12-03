@@ -62,20 +62,17 @@ export const employee: Omit<Employee, 'id'> = {
 
 export function request(patch: Partial<NewHrRequest> = {}): NewHrRequest {
   return {
-    type: 'OT',
+    type: 'NO_LOGWORK',
     personnelId: 'TNM001',
     workDate: d('2026-12-07'),
     shift: null,
     reason: 'Release',
     note: null,
-    preNotified: false,
     status: 'Chờ duyệt',
     approver: 'TNM010',
     decidedBy: null,
     decidedAt: null,
     submitDeadline: null,
-    otStart: new Date('2026-12-07T11:00:00Z'),
-    otEnd: new Date('2026-12-07T13:00:00Z'),
     ...patch,
   };
 }
@@ -97,7 +94,6 @@ export function record(date: LocalDate, personnelId: string, patch: Partial<Atte
     lateMinutes: 0,
     earlyMinutes: 0,
     shortfallMinutes: 0,
-    otMinutes: 0,
     isCompensated: false,
     logworkStatus: null,
     clickUpTasks: null,
@@ -230,32 +226,13 @@ export function describeRepoContract(
   group('requests', `${label}: requests`, () => {
     test('create trùng mã đơn trả đúng đơn đã có', async () => {
       const { requests, clock } = await make();
-      const first = await requests.create(request({ type: 'NO_LOGWORK', otStart: null, otEnd: null }));
+      const first = await requests.create(request({ type: 'NO_LOGWORK' }));
       clock.advance(60_000);
-      const second = await requests.create(request({ type: 'NO_LOGWORK', reason: 'khác', otStart: null, otEnd: null }));
+      const second = await requests.create(request({ type: 'NO_LOGWORK', reason: 'khác' }));
       expect(second).toEqual(first);
       expect(first.createdAt).toEqual(new Date('2026-12-07T01:00:00Z'));
       expect(await requests.get(first.requestId)).toEqual(first);
       expect(await requests.listInRange(d('2026-12-07'), d('2026-12-07'))).toHaveLength(1);
-    });
-
-    test('đơn OT bị từ chối được mở lại với dữ liệu mới', async () => {
-      const { requests, clock } = await make();
-      const created = await requests.create(request());
-      await requests.mutate(created.requestId, (r) => ({
-        ...r,
-        status: 'Từ chối',
-        decidedBy: 'TNM010',
-        decidedAt: clock.now(),
-      }));
-      clock.advance(60_000);
-      const newEnd = new Date('2026-12-07T14:00:00Z');
-      const reopened = await requests.create(request({ otEnd: newEnd }));
-      expect(reopened.status).toBe('Chờ duyệt');
-      expect(reopened.otEnd).toEqual(newEnd);
-      expect(reopened.decidedBy).toBeNull();
-      expect(reopened.decidedAt).toBeNull();
-      expect(reopened.createdAt).toEqual(created.createdAt);
     });
 
     test('đơn NO_LOGWORK bị từ chối thì create lại vẫn trả đơn cũ', async () => {

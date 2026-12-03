@@ -239,25 +239,6 @@ describe('Check-in muộn: view trả về từ handlePunch', () => {
     expect(await t.repos.requests.get(GRACE_MORNING)).toBeNull();
   });
 
-  test('có LATE_NOTICE rồi bấm muộn: tạo LATE_GRACE PreNotified ngay lúc bấm, gửi thẻ duyệt cho Admin, view không hỏi lý do', async () => {
-    const t = makeTestDeps(at('08:35'));
-    t.rules.lateMinutes = () => 20;
-    await t.repos.requests.create(
-      newRequest({ type: 'LATE_NOTICE', personnelId: 'TNM001', shift: 'Sáng', reason: 'đi khám', status: 'Đã ghi nhận' }),
-    );
-    const v = await pressIn(t, at('08:35'), action('CHECK_IN', 'Sáng'));
-    expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:35'));
-    expect(await t.repos.requests.get(GRACE_MORNING)).toMatchObject({
-      preNotified: true,
-      reason: 'đi khám',
-      approver: 'TNM020',
-      status: 'Chờ duyệt',
-      shift: 'Sáng',
-    });
-    expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([[{ kind: 'person', personnelId: 'TNM020' }, 'APPROVAL']]);
-    expect(v.state).toMatchObject({ kind: 'done', late: { kind: 'graceRequested', lateMinutes: 20, preNotified: true } });
-  });
-
   test('Check-in chiều muộn lúc 14:00: ghi In chiều, view hỏi lý do cho ca Chiều', async () => {
     const t = makeTestDeps(at('14:00'));
     t.rules.lateMinutes = (shift) => (shift === 'Chiều' ? 15 : 0);

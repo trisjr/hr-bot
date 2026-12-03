@@ -12,8 +12,8 @@ test('pendingForViewer: Admin thấy mọi đơn, Head chỉ đơn giao cho mìn
   const employee = (id: string) => h.people.find((p) => p.personnelId === id)!;
   const make = (approver: string, personnelId: string) =>
     h.repos.requests.create({
-      type: 'LATE_GRACE', personnelId, workDate: D, shift: 'Sáng', reason: 'x', note: null, preNotified: false,
-      status: 'Chờ duyệt', approver, decidedBy: null, decidedAt: null, submitDeadline: null, otStart: null, otEnd: null,
+      type: 'LATE_GRACE', personnelId, workDate: D, shift: 'Sáng', reason: 'x', note: null,
+      status: 'Chờ duyệt', approver, decidedBy: null, decidedAt: null, submitDeadline: null,
     });
   await make('TNM010', 'TNM001');
   await make('TNM020', 'TNM002');

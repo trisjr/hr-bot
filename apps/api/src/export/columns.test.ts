@@ -36,5 +36,5 @@ test('columns: số công hiển thị ở dạng số, công bị trừ có c�
   for (const key of ['totalWork', 'x', 'p', 'sick', 'kl', 'l', 'ro']) {
     expect(SUMMARY_COLUMNS.find((c) => c.key === key)?.numFmt).toBe('0.0');
   }
-  expect(keys).toEqual(expect.arrayContaining(['otWeekdayHours', 'otWeekendHours', 'otHolidayHours']));
+  expect(keys.filter((k) => /^ot/i.test(k))).toEqual([]);
 });

@@ -13,8 +13,6 @@ export const REQUEST_TITLE: Record<RequestType, string> = {
   LATE_GRACE: 'Late grace request',
   MISSING_PUNCH: 'Missing punch explanation',
   NO_LOGWORK: 'Missing logwork explanation',
-  OT: 'OT request',
-  LATE_NOTICE: 'Late notice',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -41,5 +39,4 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   'Đã duyệt': 'Approved',
   'Từ chối': 'Rejected',
   'Quá hạn': 'Expired',
-  'Đã ghi nhận': 'Recorded',
 };

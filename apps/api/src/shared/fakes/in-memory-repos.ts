@@ -127,15 +127,6 @@ export class InMemoryRequestRepo implements RequestRepo {
       let stored: HrRequest;
       if (!existing) {
         stored = { ...copy(req), requestId, createdAt: this.clock.now() };
-      } else if (existing.type === 'OT' && existing.status === 'Từ chối') {
-        stored = {
-          ...copy(req),
-          requestId,
-          createdAt: existing.createdAt,
-          status: 'Chờ duyệt',
-          decidedBy: null,
-          decidedAt: null,
-        };
       } else {
         return Promise.resolve(copy(existing));
       }

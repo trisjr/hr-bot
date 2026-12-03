@@ -37,20 +37,25 @@ describe('routeAction', () => {
     expect(await recordsOn(t)).toEqual([]);
   });
 
+  test('routeAction: verb OT và báo trước đi muộn đã gỡ thì báo không hỗ trợ, không ghi', async () => {
+    const t = makeTestDeps(vn('2026-12-12', '09:05'));
+    const cases: [string, Record<string, unknown>][] = [
+      ['otPunch', { personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' }],
+      ['otRequest', { workDate: '2026-12-12', start: '09:00', end: '12:00', reason: 'release' }],
+      ['lateNotice', { workDate: '2026-12-14', shift: 'Sáng', reason: 'đi khám' }],
+    ];
+    for (const [verb, data] of cases) {
+      expect(await route(t, 'TNM001', verb, data)).toEqual(notice('OT and late notice are no longer supported.'));
+    }
+    expect(await t.repos.requests.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'))).toEqual([]);
+    expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
+  });
+
   describe('routeAction chuyển đúng handler cho mỗi verb', () => {
     test('punch', async () => {
       const t = makeTestDeps(at('08:05'));
       await route(t, 'TNM001', 'punch', checkIn);
       expect((await recordOf(t, 'TNM001'))?.inMorning).toEqual(at('08:05'));
-    });
-
-    test('otPunch', async () => {
-      const t = makeTestDeps(vn('2026-12-12', '09:05'));
-      const req = await t.repos.requests.create(
-        newRequest({ type: 'OT', personnelId: 'TNM001', workDate: SAT, status: 'Đã duyệt', otStart: vn('2026-12-12', '09:00'), otEnd: vn('2026-12-12', '12:00') }),
-      );
-      await route(t, 'TNM001', 'otPunch', { personnelId: 'TNM001', requestId: req.requestId, punch: 'In' });
-      expect((await recordOf(t, 'TNM001', SAT))?.inMorning).toEqual(vn('2026-12-12', '09:05'));
     });
 
     test('lateReason', async () => {
@@ -84,18 +89,6 @@ describe('routeAction', () => {
       const req = await t.repos.requests.create(newRequest({ type: 'NO_LOGWORK', personnelId: 'TNM001', approver: 'TNM010' }));
       await route(t, 'TNM010', 'decide', { requestId: req.requestId, decision: 'reject', from: 'approval' });
       expect((await t.repos.requests.get(req.requestId))?.status).toBe('Từ chối');
-    });
-
-    test('lateNotice', async () => {
-      const t = makeTestDeps(at('07:00'));
-      await route(t, 'TNM001', 'lateNotice', { workDate: '2026-12-07', shift: 'Sáng', reason: 'đi khám' });
-      expect(await t.repos.requests.get(requestIdOf('LATE_NOTICE', D, 'TNM001', 'Sáng'))).not.toBeNull();
-    });
-
-    test('otRequest', async () => {
-      const t = makeTestDeps(at('10:00'));
-      await route(t, 'TNM001', 'otRequest', { workDate: '2026-12-12', start: '09:00', end: '12:00', reason: 'release' });
-      expect(await t.repos.requests.get(requestIdOf('OT', SAT, 'TNM001', null))).not.toBeNull();
     });
 
     test('proxy: personnelId là người được chấm hộ, không phải người bấm', async () => {

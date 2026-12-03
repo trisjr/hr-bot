@@ -110,7 +110,7 @@ export function renderHeadDaily(data: HeadDailyData): ReportDocument {
         heading: H.late,
         emptyText: L.emptyText.late,
         items: data.late.map((l) =>
-          item(A.lateLine(l.fullName, l.lateMinutes, l.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon, l.preNotified, l.graced)),
+          item(A.lateLine(l.fullName, l.lateMinutes, l.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon, l.graced)),
         ),
       },
       {

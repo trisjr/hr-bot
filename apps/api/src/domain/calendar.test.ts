@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyOtDay, explanationDeadline, isWorkingDay, weekRangeOf } from './calendar.js';
+import { explanationDeadline, isWorkingDay, weekRangeOf } from './calendar.js';
 import { d } from './fixtures.js';
 
 describe('explanationDeadline', () => {
@@ -23,7 +23,7 @@ describe('explanationDeadline', () => {
     );
   });
 
-  it('R24 hạn tính từ ngày OT Thứ 7', () => {
+  it('R24 hạn tính từ ngày Thứ 7', () => {
     expect(explanationDeadline(d('2026-12-12'), []).toISOString()).toBe('2026-12-14T03:00:00.000Z');
   });
 });
@@ -33,14 +33,6 @@ describe('isWorkingDay', () => {
     expect(isWorkingDay(d('2026-12-12'), [])).toBe(false);
     expect(isWorkingDay(d('2027-01-01'), [d('2027-01-01')])).toBe(false);
     expect(isWorkingDay(d('2026-12-08'), [])).toBe(true);
-  });
-});
-
-describe('classifyOtDay', () => {
-  it('R37 lễ > cuối tuần > thường', () => {
-    expect(classifyOtDay(d('2026-12-12'), [])).toBe('Cuối tuần');
-    expect(classifyOtDay(d('2026-12-12'), [d('2026-12-12')])).toBe('Ngày lễ');
-    expect(classifyOtDay(d('2026-12-08'), [])).toBe('Ngày thường');
   });
 });
 

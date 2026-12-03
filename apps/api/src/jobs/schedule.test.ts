@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { SHIFTS, newRequest, vn } from '../bot/testing/fixtures.js';
+import { SHIFTS, vn } from '../bot/testing/fixtures.js';
 import { attendanceRules } from '../domain/index.js';
-import type { HrRequest } from '../shared/model/request.js';
 import { parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import {
   candidateSlots,
@@ -17,22 +16,11 @@ const d = parseLocalDate;
 const rules = attendanceRules;
 const GO_LIVE = d('2026-12-01');
 
-const slotsOf = (date: LocalDate, holidays: LocalDate[] = [], requests: HrRequest[] = [], shifts = SHIFTS) =>
-  daySlots({ date, holidays, shifts, goLiveDate: GO_LIVE, requests, rules });
+const slotsOf = (date: LocalDate, holidays: LocalDate[] = [], shifts = SHIFTS) =>
+  daySlots({ date, holidays, shifts, goLiveDate: GO_LIVE, rules });
 
 const fmt = (date: Date) => new Date(date.getTime() + 7 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
 const table = (list: ReturnType<typeof slotsOf>) => list.map((s) => [s.kind, fmt(s.at), fmt(s.until)]);
-
-function otRequest(personnelId: string, date: LocalDate, start: string, end: string, decidedAt: Date | null): HrRequest {
-  return {
-    ...newRequest({ type: 'OT', personnelId, workDate: date, status: decidedAt ? 'Đã duyệt' : 'Chờ duyệt' }),
-    requestId: `REQ-OT-${personnelId}`,
-    createdAt: vn('2026-12-10', '09:00'),
-    otStart: vn(date, start),
-    otEnd: vn(date, end),
-    decidedAt,
-  };
-}
 
 describe('daySlots', () => {
   test('ngày làm việc: giờ ca lấy từ config, các mốc 18:00, 18:15, 23:59, 10:00 cố định, `until` theo design mục 8', () => {
@@ -54,7 +42,7 @@ describe('daySlots', () => {
       afternoon: { start: parseLocalTime('13:00'), end: parseLocalTime('17:00') },
       onTimeWindowMinutes: 10,
     };
-    const byKind = new Map(slotsOf(d('2026-12-08'), [], [], shifts).map((s) => [s.kind, [fmt(s.at), fmt(s.until)]]));
+    const byKind = new Map(slotsOf(d('2026-12-08'), [], shifts).map((s) => [s.kind, [fmt(s.at), fmt(s.until)]]));
     expect(byKind.get('CHECK_IN_AM')).toEqual(['2026-12-08 07:30', '2026-12-08 11:30']);
     expect(byKind.get('CHECK_OUT_AM')).toEqual(['2026-12-08 11:30', '2026-12-08 13:00']);
     expect(byKind.get('CHECK_IN_PM')).toEqual(['2026-12-08 13:00', '2026-12-08 17:00']);
@@ -68,34 +56,13 @@ describe('daySlots', () => {
     expect(fmt(eod(d('2026-12-31'), [d('2027-01-01')]).until)).toBe('2027-01-04 10:00');
   });
 
-  test('Thứ 7, CN, ngày lễ, ngày trước GoLiveDate: không có slot nào khi không có OT', () => {
+  test('Thứ 7, CN, ngày lễ, ngày trước GoLiveDate: không có slot nào', () => {
     expect(slotsOf(d('2026-12-12'))).toEqual([]);
     expect(slotsOf(d('2026-12-13'))).toEqual([]);
     expect(slotsOf(d('2026-12-09'), [d('2026-12-09')])).toEqual([]);
     expect(slotsOf(d('2026-11-30'))).toEqual([]);
   });
 
-  test('OT ngày không làm việc: duyệt trước OTStart có In và Out; duyệt trong khung chỉ Out; duyệt sau OTEnd hoặc chưa duyệt thì không có', () => {
-    const sat = d('2026-12-12');
-    const requests = [
-      otRequest('TNM001', sat, '09:00', '12:00', vn('2026-12-11', '15:00')),
-      otRequest('TNM002', sat, '09:00', '12:00', vn(sat, '10:00')),
-      otRequest('TNM003', sat, '09:00', '12:00', vn(sat, '12:30')),
-      otRequest('TNM010', sat, '09:00', '12:00', null),
-    ];
-    expect(slotsOf(sat, [], requests).map((s) => [s.id, fmt(s.at), fmt(s.until)])).toEqual([
-      ['OT_IN:2026-12-12:REQ-OT-TNM001', '2026-12-12 09:00', '2026-12-12 12:00'],
-      ['OT_OUT:2026-12-12:REQ-OT-TNM001', '2026-12-12 12:00', '2026-12-13 00:00'],
-      ['OT_OUT:2026-12-12:REQ-OT-TNM002', '2026-12-12 12:00', '2026-12-13 00:00'],
-    ]);
-  });
-
-  test('OT ngày làm việc không có thẻ (chỉ cuối tuần, ngày lễ có thẻ OT)', () => {
-    const tue = d('2026-12-08');
-    const kinds = slotsOf(tue, [], [otRequest('TNM001', tue, '18:00', '20:00', vn('2026-12-07', '09:00'))]).map((s) => s.kind);
-    expect(kinds).not.toContain('OT_IN');
-    expect(kinds).not.toContain('OT_OUT');
-  });
 });
 
 describe('monthCloseSlot', () => {
@@ -127,7 +94,7 @@ describe('monthCloseSlot', () => {
 describe('candidateSlots, isDue', () => {
   test('Thứ 2 lúc 07:00: việc 23:59 của Thứ 6 tuần trước còn mở (gửi bù được), thẻ của Thứ 6 thì không', () => {
     const now = vn('2026-12-14', '07:00');
-    const due = candidateSlots({ now, holidays: [], shifts: SHIFTS, goLiveDate: GO_LIVE, requestsToday: [], rules })
+    const due = candidateSlots({ now, holidays: [], shifts: SHIFTS, goLiveDate: GO_LIVE, rules })
       .filter((s) => isDue(s, now))
       .map((s) => s.id);
     expect(due).toEqual(['END_OF_DAY:2026-12-11']);

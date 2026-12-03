@@ -42,7 +42,7 @@ export function checkInStatus(facts: DayFact[]): { done: number; notYet: PersonR
 
 /**
  * Check-out đếm theo người. Chưa check-out là có ca đang mở đã có In mà chưa có Out (người đó
- * vẫn có thể đang làm bù hoặc OT, nên không phải "thiếu dữ liệu"). Đã check-out là có mặt và mọi
+ * vẫn có thể đang làm bù, nên không phải "thiếu dữ liệu"). Đã check-out là có mặt và mọi
  * ca có In đều có Out. Ca đã đóng mà thiếu Out thuộc mục "thiếu dữ liệu", không nằm ở đây.
  */
 export function checkOutStatus(facts: DayFact[]): { done: number; notYet: PersonRef[] } {

@@ -12,7 +12,6 @@ type WithDate<T> = T & { workDate: LocalDate };
 export type CardIntent =
   | WithDate<{ kind: 'CHECK_IN'; shift: ShiftName }>
   | WithDate<{ kind: 'CHECK_OUT'; shift: ShiftName; logwork: DailyLogwork | null }>
-  | WithDate<{ kind: 'OT_PUNCH'; punch: 'In' | 'Out'; requestId: string }>
   | WithDate<{
       kind: 'EXPLANATION';
       requestType: 'MISSING_PUNCH' | 'NO_LOGWORK';
@@ -34,8 +33,6 @@ function discriminator(intent: CardIntent): string[] {
     case 'CHECK_IN':
     case 'CHECK_OUT':
       return [intent.shift];
-    case 'OT_PUNCH':
-      return [intent.punch, intent.requestId];
     case 'EXPLANATION':
       return intent.shift === null ? [intent.requestType] : [intent.requestType, intent.shift];
     case 'APPROVAL':

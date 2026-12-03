@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { requestIdOf } from '../shared/model/request.js';
-import { D, makeTestDeps, newRequest, OWNER_EMAIL, vn } from './testing/fixtures.js';
+import { D, makeTestDeps, OWNER_EMAIL, vn } from './testing/fixtures.js';
 import { submitRequest, type RequestDraft } from './requests.js';
 
 const NOW = vn('2026-12-08', '09:00');
@@ -11,10 +11,7 @@ const draft = (patch: Partial<RequestDraft> = {}): RequestDraft => ({
   shift: 'Chiều',
   reason: 'Quên bấm',
   note: null,
-  preNotified: false,
   submitDeadline: null,
-  otStart: null,
-  otEnd: null,
   ...patch,
 });
 
@@ -36,18 +33,6 @@ describe('submitRequest', () => {
     expect(again.created).toBe(false);
     expect(again.request.reason).toBe('Quên bấm');
     expect(t.cards.sent).toHaveLength(1);
-  });
-
-  test('OT bị từ chối được mở lại và gửi lại thẻ duyệt', async () => {
-    const t = makeTestDeps(NOW);
-    await t.repos.requests.create(
-      newRequest({ type: 'OT', personnelId: 'TNM001', status: 'Từ chối', approver: 'TNM010', decidedBy: 'TNM010' }),
-    );
-    const ot = draft({ type: 'OT', shift: null, otStart: vn('2026-12-07', '18:00'), otEnd: vn('2026-12-07', '20:00') });
-    const { request, created } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: ot, now: NOW });
-    expect(created).toBe(true);
-    expect(request.status).toBe('Chờ duyệt');
-    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['APPROVAL']);
   });
 
   test('không có người duyệt thì tạo đơn approver null và cảnh báo Admin', async () => {

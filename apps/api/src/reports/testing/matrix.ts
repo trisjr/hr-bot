@@ -125,7 +125,7 @@ export function matrixDataset(): ReportDataset {
       // Đơn của Admin do CEO duyệt: không vào "Chờ Head" hay "Chờ Admin"
       makeRequest({
         personnelId: id('giang'),
-        type: 'OT',
+        type: 'NO_LOGWORK',
         shift: null,
         approver: id('hoa'),
         createdAt: new Date('2026-12-08T05:00:00Z'),

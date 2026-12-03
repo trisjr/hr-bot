@@ -4,7 +4,7 @@
  * Design: mục 12 (/xuatcong [MM/YYYY], luôn tính lại từ dữ liệu hiện tại; lưu vào HR_Exports rồi gửi link; tên file
  * BangCong_<tháng>_<giờ tạo VN>.xlsx; 3 sheet Tong_Hop_Cong, Chi_Tiet_Thang, Nhat_Ky_Dieu_Chinh; mỗi ô Chi_Tiet_Thang đúng
  * 1 mã; ngày trước GoLiveDate là —; cuối tuần trống; ca chờ là Chờ, không tính X cũng không tính Ro), mục 9 (/xuatcong chỉ
- * Admin, trả lời "Đang tạo…" ngay rồi gửi link), mục 7 (mã ca, OT tách loại ngày), mục 11 (người ngoài phạm vi).
+ * Admin, trả lời "Đang tạo…" ngay rồi gửi link), mục 7 (mã ca), mục 11 (người ngoài phạm vi). HR đã bỏ OT: file không có cột OT.
  * Plan P2 Q1: "sau vài giây" chốt là ≤ 15 giây cho 25 người × 1 tháng, đo bằng đồng hồ thật, trên bộ nhớ và trên Postgres (PGlite)
  * (số đo ghi ở tests/uat/README.md).
  * Spec khác design: file chốt tự động là bản nháp (design 13 #2); cột KL và Công bị trừ tách nhau, tên và thứ tự cột chờ
@@ -72,6 +72,12 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
 
     expect(wb.worksheets.map((w) => w.name)).toEqual([...SHEETS]);
+    // HR đã bỏ OT: không sheet nào có cột OT.
+    for (const ws of wb.worksheets) {
+      const headers: string[] = [];
+      ws.getRow(1).eachCell((c) => headers.push(c.text));
+      expect(headers.filter((h) => /\bOT\b|overtime/i.test(h)), ws.name).toEqual([]);
+    }
     const detail = wb.getWorksheet('Monthly_Detail')!;
     const ids: unknown[] = [];
     for (let r = 2; r <= detail.rowCount; r++) ids.push(detail.getRow(r).getCell(1).value);
@@ -84,7 +90,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
         if (value !== null) expect(CODES.has(value), `${pid} ${key} = ${value}`).toBe(true);
         const day = Number(key.slice(0, 2));
         if (day <= 6) expect(value, `${pid} ${key}`).toBe('—');
-        // Thứ 7, CN từ 12/12 (sau GoLiveDate): ô trống, kể cả ngày có OT.
+        // Thứ 7, CN từ 12/12 (sau GoLiveDate): ô trống, kể cả ngày có mốc.
         if ([12, 13, 19, 20, 26, 27].includes(day)) expect(value, `${pid} ${key}`).toBeNull();
       }
     }
@@ -108,7 +114,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     expect([cell('TNM206', '18-C'), cell('TNM206', '21-S')]).toEqual(['X', '—']);
   });
 
-  it('Tong_Hop_Cong: số công theo mã, Chờ không tính X, phút thiếu hụt, OT tách cuối tuần và ngày thường; khối Ca chờ xử lý', async () => {
+  it('Tong_Hop_Cong: số công theo mã, Chờ không tính X, phút thiếu hụt, mốc cuối tuần và Out muộn không thêm gì; khối Ca chờ xử lý', async () => {
     const h = await sampleHarness();
     await new SiteSim(h).exportMonth(ADMIN, '12/2026');
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
@@ -122,8 +128,8 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     expect(summaryOf(wb, 'TNM205')).toMatchObject({ x: 17.5 });
     expect(summaryOf(wb, 'TNM102')).toMatchObject({ lateCount: 1, shortfallMinutes: 20, deduction: 0 });
     expect(summaryOf(wb, 'TNM103')).toMatchObject({ lateCount: 1, shortfallMinutes: 40, deduction: 0 });
-    expect(summaryOf(wb, 'TNM202')).toMatchObject({ x: 18, otWeekendHours: 3, otWeekdayHours: 0 });
-    expect(summaryOf(wb, 'TNM203')).toMatchObject({ otWeekdayHours: 1, otWeekendHours: 0 });
+    expect(summaryOf(wb, 'TNM202')).toMatchObject({ x: 18, lateCount: 0, shortfallMinutes: 0 });
+    expect(summaryOf(wb, 'TNM203')).toMatchObject({ x: 18, shortfallMinutes: 0, compensatedCount: 0 });
     expect(summaryOf(wb, 'TNM406')).toMatchObject({ x: 12, l: 1 });
     expect(summaryOf(wb, 'TNM206')).toMatchObject({ x: 10, l: 0 });
 

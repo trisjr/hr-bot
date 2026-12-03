@@ -4,7 +4,6 @@ import type {
   DayDetail,
   DayInput,
   DayResult,
-  OtDayType,
   ShiftCell,
   ShiftConfig,
   ShiftDetail,
@@ -28,8 +27,6 @@ export interface ShiftScript {
 export interface ScriptedDay {
   shifts: [ShiftScript, ShiftScript];
   shortfall?: number;
-  ot?: number;
-  otDayType?: OtDayType | null;
   compensated?: boolean;
   dayViolations?: Violation[];
 }
@@ -102,7 +99,6 @@ export function scriptedRules(
         lateMinutes: 0,
         earlyMinutes: (m.earlyMinutes ?? 0) + (a.earlyMinutes ?? 0),
         shortfallMinutes: day.shortfall ?? 0,
-        otMinutes: day.ot ?? 0,
         isCompensated: day.compensated ?? false,
       };
     },
@@ -112,7 +108,6 @@ export function scriptedRules(
         morning: detailOf(day.shifts[0]),
         afternoon: detailOf(day.shifts[1]),
         dayViolations: day.dayViolations ?? [],
-        otDayType: day.otDayType ?? null,
       };
     },
     shiftLateMinutes(workDate: LocalDate, shift: ShiftName, punchIn: Date, shifts: ShiftConfig): number {
@@ -127,7 +122,5 @@ export function scriptedRules(
     isGraceEligible: () => true,
     isWorkingDay: (date: LocalDate, holidays: LocalDate[]) =>
       dayOfWeek(date) <= 5 && !holidays.includes(date),
-    classifyOtDay: (date: LocalDate, holidays: LocalDate[]): OtDayType =>
-      holidays.includes(date) ? 'Ngày lễ' : dayOfWeek(date) >= 6 ? 'Cuối tuần' : 'Ngày thường',
   };
 }

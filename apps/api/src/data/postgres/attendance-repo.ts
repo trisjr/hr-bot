@@ -27,7 +27,6 @@ interface Row {
   late_minutes: number;
   early_minutes: number;
   shortfall_minutes: number;
-  ot_minutes: number;
   is_compensated: boolean;
   logwork_status: string | null;
   click_up_tasks: string | null;
@@ -38,7 +37,7 @@ interface Row {
 const UPSERT = upsertSql('attendance_records', 'record_id', [
   'record_id', 'work_date', 'personnel_id', 'full_name', 'unit',
   'in_morning', 'out_morning', 'in_afternoon', 'out_afternoon', 'shift1_status', 'shift2_status', 'daily_code',
-  'late_minutes', 'early_minutes', 'shortfall_minutes', 'ot_minutes', 'is_compensated', 'logwork_status',
+  'late_minutes', 'early_minutes', 'shortfall_minutes', 'is_compensated', 'logwork_status',
   'click_up_tasks', 'source_audit', 'flags',
 ]);
 
@@ -59,7 +58,6 @@ function toRecord(r: Row): AttendanceRecord {
     lateMinutes: r.late_minutes,
     earlyMinutes: r.early_minutes,
     shortfallMinutes: r.shortfall_minutes,
-    otMinutes: r.ot_minutes,
     isCompensated: r.is_compensated,
     logworkStatus: r.logwork_status as LogworkStatus | null,
     clickUpTasks: r.click_up_tasks,
@@ -90,7 +88,6 @@ async function write(q: Queryable, r: AttendanceRecord): Promise<void> {
     r.lateMinutes,
     r.earlyMinutes,
     r.shortfallMinutes,
-    r.otMinutes,
     r.isCompensated,
     r.logworkStatus,
     r.clickUpTasks,

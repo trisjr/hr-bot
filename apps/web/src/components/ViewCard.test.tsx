@@ -139,10 +139,7 @@ test('late graceRequested và reasonSkipped', () => {
     outAt: null,
     canLeaveEarly: false,
   });
-  const a = renderCard(checkIn(state({ kind: 'graceRequested', lateMinutes: 10, preNotified: true })));
-  expect(line('You are 10 minutes late. A grace request was sent to Admin using your late notice.')).toBeInTheDocument();
-  a.unmount();
-  const b = renderCard(checkIn(state({ kind: 'graceRequested', lateMinutes: 10, preNotified: false })));
+  const b = renderCard(checkIn(state({ kind: 'graceRequested', lateMinutes: 10 })));
   expect(line('You are 10 minutes late. Your reason has been sent to Admin for grace approval.')).toBeInTheDocument();
   b.unmount();
   renderCard(checkIn(state({ kind: 'reasonSkipped', lateMinutes: 10 })));
@@ -382,19 +379,3 @@ test('exportReady hiện link file', () => {
   expect(screen.getByRole('link', { name: 'Open timesheet for 11/2026' })).toHaveAttribute('href', 'https://x.vn/f.xlsx');
 });
 
-test('otPunch chưa có giao diện', () => {
-  renderCard({
-    kind: 'otPunch',
-    view: {
-      personnelId: 'P1',
-      requestId: 'R1',
-      workDate: '2026-11-30',
-      punch: 'In',
-      otStart: IN_AT,
-      otEnd: OUT_AT,
-      state: { kind: 'open' },
-    },
-  });
-  expect(screen.getByText('This view is not available on the web portal yet.')).toBeInTheDocument();
-  expect(screen.queryByRole('button')).not.toBeInTheDocument();
-});

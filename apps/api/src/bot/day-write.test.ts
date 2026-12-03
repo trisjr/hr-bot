@@ -90,14 +90,11 @@ describe('writeDay', () => {
     const base = {
       reason: 'x',
       note: null,
-      preNotified: false,
       status: 'Chờ duyệt' as const,
       approver: 'TNM010',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: null,
-      otEnd: null,
       shift: 'Chiều' as const,
       type: 'MISSING_PUNCH' as const,
     };
@@ -190,14 +187,11 @@ describe('writeDay', () => {
       shift: 'Sáng',
       reason: 'Kẹt xe',
       note: null,
-      preNotified: false,
       status: 'Chờ duyệt',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: null,
-      otEnd: null,
     });
     const counting = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
       if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));
@@ -239,14 +233,11 @@ describe('writeDay', () => {
       shift: 'Sáng',
       reason: 'gốc',
       note: null,
-      preNotified: false,
       status: 'Chờ duyệt',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: null,
-      otEnd: null,
     });
 
     await expect(writeDay(t.deps, proxyWrite(t, '08:00'))).resolves.toBeDefined();
@@ -265,14 +256,11 @@ describe('writeDay', () => {
       shift: 'Sáng',
       reason: 'Kẹt xe',
       note: null,
-      preNotified: false,
       status: 'Chờ duyệt',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: null,
-      otEnd: null,
     });
     t.deps.attendance = new CountingAttendanceRepo(t.repos.attendance, async (n) => {
       if (n === 1) await t.repos.requests.mutate(req.requestId, (r) => ({ ...r, status: 'Đã duyệt' }));

@@ -154,18 +154,6 @@ test('monthRows: ca LATE_GRACE chờ ghi Pending và liệt kê trong pendingShi
   expect([s.x, s.ro]).toEqual([18.5, 0]);
 });
 
-test('monthRows: OT tách 3 loại ngày, đổi phút ra giờ', () => {
-  const rules = (i: DayInput) => {
-    if (i.employee.personnelId !== id('dung')) return undefined;
-    if (i.workDate === d('2026-12-08')) return scriptedDay(SHIFT.onTime, SHIFT.onTime, { ot: 90, otDayType: 'Ngày thường' });
-    if (i.workDate === d('2026-12-12')) return scriptedDay(SHIFT.open, SHIFT.open, { ot: 120, otDayType: 'Cuối tuần' });
-    if (i.workDate === d('2026-12-25')) return scriptedDay(SHIFT.holiday, SHIFT.holiday, { ot: 45, otDayType: 'Ngày lễ' });
-    return undefined;
-  };
-  const s = summaryOf(buildMonthRows(input({}, rules)), id('dung'));
-  expect([s.otWeekdayHours, s.otWeekendHours, s.otHolidayHours]).toEqual([1.5, 2, 0.75]);
-});
-
 test('monthRows: số lần đi muộn, số ca làm bù', () => {
   const ds = dataset();
   ds.records = [
@@ -181,9 +169,9 @@ test('monthRows: số lần đi muộn, số ca làm bù', () => {
   expect(s.compensatedCount).toBe(1);
 });
 
-test('monthRows: mốc OT cuối tuần không tính là đi muộn', () => {
+test('monthRows: mốc cuối tuần không tính là đi muộn', () => {
   const ds = dataset();
-  // Thứ 7 12/12: In OT 09:00 ghi vào `inMorning` (muộn hơn 08:15 nếu bị hiểu là ca sáng).
+  // Thứ 7 12/12: In 09:00 ghi vào `inMorning` (muộn hơn 08:15 nếu bị hiểu là ca sáng).
   ds.records = [
     makeRecord(id('an'), '2026-12-12', { inMorning: punch('2026-12-12', '09:00'), outAfternoon: punch('2026-12-12', '15:00') }),
   ];

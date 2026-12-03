@@ -8,7 +8,7 @@ export type LatePrompt =
   | { kind: 'none' }
   | { kind: 'askReason'; lateMinutes: number }
   | { kind: 'ineligible'; lateMinutes: number; why: 'TOO_LATE' | 'WEEK_USED' }
-  | { kind: 'graceRequested'; lateMinutes: number; preNotified: boolean }
+  | { kind: 'graceRequested'; lateMinutes: number }
   | { kind: 'reasonSkipped'; lateMinutes: number };
 
 export interface CheckInView {
@@ -28,16 +28,6 @@ export interface CheckOutView {
   shift: ShiftName;
   logwork: DailyLogwork | null;
   state: { kind: 'open' } | { kind: 'choices' } | { kind: 'expired'; outAt: Date | null } | { kind: 'done'; outAt: Date };
-}
-
-export interface OtPunchView {
-  personnelId: string;
-  requestId: string;
-  workDate: LocalDate;
-  punch: 'In' | 'Out';
-  otStart: Date;
-  otEnd: Date;
-  state: { kind: 'open' } | { kind: 'expired'; at: Date | null } | { kind: 'done'; at: Date };
 }
 
 export interface ExplanationView {
@@ -71,7 +61,6 @@ export interface ApprovalView {
 export type View =
   | { kind: 'checkIn'; view: CheckInView }
   | { kind: 'checkOut'; view: CheckOutView }
-  | { kind: 'otPunch'; view: OtPunchView }
   | { kind: 'explanation'; view: ExplanationView }
   | { kind: 'approval'; view: ApprovalView }
   | { kind: 'exportReady'; month: string; url: string }
