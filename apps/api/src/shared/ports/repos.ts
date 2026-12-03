@@ -65,6 +65,11 @@ export interface BotStateRepo {
 export interface NotificationRepo {
   /** Tạo item `Chờ gửi`. `key` đã có thì không làm gì, kể cả khi `card` khác. */
   enqueue(n: NewNotification): Promise<void>;
+  /**
+   * Thay thẻ của item `key` và đưa về `Chờ gửi` để gửi lại: item đã có `messageId` thì flow cập nhật tin đó,
+   * chưa có thì gửi tin mới. `false` khi không có item.
+   */
+  replaceCard(key: string, card: unknown): Promise<boolean>;
   /** Lọc theo `WorkDate`, lấy cả hai đầu. */
   listInRange(from: LocalDate, to: LocalDate): Promise<NotificationEntry[]>;
 }

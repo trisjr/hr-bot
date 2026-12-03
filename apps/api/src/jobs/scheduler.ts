@@ -1,6 +1,6 @@
 // `tick`, `bootstrap`, thử lại, hạn mỗi slot, hàng đợi riêng cho `rescan` (Q2, Q5–Q7, Q9, Q13, quyết định 4A).
 import { KeyedQueue } from '../shared/keyed-queue.js';
-import { cardKey } from '../shared/ports/card-sender.js';
+import { cardKey, targetLabel } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import { alertLogworkErrors, punchCardItems } from './cards.js';
 import { closeMonth } from './month-close.js';
@@ -8,7 +8,7 @@ import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
 import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
-import { clip, loadCardLog, recipientOf, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
+import { clip, loadCardLog, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
 
 export interface SchedulerOptions {
@@ -222,7 +222,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     });
     if (missed.length === 0) return;
     const bySlot = new Map<Slot, string[]>();
-    for (const { slot, item } of missed) bySlot.set(slot, [...(bySlot.get(slot) ?? []), recipientOf(item.target)]);
+    for (const { slot, item } of missed) bySlot.set(slot, [...(bySlot.get(slot) ?? []), targetLabel(item.target)]);
     const lines = [...bySlot].map(([slot, who]) => `- ${SLOT_NAMES[slot.kind]} (${slot.id}): ${who.join(', ')}`);
     await sendAdminAlert(
       ctx,

@@ -16,6 +16,7 @@ const prodFlow = {
   APP_ENV: 'production',
   NOTIFY_FLOW_URLS: 'https://flow.example.com/a',
   NOTIFY_FLOW_SECRET: 'flow-secret',
+  NOTIFY_ADMIN_CHAT_ID: '19:admins@thread.v2',
 };
 
 function errorOf(env: Record<string, string | undefined>): ConfigError {
@@ -109,8 +110,8 @@ describe('loadConfig', () => {
     expect(errorOf({ ...valid, DATABASE_URL: 'khong-phai-url' }).variables).toEqual(['DATABASE_URL']);
   });
 
-  test('development để trống NOTIFY_FLOW_URLS và NOTIFY_FLOW_SECRET vẫn nạp được', () => {
-    expect(loadConfig(valid).notify).toEqual({ flowUrls: [], flowSecret: null });
+  test('development để trống NOTIFY_FLOW_URLS, NOTIFY_FLOW_SECRET và NOTIFY_ADMIN_CHAT_ID vẫn nạp được', () => {
+    expect(loadConfig(valid).notify).toEqual({ flowUrls: [], flowSecret: null, adminChatId: null });
   });
 
   test('NOTIFY_FLOW_URLS tách theo dấu phẩy, bỏ phần tử rỗng', () => {
@@ -118,10 +119,11 @@ describe('loadConfig', () => {
     expect(c.notify).toEqual({
       flowUrls: ['https://flow.example.com/a', 'https://flow.example.com/b'],
       flowSecret: 'flow-secret',
+      adminChatId: '19:admins@thread.v2',
     });
   });
 
-  test.each(['NOTIFY_FLOW_URLS', 'NOTIFY_FLOW_SECRET'])('production thiếu %s thì báo đúng tên biến', (name) => {
+  test.each(['NOTIFY_FLOW_URLS', 'NOTIFY_FLOW_SECRET', 'NOTIFY_ADMIN_CHAT_ID'])('production thiếu %s thì báo đúng tên biến', (name) => {
     const e = errorOf({ ...valid, ...prodFlow, [name]: undefined });
     expect(e.variables).toEqual([name]);
     expect(e.message).toContain(name);

@@ -6,6 +6,8 @@ import { NotificationSender } from './notification-sender.js';
 
 const BASE = 'https://hr.example.com';
 const INTENT: CardIntent = { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' };
+const CHAT = '19:admins@thread.v2';
+const APPROVAL: CardIntent = { kind: 'APPROVAL', workDate: D, requestId: 'REQ-1', outcome: null };
 
 function setup() {
   const t = makeTestDeps(vn('2026-12-07', '08:00'));
@@ -14,6 +16,7 @@ function setup() {
     employees: t.repos.employees,
     notifications: t.repos.notifications,
     baseUrl: BASE,
+    adminChatId: CHAT,
     kick: () => kicks++,
   });
   const items = () => t.repos.notifications.listInRange(D, D);
@@ -32,6 +35,7 @@ describe('NotificationSender', () => {
       key: cardKey(target, INTENT),
       recipient: t.employee('TNM001').email,
       kind: 'CHECK_IN',
+      target: 'user',
       workDate: D,
       status: 'Chờ gửi',
     });
@@ -71,6 +75,38 @@ describe('NotificationSender', () => {
     await expect(sender.send({ kind: 'person', personnelId: 'TNM001' }, INTENT)).rejects.toThrow('hỏng');
     await expect(sender.send({ kind: 'person', personnelId: 'TNM999' }, INTENT)).rejects.toThrow();
     expect(kicks()).toBe(0);
+  });
+
+  test('gửi tới Nhóm Admin: recipient là ID group chat đã cấu hình, target group', async () => {
+    const { sender, items } = setup();
+    await sender.send({ kind: 'adminChat' }, APPROVAL);
+    expect(await items()).toEqual([expect.objectContaining({ recipient: CHAT, target: 'group', kind: 'APPROVAL' })]);
+  });
+
+  test('chưa cấu hình ID group chat: gửi tới Nhóm Admin bị reject, không có item', async () => {
+    const t = makeTestDeps(vn('2026-12-07', '08:00'));
+    const sender = new NotificationSender({ employees: t.repos.employees, notifications: t.repos.notifications, baseUrl: BASE, adminChatId: null });
+    await expect(sender.send({ kind: 'adminChat' }, APPROVAL)).rejects.toThrow('NOTIFY_ADMIN_CHAT_ID');
+    expect(await t.repos.notifications.listInRange(D, D)).toEqual([]);
+  });
+
+  test('update: thay thẻ của item cùng cardKey bằng thẻ mới, đưa về Chờ gửi và kick', async () => {
+    const { sender, items, kicks } = setup();
+    const target = { kind: 'adminChat' } as const;
+    await sender.send(target, APPROVAL);
+    const decided: CardIntent = { ...APPROVAL, outcome: { status: 'Accepted', by: 'Ngọc', at: vn('2026-12-07', '09:12') } };
+    await sender.update(target, decided);
+    const [item, ...rest] = await items();
+    expect(rest).toEqual([]);
+    expect(item).toMatchObject({ key: cardKey(target, APPROVAL), status: 'Chờ gửi' });
+    expect(JSON.stringify(item!.card)).toContain('Accepted by Ngọc at 09:12');
+    expect(kicks()).toBe(2);
+  });
+
+  test('update khi chưa từng gửi thẻ đó: không tạo item', async () => {
+    const { sender, items } = setup();
+    await sender.update({ kind: 'adminChat' }, APPROVAL);
+    expect(await items()).toEqual([]);
   });
 
   test('gửi hai lần cùng intent thì chỉ có 1 item', async () => {

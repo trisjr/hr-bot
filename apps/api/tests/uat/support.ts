@@ -11,7 +11,7 @@ import { detailColumns, SUMMARY_COLUMNS } from '../../src/export/columns.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { recordIdOf, type ShiftName } from '../../src/shared/model/attendance.js';
 import type { Employee } from '../../src/shared/model/employee.js';
-import type { CardIntent } from '../../src/shared/ports/card-sender.js';
+import { targetLabel, type CardIntent } from '../../src/shared/ports/card-sender.js';
 import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
@@ -173,16 +173,12 @@ export class SiteSim {
     return this.pressPunch(personnelId, sent);
   }
 
-  /** Màn duyệt (`APPROVAL`) bot đã gửi cho `approver`, dựng lại như người duyệt đang thấy. */
+  /** Màn duyệt (`APPROVAL`) bot đã gửi vào Nhóm Admin, dựng lại như Admin `approver` thấy khi mở thẻ. */
   async approvalViewFor(approver: string, requestId: string): Promise<View> {
     const sent = this.h.recorder.sent.find(
-      (s) =>
-        s.target.kind === 'person' &&
-        s.target.personnelId === approver &&
-        s.intent.kind === 'APPROVAL' &&
-        s.intent.requestId === requestId,
+      (s) => s.target.kind === 'adminChat' && s.intent.kind === 'APPROVAL' && s.intent.requestId === requestId,
     );
-    if (!sent || !hasView(sent.intent)) throw new Error(`Chưa gửi thông báo duyệt ${requestId} cho ${approver}`);
+    if (!sent || !hasView(sent.intent)) throw new Error(`Chưa gửi thông báo duyệt ${requestId} vào Nhóm Admin`);
     return this.viewFor(approver, sent.intent);
   }
 }
@@ -217,7 +213,7 @@ export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin
           {
             at: s.at,
             workDate: s.intent.workDate,
-            to: s.target.kind === 'person' ? s.target.personnelId : s.target.email,
+            to: targetLabel(s.target),
             audience: s.intent.audience,
           },
         ]

@@ -1,7 +1,7 @@
 // Gửi thẻ theo nhật ký (Q4, Q5, Q8, design mục 5).
 import { createHash } from 'node:crypto';
 import type { CardLogEntry } from '../shared/model/bot-state.js';
-import { cardKey, type CardIntent, type CardTarget } from '../shared/ports/card-sender.js';
+import { cardKey, targetLabel, type CardIntent, type CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
 import { adminTargets } from './recipients.js';
 import type { JobDeps, RunMode } from './types.js';
@@ -41,8 +41,6 @@ export interface SendResult {
   /** Thẻ còn `Đang gửi` mới (lượt gửi khác có thể đang chạy): chưa gửi, lượt chạy sau xét lại (Q5). */
   deferred: string[];
 }
-
-export const recipientOf = (t: CardTarget): string => (t.kind === 'person' ? t.personnelId : t.email);
 
 /** Băm ngắn, ổn định theo nội dung, để khóa cảnh báo đổi khi danh sách đổi (Q8). */
 export function shortHash(parts: string[]): string {
@@ -113,7 +111,7 @@ export const clip = (s: string, max: number): string => (s.length <= max ? s : `
 export function sendFailureMessage(label: string, failures: SendFailure[]): string {
   const lines = failures
     .slice(0, ALERT_MAX_LINES)
-    .map((f) => `- ${recipientOf(f.target)}: ${f.kind} (${clip(f.error, ALERT_MAX_ERROR_CHARS)})`);
+    .map((f) => `- ${targetLabel(f.target)}: ${f.kind} (${clip(f.error, ALERT_MAX_ERROR_CHARS)})`);
   const rest = failures.length - ALERT_MAX_LINES;
   return [`Failed to send ${failures.length} cards for ${label}:`, ...lines, ...(rest > 0 ? [`… and ${rest} more cards`] : [])].join('\n');
 }
@@ -147,7 +145,7 @@ export async function sendAdminAlert(deps: JobDeps, run: Pick<SendRun, 'workDate
       if (existing?.status === 'Đã gửi') continue;
       await deps.cards.send(target, intent);
     } catch (e) {
-      deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, to: recipientOf(target), error: String(e) });
+      deps.logger.error('Không gửi được ADMIN_ALERT', { alertId, to: targetLabel(target), error: String(e) });
     }
   }
 }

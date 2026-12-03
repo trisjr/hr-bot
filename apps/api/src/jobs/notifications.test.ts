@@ -80,7 +80,7 @@ describe('qua NotificationSender thật', () => {
     const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM003' ? { ...e, email: '' } : e));
     const h = createHarness({ now: vn(FRIDAY, '07:55'), goLiveDate: FRIDAY, employees });
     const cards = new LoggingCardSender(
-      new NotificationSender({ employees: h.jobDeps.employees, notifications: h.repos.notifications, baseUrl: 'https://hr.example.com' }),
+      new NotificationSender({ employees: h.jobDeps.employees, notifications: h.repos.notifications, baseUrl: 'https://hr.example.com', adminChatId: null }),
       h.repos.botState,
     );
     h.jobs = createJobs({ ...h.jobDeps, cards });

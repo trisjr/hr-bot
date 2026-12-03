@@ -1,4 +1,4 @@
-import type { NewNotification, NotificationEntry } from '../../shared/model/notification.js';
+import type { NewNotification, NotificationEntry, NotificationTarget } from '../../shared/model/notification.js';
 import type { Clock } from '../../shared/ports/clock.js';
 import type { NotificationOutbox, PendingNotification } from '../../shared/ports/outbox.js';
 import type { NotificationRepo } from '../../shared/ports/repos.js';
@@ -12,6 +12,9 @@ interface Row {
   key: string;
   recipient: string;
   kind: string;
+  target: string;
+  message_id: string | null;
+  revision: number;
   work_date: string;
   card: unknown;
   status: string;
@@ -35,11 +38,22 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
   ) {}
 
   enqueue(n: NewNotification): Promise<void> {
-    return this.insert(n.key, n.recipient, n.kind, n.workDate, n.card);
+    return this.insert(n.key, n.recipient, n.target, n.kind, n.workDate, n.card);
+  }
+
+  async replaceCard(key: string, card: unknown): Promise<boolean> {
+    const now = this.clock.now();
+    const { rows } = await this.db.query<{ key: string }>(
+      `UPDATE notifications SET card = $1, status = 'Chờ gửi', error = NULL, attempts = 0, next_attempt_at = $2,
+         updated_at = $2, revision = revision + 1
+       WHERE key = $3 RETURNING key`,
+      [encodeJson(card), now, key],
+    );
+    return rows.length > 0;
   }
 
   enqueueLoginLink(n: { key: string; recipient: string; card: unknown }): Promise<void> {
-    return this.insert(n.key, n.recipient, LOGIN_LINK, localDateOf(this.clock.now()), n.card);
+    return this.insert(n.key, n.recipient, 'user', LOGIN_LINK, localDateOf(this.clock.now()), n.card);
   }
 
   async listInRange(from: LocalDate, to: LocalDate): Promise<NotificationEntry[]> {
@@ -50,6 +64,7 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
     return rows.map((r) => ({
       key: r.key,
       recipient: r.recipient,
+      target: r.target as NotificationTarget,
       kind: r.kind as NotificationEntry['kind'],
       workDate: r.work_date as LocalDate,
       card: cardOf(r),
@@ -70,35 +85,40 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
       key: r.key,
       recipient: r.recipient,
       kind: r.kind,
+      target: r.target as NotificationTarget,
       card: cardOf(r),
       attempts: r.attempts,
       createdAt: r.created_at,
+      messageId: r.message_id,
+      revision: r.revision,
     }));
   }
 
-  async markSent(key: string): Promise<void> {
+  async markSent(key: string, revision: number, messageId: string | null): Promise<void> {
     await this.db.query(
-      `UPDATE notifications SET status = 'Đã gửi', error = NULL, updated_at = $1,
-         card = CASE WHEN kind = $2 THEN NULL ELSE card END
-       WHERE key = $3`,
-      [this.clock.now(), LOGIN_LINK, key],
+      `UPDATE notifications SET message_id = COALESCE($1, message_id), updated_at = $2,
+         status = CASE WHEN revision = $3 THEN 'Đã gửi' ELSE status END,
+         error = CASE WHEN revision = $3 THEN NULL ELSE error END,
+         card = CASE WHEN revision = $3 AND kind = $4 THEN NULL ELSE card END
+       WHERE key = $5`,
+      [messageId, this.clock.now(), revision, LOGIN_LINK, key],
     );
   }
 
-  async markAttemptFailed(key: string, error: string, retryAt: Date | null): Promise<void> {
+  async markAttemptFailed(key: string, revision: number, error: string, retryAt: Date | null): Promise<void> {
     const now = this.clock.now();
     if (retryAt === null) {
       await this.db.query(
         `UPDATE notifications SET status = 'Lỗi', attempts = attempts + 1, error = $1, updated_at = $2,
            card = CASE WHEN kind = $3 THEN NULL ELSE card END
-         WHERE key = $4`,
-        [error, now, LOGIN_LINK, key],
+         WHERE key = $4 AND revision = $5`,
+        [error, now, LOGIN_LINK, key, revision],
       );
     } else {
       await this.db.query(
         `UPDATE notifications SET attempts = attempts + 1, error = $1, next_attempt_at = $2, updated_at = $3
-         WHERE key = $4`,
-        [error, retryAt, now, key],
+         WHERE key = $4 AND revision = $5`,
+        [error, retryAt, now, key, revision],
       );
     }
   }
@@ -112,14 +132,21 @@ export class PgNotificationRepo implements NotificationRepo, NotificationOutbox 
   }
 
   /** `key` đã có thì không làm gì. */
-  private async insert(key: string, recipient: string, kind: string, workDate: LocalDate, card: unknown): Promise<void> {
+  private async insert(
+    key: string,
+    recipient: string,
+    target: NotificationTarget,
+    kind: string,
+    workDate: LocalDate,
+    card: unknown,
+  ): Promise<void> {
     const now = this.clock.now();
     await this.db.query(
-      `INSERT INTO notifications (key, recipient, kind, work_date, card, status, error, attempts,
+      `INSERT INTO notifications (key, recipient, target, kind, work_date, card, status, error, attempts,
          next_attempt_at, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 'Chờ gửi', NULL, 0, $6, $6, $6)
+       VALUES ($1, $2, $3, $4, $5, $6, 'Chờ gửi', NULL, 0, $7, $7, $7)
        ON CONFLICT (key) DO NOTHING`,
-      [key, recipient, kind, workDate, encodeJson(card), now],
+      [key, recipient, target, kind, workDate, encodeJson(card), now],
     );
   }
 }

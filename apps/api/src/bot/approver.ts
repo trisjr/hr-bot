@@ -3,8 +3,8 @@ import type { HrRequest } from '../shared/model/request.js';
 import { canDecideItem } from './admin-item.js';
 
 /**
- * Admin nhận thẻ duyệt của một đơn: Admin đang hoạt động có PersonnelID nhỏ nhất, trừ người nộp.
- * Chỉ quyết định nơi gửi thẻ; Admin nào khác (trừ người nộp) cũng quyết được đơn (`canDecide`).
+ * Admin ghi vào trường `approver` của đơn: Admin đang hoạt động có PersonnelID nhỏ nhất, trừ người nộp; `null` khi
+ * không còn Admin nào quyết được đơn. Thẻ luôn vào Nhóm Admin, và Admin nào khác (trừ người nộp) cũng quyết được (`canDecide`).
  */
 export function resolveApprover(requester: Employee, employees: Employee[]): Employee | null {
   const admins = employees

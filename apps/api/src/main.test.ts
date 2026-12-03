@@ -29,6 +29,7 @@ test('production không kết nối được Postgres thì dừng với exit cod
       CLICKUP_TEAM_ID: 'team',
       NOTIFY_FLOW_URLS: 'https://flow.example.com/a',
       NOTIFY_FLOW_SECRET: 'flow-secret',
+      NOTIFY_ADMIN_CHAT_ID: '19:admins@thread.v2',
       DATA_DIR: dataDir,
       DATABASE_URL: 'postgres://hr:pw@127.0.0.1:1/hr_bot',
     },

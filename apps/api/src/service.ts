@@ -106,6 +106,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
       employees: data.employees,
       notifications: repos.notifications,
       baseUrl: config.site.baseUrl,
+      adminChatId: config.notify.adminChatId,
       kick: () => dispatcher.kick(),
     }),
     data.botState,

@@ -17,7 +17,8 @@ import type { Config } from './shared/config.js';
 import type { Employee } from './shared/model/employee.js';
 import { recordIdOf } from './shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime } from './shared/time.js';
-import { cardLabel, recipient, vnClock } from './jobs/testing/day.js';
+import { cardLabel, vnClock } from './jobs/testing/day.js';
+import { targetLabel } from './shared/ports/card-sender.js';
 
 const D = parseLocalDate('2026-12-08');
 const OWNER = 'owner@tenomad.com';
@@ -31,7 +32,7 @@ const config: Config = {
   site: { baseUrl: BASE_URL, sessionSecret: 'service-test-session-secret-0123456789' },
   ownerEmail: OWNER,
   data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
-  notify: { flowUrls: [], flowSecret: null },
+  notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
   clickup: { apiToken: 'unused', teamId: 'unused' },
   devClockStart: null,
 };
@@ -51,6 +52,11 @@ function heldFlow() {
   const gate = new Promise<void>((resolve) => (open = resolve));
   const client: FlowClient = {
     async post(n) {
+      calls.push(n.key);
+      await gate;
+      return { ok: true, messageId: null };
+    },
+    async update(n) {
       calls.push(n.key);
       await gate;
       return { ok: true };
@@ -205,7 +211,7 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   expect(log.every((e) => e.status === 'Đã gửi')).toBe(true);
   expect(
     log
-      .map((e) => `${vnClock(e.updatedAt).slice(0, 5)} ${recipient(e.target)} ${cardLabel(e.intent)}`)
+      .map((e) => `${vnClock(e.updatedAt).slice(0, 5)} ${targetLabel(e.target)} ${cardLabel(e.intent)}`)
       .sort(),
   ).toEqual(
     [

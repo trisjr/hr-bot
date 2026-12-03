@@ -4,7 +4,8 @@ import { createFlowClient } from './flow-client.js';
 
 const URL_ = 'https://prod.example.com/workflows/abc/triggers/manual/run?sig=SIGSECRET';
 const SECRET = 's3cr3t-value';
-const N = { key: 'K1', recipient: 'a@x.com', kind: 'CHECK_IN', card: { type: 'AdaptiveCard' } };
+const N = { key: 'K1', recipient: 'a@x.com', kind: 'CHECK_IN', target: 'user' as const, card: { type: 'AdaptiveCard' } };
+const U = { key: 'K2', recipient: '19:abc@thread.v2', kind: 'APPROVAL', messageId: 'M1', card: { type: 'AdaptiveCard', body: [] } };
 
 function fakeFetch(res: () => Response | Promise<Response>) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -21,16 +22,45 @@ const client = (res: () => Response | Promise<Response>) => {
 };
 
 describe('createFlowClient', () => {
-  test('POST JSON có X-HR-Secret, body đúng bốn trường; 200 là ok', async () => {
-    const { c, calls } = client(() => new Response('{}', { status: 200 }));
-    expect(await c.post(N)).toEqual({ ok: true });
+  test('POST JSON có X-HR-Secret, body là thông báo kèm action post; 200 là ok', async () => {
+    const { c, calls } = client(() => new Response('{"ok":true}', { status: 200 }));
+    expect(await c.post(N)).toEqual({ ok: true, messageId: null });
     const [call] = calls;
     expect(call!.url).toBe(URL_);
     expect(call!.init.method).toBe('POST');
     const headers = new Headers(call!.init.headers);
     expect(headers.get('X-HR-Secret')).toBe(SECRET);
     expect(headers.get('Content-Type')).toBe('application/json');
-    expect(JSON.parse(call!.init.body as string)).toEqual(N);
+    expect(JSON.parse(call!.init.body as string)).toEqual({ action: 'post', ...N });
+  });
+
+  test('post vào Nhóm Admin: 200 trả messageId của tin Teams', async () => {
+    const { c, calls } = client(() => new Response('{"ok":true,"messageId":"1733200000000"}', { status: 200 }));
+    expect(await c.post({ ...N, target: 'group', recipient: '19:abc@thread.v2' })).toEqual({ ok: true, messageId: '1733200000000' });
+    expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({ action: 'post', target: 'group', recipient: '19:abc@thread.v2' });
+  });
+
+  test('200 với body không phải JSON vẫn là ok, messageId null', async () => {
+    const { c } = client(() => new Response('', { status: 200 }));
+    expect(await c.post(N)).toEqual({ ok: true, messageId: null });
+  });
+
+  test('update: cùng URL và secret, body mang action update, messageId và thẻ mới', async () => {
+    const { c, calls } = client(() => new Response('{"ok":true}', { status: 200 }));
+    expect(await c.update(U)).toEqual({ ok: true });
+    const [call] = calls;
+    expect(call!.url).toBe(URL_);
+    expect(new Headers(call!.init.headers).get('X-HR-Secret')).toBe(SECRET);
+    expect(JSON.parse(call!.init.body as string)).toEqual({ action: 'update', target: 'group', ...U });
+  });
+
+  test('update bị 429 hoặc lỗi thì xử lý như post', async () => {
+    const throttled = client(() => new Response('', { status: 429, headers: { 'Retry-After': '9' } }));
+    expect(await throttled.c.update(U)).toMatchObject({ ok: false, retryable: true, throttled: true, retryAfterMs: 9000 });
+    const broken = client(() => new Response('{"error":"Teams"}', { status: 502 }));
+    expect(await broken.c.update(U)).toMatchObject({ ok: false, retryable: true, throttled: false });
+    const noResponse = client(() => new Response('', { status: 202 }));
+    expect(await noResponse.c.update(U)).toMatchObject({ ok: false, retryable: false });
   });
 
   test('429 có Retry-After giây', async () => {

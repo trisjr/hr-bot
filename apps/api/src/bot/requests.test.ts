@@ -16,14 +16,14 @@ const draft = (patch: Partial<RequestDraft> = {}): RequestDraft => ({
 });
 
 describe('submitRequest', () => {
-  test('đơn mới gửi APPROVAL cho Admin, không cho Head của Unit', async () => {
+  test('đơn mới gửi APPROVAL vào Nhóm Admin, không gửi 1-1 cho Admin hay Head của Unit', async () => {
     const t = makeTestDeps(NOW);
     const { request, created } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(created).toBe(true);
     expect(request).toMatchObject({ status: 'Chờ duyệt', approver: 'TNM020', personnelId: 'TNM001', version: 0 });
     expect(t.cards.sent).toHaveLength(1);
-    expect(t.cards.sent[0]!.target).toEqual({ kind: 'person', personnelId: 'TNM020' });
-    expect(t.cards.sent[0]!.intent).toEqual({ kind: 'APPROVAL', workDate: D, requestId: request.requestId });
+    expect(t.cards.sent[0]!.target).toEqual({ kind: 'adminChat' });
+    expect(t.cards.sent[0]!.intent).toEqual({ kind: 'APPROVAL', workDate: D, requestId: request.requestId, outcome: null });
   });
 
   test('đơn trùng mã không gửi lại thẻ', async () => {
@@ -35,7 +35,7 @@ describe('submitRequest', () => {
     expect(t.cards.sent).toHaveLength(1);
   });
 
-  test('không có người duyệt thì tạo đơn approver null và cảnh báo Admin', async () => {
+  test('không có người duyệt thì tạo đơn approver null, cảnh báo Admin và vẫn gửi thẻ vào Nhóm Admin', async () => {
     const t = makeTestDeps(NOW);
     for (const id of ['TNM020', 'TNM021']) t.repos.employees.update(t.employee(id).id, { active: false });
     const { request } = await submitRequest(t.deps, {
@@ -45,20 +45,21 @@ describe('submitRequest', () => {
     });
     expect(request.approver).toBeNull();
     expect(await t.repos.requests.get(request.requestId)).not.toBeNull();
-    expect(t.cards.sent).toHaveLength(1);
-    // Không còn Admin Active: chỉ owner nhận.
-    expect(t.cards.sent[0]!.target).toEqual({ kind: 'email', email: OWNER_EMAIL });
-    expect(t.cards.sent[0]!.intent.kind).toBe('ADMIN_ALERT');
+    // Không còn Admin Active: cảnh báo chỉ owner nhận; thẻ duyệt vẫn vào Nhóm Admin.
+    expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
+      [{ kind: 'email', email: OWNER_EMAIL }, 'ADMIN_ALERT'],
+      [{ kind: 'adminChat' }, 'APPROVAL'],
+    ]);
   });
 
   test('gửi thẻ duyệt lỗi thì đơn vẫn tạo và cảnh báo Admin', async () => {
     const t = makeTestDeps(NOW);
-    t.cards.failFor({ kind: 'person', personnelId: 'TNM020' });
+    t.cards.failFor({ kind: 'adminChat' });
     const { request } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(await t.repos.requests.get(requestIdOf('MISSING_PUNCH', D, 'TNM001', 'Chiều'))).not.toBeNull();
     expect(request.approver).toBe('TNM020');
-    // TNM020 vẫn lỗi nên chỉ TNM021 và owner nhận cảnh báo.
-    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT']);
+    // Cảnh báo đi 1-1 cho hai Admin và owner.
+    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT']);
     expect(t.logger.lines.some((l) => l.startsWith('ERROR'))).toBe(true);
   });
 });

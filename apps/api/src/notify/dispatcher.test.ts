@@ -14,25 +14,38 @@ const card = { type: 'AdaptiveCard' };
 
 type Handler = (key: string) => FlowResult | Promise<FlowResult>;
 
-/** Flow giả: ghi lại key theo thứ tự gọi, đếm số lời gọi song song tối đa. */
+/**
+ * Flow giả: ghi lại key theo thứ tự gọi (`calls`) và từng lời gọi đầy đủ (`requests`), đếm số lời gọi song song tối đa.
+ * Post thành công trả `messageId = 'MSG-<key>'` cho thẻ group.
+ */
 function fakeFlow(handler: Handler = () => ({ ok: true })) {
   const calls: string[] = [];
+  const requests: { action: 'post' | 'update'; key: string; recipient: string; target?: string; messageId?: string; card: unknown }[] = [];
   let active = 0;
   let maxActive = 0;
+  const run = async (key: string) => {
+    calls.push(key);
+    active++;
+    maxActive = Math.max(maxActive, active);
+    try {
+      await Promise.resolve();
+      return await handler(key);
+    } finally {
+      active--;
+    }
+  };
   const flow: FlowClient = {
     async post(n) {
-      calls.push(n.key);
-      active++;
-      maxActive = Math.max(maxActive, active);
-      try {
-        await Promise.resolve();
-        return await handler(n.key);
-      } finally {
-        active--;
-      }
+      requests.push({ action: 'post', key: n.key, recipient: n.recipient, target: n.target, card: n.card });
+      const r = await run(n.key);
+      return r.ok ? { ok: true, messageId: n.target === 'group' ? `MSG-${n.key}` : null } : r;
+    },
+    async update(n) {
+      requests.push({ action: 'update', key: n.key, recipient: n.recipient, messageId: n.messageId, card: n.card });
+      return run(n.key);
     },
   };
-  return { flow, calls, maxActive: () => maxActive };
+  return { flow, calls, requests, maxActive: () => maxActive };
 }
 
 const fail: FlowResult = { ok: false, retryable: true, throttled: false, retryAfterMs: null, error: '502 lỗi' };
@@ -53,7 +66,7 @@ async function setup(flows: FlowClient[], existing?: Database, clock = new FakeC
     ).rows[0]!;
   const add = async (n: number, prefix = 'N') => {
     for (let i = 1; i <= n; i++) {
-      await repo.enqueue({ key: prefix + i, recipient: 'a@x.com', kind: 'CHECK_IN', workDate: parseLocalDate('2026-12-07'), card });
+      await repo.enqueue({ key: prefix + i, recipient: 'a@x.com', kind: 'CHECK_IN', target: 'user', workDate: parseLocalDate('2026-12-07'), card });
       clock.advance(1);
     }
   };
@@ -286,6 +299,47 @@ describe('createDispatcher', () => {
     const second = await setup([f.flow], first.db, first.clock);
     expect((await second.dispatcher.drain()).sent).toBe(2);
     expect(f.calls).toEqual(['N1', 'N2']);
+  });
+
+  test('thẻ Nhóm Admin: post lần đầu vào group, sau replaceCard thì update đúng tin đó với thẻ mới', async () => {
+    const f = fakeFlow();
+    const { dispatcher, repo, row } = await setup([f.flow]);
+    const workDate = parseLocalDate('2026-12-07');
+    await repo.enqueue({ key: 'G1', recipient: '19:abc@thread.v2', kind: 'APPROVAL', target: 'group', workDate, card });
+    expect(await dispatcher.drain()).toMatchObject({ sent: 1 });
+    const updated = { type: 'AdaptiveCard', body: ['Accepted by Ngọc at 09:12'] };
+    await repo.replaceCard('G1', updated);
+    expect(await dispatcher.drain()).toMatchObject({ sent: 1 });
+    expect(f.requests).toEqual([
+      { action: 'post', key: 'G1', recipient: '19:abc@thread.v2', target: 'group', card },
+      { action: 'update', key: 'G1', recipient: '19:abc@thread.v2', messageId: 'MSG-G1', card: updated },
+    ]);
+    expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
+  });
+
+  test('post vào group mà flow không trả messageId: vẫn Đã gửi nhưng ghi lỗi', async () => {
+    const flow: FlowClient = { post: () => Promise.resolve({ ok: true, messageId: null }), update: () => Promise.resolve({ ok: true }) };
+    const { dispatcher, repo, row, errors } = await setup([flow]);
+    await repo.enqueue({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', workDate: parseLocalDate('2026-12-07'), card });
+    await repo.enqueue({ key: 'U1', recipient: 'a@x.com', kind: 'CHECK_IN', target: 'user', workDate: parseLocalDate('2026-12-07'), card });
+    await dispatcher.drain();
+    expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
+    expect(errors).toEqual([expect.objectContaining({ meta: { key: 'G1' } })]);
+  });
+
+  test('update bị 429: dòng giữ Chờ gửi, không tính lần thử, gửi lại sau Retry-After', async () => {
+    let n = 0;
+    const f = fakeFlow(() => (++n === 2 ? tooMany(10_000) : { ok: true }));
+    const { dispatcher, repo, row, clock } = await setup([f.flow]);
+    await repo.enqueue({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', workDate: parseLocalDate('2026-12-07'), card });
+    await dispatcher.drain();
+    await repo.replaceCard('G1', card);
+    expect((await dispatcher.drain()).deferred).toBe(true);
+    expect(await row('G1')).toMatchObject({ status: 'Chờ gửi', attempts: 0 });
+    clock.advance(10_000);
+    await dispatcher.drain();
+    expect(f.requests.map((r) => r.action)).toEqual(['post', 'update', 'update']);
+    expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
   });
 
   test('kick log lỗi khi drain ném', async () => {

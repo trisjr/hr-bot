@@ -44,4 +44,9 @@ export class LoggingCardSender implements CardSender {
       // `Title` unique của `HR_Notifications` chặn item thứ hai.
     }
   }
+
+  /** Cập nhật không ghi nhật ký: nhật ký chỉ dùng để chống gửi trùng và gửi bù thẻ mới. */
+  update(target: CardTarget, intent: CardIntent): Promise<void> {
+    return this.inner.update(target, intent);
+  }
 }

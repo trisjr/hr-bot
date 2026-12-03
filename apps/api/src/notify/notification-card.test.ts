@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
-import { linkFor, notificationCard } from './notification-card.js';
+import { linkFor, loginLinkCard, notificationCard } from './notification-card.js';
 
 const BASE = 'https://hr.example.com';
 const workDate = parseLocalDate('2026-12-07');
@@ -9,7 +9,7 @@ const workDate = parseLocalDate('2026-12-07');
 const intents: Record<string, CardIntent> = {
   checkIn: { kind: 'CHECK_IN', workDate, shift: 'Sáng' },
   checkOut: { kind: 'CHECK_OUT', workDate, shift: 'Chiều', logwork: null },
-  approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-Sáng' },
+  approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-Sáng', outcome: null },
   reportDay: { kind: 'REPORT', workDate, period: 'Ngày', audience: { role: 'Admin' } },
   reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'Tuần', audience: { role: 'Admin' } },
   exportReady: { kind: 'EXPORT_READY', workDate, month: '11/2026', url: 'https://tenant.sharepoint.com/HR_Exports/a b.xlsx' },
@@ -51,48 +51,67 @@ describe('notificationCard', () => {
     expect(card.actions[0].url).toBe(linkFor(intent, BASE));
   });
 
-  const view = (key: string) => {
-    const card = notificationCard(intents[key]!, BASE);
-    const [first, ...rest] = card.body as { text: string; weight?: string }[];
-    return { title: first!.text, bold: first!.weight, lines: rest.map((b) => b.text), button: card.actions[0].title };
+  const blocks = (card: { body: unknown[]; actions: [{ title: string }] }) => {
+    const [heading, title, ...rest] = card.body as { text: string; weight?: string }[];
+    return { heading: heading!.text, bold: heading!.weight, title: title!.text, lines: rest.map((b) => b.text), button: card.actions[0].title };
   };
+  const view = (key: string) => blocks(notificationCard(intents[key]!, BASE));
 
-  test('TextBlock đầu đậm và có tiền tố HR Bot', () => {
-    for (const key of Object.keys(intents)) {
-      const { title, bold } = view(key);
-      expect(title.startsWith('HR Bot: ')).toBe(true);
-      expect(bold).toBe('Bolder');
-    }
+  test('mọi thẻ có tiêu đề đậm [HR BOT - TENOMAD], kể cả thẻ đăng nhập', () => {
+    for (const key of Object.keys(intents)) expect(view(key)).toMatchObject({ heading: '[HR BOT - TENOMAD]', bold: 'Bolder' });
+    expect(blocks(loginLinkCard('https://hr.example.com/login/x'))).toMatchObject({
+      heading: '[HR BOT - TENOMAD]',
+      bold: 'Bolder',
+      title: 'Sign in to HR Bot',
+      button: 'Sign in',
+    });
+  });
+
+  test('đơn đã xử lý: dòng ghi kết quả, người xử lý và giờ; nút vẫn mở đúng đơn', () => {
+    const at = new Date('2026-12-07T02:12:00Z');
+    const decided = (status: 'Accepted' | 'Pending' | 'Rejected' | 'Reopened'): CardIntent => ({
+      ...(intents.approval as Extract<CardIntent, { kind: 'APPROVAL' }>),
+      outcome: { status, by: 'Ngọc', at },
+    });
+    expect(blocks(notificationCard(decided('Accepted'), BASE))).toMatchObject({
+      title: 'Approval request',
+      lines: ['Accepted by Ngọc at 09:12'],
+      button: 'View request',
+    });
+    expect(blocks(notificationCard(decided('Pending'), BASE)).lines).toEqual(['Pending by Ngọc at 09:12']);
+    expect(blocks(notificationCard(decided('Rejected'), BASE)).lines).toEqual(['Rejected by Ngọc at 09:12']);
+    expect(blocks(notificationCard(decided('Reopened'), BASE)).lines).toEqual(['Reopened by Ngọc at 09:12']);
+    expect(notificationCard(decided('Accepted'), BASE).actions[0].url).toBe(linkFor(intents.approval!, BASE));
   });
 
   test('câu chữ từng loại theo design mục 5.4', () => {
     expect(view('checkIn')).toMatchObject({
-      title: 'HR Bot: Morning check-in',
+      title: 'Morning check-in',
       lines: ['It is time to check-in for the morning shift on 07/12/2026.'],
       button: 'Open attendance page',
     });
     expect(view('checkOut')).toMatchObject({
-      title: 'HR Bot: Afternoon check-out',
+      title: 'Afternoon check-out',
       lines: ['It is time to check-out for the afternoon shift on 07/12/2026.'],
       button: 'Open attendance page',
     });
     expect(view('approval')).toMatchObject({
-      title: 'HR Bot: Approval needed',
-      lines: ['A new request is waiting for your approval.'],
+      title: 'Approval request',
+      lines: ['A new request is waiting for an Admin decision.'],
       button: 'View request',
     });
     expect(view('reportDay')).toMatchObject({
-      title: 'HR Bot: Daily report 07/12/2026',
+      title: 'Daily report 07/12/2026',
       lines: ['The report is ready.'],
       button: 'View report',
     });
-    expect(view('reportWeek').title).toBe('HR Bot: Weekly report W50');
+    expect(view('reportWeek').title).toBe('Weekly report W50');
     expect(view('exportReady')).toMatchObject({
-      title: 'HR Bot: Timesheet 11/2026',
+      title: 'Timesheet 11/2026',
       lines: ['The timesheet export file is ready.'],
       button: 'Open file',
     });
-    expect(view('alert')).toMatchObject({ title: 'HR Bot: Alert', button: "Open today's report" });
+    expect(view('alert')).toMatchObject({ title: 'Alert', button: "Open today's report" });
   });
 
   test('body của ADMIN_ALERT chứa nguyên message', () => {
