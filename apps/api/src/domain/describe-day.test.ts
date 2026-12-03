@@ -43,9 +43,8 @@ describe('describeDay: logwork', () => {
     expect(describeDay(logworkDay('Không', 'Từ chối')).dayViolations).toEqual(['NO_LOGWORK']);
   });
 
-  it('R30 vi phạm khi qua hạn không nộp', () => {
-    expect(describeDay(logworkDay('Không', null, AFTER_DEADLINE)).dayViolations).toEqual(['NO_LOGWORK']);
-    expect(describeDay(logworkDay('Không', null, at('2026-12-09', '09:59'))).dayViolations).toEqual([]);
+  it('R30 không nộp đơn thì không vi phạm, dù đã qua ngày hôm sau (ADR 0001: không còn hạn giải trình)', () => {
+    expect(describeDay(logworkDay('Không', null, AFTER_DEADLINE)).dayViolations).toEqual([]);
   });
 
   it('R30 Lỗi đọc không vi phạm', () => {
@@ -103,8 +102,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
         }),
       ),
     ).toEqual(['Chờ', 'X']);
-    expect(cells(dayInput())).toEqual(['Chờ', 'Chờ']);
-    expect(cells(dayInput({ now: AFTER_DEADLINE }))).toEqual(['Ro', 'Ro']);
+    expect(cells(dayInput())).toEqual(['Ro', 'Ro']);
     expect(cells(dayInput({ record: record({ in1: '08:05' }), now: at(D, '10:00') }))).toEqual([null, null]);
     expect(cells(dayInput({ holidays: [D] }))).toEqual(['L', 'L']);
     expect(cells(dayInput({ leaves: [leave('Sáng', 'KL'), leave('Chiều', 'Ô')] }))).toEqual(['KL', 'Ô']);
@@ -133,18 +131,18 @@ describe('describeDay: ô và vi phạm từng ca', () => {
       earlyMinutes: 30,
     });
 
-    expect(morning(dayInput({ record: record({ in1: '08:00', in2: '13:30', out2: '17:30' }) })).violations).toEqual([
-      'MISSING_DATA',
-    ]);
+    // Ca thiếu mốc là Ro nhưng không phải vi phạm (ADR 0001).
+    expect(morning(dayInput({ record: record({ in1: '08:00', in2: '13:30', out2: '17:30' }) }))).toMatchObject({
+      cell: 'Ro',
+      violations: [],
+    });
 
-    const lateThenRo = morning(
-      dayInput({ record: record({ in1: '08:20', in2: '13:30', out2: '17:30' }), now: AFTER_DEADLINE }),
-    );
-    expect(lateThenRo).toMatchObject({ cell: 'Ro', violations: ['MISSING_DATA'], lateMinutes: 20 });
+    const lateThenRo = morning(dayInput({ record: record({ in1: '08:20', in2: '13:30', out2: '17:30' }) }));
+    expect(lateThenRo).toMatchObject({ cell: 'Ro', violations: [], lateMinutes: 20 });
 
-    const noPunches = describeDay(dayInput({ now: AFTER_DEADLINE }));
-    expect(noPunches.morning).toMatchObject({ cell: 'Ro', violations: ['MISSING_DATA'] });
-    expect(noPunches.afternoon).toMatchObject({ cell: 'Ro', violations: ['MISSING_DATA'] });
+    const noPunches = describeDay(dayInput());
+    expect(noPunches.morning).toMatchObject({ cell: 'Ro', violations: [] });
+    expect(noPunches.afternoon).toMatchObject({ cell: 'Ro', violations: [] });
   });
 
   it('R33 LATE_GRACE chờ: ô Chờ nhưng status Muộn', () => {
@@ -159,7 +157,7 @@ describe('describeDay: ô và vi phạm từng ca', () => {
   it.each([...SCENARIOS, ...LOGWORK_SCENARIOS])('R33 vi phạm nằm đúng một chỗ: %s', (_name, input) => {
     const r = describeDay(input);
     for (const s of [r.morning, r.afternoon]) expect(s.violations).not.toContain('NO_LOGWORK');
-    for (const v of ['LATE_NOT_GRACED', 'EARLY_LEAVE', 'MISSING_DATA'] as const) {
+    for (const v of ['LATE_NOT_GRACED', 'EARLY_LEAVE'] as const) {
       expect(r.dayViolations).not.toContain(v);
     }
   });

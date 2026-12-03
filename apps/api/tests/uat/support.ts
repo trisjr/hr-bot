@@ -23,7 +23,7 @@ const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
 };
 
 const hasView = (i: CardIntent): i is ViewIntent =>
-  i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT' || i.kind === 'EXPLANATION' || i.kind === 'APPROVAL';
+  i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT' || i.kind === 'APPROVAL';
 
 export class SiteSim {
   constructor(readonly h: Harness) {}
@@ -69,7 +69,7 @@ export class SiteSim {
   /**
    * Bấm nút chấm công trên màn Check-in hoặc Check-out `shown`, với `data` như site đặt vào nút từ chính màn đó.
    */
-  async pressPunch(personnelId: string, shown: View, choice: 'confirm' | 'early' | 'forgot' | 'actual'): Promise<View> {
+  async pressPunch(personnelId: string, shown: View): Promise<View> {
     if (shown.kind !== 'checkIn' && shown.kind !== 'checkOut') throw new Error(`Màn ${shown.kind} không có nút chấm công`);
     const v = shown.view;
     return this.pressView(personnelId, 'punch', {
@@ -77,7 +77,7 @@ export class SiteSim {
       workDate: v.workDate,
       card: shown.kind === 'checkIn' ? 'CHECK_IN' : 'CHECK_OUT',
       shift: v.shift,
-      choice,
+      choice: 'confirm',
     });
   }
 
@@ -107,8 +107,7 @@ export class SiteSim {
   }
 
   /**
-   * Nhân viên bấm màn chấm công nhận lúc đầu khung, vào lúc `time`. Màn Check-out chiều bấm từ 18:00 trở đi
-   * đi qua màn 2 lựa chọn rồi chọn "Ghi giờ ra thực tế" (design mục 8).
+   * Nhân viên bấm màn chấm công nhận lúc đầu khung, vào lúc `time`.
    */
   async punch(
     personnelId: string,
@@ -120,11 +119,7 @@ export class SiteSim {
   ): Promise<View> {
     const sent = await this.punchView(personnelId, date, card, shift, logwork);
     this.at(date, time);
-    const result = await this.pressPunch(personnelId, sent, 'confirm');
-    if (card === 'CHECK_OUT' && shift === 'Chiều' && time >= '18:00') {
-      return this.pressPunch(personnelId, result, 'actual');
-    }
-    return result;
+    return this.pressPunch(personnelId, sent);
   }
 
   /** Cả 4 mốc của một ngày, nhân viên tự bấm. */
@@ -163,8 +158,7 @@ export class SiteSim {
   }
 
   /**
-   * Nhân viên bấm màn chấm công của thông báo jobs đã gửi hôm nay, vào giờ hiện tại của clock. Check-out chiều từ 18:00 đi qua
-   * màn 2 lựa chọn rồi chọn "Ghi giờ ra thực tế".
+   * Nhân viên bấm màn chấm công của thông báo jobs đã gửi hôm nay, vào giờ hiện tại của clock.
    */
   async pressSent(personnelId: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: ShiftName): Promise<View> {
     const today = localDateOf(this.h.clock.now());
@@ -172,9 +166,7 @@ export class SiteSim {
       personnelId,
       (i) => (i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT') && i.kind === card && i.shift === shift && i.workDate === today,
     );
-    const result = await this.pressPunch(personnelId, sent, 'confirm');
-    if (result.kind === 'checkOut' && result.view.state.kind === 'choices') return this.pressPunch(personnelId, result, 'actual');
-    return result;
+    return this.pressPunch(personnelId, sent);
   }
 
   /** Màn duyệt (`APPROVAL`) bot đã gửi cho `approver`, dựng lại như người duyệt đang thấy. */

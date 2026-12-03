@@ -148,7 +148,7 @@ test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', 
   const rules = scriptedRules(() => ({
     shifts: [
       { status: 'Muộn', cell: 'Chờ', graced: true },
-      { status: 'Chờ giải trình', cell: 'Chờ', violations: ['MISSING_DATA'] },
+      { status: 'Vắng (Ro)', cell: 'Ro', violations: ['EARLY_LEAVE'] },
     ],
     shortfall: 15,
     dayViolations: ['NO_LOGWORK'],
@@ -157,7 +157,7 @@ test('buildFacts: status từ computeDay, cell và vi phạm từ describeDay', 
   expect(fact.shifts[0].status).toBe('Muộn');
   expect(fact.shifts[0].cell).toBe('Chờ');
   expect(fact.shifts[0].graced).toBe(true);
-  expect(fact.shifts[1].violations).toEqual(['MISSING_DATA']);
+  expect(fact.shifts[1].violations).toEqual(['EARLY_LEAVE']);
   expect(fact.dayViolations).toEqual(['NO_LOGWORK']);
   expect(fact.shortfallMinutes).toBe(15);
 });

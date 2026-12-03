@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { attendanceRules } from './index.js';
 
 describe('attendanceRules', () => {
-  it('có đủ 8 hàm của AttendanceRules', () => {
+  it('có đủ 7 hàm của AttendanceRules', () => {
     const names = [
       'computeDay',
       'describeDay',
       'monthlyDeduction',
-      'explanationDeadline',
       'isGraceEligible',
       'isWorkingDay',
       'shiftLateMinutes',

@@ -1,7 +1,4 @@
-import { addDays, dayOfWeek, instantAt, parseLocalTime, type LocalDate } from '../shared/time.js';
-
-/** Hạn nộp giải trình: giờ này của ngày làm việc kế tiếp (design mục 7). */
-const EXPLANATION_DEADLINE_TIME = parseLocalTime('10:00');
+import { addDays, dayOfWeek, type LocalDate } from '../shared/time.js';
 
 function isWeekend(date: LocalDate): boolean {
   return dayOfWeek(date) >= 6;
@@ -9,13 +6,6 @@ function isWeekend(date: LocalDate): boolean {
 
 export function isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean {
   return !isWeekend(date) && !holidays.includes(date);
-}
-
-/** 10:00 giờ VN của ngày làm việc đầu tiên sau `workDate`. */
-export function explanationDeadline(workDate: LocalDate, holidays: LocalDate[]): Date {
-  let next = addDays(workDate, 1);
-  while (!isWorkingDay(next, holidays)) next = addDays(next, 1);
-  return instantAt(next, EXPLANATION_DEADLINE_TIME);
 }
 
 /** Tuần Thứ 2 đến CN chứa `date`. */

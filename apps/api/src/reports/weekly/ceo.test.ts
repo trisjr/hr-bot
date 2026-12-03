@@ -73,7 +73,7 @@ function fourUnits() {
   const rules: AttendanceRules = scriptedRules((input) => {
     const n = missingDays[input.employee.unit ?? ''] ?? 0;
     const index = dates(WEEK).indexOf(input.workDate);
-    return index >= 0 && index < n ? scriptedDay(SHIFT.missing, SHIFT.onTime) : undefined;
+    return index >= 0 && index < n ? scriptedDay(SHIFT.absent, SHIFT.onTime) : undefined;
   });
   const dataset = makeDataset({ employees });
   dataset.records = punchRecords(employees, dates(WEEK));

@@ -1,9 +1,9 @@
-// Danh sách thẻ của từng slot: Check-in, Check-out, giải trình (design mục 8, 10, Q10, Q17, G4).
-import { recordIdOf, type AttendanceRecord, type ShiftName } from '../shared/model/attendance.js';
+// Danh sách thẻ của từng slot: Check-in, Check-out (design mục 8, 10, Q10, Q17, G4).
+import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
-import { isScheduled, punchCardRecipients } from './recipients.js';
+import { punchCardRecipients } from './recipients.js';
 import { loadDays } from './refresh.js';
 import { sendAdminAlert, shortHash, type SendItem, type SendRun } from './send.js';
 import type { JobContext } from './types.js';
@@ -26,43 +26,6 @@ export async function punchCardItems(
     const intent: CardIntent = { kind: 'CHECK_OUT', workDate: date, shift, logwork: null };
     return { target, intent };
   });
-}
-
-/**
- * Thẻ giải trình ngày `date`, đọc bản ghi đã làm mới: `MISSING_PUNCH` cho mỗi ca `Chờ giải trình`, và
- * `NO_LOGWORK` cho ngày có `LogworkStatus = Không` khi `noLogwork`. Lúc 18:00 ca chiều chỉ `Chờ giải trình`
- * khi thiếu In chiều, vì khung Out chiều còn mở (design mục 8).
- */
-export async function explanationItems(ctx: JobContext, date: LocalDate, opts: { noLogwork: boolean }): Promise<SendItem[]> {
-  const data = await loadDays(ctx, date, date);
-  const deadline = ctx.rules.explanationDeadline(date, data.holidays);
-  const items: SendItem[] = [];
-  const scheduled = data.employees
-    .filter((e) => isScheduled(e, date, ctx.config.goLiveDate))
-    .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
-  for (const e of scheduled) {
-    const r = data.records.get(recordIdOf(date, e.personnelId));
-    if (r === undefined) continue;
-    for (const { requestType, shift } of pendingExplanations(r, opts)) {
-      items.push({
-        target: person(e.personnelId),
-        intent: { kind: 'EXPLANATION', workDate: date, requestType, shift, deadline },
-      });
-    }
-  }
-  return items;
-}
-
-/** Các giải trình bản ghi `r` còn nợ: điều kiện chung của thẻ giải trình và mục "Việc cần làm" trên site. */
-export function pendingExplanations(
-  r: AttendanceRecord,
-  opts: { noLogwork: boolean },
-): { requestType: 'MISSING_PUNCH' | 'NO_LOGWORK'; shift: ShiftName | null }[] {
-  const out: { requestType: 'MISSING_PUNCH' | 'NO_LOGWORK'; shift: ShiftName | null }[] = [];
-  if (r.shift1Status === 'Chờ giải trình') out.push({ requestType: 'MISSING_PUNCH', shift: 'Sáng' });
-  if (r.shift2Status === 'Chờ giải trình') out.push({ requestType: 'MISSING_PUNCH', shift: 'Chiều' });
-  if (opts.noLogwork && r.logworkStatus === 'Không') out.push({ requestType: 'NO_LOGWORK', shift: null });
-  return out;
 }
 
 /** Một `ADMIN_ALERT` gộp mọi người có `LogworkStatus = Lỗi đọc` ngày `date` (design mục 10, G4). */

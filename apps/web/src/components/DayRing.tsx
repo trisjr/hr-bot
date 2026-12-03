@@ -54,9 +54,7 @@ export function daySlots(punches: TodayPunchDto[], shifts: TodayDto['shifts']): 
             ? formatTime(at)
             : tone === 'expired'
               ? 'Expired'
-              : kind === 'choices'
-                ? 'Confirm now'
-                : 'Open now',
+              : 'Open now',
       late,
       at,
     });

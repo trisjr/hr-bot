@@ -1,13 +1,12 @@
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { HrRequest } from '../../shared/model/request.js';
-import { instantAt } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { canDecide } from '../approver.js';
 import { alertAdmin, writeDay, type DayWrite } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { REQUEST_STATUS_LABELS, REQUEST_TITLE } from '../labels.js';
-import { applyPunch, emptyRecord, isReversedShift, missingSlots, shiftSlots, standardTime, type PunchChange } from '../punches.js';
+import { emptyRecord } from '../punches.js';
 import { viewResult, type ActionResult, type ApprovalView, type View } from '../view.js';
 import { weekRequestsOf } from './late.js';
 
@@ -77,32 +76,6 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
   const write = (apply: DayWrite['apply']) =>
     writeDay(deps, { employee: requester, workDate: request.workDate, now, actor: actor.personnelId, reason: request.reason, apply });
 
-  if (approved && request.type === 'MISSING_PUNCH' && request.shift !== null) {
-    const shift = request.shift;
-    await write((current) => {
-      let record = current;
-      const changes: PunchChange[] = [];
-      const reversed = isReversedShift(current, shift);
-      const slots = reversed ? shiftSlots(shift) : missingSlots(current, shift);
-      for (const slot of slots) {
-        const r = applyPunch({
-          current: record,
-          employee: requester,
-          workDate: request.workDate,
-          slot,
-          at: instantAt(request.workDate, standardTime(slot, deps.config.shifts)),
-          trigger: 'explanation',
-          overwrite: reversed,
-          shifts: deps.config.shifts,
-        });
-        record = r.record;
-        changes.push(...r.changes);
-      }
-      return { record: record ?? emptyRecord(requester, request.workDate), changes };
-    });
-    return;
-  }
-
   if (approved && request.type === 'NO_LOGWORK') {
     await write((current, ctx) => {
       const base = current ?? emptyRecord(requester, request.workDate);
@@ -169,16 +142,9 @@ export async function handleDecision(
     return notice('You do not have permission to decide on this request.');
   }
 
-  // 2. Đơn đã quyết. Đơn MISSING_PUNCH đã duyệt mà mốc còn trống hoặc Out < In thì điền/sửa nốt (lần trước lỗi giữa chừng).
+  // 2. Đơn đã quyết.
   if (request.status !== 'Chờ duyệt') {
-    let ok = true;
-    if (request.type === 'MISSING_PUNCH' && request.status === 'Đã duyệt' && request.shift !== null && canDecide(actor, request, employees)) {
-      const record = await deps.attendance.get(recordIdOf(request.workDate, request.personnelId));
-      if (missingSlots(record, request.shift).length > 0 || isReversedShift(record, request.shift)) {
-        ok = await effects(request);
-      }
-    }
-    return respond(request, decidedState(request, employees, !ok), decidedMessage(request));
+    return respond(request, decidedState(request, employees), decidedMessage(request));
   }
 
   // 3. Quyền. Chỉ báo người bấm; thẻ duyệt trong group chat giữ nguyên cho người có quyền.

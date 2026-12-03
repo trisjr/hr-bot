@@ -84,7 +84,7 @@ test('ceoDaily: 7 chỉ số đúng giá trị của ma trận', () => {
   expect(formatPercent(data.attendance.value)).toBe('60.0%');
   expect(data.attendance.openShifts).toBe(1);
   expect(formatPercent(data.onTime.value)).toBe('75.0%');
-  expect(data.absence).toEqual({ shifts: 4, people: 3 }); // Bích P, Chương Ro, Thắng KL
+  expect(data.absence).toEqual({ shifts: 5, people: 4 }); // Bích P, Chương Ro, Yến Ro, Thắng KL
   const facts = buildFacts({
     dataset: matrixDataset(),
     dates: [MATRIX_DATE],
@@ -93,7 +93,7 @@ test('ceoDaily: 7 chỉ số đúng giá trị của ma trận', () => {
     shifts: SHIFTS,
   });
   expect(data.exceptions).toBe(violationsOf(facts).length);
-  expect(data.exceptions).toBe(2);
+  expect(data.exceptions).toBe(0); // ca Ro của Chương và Yến không phải vi phạm (ADR 0001)
   expect(data.pendingHead).toEqual({ total: 2, byUnit: { Mountain: 1, Ocean: 1 } });
   expect(data.pendingAdmin).toBe(1);
 

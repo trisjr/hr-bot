@@ -2,7 +2,6 @@ import type { LogworkStatus } from '../shared/model/attendance.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, LogworkStatusInput } from '../shared/ports/attendance-rules.js';
-import { explanationDeadline } from './calendar.js';
 
 function isFullDayLeave(leaves: Leave[]): boolean {
   const halves = new Set(leaves.map((l) => l.half));
@@ -30,12 +29,10 @@ export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
 
 /**
  * Ngày thiếu logwork là vi phạm khi `LogworkRequired`, `LogworkStatus = Không`, và đơn `NO_LOGWORK`
- * bị từ chối hoặc qua hạn mà không nộp. `Lỗi đọc` không bao giờ là vi phạm.
+ * bị từ chối (ADR 0001: không còn hạn giải trình). `Lỗi đọc` không bao giờ là vi phạm.
  * Nơi gọi chỉ gọi cho ngày trong phạm vi.
  */
 export function isLogworkViolation(input: DayInput): boolean {
   if (!input.employee.logworkRequired || input.record?.logworkStatus !== 'Không') return false;
-  const request = noLogworkRequest(input.requests);
-  if (request !== undefined) return request.status === 'Từ chối';
-  return input.now.getTime() >= explanationDeadline(input.workDate, input.holidays).getTime();
+  return noLogworkRequest(input.requests)?.status === 'Từ chối';
 }

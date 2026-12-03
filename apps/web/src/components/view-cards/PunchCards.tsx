@@ -2,7 +2,6 @@ import type { CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-bot/con
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
-  ClockAlertIcon,
   ClipboardListIcon,
   LogInIcon,
   LogOutIcon,
@@ -185,22 +184,7 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
     <>
       <LateBlock late={s.late} />
       {s.late.kind === 'askReason' && <LateReasonForm v={v} act={act} />}
-      {s.outAt !== null ? (
-        <Mark size="small" label="Left early at" iso={s.outAt} />
-      ) : (
-        s.canLeaveEarly && (
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full"
-            onClick={() => act.run('early', { ...base, choice: 'early' })}
-            {...busyProps(act, 'early')}
-          >
-            <LogOutIcon aria-hidden="true" />
-            Leave early
-          </Button>
-        )
-      )}
+      {s.outAt !== null && <Mark size="small" label="Left early at" iso={s.outAt} />}
     </>
   );
 
@@ -284,10 +268,10 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   );
 }
 
-/** Chỉ Check-out chiều; màn 2 lựa chọn sau 18:00 không hiện logwork (spec mục 8). */
+/** Chỉ Check-out chiều; sau 18:00 server không gửi logwork nên khối này không hiện. */
 function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
   const lw = v.logwork;
-  if (v.shift !== 'Chiều' || lw === null || v.state.kind === 'choices') return null;
+  if (v.shift !== 'Chiều' || lw === null) return null;
 
   const recheck = (
     <Button
@@ -352,20 +336,8 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
   }
 }
 
-const CHOICE = 'px-3 text-base leading-tight text-balance whitespace-normal';
-
-/** Thẻ Check-out. `inPanel` như ở `CheckInCard`; `autoFilled` gắn nhãn "Auto-filled" cạnh giờ Out trong panel ca. */
-export function CheckOutCard({
-  view: v,
-  act,
-  inPanel = false,
-  autoFilled = false,
-}: {
-  view: CheckOutViewDto;
-  act: Act;
-  inPanel?: boolean;
-  autoFilled?: boolean;
-}) {
+/** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
+export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkOut', v.shift);
   const base = { verb: 'punch', personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, card: 'CHECK_OUT' };
   const s = v.state;
@@ -375,11 +347,6 @@ export function CheckOutCard({
       <Badge variant="primary">
         <span className="size-1.5 rounded-full bg-primary-ink" aria-hidden="true" />
         Open
-      </Badge>
-    ) : s.kind === 'choices' ? (
-      <Badge variant="warning">
-        <ClockAlertIcon aria-hidden="true" />
-        Needs confirmation
       </Badge>
     ) : s.kind === 'done' ? (
       <Badge variant="info">
@@ -394,10 +361,7 @@ export function CheckOutCard({
     );
 
   const outRow = (outAt: string, className?: string) => (
-    <div className="flex items-center gap-2">
-      <Mark size="small" label="Checked out at" iso={outAt} className={className} />
-      {autoFilled && <Badge variant="outline">Auto-filled</Badge>}
-    </div>
+    <Mark size="small" label="Checked out at" iso={outAt} className={className} />
   );
 
   const checkOut = (
@@ -423,47 +387,11 @@ export function CheckOutCard({
     </>
   );
 
-  const choices = (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-medium text-foreground">It is past 18:00. Choose one of the two options:</p>
-      {/* Hai lựa chọn đứng cạnh nhau cho cả hai nằm trên thanh điều hướng dưới của điện thoại; nhãn được xuống dòng. */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <Button
-          size="punch"
-          variant="outline"
-          className={CHOICE}
-          onClick={() => act.run('forgot', { ...base, choice: 'forgot' })}
-          {...busyProps(act, 'forgot')}
-        >
-          Forgot to punch
-        </Button>
-        <Button
-          size="punch"
-          className={CHOICE}
-          onClick={() => act.run('actual', { ...base, choice: 'actual' })}
-          {...busyProps(act, 'actual')}
-        >
-          Record actual check-out
-        </Button>
-      </div>
-    </div>
-  );
-
   if (inPanel) {
     return (
-      <div
-        className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' || s.kind === 'choices' ? 'py-3.5' : 'py-2.5')}
-      >
+      <div className={cn('flex flex-col gap-3 px-3.5', s.kind === 'open' ? 'py-3.5' : 'py-2.5')}>
         {s.kind === 'open' && <PunchHead title={title} tone="open" />}
-        {s.kind === 'choices' && (
-          // Badge này dài, đặt hẳn dưới tiêu đề thay vì để rớt dòng lệch phải.
-          <div className="flex flex-col gap-1.5">
-            <PunchHead title={title} tone="open" />
-            <div className="pl-4.5">{badge}</div>
-          </div>
-        )}
         {s.kind === 'open' && checkOut}
-        {s.kind === 'choices' && choices}
         {s.kind === 'done' && (
           <>
             <PunchHead title={title} tone="recorded">
@@ -483,19 +411,13 @@ export function CheckOutCard({
   }
 
   const cardTone =
-    s.kind === 'open'
-      ? 'border-primary-edge'
-      : s.kind === 'choices'
-        ? 'border-warning-border'
-        : s.kind === 'done'
-          ? 'border-info-border'
-          : 'border-destructive-border';
+    s.kind === 'open' ? 'border-primary-edge' : s.kind === 'done' ? 'border-info-border' : 'border-destructive-border';
 
   return (
     <Card className={cn('gap-4 py-5', cardTone)}>
       <CardHeader className="flex flex-row items-start justify-between gap-2 px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <ShiftIcon shift={v.shift} active={s.kind === 'open' || s.kind === 'choices'} />
+          <ShiftIcon shift={v.shift} active={s.kind === 'open'} />
           <div className="min-w-0">
             <CardTitle className="text-[15px]">
               <h2 className="whitespace-nowrap">{title}</h2>
@@ -520,8 +442,6 @@ export function CheckOutCard({
         )}
 
         {s.kind === 'open' && checkOut}
-
-        {s.kind === 'choices' && choices}
 
         {s.kind === 'done' && (
           <div className="flex flex-col gap-3">

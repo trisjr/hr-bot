@@ -30,7 +30,7 @@ export function isOpenShift(s: ShiftFact): boolean {
 /**
  * Attendance Rate (design 11), đếm theo ca. Tử số: ca đã làm (`Đúng giờ` hoặc `Muộn`, theo
  * `status` chứ không theo `cell`, vì ca `Muộn` có `LATE_GRACE` đang chờ có `cell = Chờ`).
- * Mẫu số: ca theo lịch, trừ P, Ô, L và trừ ca đang mở; `KL`, `Ro`, `Chờ giải trình` ở trong mẫu số.
+ * Mẫu số: ca theo lịch, trừ P, Ô, L và trừ ca đang mở; `KL`, `Ro` ở trong mẫu số.
  */
 export function attendanceRate(facts: DayFact[]): RateValue & { openShifts: number } {
   let numerator = 0;

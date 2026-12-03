@@ -2,12 +2,12 @@
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { cardKey } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
-import { alertLogworkErrors, explanationItems, punchCardItems } from './cards.js';
+import { alertLogworkErrors, punchCardItems } from './cards.js';
 import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
 import { Rescanner } from './rescan.js';
-import { candidateSlots, daysDueAt, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
+import { candidateSlots, holidayWindow, isDue, isLastWorkingDayOfWeek, LOOKBACK_DAYS } from './schedule.js';
 import { clip, loadCardLog, recipientOf, sendAdminAlert, sendOnce, shortHash, type SendItem } from './send.js';
 import type { JobContext, JobDeps, Jobs, RunMode, Slot, SlotKind } from './types.js';
 
@@ -33,7 +33,6 @@ const QUEUE_KEY = 'jobs';
 const RESCAN_QUEUE_KEY = 'rescan';
 
 const SLOT_NAMES: Record<SlotKind, string> = {
-  DEADLINE_1000: '10:00 explanation deadline',
   CHECK_IN_AM: 'morning check-in cards',
   CHECK_OUT_AM: 'morning check-out cards',
   CHECK_IN_PM: 'afternoon check-in cards',
@@ -146,8 +145,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await refreshDay();
         await refreshLogwork(ctx, d, now);
         await alertLogworkErrors(ctx, run, d);
-        // Thẻ giải trình rồi báo cáo, trong một lượt gửi: nhật ký thẻ đọc một lần cho cả slot.
-        await send([...(await explanationItems(ctx, d, { noLogwork: true })), ...(await plannedItems(slot))]);
+        await send(await plannedItems(slot));
         break;
       case 'CHAIN_1815':
         await runRescan(false);
@@ -157,14 +155,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await refreshCacheSafe();
         await refreshDay();
         await refreshLogwork(ctx, d, now);
-        await send(await explanationItems(ctx, d, { noLogwork: true }));
         break;
-      case 'DEADLINE_1000': {
-        const holidays = (await deps.holidays.listInRange(addDays(d, -31), addDays(d, 31))).map((h) => h.date);
-        const days = daysDueAt(d, holidays, goLiveDate, deps.rules);
-        if (days.length > 0) await refreshRecords(ctx, { from: days[0]!, to: days.at(-1)! }, now);
-        break;
-      }
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));
     }
@@ -215,8 +206,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
   /**
    * Q9: slot thẻ, báo cáo của hôm nay và của ngày làm việc liền trước (bot chết từ chiều tới sáng hôm sau) đã quá
    * `until` mà nhật ký thiếu thẻ của người phải nhận thì báo Admin một lần, không gửi bù. Thẻ `Lỗi` không tính:
-   * đã được báo lúc gửi lỗi (Q8). Thẻ giải trình không tính: 23:59 gửi lại mọi ca còn `Chờ giải trình` và mở
-   * tới hạn giải trình.
+   * đã được báo lúc gửi lỗi (Q8).
    */
   async function alertMissedWindows(now: Date): Promise<void> {
     const today = localDateOf(now);

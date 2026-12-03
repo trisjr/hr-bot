@@ -48,7 +48,7 @@ describe('refreshRecords', () => {
 
     expect(await refreshRecords(ctx, { from: D, to: D }, vn(D, '12:05'))).toBe(0);
     expect(counts.mutate).toBe(8);
-    // 17:30 khung In chiều đóng: ca chiều thành `Chờ giải trình`, cả 8 bản ghi đổi nên ghi lại.
+    // 17:30 khung In chiều đóng: ca chiều thành `Vắng (Ro)`, cả 8 bản ghi đổi nên ghi lại.
     expect(await refreshRecords(ctx, { from: D, to: D }, vn(D, '17:30'))).toBe(8);
   });
 

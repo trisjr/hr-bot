@@ -11,9 +11,9 @@ import { pendingApprovals, pendingFor, type PendingItem } from '../metrics/pendi
 import { personnelChanges, type PersonnelChange } from '../metrics/personnel.js';
 import {
   repeatViolators,
-  violationsOf,
+  roShiftsOf,
   type RepeatViolator,
-  type ViolationItem,
+  type RoShiftItem,
 } from '../metrics/violations.js';
 import { auditCounts, leaveDays, proxyLogsOf, reportDates, shiftWord, weekFacts, type AuditCounts } from './common.js';
 
@@ -31,7 +31,7 @@ export interface AdminWeeklyData {
   early: number;
   shortfallMinutes: number;
   leaves: Record<LeaveType, number>;
-  missing: ViolationItem[];
+  missing: RoShiftItem[];
   audit: AuditCounts;
   adjustments: { cases: number; byActor: Record<string, number> };
   backlog: PendingItem[];
@@ -45,7 +45,7 @@ export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
   const shifts = scheduledShifts(facts);
   const lastDate = dates[dates.length - 1];
 
-  const missing = violationsOf(facts).filter((v) => v.kind === 'MISSING_DATA');
+  const missing = roShiftsOf(facts);
   const inWeek = new Set(dates);
   const requests = dataset.requests.filter((r) => inWeek.has(r.workDate));
 
@@ -126,7 +126,7 @@ export function renderAdminWeekly(data: AdminWeeklyData): ReportDocument {
         kind: 'list',
         heading: H.missing,
         emptyText: L.emptyText.missing,
-        items: data.missing.map((v) => item(L.missingLine(v.fullName, formatDate(v.date), shiftWord(v.shift ?? 'Sáng')))),
+        items: data.missing.map((v) => item(L.missingLine(v.fullName, formatDate(v.date), shiftWord(v.shift)))),
       },
       {
         kind: 'metrics',

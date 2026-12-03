@@ -48,7 +48,7 @@ export async function assessLate(
 }
 
 /**
- * Thẻ Check-in bấm ngoài khung: chỉ đọc, không còn nút, giữ mốc In và Out tan ca sớm đã ghi.
+ * Thẻ Check-in bấm ngoài khung: chỉ đọc, không còn nút, giữ mốc In và Out sớm đã ghi.
  * Out từ lúc khung đóng trở đi là Check-out thường, thuộc thẻ Check-out nên không hiện ở đây.
  */
 export function expiredCheckInView(
@@ -71,20 +71,18 @@ export function expiredCheckInView(
 
 /** Thẻ Check-in sau khi đã có In. */
 export function checkInDoneView(
-  deps: Pick<BotDeps, 'config'>,
-  v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord; late: LatePrompt; now: Date },
+  v: { personnelId: string; workDate: LocalDate; shift: ShiftName; record: AttendanceRecord; late: LatePrompt },
 ): View {
   const inAt = v.record[slotOf('CHECK_IN', v.shift)];
   if (inAt === null) throw new Error('checkInDoneView cần mốc In');
   const outAt = v.record[slotOf('CHECK_OUT', v.shift)];
-  const open = isOpen(punchWindow(v.workDate, 'CHECK_IN', v.shift, deps.config.shifts), v.now);
   return {
     kind: 'checkIn',
     view: {
       personnelId: v.personnelId,
       workDate: v.workDate,
       shift: v.shift,
-      state: { kind: 'done', inAt, late: v.late, outAt, canLeaveEarly: open },
+      state: { kind: 'done', inAt, late: v.late, outAt },
     },
   };
 }
@@ -126,5 +124,5 @@ export async function handleLateReason(
       late = { kind: 'graceRequested', lateMinutes: late.lateMinutes };
     }
   }
-  return viewResult(checkInDoneView(deps, { ...base, record, late, now }));
+  return viewResult(checkInDoneView({ ...base, record, late }));
 }

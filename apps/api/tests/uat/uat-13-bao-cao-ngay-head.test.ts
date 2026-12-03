@@ -15,16 +15,15 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
-import { DAY2, reportDay, TNM001_EXPLANATION, UNREACHED_NAME } from './report-day.js';
-import { d, listOf, messageIn, metricsOf, sectionOf, type SiteSim, textOf } from './support.js';
+import { DAY2, reportDay, UNREACHED_NAME } from './report-day.js';
+import { d, listOf, metricsOf, textOf } from './support.js';
 
 let h: Harness;
-let sim: SiteSim;
 let ocean: ReportDocument;
 let pixel: ReportDocument;
 
 beforeAll(async () => {
-  ({ h, sim } = await reportDay());
+  ({ h } = await reportDay());
   h.clock.set(vn(DAY2, '18:00'));
   ocean = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Ocean' }, date: d(DAY2) });
   pixel = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Pixel' }, date: d(DAY2) });
@@ -47,27 +46,10 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });
 
-  it('đơn chờ Head Ocean: chỉ giải trình thiếu mốc của Nguyễn Văn A, không có đơn LATE_GRACE (chờ Admin) dù cùng người, có nút duyệt', () => {
-    const s = sectionOf(ocean, 'Pending Your Approval');
-    if (s.kind !== 'list') throw new Error('cần danh sách');
-    expect(s.items).toEqual([
-      { text: 'Nguyễn Văn A: Missing punch explanation on 07/12/2026 (Quên bấm)', approvalRequestId: TNM001_EXPLANATION },
-    ]);
+  it('đơn chờ Head: không có đơn LATE_GRACE (chờ Admin) dù cùng người; không còn đơn giải trình nào', () => {
+    expect(listOf(ocean, 'Pending Your Approval')).toEqual([]);
     expect(textOf(ocean)).not.toContain('Late grace');
     // Pixel có 2 Head nên đơn của Pixel về Admin: báo cáo Pixel (cả hai Head cùng thấy) không có đơn chờ.
     expect(listOf(pixel, 'Pending Your Approval')).toEqual([]);
-  });
-
-  it('bấm Duyệt 1 chạm trên trang báo cáo: Head khác Unit bị từ chối riêng; Head Ocean duyệt thì đơn thành Đã duyệt', async () => {
-    sim.at(DAY2, '18:30');
-    // Nút Duyệt và Từ chối của trang báo cáo gắn với `approvalRequestId` của dòng (đã kiểm ở test trên).
-    expect(messageIn(await sim.pressDecision('TNM011', TNM001_EXPLANATION, 'approve', { from: 'report' }))).toBe(
-      'You do not have permission to decide on this request.',
-    );
-    expect((await h.repos.requests.get(TNM001_EXPLANATION))?.status).toBe('Chờ duyệt');
-
-    const reply = messageIn(await sim.pressDecision('TNM010', TNM001_EXPLANATION, 'approve', { from: 'report' }));
-    expect(reply).toContain('Approved');
-    expect(await h.repos.requests.get(TNM001_EXPLANATION)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM010', decidedAt: vn(DAY2, '18:30') });
   });
 });

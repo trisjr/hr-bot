@@ -12,9 +12,9 @@ import { pendingApprovals, pendingFor } from '../metrics/pending.js';
 import { attendanceRate, onTimeRate, scheduledShifts, type RateValue } from '../metrics/rates.js';
 import {
   repeatViolators,
-  violationsOf,
+  roShiftsOf,
   type RepeatViolator,
-  type ViolationItem,
+  type RoShiftItem,
 } from '../metrics/violations.js';
 import { scopeFacts } from '../scope.js';
 import { auditCounts, leaveDays, reportDates, shiftWord, weekFacts, type AuditCounts } from './common.js';
@@ -29,7 +29,7 @@ export interface HeadWeeklyData {
   onTime: RateValue;
   perMember: { person: PersonRef; late: number; early: number }[];
   leaves: Record<LeaveType, number>;
-  exceptions: ViolationItem[];
+  exceptions: RoShiftItem[];
   audit: AuditCounts;
   repeatViolators: RepeatViolator[];
   /** `null` khi `taskCounts = null` (không đọc được ClickUp). */
@@ -81,7 +81,7 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
     onTime: onTimeRate(facts),
     perMember,
     leaves: leaveDays(facts),
-    exceptions: violationsOf(facts).filter((v) => v.kind === 'MISSING_DATA'),
+    exceptions: roShiftsOf(facts),
     audit: auditCounts(requests),
     repeatViolators: repeat,
     tasks,
@@ -132,7 +132,7 @@ export function renderHeadWeekly(data: HeadWeeklyData): ReportDocument {
         kind: 'list',
         heading: H.exceptions,
         emptyText: L.emptyText.exceptions,
-        items: data.exceptions.map((v) => item(L.exceptionLine(v.fullName, formatDate(v.date), shiftWord(v.shift ?? 'Sáng')))),
+        items: data.exceptions.map((v) => item(L.exceptionLine(v.fullName, formatDate(v.date), shiftWord(v.shift)))),
       },
       {
         kind: 'metrics',

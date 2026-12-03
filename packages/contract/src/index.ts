@@ -68,7 +68,7 @@ export interface CheckInViewDto {
   state:
     | { kind: 'open' }
     | { kind: 'expired'; inAt: IsoDateTime | null; outAt: IsoDateTime | null }
-    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null; canLeaveEarly: boolean };
+    | { kind: 'done'; inAt: IsoDateTime; late: LatePromptDto; outAt: IsoDateTime | null };
 }
 
 export interface CheckOutViewDto {
@@ -78,23 +78,8 @@ export interface CheckOutViewDto {
   logwork: DailyLogworkDto | null;
   state:
     | { kind: 'open' }
-    | { kind: 'choices' }
     | { kind: 'expired'; outAt: IsoDateTime | null }
     | { kind: 'done'; outAt: IsoDateTime };
-}
-
-export interface ExplanationViewDto {
-  personnelId: string;
-  workDate: LocalDateStr;
-  requestType: 'MISSING_PUNCH' | 'NO_LOGWORK';
-  shift: ShiftName | null;
-  deadline: IsoDateTime;
-  issue: string;
-  state:
-    | { kind: 'open'; hint?: string }
-    | { kind: 'expired' }
-    | { kind: 'resolved' }
-    | { kind: 'submitted'; status: RequestStatus };
 }
 
 export interface ApprovalViewDto {
@@ -111,7 +96,6 @@ export interface ApprovalViewDto {
 export type ViewDto =
   | { kind: 'checkIn'; view: CheckInViewDto }
   | { kind: 'checkOut'; view: CheckOutViewDto }
-  | { kind: 'explanation'; view: ExplanationViewDto }
   | { kind: 'approval'; view: ApprovalViewDto }
   | { kind: 'exportReady'; month: string; url: string }
   | { kind: 'notice'; title: string; lines: string[] };
@@ -130,14 +114,13 @@ export interface TodayPunchDto {
 
 export interface TodayDto {
   punches: TodayPunchDto[];
-  todo: { text: string; href: string }[];
   /** Mọi đơn người xem duyệt được, đơn nộp sớm nhất trước. */
   pending: ApprovalListItemDto[];
   /**
-   * Nguồn mốc của bản ghi chấm công hôm nay: Out sáng do bot tự điền, và có mốc do Admin chấm hộ.
-   * Chấm hộ chỉ báo theo ngày vì `SourceAudit` là tập theo bản ghi, không theo từng mốc. Chưa có bản ghi thì cả hai `false`.
+   * Nguồn mốc của bản ghi chấm công hôm nay: có mốc do Admin chấm hộ. Chỉ báo theo ngày vì `SourceAudit` là tập
+   * theo bản ghi, không theo từng mốc. Chưa có bản ghi thì `false`.
    */
-  sources: { autoFilledMorningOut: boolean; hasProxyPunch: boolean };
+  sources: { hasProxyPunch: boolean };
   /** Lý do cả ngày không có khối chấm công; `null` là ngày làm việc bình thường hoặc người xem không phải chấm công hôm nay. */
   dayOff: { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
   /** Ca nghỉ nửa ngày: không có khối chấm công cho ca đó. */

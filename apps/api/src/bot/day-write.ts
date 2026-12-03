@@ -1,4 +1,4 @@
-import { BOT_ACTOR, type AdjustmentLog } from '../shared/model/adjustment-log.js';
+import type { AdjustmentLog } from '../shared/model/adjustment-log.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { Leave } from '../shared/model/leave.js';
@@ -146,18 +146,17 @@ export function toLogEntries(
 ): Omit<AdjustmentLog, 'id'>[] {
   return changes.flatMap((ch) => {
     if (ch.source === null) return [];
-    const auto = ch.source === 'Tự điền';
     return [
       {
         at: c.at,
-        actor: auto ? BOT_ACTOR : c.actor,
+        actor: c.actor,
         subject: c.subject,
         source: ch.source,
         recordId: c.recordId,
         field: PUNCH_COLUMN[ch.slot],
         oldValue: ch.oldValue?.toISOString() ?? null,
         newValue: ch.newValue.toISOString(),
-        reason: auto ? null : c.reason,
+        reason: c.reason,
       },
     ];
   });

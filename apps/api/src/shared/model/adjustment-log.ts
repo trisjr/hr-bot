@@ -1,4 +1,4 @@
-export type AdjustmentSource = 'ADMIN_PROXY' | 'Giải trình duyệt' | 'Tự điền';
+export type AdjustmentSource = 'ADMIN_PROXY';
 
 /** Người thực hiện khi thao tác do bot tự làm. */
 export const BOT_ACTOR = 'BOT';

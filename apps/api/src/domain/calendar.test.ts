@@ -1,32 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { explanationDeadline, isWorkingDay, weekRangeOf } from './calendar.js';
+import { isWorkingDay, weekRangeOf } from './calendar.js';
 import { d } from './fixtures.js';
-
-describe('explanationDeadline', () => {
-  it('R24 ngày thường', () => {
-    expect(explanationDeadline(d('2026-12-08'), []).toISOString()).toBe('2026-12-09T03:00:00.000Z');
-  });
-
-  it('R24 Thứ 6 → Thứ 2', () => {
-    expect(explanationDeadline(d('2026-12-11'), []).toISOString()).toBe('2026-12-14T03:00:00.000Z');
-  });
-
-  it('R24 qua lễ và cuối tuần', () => {
-    expect(explanationDeadline(d('2026-12-31'), [d('2027-01-01')]).toISOString()).toBe(
-      '2027-01-04T03:00:00.000Z',
-    );
-  });
-
-  it('R24 qua lễ giữa tuần', () => {
-    expect(explanationDeadline(d('2026-12-08'), [d('2026-12-09')]).toISOString()).toBe(
-      '2026-12-10T03:00:00.000Z',
-    );
-  });
-
-  it('R24 hạn tính từ ngày Thứ 7', () => {
-    expect(explanationDeadline(d('2026-12-12'), []).toISOString()).toBe('2026-12-14T03:00:00.000Z');
-  });
-});
 
 describe('isWorkingDay', () => {
   it('R24 Thứ 7 và ngày lễ không phải ngày làm việc', () => {

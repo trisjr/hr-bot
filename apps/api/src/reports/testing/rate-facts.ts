@@ -13,8 +13,8 @@ export function rateFacts(unit: string | null, n: number, attended: number, onTi
       unit,
       shifts: [
         {
-          status: i < attended ? 'Đúng giờ' : 'Chờ giải trình',
-          cell: i < attended ? 'X' : 'Chờ',
+          status: i < attended ? 'Đúng giờ' : 'Vắng (Ro)',
+          cell: i < attended ? 'X' : 'Ro',
           hasIn: true,
           lateMinutes: i < onTime ? 0 : 20,
         },

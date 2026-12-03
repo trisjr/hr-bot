@@ -56,8 +56,7 @@ export class Rescanner {
     const today = localDateOf(now);
     const hw = holidayWindow(now);
     const holidayList = await ctx.holidays.listInRange(hw.from, hw.to);
-    const holidayDates = holidayList.map((h) => h.date);
-    const range = openRange(now, holidayDates, ctx.config.goLiveDate, ctx.rules);
+    const range = openRange(now, ctx.config.goLiveDate);
     const leaves = await ctx.leaves.listInRange(range.from, range.to);
     const next: LeaveSnapshot = {
       leaves: new Map(leaves.map((l) => [l.id, l])),

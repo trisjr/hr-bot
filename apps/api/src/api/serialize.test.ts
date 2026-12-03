@@ -50,7 +50,7 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
       personnelId: 'TNM001',
       workDate: DAY,
       shift: 'Chiều',
-      state: { kind: 'done', inAt: AT, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, canLeaveEarly: true },
+      state: { kind: 'done', inAt: AT, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null },
     },
   });
   expect(done).toEqual({
@@ -59,7 +59,7 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
       personnelId: 'TNM001',
       workDate: '2026-12-07',
       shift: 'Chiều',
-      state: { kind: 'done', inAt: AT_ISO, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null, canLeaveEarly: true },
+      state: { kind: 'done', inAt: AT_ISO, late: { kind: 'askReason', lateMinutes: 12 }, outAt: null },
     },
   });
 });
@@ -70,7 +70,6 @@ test('checkOut: mọi state và logwork', () => {
     kind: 'checkOut',
     view: { ...base, workDate: '2026-12-07', state: { kind: 'open' } },
   });
-  expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'choices' } } })).toMatchObject({ view: { state: { kind: 'choices' } } });
   expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'expired', outAt: null } } })).toMatchObject({
     view: { state: { kind: 'expired', outAt: null } },
   });
@@ -82,20 +81,6 @@ test('checkOut: mọi state và logwork', () => {
     kind: 'checkOut',
     view: { ...base, workDate: '2026-12-07', logwork, state: { kind: 'done', outAt: AT_ISO } },
   });
-});
-
-test('explanation: deadline và mọi state (kể cả hint)', () => {
-  const base = { personnelId: 'TNM001', workDate: DAY, requestType: 'NO_LOGWORK' as const, shift: null, deadline: AT, issue: 'thiếu' };
-  const out = { ...base, workDate: '2026-12-07', deadline: AT_ISO };
-  for (const state of [
-    { kind: 'open' as const },
-    { kind: 'open' as const, hint: 'gợi ý' },
-    { kind: 'expired' as const },
-    { kind: 'resolved' as const },
-    { kind: 'submitted' as const, status: 'Chờ duyệt' as const },
-  ]) {
-    expect(toDto({ kind: 'explanation', view: { ...base, state } })).toEqual({ kind: 'explanation', view: { ...out, state } });
-  }
 });
 
 test('approval: request, punches (có null và null cả khối) và mọi state', () => {
@@ -167,7 +152,7 @@ test('kết quả toDto là JSON thuần: không còn Date ở bất kỳ đâu'
       personnelId: 'TNM001',
       workDate: DAY,
       shift: 'Sáng',
-      state: { kind: 'done', inAt: AT, late: { kind: 'none' }, outAt: LATER, canLeaveEarly: false },
+      state: { kind: 'done', inAt: AT, late: { kind: 'none' }, outAt: LATER },
     },
   };
   const dto: ViewDto = toDto(view);

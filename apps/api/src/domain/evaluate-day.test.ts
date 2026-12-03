@@ -69,65 +69,40 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
     });
   });
 
-  it('R19 thiếu Out sáng', () => {
+  it('R19 thiếu Out sáng: Ro', () => {
     const r = run({ record: record({ in1: '08:00', in2: '13:30', out2: '17:30' }) });
-    expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', shift2Status: 'Đúng giờ', dailyCode: '0.5X' });
+    expect(r).toMatchObject({ shift1Status: 'Vắng (Ro)', shift2Status: 'Đúng giờ', dailyCode: '0.5X+0.5Ro' });
   });
 
-  it('R19 thiếu cả hai mốc', () => {
+  it('R19 thiếu cả hai mốc: Ro', () => {
     const r = run({ record: null });
-    expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', shift2Status: 'Chờ giải trình', dailyCode: null });
+    expect(r).toMatchObject({ shift1Status: 'Vắng (Ro)', shift2Status: 'Vắng (Ro)', dailyCode: 'Ro' });
   });
 
-  it('R20 qua hạn không có đơn', () => {
-    expect(run({ now: at('2026-12-09', '10:00') })).toMatchObject({
-      shift1Status: 'Vắng (Ro)',
-      shift2Status: 'Vắng (Ro)',
-      dailyCode: 'Ro',
-    });
-    expect(run({ now: at('2026-12-09', '09:59:59') })).toMatchObject({
-      shift1Status: 'Chờ giải trình',
-      shift2Status: 'Chờ giải trình',
-      dailyCode: null,
-    });
+  it('R20 ca có In mà thiếu Out thành Ro đúng lúc khung Out đóng (ADR 0001)', () => {
+    const rec = record({ in1: '08:02' });
+    expect(run({ record: rec, now: at(D, '13:29:59') })).toMatchObject({ shift1Status: null, dailyCode: null });
+    expect(run({ record: rec, now: at(D, '13:30') })).toMatchObject({ shift1Status: 'Vắng (Ro)', dailyCode: '0.5Ro' });
+    const afternoon = record({ in1: '08:00', out1: '12:00', in2: '13:30' });
+    expect(run({ record: afternoon, now: at(D, '23:58:59') }).shift2Status).toBeNull();
+    expect(run({ record: afternoon, now: at(D, '23:59') })).toMatchObject({ shift2Status: 'Vắng (Ro)', dailyCode: '0.5X+0.5Ro' });
   });
 
-  it('R22 từ chối trước hạn vẫn Ro', () => {
-    const r = run({
-      record: record({ in1: '08:00', out1: '12:00', in2: '13:30' }),
-      requests: [request('MISSING_PUNCH', 'Từ chối', { shift: 'Chiều' })],
-    });
-    expect(r).toMatchObject({ shift2Status: 'Vắng (Ro)', dailyCode: '0.5X+0.5Ro' });
-  });
-
-  it('R25 đơn chờ qua hạn', () => {
-    const r = run({
-      record: record({ in1: '08:00', out1: '12:00', in2: '13:30' }),
-      requests: [request('MISSING_PUNCH', 'Chờ duyệt', { shift: 'Chiều' })],
-      now: at('2026-12-15', '09:00'),
-    });
-    expect(r).toMatchObject({ shift2Status: 'Chờ giải trình', dailyCode: '0.5X' });
-  });
-
-  it('R21 mốc điền 12:00 → hợp lệ', () => {
-    const r = run({
-      record: fullDay({}, { sourceAudit: ['Tự bấm Teams', 'Giải trình duyệt'] }),
-      requests: [request('MISSING_PUNCH', 'Đã duyệt', { shift: 'Sáng' })],
-    });
-    expect(r).toMatchObject({ shift1Status: 'Đúng giờ', dailyCode: 'X' });
-  });
-
-  it('R21 đơn duyệt mà chưa điền mốc vẫn Chờ giải trình', () => {
+  it('R21 đơn thiếu mốc cũ không đổi gì: ca vẫn Ro dù đơn đã duyệt', () => {
     const r = run({
       record: record({ in1: '08:00', in2: '13:30', out2: '17:30' }),
       requests: [request('MISSING_PUNCH', 'Đã duyệt', { shift: 'Sáng' })],
-      now: at('2026-12-20', '09:00'),
     });
-    expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', dailyCode: '0.5X' });
+    expect(r).toMatchObject({ shift1Status: 'Vắng (Ro)', dailyCode: '0.5X+0.5Ro' });
+  });
+
+  it('R21 chấm hộ mốc thiếu: ca hợp lệ', () => {
+    const r = run({ record: fullDay({}, { sourceAudit: ['Tự bấm Teams', 'ADMIN_PROXY'] }) });
+    expect(r).toMatchObject({ shift1Status: 'Đúng giờ', dailyCode: 'X' });
   });
 
   it('R27 bỏ qua sourceAudit', () => {
-    const base = run({ record: fullDay({}, { sourceAudit: ['Giải trình duyệt'] }) });
+    const base = run({ record: fullDay({}, { sourceAudit: ['Tự bấm Teams'] }) });
     expect(run({ record: fullDay({}, { sourceAudit: ['ADMIN_PROXY'] }) })).toEqual(base);
     expect(run({ record: fullDay({}, { sourceAudit: [] }) })).toEqual(base);
   });
@@ -136,21 +111,9 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
     const rec = fullDay({ in2: '14:00', out2: '13:40' });
     expect(run({ record: rec, now: at(D, '15:00') })).toMatchObject({
       shift1Status: 'Đúng giờ',
-      shift2Status: 'Chờ giải trình',
-      shortfallMinutes: 0,
-    });
-    expect(run({ record: rec, now: at('2026-12-09', '10:00') })).toMatchObject({
       shift2Status: 'Vắng (Ro)',
       shortfallMinutes: 0,
     });
-  });
-
-  it('R23 Out sớm hơn In, giải trình bị từ chối', () => {
-    const r = run({
-      record: fullDay({ in2: '14:00', out2: '13:40' }),
-      requests: [request('MISSING_PUNCH', 'Từ chối', { shift: 'Chiều' })],
-    });
-    expect(r).toMatchObject({ shift2Status: 'Vắng (Ro)', dailyCode: '0.5X+0.5Ro', shortfallMinutes: 0 });
   });
 
   it('R23 ca đang mở', () => {
@@ -239,22 +202,6 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
       requests: [request('LATE_GRACE', 'Đã duyệt', { shift: null })],
     });
     expect(r).toMatchObject({ lateMinutes: 20, shortfallMinutes: 20, isCompensated: false });
-  });
-
-  it('R40 đơn MISSING_PUNCH có Shift trống không áp cho ca nào', () => {
-    const rec = record({ in1: '08:00', in2: '13:30', out2: '17:30' });
-    // Từ chối mà không áp: ca sáng vẫn chờ giải trình, không thành Ro.
-    expect(
-      run({ record: rec, requests: [request('MISSING_PUNCH', 'Từ chối', { shift: null })] }),
-    ).toMatchObject({ shift1Status: 'Chờ giải trình', dailyCode: '0.5X' });
-    // Chờ duyệt mà không áp: qua hạn thì Ro như không có đơn.
-    expect(
-      run({
-        record: rec,
-        requests: [request('MISSING_PUNCH', 'Chờ duyệt', { shift: null })],
-        now: at('2026-12-09', '10:00'),
-      }),
-    ).toMatchObject({ shift1Status: 'Vắng (Ro)', dailyCode: '0.5X+0.5Ro' });
   });
 
   it.each(['2026-12-12', '2026-12-13'])('R41 nghỉ phép vào Thứ 7, CN bị bỏ qua (%s)', (date) => {
@@ -352,11 +299,8 @@ describe('computeDay: ân hạn và làm bù', () => {
     });
   });
 
-  it('R39 ân hạn ở ca Chờ giải trình được bù như ca thường', () => {
-    const r = run({ record: record({ in1: '08:20', in2: '13:30', out2: '17:50' }), requests: [grace()] });
-    expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', shortfallMinutes: 0, isCompensated: true });
-    // Phút sau giờ chỉ dùng để làm bù; phần dư không thành OT.
-    const later = run({ record: record({ in1: '08:20', in2: '13:30', out2: '18:30' }), requests: [grace()] });
+  it('R39 phút sau giờ chỉ dùng để làm bù; phần dư không thành OT', () => {
+    const later = run({ record: fullDay({ in1: '08:20', out2: '18:30' }), requests: [grace()] });
     expect(later).toMatchObject({ shortfallMinutes: 0, isCompensated: true });
     expect(later).not.toHaveProperty('otMinutes');
   });
@@ -374,21 +318,8 @@ describe('computeDay: ân hạn và làm bù', () => {
 describe('computeDay: lũy kế theo trạng thái ca', () => {
   const morningLate = record({ in1: '08:25', in2: '13:30', out2: '17:30' });
 
-  it('R39 ca Chờ giải trình tạm cộng phút muộn', () => {
-    const r = run({ record: morningLate, requests: [request('MISSING_PUNCH', 'Chờ duyệt', { shift: 'Sáng' })] });
-    expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', lateMinutes: 25, shortfallMinutes: 25 });
-  });
-
   it('R39 ca thành Ro thì bỏ phút muộn', () => {
-    const overdue = run({ record: morningLate, now: at('2026-12-09', '10:00') });
-    expect(overdue).toMatchObject({ shift1Status: 'Vắng (Ro)', lateMinutes: 25, shortfallMinutes: 0 });
-    const rejected = run({ record: morningLate, requests: [request('MISSING_PUNCH', 'Từ chối', { shift: 'Sáng' })] });
-    expect(rejected).toMatchObject({ shift1Status: 'Vắng (Ro)', lateMinutes: 25, shortfallMinutes: 0 });
-  });
-
-  it('R39 về sớm của ca Chờ giải trình tạm cộng', () => {
-    const r = run({ record: record({ out1: '11:30', in2: '13:30', out2: '17:30' }) });
-    expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', earlyMinutes: 30, shortfallMinutes: 30 });
+    expect(run({ record: morningLate })).toMatchObject({ shift1Status: 'Vắng (Ro)', lateMinutes: 25, shortfallMinutes: 0 });
   });
 
   it('R39 về sớm của ca Ro không cộng', () => {

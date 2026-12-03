@@ -1,17 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { AttendanceRecord } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
-import { parseLocalDate, parseLocalTime } from '../shared/time.js';
-import { applyPunch, emptyRecord, missingSlots, type ApplyPunchInput } from './punches.js';
+import { parseLocalDate } from '../shared/time.js';
+import { applyPunch, emptyRecord, type ApplyPunchInput } from './punches.js';
 import { vn } from './testing/fixtures.js';
 
 const D = parseLocalDate('2026-12-07');
-const SHIFTS: ShiftConfig = {
-  morning: { start: parseLocalTime('08:00'), end: parseLocalTime('12:00') },
-  afternoon: { start: parseLocalTime('13:30'), end: parseLocalTime('17:30') },
-  onTimeWindowMinutes: 15,
-};
 const EMP: Employee = {
   id: 'EMP-1',
   personnelId: 'TNM001',
@@ -50,7 +44,6 @@ function punch(patch: Partial<ApplyPunchInput>) {
     at: at('08:05'),
     trigger: 'self',
     overwrite: false,
-    shifts: SHIFTS,
     ...patch,
   });
 }
@@ -101,59 +94,17 @@ describe('applyPunch', () => {
     expect(changes).toEqual([]);
   });
 
-  test('explanation: source Giải trình duyệt', () => {
-    const { record, changes } = punch({ slot: 'outAfternoon', at: at('17:30'), trigger: 'explanation' });
-    expect(record.sourceAudit).toEqual(['Giải trình duyệt']);
-    expect(changes[0]!.source).toBe('Giải trình duyệt');
-  });
-
-  test('AUTO_OUT_MORNING: self In chiều, có In sáng, thiếu Out sáng → outMorning 12:00, cờ, Tự điền, 2 change', () => {
+  test('self In chiều khi có In sáng, thiếu Out sáng: không tự điền Out sáng (ADR 0001)', () => {
     const current = existing({ inMorning: at('08:05'), sourceAudit: ['Tự bấm Teams'] });
     const { record, changes } = punch({ current, slot: 'inAfternoon', at: at('13:35') });
-    expect(record.outMorning).toEqual(at('12:00'));
-    expect(record.inAfternoon).toEqual(at('13:35'));
-    expect(record.flags).toEqual(['AUTO_OUT_MORNING']);
-    expect(record.sourceAudit).toEqual(['Tự bấm Teams', 'Tự điền']);
-    expect(changes).toEqual([
-      { slot: 'inAfternoon', oldValue: null, newValue: at('13:35'), source: null },
-      { slot: 'outMorning', oldValue: null, newValue: at('12:00'), source: 'Tự điền' },
-    ]);
-  });
-
-  test('AUTO_OUT_MORNING không áp khi trigger proxy hoặc explanation', () => {
-    const current = existing({ inMorning: at('08:05') });
-    for (const trigger of ['proxy', 'explanation'] as const) {
-      const { record, changes } = punch({ current, slot: 'inAfternoon', at: at('13:30'), trigger });
-      expect(record.outMorning).toBeNull();
-      expect(record.flags).toEqual([]);
-      expect(changes).toHaveLength(1);
-    }
-  });
-
-  test('AUTO_OUT_MORNING không áp khi không có In sáng', () => {
-    const { record, changes } = punch({ slot: 'inAfternoon', at: at('13:35') });
     expect(record.outMorning).toBeNull();
-    expect(changes).toHaveLength(1);
-  });
-
-  test('AUTO_OUT_MORNING không áp khi đã có Out sáng', () => {
-    const current = existing({ inMorning: at('08:05'), outMorning: at('11:50') });
-    const { record, changes } = punch({ current, slot: 'inAfternoon', at: at('13:35') });
-    expect(record.outMorning).toEqual(at('11:50'));
     expect(record.flags).toEqual([]);
-    expect(changes).toHaveLength(1);
+    expect(changes).toEqual([{ slot: 'inAfternoon', oldValue: null, newValue: at('13:35'), source: null }]);
   });
 
   test('SourceAudit không trùng khi bấm 2 nguồn giống nhau', () => {
     const current = existing({ inMorning: at('08:05'), sourceAudit: ['Tự bấm Teams'] });
     const { record } = punch({ current, slot: 'outMorning', at: at('12:01') });
     expect(record.sourceAudit).toEqual(['Tự bấm Teams']);
-  });
-});
-
-describe('missingSlots', () => {
-  test('Sáng có In, không có Out → outMorning; null → cả 2 slot của ca', () => {
-    expect(missingSlots(existing({ inMorning: at('08:05') }), 'Sáng')).toEqual(['outMorning']);
-    expect(missingSlots(null, 'Chiều')).toEqual(['inAfternoon', 'outAfternoon']);
   });
 });

@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { BOT_ACTOR } from '../shared/model/adjustment-log.js';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { createInMemoryRepos, type InMemoryRepos } from '../shared/fakes/in-memory-repos.js';
@@ -40,9 +39,9 @@ async function seedAllLists(repos: InMemoryRepos): Promise<void> {
   // Log lọc theo ngày VN của `at`: thử đúng hai bên ranh giới 17:00Z (nửa đêm giờ VN).
   const log = (at: string, recordId: string) => ({
     at: new Date(at),
-    actor: BOT_ACTOR,
+    actor: 'TNM020',
     subject: 'TNM001',
-    source: 'Tự điền' as const,
+    source: 'ADMIN_PROXY' as const,
     recordId,
     field: 'OutMorning',
     oldValue: null,
