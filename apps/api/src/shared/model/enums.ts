@@ -8,9 +8,8 @@ export const SHIFT_STATUSES = [
   'Nghỉ không lương (KL)',
   'Nghỉ lễ (L)',
   'Vắng (Ro)',
-  'Chờ giải trình',
 ] as const;
-export const SOURCE_AUDITS = ['Tự bấm Teams', 'Tự điền', 'Giải trình duyệt', 'ADMIN_PROXY'] as const;
+export const SOURCE_AUDITS = ['Tự bấm Teams', 'ADMIN_PROXY'] as const;
 export const LOGWORK_STATUSES = ['Có', 'Không', 'Đã giải trình', 'Lỗi đọc', 'Không áp dụng'] as const;
 export const ATTENDANCE_FLAGS = ['AUTO_OUT_MORNING'] as const;
 export const ROLES = ['Member', 'Head', 'Admin', 'CEO'] as const;
@@ -19,12 +18,11 @@ export const LEAVE_HALVES = ['Cả ngày', 'Sáng', 'Chiều'] as const;
 export const SHIFTS = ['Sáng', 'Chiều'] as const;
 export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK'] as const;
 export const REQUEST_STATUSES = ['Chờ duyệt', 'Tạm hoãn', 'Đã duyệt', 'Từ chối', 'Quá hạn'] as const;
-export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Giải trình duyệt', 'Tự điền', 'Admin xử lý', 'Mở lại'] as const;
+export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Admin xử lý', 'Mở lại'] as const;
 export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
 export const CARD_KINDS = [
   'CHECK_IN',
   'CHECK_OUT',
-  'EXPLANATION',
   'APPROVAL',
   'REPORT',
   'EXPORT_READY',
@@ -34,7 +32,6 @@ export const CARD_KINDS = [
 export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   CHECK_IN: 'Check-in',
   CHECK_OUT: 'Check-out',
-  EXPLANATION: 'Explanation',
   APPROVAL: 'Approval',
   REPORT: 'Report',
   EXPORT_READY: 'Timesheet',

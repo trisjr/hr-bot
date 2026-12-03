@@ -63,14 +63,6 @@ test('scriptedRules.monthlyDeduction: 59 là 0, 60 là 0.25, 179 là 0.25, 180 l
   expect([59, 60, 179, 180].map((m) => rules.monthlyDeduction(m))).toEqual([0, 0.25, 0.25, 0.5]);
 });
 
-test('scriptedRules.explanationDeadline: thứ 6 là 10:00 thứ 2, bỏ qua ngày lễ', () => {
-  const rules = scriptedRules();
-  expect(rules.explanationDeadline(d('2026-12-11'), []).toISOString()).toBe('2026-12-14T03:00:00.000Z');
-  expect(rules.explanationDeadline(d('2026-12-11'), [d('2026-12-14')]).toISOString()).toBe(
-    '2026-12-15T03:00:00.000Z',
-  );
-});
-
 test('scriptedRules: ngày làm việc theo thứ và ngày lễ', () => {
   const rules = scriptedRules();
   expect(rules.isWorkingDay(d('2026-12-12'), [])).toBe(false);

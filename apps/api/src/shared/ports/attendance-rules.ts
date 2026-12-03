@@ -19,7 +19,7 @@ export interface DayInput {
   record: AttendanceRecord | null;
   /** Chỉ của người đó, ngày đó. */
   leaves: Leave[];
-  /** Mọi ngày lễ trong [`workDate`, `workDate + 31`], để tính hạn giải trình. */
+  /** Các ngày lễ quanh `workDate`, ít nhất có `workDate` nếu đó là ngày lễ. */
   holidays: LocalDate[];
   /** Chỉ của người đó, ngày đó. */
   requests: HrRequest[];
@@ -52,14 +52,14 @@ export interface GraceCheckInput {
 /** Mã của một ca trong bảng công. `null`: ca đang mở, chưa tới, hoặc Thứ 7/CN không phải ngày lễ. */
 export type ShiftCell = 'X' | 'P' | 'Ô' | 'KL' | 'L' | 'Ro' | 'Chờ' | '—' | null;
 
-export type Violation = 'LATE_NOT_GRACED' | 'EARLY_LEAVE' | 'MISSING_DATA' | 'NO_LOGWORK';
+export type Violation = 'LATE_NOT_GRACED' | 'EARLY_LEAVE' | 'NO_LOGWORK';
 
 export interface ShiftDetail {
   cell: ShiftCell;
   lateMinutes: number;
   earlyMinutes: number;
   graced: boolean;
-  /** Chỉ `LATE_NOT_GRACED`, `EARLY_LEAVE`, `MISSING_DATA`. */
+  /** Chỉ `LATE_NOT_GRACED`, `EARLY_LEAVE`. */
   violations: Violation[];
 }
 
@@ -90,8 +90,6 @@ export interface AttendanceRules {
   logworkStatusOf(input: LogworkStatusInput): LogworkStatus;
   /** Số công bị trừ (bội số của 0.25) từ tổng phút thiếu hụt lũy kế của tháng. */
   monthlyDeduction(totalShortfallMinutes: number): number;
-  /** 10:00 của ngày làm việc kế tiếp. */
-  explanationDeadline(workDate: LocalDate, holidays: LocalDate[]): Date;
   isGraceEligible(input: GraceCheckInput): boolean;
   isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean;
 }

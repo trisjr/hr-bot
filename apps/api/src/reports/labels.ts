@@ -51,8 +51,6 @@ export const LABELS = {
       approved: 'Approved',
       rejected: 'Rejected',
       proxy: 'Proxy punch (ADMIN_PROXY)',
-      adjust: 'Adjustment (approved explanation)',
-      autoFill: 'Auto-fill',
       dataErrors: 'Data errors',
     },
     checkedIn: (done: number, total: number) => `Checked in: ${done}/${total}`,
@@ -63,8 +61,8 @@ export const LABELS = {
       `${name}: ${minutes} min late for ${shift} shift${graced ? ' (graced)' : ''}`,
     leaveLine: (name: string, type: string, half: string) => `${name}: ${type} (${half})`,
     missingLine: (name: string, punches: string[]) => `${name}: missing ${punches.join(', ')}`,
-    actionMissing: (name: string, punches: string[], deadline: string) =>
-      `${name}: missing ${punches.join(', ')}, explanation due ${deadline}`,
+    actionMissing: (name: string, punches: string[]) =>
+      `${name}: missing ${punches.join(', ')}, add by proxy punch if there is a valid reason`,
     actionPending: (name: string, type: string) => `${name}: ${type} pending Admin approval`,
     pendingLine: (name: string, type: string, workDate: string, reason: string) =>
       `${name}: ${type} on ${workDate}${reason === '' ? '' : ` (${reason})`}`,
@@ -256,7 +254,6 @@ export const LABELS = {
     violation: {
       LATE_NOT_GRACED: 'late without grace',
       EARLY_LEAVE: 'early departure',
-      MISSING_DATA: 'missing data',
       NO_LOGWORK: 'missing logwork',
     },
   },

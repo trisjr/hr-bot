@@ -9,7 +9,7 @@ import type {
   LogworkStatusInput,
   ShiftConfig,
 } from '../../shared/ports/attendance-rules.js';
-import { addDays, dayOfWeek, instantAt, parseLocalTime, type LocalDate } from '../../shared/time.js';
+import { dayOfWeek, type LocalDate } from '../../shared/time.js';
 
 export class StubRules implements AttendanceRules {
   readonly calls: { method: string; input: unknown }[] = [];
@@ -26,8 +26,6 @@ export class StubRules implements AttendanceRules {
   lateMinutes: (shift: ShiftName, punchIn: Date) => number = () => 0;
   graceEligible: (i: GraceCheckInput) => boolean = (i) => i.lateMinutes < 30;
   logworkStatus: LogworkStatus = 'Có';
-  /** `null`: 10:00 ngày hôm sau. */
-  deadline: Date | null = null;
   workingDay: (d: LocalDate, holidays: LocalDate[]) => boolean = (d, holidays) =>
     dayOfWeek(d) <= 5 && !holidays.includes(d);
 
@@ -60,11 +58,6 @@ export class StubRules implements AttendanceRules {
 
   monthlyDeduction(): number {
     throw new Error('not used by bot');
-  }
-
-  explanationDeadline(workDate: LocalDate, holidays: LocalDate[]): Date {
-    this.record('explanationDeadline', { workDate, holidays });
-    return this.deadline ?? instantAt(addDays(workDate, 1), parseLocalTime('10:00'));
   }
 
   isGraceEligible(input: GraceCheckInput): boolean {

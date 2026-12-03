@@ -9,7 +9,7 @@ import type {
   ShiftDetail,
   Violation,
 } from '../../shared/ports/attendance-rules.js';
-import { addDays, dayOfWeek, instantAt, parseLocalTime, type LocalDate } from '../../shared/time.js';
+import { dayOfWeek, instantAt, type LocalDate } from '../../shared/time.js';
 
 /**
  * Bản `AttendanceRules` giả chỉ dùng trong test của `reports-export`, để cô lập báo cáo khỏi
@@ -41,9 +41,7 @@ export const SHIFT = {
   sick: { status: 'Nghỉ ốm (Ô)', cell: 'Ô' },
   leaveKl: { status: 'Nghỉ không lương (KL)', cell: 'KL' },
   holiday: { status: 'Nghỉ lễ (L)', cell: 'L' },
-  absent: { status: 'Vắng (Ro)', cell: 'Ro', violations: ['MISSING_DATA'] },
-  /** Ca đã đóng mà vẫn thiếu mốc, đang chờ giải trình. */
-  missing: { status: 'Chờ giải trình', cell: 'Chờ', violations: ['MISSING_DATA'] },
+  absent: { status: 'Vắng (Ro)', cell: 'Ro' },
   /** Ca đang mở, hoặc chưa tới, hoặc cuối tuần. */
   open: { status: null, cell: null },
   /** Ngoài phạm vi tính công (trước go-live, ngoài StartDate–EndDate). */
@@ -65,12 +63,6 @@ function defaultDay(input: DayInput): ScriptedDay {
   if (dayOfWeek(workDate) >= 6) return scriptedDay(SHIFT.open);
   if (input.holidays.includes(workDate)) return scriptedDay(SHIFT.holiday);
   return scriptedDay(SHIFT.onTime);
-}
-
-function nextWorkingDay(date: LocalDate, holidays: LocalDate[]): LocalDate {
-  let d = addDays(date, 1);
-  while (dayOfWeek(d) >= 6 || holidays.includes(d)) d = addDays(d, 1);
-  return d;
 }
 
 function detailOf(s: ShiftScript): ShiftDetail {
@@ -117,8 +109,6 @@ export function scriptedRules(
     },
     logworkStatusOf: () => 'Không áp dụng',
     monthlyDeduction: (total: number) => Math.floor(total / 120 + 0.5) * 0.25,
-    explanationDeadline: (workDate: LocalDate, holidays: LocalDate[]) =>
-      instantAt(nextWorkingDay(workDate, holidays), parseLocalTime('10:00')),
     isGraceEligible: () => true,
     isWorkingDay: (date: LocalDate, holidays: LocalDate[]) =>
       dayOfWeek(date) <= 5 && !holidays.includes(date),

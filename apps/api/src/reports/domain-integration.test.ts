@@ -10,7 +10,6 @@ import { addDays, localDateOf, parseLocalDate as d, type LocalDate } from '../sh
 import { ceoDailyData } from './daily/ceo.js';
 import { adminDailyData } from './daily/admin.js';
 import { buildFacts } from './facts.js';
-import { formatDateTime } from '../shared/format.js';
 import type { ReportInput } from './input.js';
 import { LABELS } from './labels.js';
 import { attendanceRate } from './metrics/rates.js';
@@ -83,9 +82,13 @@ describe('attendanceRules thật', () => {
         if (r.workDate === d('2026-12-10') && id === waiting) return { ...r, inMorning: null, outMorning: null };
         return r;
       }),
+      requests: [
+        makeRequest({ personnelId: noLogwork, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'Từ chối' }),
+        makeRequest({ personnelId: readError, workDate: d('2026-12-07'), type: 'NO_LOGWORK', shift: null, status: 'Từ chối' }),
+      ],
     });
-    // Thứ 5 20:00 giờ VN: ca sáng thứ 2 đã quá hạn giải trình (10:00 thứ 3) nên là Ro;
-    // ca sáng thứ 5 chưa quá hạn (10:00 thứ 6) nên là Chờ giải trình.
+    // Thứ 5 20:00 giờ VN: ca sáng thứ 2 và thứ 5 thiếu mốc đều đã đóng nên là Ro, không phải vi phạm (ADR 0001).
+    // Thiếu logwork chỉ là vi phạm khi đơn NO_LOGWORK bị từ chối.
     const all = facts(dataset, ['2026-12-07', '2026-12-10'], '2026-12-10T13:00:00Z');
 
     const items = violationsOf(all);
@@ -94,18 +97,15 @@ describe('attendanceRules thật', () => {
       [
         `${late}|2026-12-07|Sáng|LATE_NOT_GRACED`,
         `${early}|2026-12-07|Chiều|EARLY_LEAVE`,
-        `${waiting}|2026-12-10|Sáng|MISSING_DATA`,
-        `${absent}|2026-12-07|Sáng|MISSING_DATA`,
         `${noLogwork}|2026-12-07|-|NO_LOGWORK`,
       ].sort(),
     );
     expect(new Set(items.map(key)).size).toBe(items.length);
 
-    // `describeDay` thật đặt MISSING_DATA vào shift.violations khi ca là Chờ giải trình hoặc Ro.
     const shiftOf = (personnelId: string, date: string) =>
       all.find((f) => f.personnelId === personnelId && f.date === d(date))!.shifts[0];
-    expect(shiftOf(waiting, '2026-12-10')).toMatchObject({ status: 'Chờ giải trình', cell: 'Chờ', violations: ['MISSING_DATA'] });
-    expect(shiftOf(absent, '2026-12-07')).toMatchObject({ status: 'Vắng (Ro)', cell: 'Ro', violations: ['MISSING_DATA'] });
+    expect(shiftOf(waiting, '2026-12-10')).toMatchObject({ status: 'Vắng (Ro)', cell: 'Ro', violations: [] });
+    expect(shiftOf(absent, '2026-12-07')).toMatchObject({ status: 'Vắng (Ro)', cell: 'Ro', violations: [] });
     // `Lỗi đọc` không bao giờ là vi phạm.
     expect(items.some((i) => i.personnelId === readError)).toBe(false);
   });
@@ -191,7 +191,7 @@ describe('attendanceRules thật', () => {
       ],
       holidays: [{ id: 'H1', date: d('2026-12-11'), name: 'Nghỉ lễ thử' }],
     });
-    // Thứ 6 20:00 giờ VN: thứ 2 của Chi đã là Ro; thứ 5 của Chi còn Chờ giải trình (hạn 10:00 thứ 2 vì thứ 6 là ngày lễ).
+    // Thứ 6 20:00 giờ VN: ca sáng thiếu mốc thứ 2 và thứ 5 của Chi đều là Ro.
     const now = new Date('2026-12-11T13:00:00Z');
     const rows = buildMonthRows({
       dataset,
@@ -237,9 +237,9 @@ describe('attendanceRules thật', () => {
     const pick = (e: Employee | undefined) => rows.summary.find((r) => r.personnelId === e!.personnelId)!;
     expect([pick(an).x, pick(an).l]).toEqual([4, 1]);
     expect([pick(binh).x, pick(binh).p, pick(binh).sick, pick(binh).kl]).toEqual([2, 0.5, 1, 0.5]);
-    // Chi: thứ 2 sáng Ro; thứ 5 sáng Chờ giải trình không tính X, không tính Ro.
-    expect([pick(chi).x, pick(chi).ro]).toEqual([3, 0.5]);
-    expect(rows.pendingShifts).toEqual([{ person: chi!.fullName, date: d('2026-12-10'), shift: 'Sáng' }]);
+    // Chi: thứ 2 sáng và thứ 5 sáng Ro.
+    expect([pick(chi).x, pick(chi).ro]).toEqual([3, 1]);
+    expect(rows.pendingShifts).toEqual([]);
   });
 
   test('domain thật: Σ shortfallMinutes trong tháng đưa vào monthlyDeduction cho đúng bậc 59, 60, 179, 180', () => {
@@ -322,7 +322,7 @@ describe('attendanceRules thật', () => {
         fullDay(bich.personnelId, day, { inMorning: punch(day, '08:20') }),
         // Ca chiều đang mở: In 13:31, chưa Out.
         fullDay(khanh.personnelId, day, { outAfternoon: null, inAfternoon: punch(day, '13:31') }),
-        // Ca sáng thiếu cả In và Out, hạn giải trình là 10:00 ngày 09/12 nên đang Chờ giải trình.
+        // Ca sáng thiếu cả In và Out: Ro.
         fullDay(yen.personnelId, day, { inMorning: null, outMorning: null }),
         // Nghỉ P ca sáng, ca chiều đủ.
         fullDay(thao.personnelId, day, { inMorning: null, outMorning: null }),
@@ -337,7 +337,7 @@ describe('attendanceRules thật', () => {
       ],
       logs: [
         log({ id: 'a' }),
-        log({ id: 'b', source: 'Giải trình duyệt', recordId: recordIdOf(d(day), yen.personnelId), subject: yen.personnelId }),
+        log({ id: 'b', recordId: recordIdOf(d(day), yen.personnelId), subject: yen.personnelId }),
       ],
     });
 
@@ -367,17 +367,13 @@ describe('attendanceRules thật', () => {
       expect([data.onTime.numerator, data.onTime.denominator]).toEqual([11, 12]);
       expect(data.late).toMatchObject([{ fullName: bich.fullName, shift: 'Sáng', lateMinutes: 20 }]);
       expect(data.leaves.map((l) => [l.person.fullName, l.type, l.half])).toEqual([[thao.fullName, 'P', 'Sáng']]);
-      expect(data.exceptions).toMatchObject({ proxyCases: 1, adjustCases: 1, autoFillCases: 0 });
+      expect(data.exceptions).toMatchObject({ proxyCases: 2 });
       expect(data.pending.map((p) => [p.requesterName, p.approverRole])).toEqual([
         [nam.fullName, null],
         [bich.fullName, 'Head'],
       ]);
       expect(data.actionItems).toContain(
-        LABELS.adminDaily.actionMissing(
-          yen.fullName,
-          data.missing[0]!.missingPunches,
-          formatDateTime(rules.explanationDeadline(d(day), [])),
-        ),
+        LABELS.adminDaily.actionMissing(yen.fullName, data.missing[0]!.missingPunches),
       );
     });
 
@@ -392,11 +388,11 @@ describe('attendanceRules thật', () => {
     test('CEO 18:00: Attendance, On-time, Absence, ngoại lệ và hàng chờ', () => {
       const data = ceoDailyData(input('CEO', '2026-12-08T11:00:00Z'), d(day));
       expect(data.personnel).toBe(7);
-      // 14 ca − 1 ca nghỉ P − 1 ca đang mở = 12 ca phải làm; đã hoàn thành 11 (Yến ca sáng Chờ giải trình).
+      // 14 ca − 1 ca nghỉ P − 1 ca đang mở = 12 ca phải làm; đã hoàn thành 11 (Yến ca sáng Ro).
       expect([data.attendance.numerator, data.attendance.denominator, data.attendance.openShifts]).toEqual([11, 12, 1]);
       expect([data.onTime.numerator, data.onTime.denominator]).toEqual([11, 12]);
-      expect(data.absence).toEqual({ shifts: 1, people: 1 });
-      expect(data.exceptions).toBe(2); // Bích muộn không ân hạn, Yến thiếu dữ liệu
+      expect(data.absence).toEqual({ shifts: 2, people: 2 }); // Thảo nghỉ P, Yến Ro
+      expect(data.exceptions).toBe(1); // Bích muộn không ân hạn; ca Ro của Yến không phải vi phạm
       expect(data.pendingHead).toEqual({ total: 1, byUnit: { Mountain: 1 } });
       expect(data.pendingAdmin).toBe(1);
     });

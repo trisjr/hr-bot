@@ -140,7 +140,7 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
     expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Unpaid leave (KL) (full day)']);
   });
 
-  it('HR xóa nghỉ sáng lúc 10:00: ca sáng không còn là nghỉ, thành Chờ giải trình sau 12:00, báo cáo 18:00 ở mục Thiếu dữ liệu', async () => {
+  it('HR xóa nghỉ sáng lúc 10:00: ca sáng không còn là nghỉ, thành Ro sau 12:00, báo cáo 18:00 ở mục Thiếu dữ liệu', async () => {
     const { h, sim } = setup();
     const [leave] = h.repos.leaves.seed([{ personnelId: 'TNM002', date: D, type: 'P', half: 'Sáng' }]);
     await h.jobs.bootstrap();
@@ -149,10 +149,10 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
       ...afternoon(sim, 'TNM002'),
     ]);
 
-    expect(await sim.record('TNM002', DAY)).toMatchObject({ shift1Status: 'Chờ giải trình', shift2Status: 'Đúng giờ' });
+    expect(await sim.record('TNM002', DAY)).toMatchObject({ shift1Status: 'Vắng (Ro)', shift2Status: 'Đúng giờ' });
     const report = await reportDoc(h, { role: 'Admin' });
     expect(listOf(report, 'Leave')).toEqual([]);
     expect(listOf(report, 'Missing Data').some((t) => t.startsWith('Trần Thị B: missing morning Check-in'))).toBe(true);
-    expect(cardsOf(h, 'TNM002')).toContain('EXPLANATION');
+    expect(cardsOf(h, 'TNM002')).not.toContain('EXPLANATION');
   });
 });

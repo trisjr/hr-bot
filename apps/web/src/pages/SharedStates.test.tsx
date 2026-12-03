@@ -42,7 +42,7 @@ test('NotFound vẫn nằm trong khung: có điều hướng và tên người x
   expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
 });
 
-test('404 của API ở Duyệt, Giải trình, Báo cáo dùng cùng một NotFound', async () => {
+test('404 của API ở Duyệt, Báo cáo dùng cùng một NotFound', async () => {
   mockApi({
     'GET /api/me': () => json(adminMe),
     'GET /api/approvals/R9': () => json({ error: 'Not found.' }, 404),

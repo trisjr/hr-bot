@@ -1,11 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import type { AttendanceRecord } from '../../shared/model/attendance.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import type { GraceCheckInput, LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
-import type { AttendanceRepo } from '../../shared/ports/repos.js';
-import { parseLocalDate, type LocalDate } from '../../shared/time.js';
+import { parseLocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import { D, makeTestDeps, messageOf, newRequest, OWNER_EMAIL, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
+import { D, makeTestDeps, messageOf, newRequest, recordOf, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { expectView } from '../testing/views.js';
 import { handleDecision } from './approval.js';
 
@@ -42,54 +40,17 @@ const allLogs = (t: TestDeps) => t.repos.logs.listInRange(parseLocalDate('2026-1
 /** Log đổi mốc; bỏ dòng log trạng thái mà mỗi lượt quyết đơn ghi thêm. */
 const logs = async (t: TestDeps) => (await allLogs(t)).filter((l) => l.field !== 'Status');
 
-/** Lần `mutate` đầu tiên ném lỗi, các lần sau chạy bình thường. */
-class FailOnceAttendanceRepo implements AttendanceRepo {
-  private failed = false;
-  constructor(private readonly inner: AttendanceRepo) {}
-  get(id: string) {
-    return this.inner.get(id);
-  }
-  listInRange(from: LocalDate, to: LocalDate) {
-    return this.inner.listInRange(from, to);
-  }
-  mutate(id: string, fn: (c: AttendanceRecord | null) => AttendanceRecord) {
-    if (!this.failed) {
-      this.failed = true;
-      return Promise.reject(new Error('SharePoint 503'));
-    }
-    return this.inner.mutate(id, fn);
-  }
-}
-
 describe('duyệt MISSING_PUNCH', () => {
-  test('duyệt MISSING_PUNCH thiếu 1 mốc: 1 dòng', async () => {
+  test('duyệt đơn MISSING_PUNCH cũ: chỉ đổi trạng thái đơn, không điền mốc, không log (ADR 0001)', async () => {
     const { t, requestId } = await setup();
     await seedRecord(t, 'TNM001', { inAfternoon: at('13:30') });
     const v = await decideView(t, 'TNM020', requestId);
     const r = await recordOf(t, 'TNM001');
-    expect(r?.outAfternoon).toEqual(at('17:30'));
-    expect(r?.sourceAudit).toContain('Giải trình duyệt');
-    const rows = await logs(t);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      field: 'OutAfternoon',
-      oldValue: null,
-      newValue: at('17:30').toISOString(),
-      source: 'Giải trình duyệt',
-      actor: 'TNM020',
-      subject: 'TNM001',
-      reason: 'Quên bấm',
-    });
+    expect(r?.outAfternoon).toBeNull();
+    expect(r?.sourceAudit).toEqual([]);
+    expect(await logs(t)).toEqual([]);
     expect(await t.repos.requests.get(requestId)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM020', decidedAt: NOW });
     expect(v.state).toEqual({ kind: 'decided', status: 'Đã duyệt', decidedByName: 'Hoàng Admin 1', decidedAt: NOW, retry: false, canReopen: false });
-  });
-
-  test('duyệt MISSING_PUNCH thiếu 2 mốc: 2 dòng', async () => {
-    const { t, requestId } = await setup({ shift: 'Sáng' });
-    await decide(t, 'TNM020', requestId);
-    const r = await recordOf(t, 'TNM001');
-    expect(r).toMatchObject({ inMorning: at('08:00'), outMorning: at('12:00') });
-    expect((await logs(t)).map((l) => l.field).sort()).toEqual(['InMorning', 'OutMorning']);
   });
 
   test('từ chối MISSING_PUNCH: không đổi mốc, chỉ log trạng thái, gọi computeDay', async () => {
@@ -113,33 +74,10 @@ describe('duyệt MISSING_PUNCH', () => {
     expect(await recordOf(t, 'TNM001')).toBeNull();
   });
 
-  test('duyệt MISSING_PUNCH mà ghi bản ghi lỗi: đơn Đã duyệt, cảnh báo Admin; bấm lại thì điền mốc, 1 dòng log', async () => {
-    const { t, requestId } = await setup();
-    await seedRecord(t, 'TNM001', { inAfternoon: at('13:30') });
-    t.deps.attendance = new FailOnceAttendanceRepo(t.repos.attendance);
-    const first = await decideView(t, 'TNM020', requestId);
-    expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
-    expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
-      [{ kind: 'person', personnelId: 'TNM020' }, 'ADMIN_ALERT'],
-      [{ kind: 'person', personnelId: 'TNM021' }, 'ADMIN_ALERT'],
-      [{ kind: 'email', email: OWNER_EMAIL }, 'ADMIN_ALERT'],
-    ]);
-    expect(first.state).toMatchObject({ kind: 'decided', retry: true });
-
-    const second = await decideView(t, 'TNM020', requestId);
-    expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('17:30'));
-    expect(await logs(t)).toHaveLength(1);
-    expect(second.state).toMatchObject({ kind: 'decided', retry: false });
-
-    await decide(t, 'TNM020', requestId);
-    expect(await logs(t)).toHaveLength(1);
-  });
-
   test('đơn cũ giao cho Head: Admin quyết, DecidedBy là Admin, Approver giữ TNM010', async () => {
     const { t, requestId } = await setup();
     await decide(t, 'TNM021', requestId);
     expect(await t.repos.requests.get(requestId)).toMatchObject({ approver: 'TNM010', decidedBy: 'TNM021', status: 'Đã duyệt' });
-    expect((await logs(t))[0]?.actor).toBe('TNM021');
   });
 
   test('Member bấm duyệt: forbidden, không ghi', async () => {
@@ -162,13 +100,12 @@ describe('duyệt MISSING_PUNCH', () => {
     expect(await t.repos.requests.get(requestId)).toMatchObject({ status: 'Từ chối', decidedBy: 'TNM020', version: 1 });
   });
 
-  test('2 Admin bấm Duyệt cùng lúc: đơn quyết 1 lần, mốc điền 1 lần, log không trùng; người sau nhận "Already decided"', async () => {
+  test('2 Admin bấm Duyệt cùng lúc: đơn quyết 1 lần, 1 dòng log trạng thái; người sau nhận "Already decided"', async () => {
     const { t, requestId } = await setup();
     await seedRecord(t, 'TNM001', { inAfternoon: at('13:30') });
     const results = await Promise.all([decide(t, 'TNM020', requestId), decide(t, 'TNM021', requestId)]);
     const req = await t.repos.requests.get(requestId);
     expect(['TNM020', 'TNM021']).toContain(req?.decidedBy);
-    expect(await logs(t)).toHaveLength(1);
     expect((await allLogs(t)).filter((l) => l.field === 'Status')).toHaveLength(1);
     const name = req?.decidedBy === 'TNM020' ? 'Hoàng Admin 1' : 'Bùi Admin 2';
     const views = results.filter((r) => r.kind === 'view').map((r) => expectView(r, 'approval').view);
@@ -185,35 +122,6 @@ describe('duyệt MISSING_PUNCH', () => {
     expect((await t.repos.requests.get(requestId))?.status).toBe('Đã duyệt');
   });
 
-  test('duyệt MISSING_PUNCH ca Out sớm hơn In: ghi đè cả 2 mốc về giờ chuẩn, 2 dòng log, bấm lại không lặp', async () => {
-    const { t, requestId } = await setup();
-    await seedRecord(t, 'TNM001', { inAfternoon: at('14:30'), outAfternoon: at('14:00') });
-    await decide(t, 'TNM020', requestId);
-    const r = await recordOf(t, 'TNM001');
-    expect(r).toMatchObject({ inAfternoon: at('13:30'), outAfternoon: at('17:30') });
-    expect(r?.sourceAudit).toContain('Giải trình duyệt');
-    const rows = (await logs(t)).sort((a, b) => a.field.localeCompare(b.field));
-    expect(rows).toMatchObject([
-      { field: 'InAfternoon', oldValue: at('14:30').toISOString(), newValue: at('13:30').toISOString(), source: 'Giải trình duyệt' },
-      { field: 'OutAfternoon', oldValue: at('14:00').toISOString(), newValue: at('17:30').toISOString(), source: 'Giải trình duyệt' },
-    ]);
-
-    await decide(t, 'TNM020', requestId);
-    expect(await logs(t)).toHaveLength(2);
-  });
-
-  test('duyệt MISSING_PUNCH ca Out sớm hơn In bị lỗi ghi: bấm lại sửa được cả 2 mốc, đúng 2 dòng log', async () => {
-    const { t, requestId } = await setup();
-    await seedRecord(t, 'TNM001', { inAfternoon: at('14:30'), outAfternoon: at('14:00') });
-    t.deps.attendance = new FailOnceAttendanceRepo(t.repos.attendance);
-    const first = await decideView(t, 'TNM020', requestId);
-    expect(first.state).toMatchObject({ kind: 'decided', retry: true });
-
-    const second = await decideView(t, 'TNM020', requestId);
-    expect(second.state).toMatchObject({ kind: 'decided', retry: false });
-    expect(await recordOf(t, 'TNM001')).toMatchObject({ inAfternoon: at('13:30'), outAfternoon: at('17:30') });
-    expect(await logs(t)).toHaveLength(2);
-  });
 });
 
 describe('duyệt NO_LOGWORK', () => {

@@ -20,15 +20,14 @@ test('violationsOf: gom vi phạm của từng ca và của ngày, mỗi vi ph�
     makeFact({
       personnelId: PEOPLE.em.personnelId,
       fullName: PEOPLE.em.fullName,
-      shifts: [{ violations: ['MISSING_DATA'] }, {}],
+      shifts: [{ status: 'Vắng (Ro)', cell: 'Ro', violations: [] }, {}],
     }),
   ];
   const items = violationsOf(facts);
-  expect(items).toHaveLength(3);
+  // Ca Ro không phải vi phạm (ADR 0001).
   expect(items.map((i) => [i.personnelId, i.shift, i.kind])).toEqual([
     [chi.personnelId, 'Sáng', 'LATE_NOT_GRACED'],
     [PEOPLE.dung.personnelId, null, 'NO_LOGWORK'],
-    [PEOPLE.em.personnelId, 'Sáng', 'MISSING_DATA'],
   ]);
 });
 
@@ -49,7 +48,7 @@ test('repeatViolators: 2 vi phạm là Repeat Violator, 1 thì không', () => {
     makeFact({
       personnelId: PEOPLE.binh.personnelId,
       fullName: PEOPLE.binh.fullName,
-      shifts: [{ violations: ['MISSING_DATA'] }, {}],
+      shifts: [{ status: 'Vắng (Ro)', cell: 'Ro', violations: [] }, {}],
     }),
   ];
   const result = repeatViolators(facts);

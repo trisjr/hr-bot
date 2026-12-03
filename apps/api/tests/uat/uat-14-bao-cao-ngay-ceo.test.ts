@@ -2,7 +2,7 @@
  * UAT #14. Spec gốc mục III: "18:15 gửi Executive Report cho CEO → Thẻ gửi Kênh CEO/BOM (đủ 7 chỉ số KPI vĩ mô:
  * Attendance, On-time, Absence, Exceptions, Pending)." 7 chỉ số theo spec mục 2.2 phần 3: Personnel, Attendance Rate,
  * On-time Rate, Absence, Exceptions, Pending Approval (chờ Head), Pending HR.
- * Design: mục 11 (Attendance Rate = ca hoàn thành / ca phải làm, bỏ P, Ô, L và ca đang mở khỏi mẫu số, Chờ giải trình
+ * Design: mục 11 (Attendance Rate = ca hoàn thành / ca phải làm, bỏ P, Ô, L và ca đang mở khỏi mẫu số, Ro
  * trong mẫu số; On-time Rate theo lượt In; vi phạm từ describeDay; chỉ người AttendanceRequired = Có; "Chờ Head" nhóm theo
  * Unit; "Chờ Admin" gồm đơn không có người duyệt; nơi nhận CEO: chat 1-1, thêm kênh BOM nếu cấu hình), mục 8 (18:15).
  * Spec khác design: Attendance Rate tính theo ca, không theo người (design 13 #4); "Pending HR" là "Chờ Admin" (design
@@ -10,12 +10,12 @@
  *
  * Tính tay cho 08/12 lúc 18:15 (9 người phải chấm công):
  * - Attendance: ca hoàn thành TNM001 2 (sáng Muộn, ân hạn đang chờ vẫn là ca đã làm), TNM002 2, TNM010 1, TNM011 1,
- *   TNM020 2, TNM021 2 = 10. Mẫu số: bỏ 2 ca P của TNM003 và ca chiều đang mở của TNM011; 10 + ca chiều Chờ giải trình của
- *   TNM010 + 2 ca của TNM012 + 2 ca của TNM040 = 15.
+ *   TNM020 2, TNM021 2 = 10. Mẫu số: bỏ 2 ca P của TNM003 và ca chiều đang mở của TNM011; 10 + ca chiều Ro của TNM010
+ *   + 2 ca Ro của TNM012 + 2 ca Ro của TNM040 = 15.
  * - On-time: 11 lượt In, chỉ In sáng 08:20 của TNM001 muộn.
- * - Absence: 2 ca nghỉ P của 1 người (Chờ giải trình chưa phải Ro).
- * - Exceptions: 5 ca thiếu dữ liệu (TNM010 chiều, TNM012 2 ca, TNM040 2 ca); muộn có ân hạn đang chờ chưa là vi phạm.
- * - Chờ Head: giải trình thiếu Out chiều 07/12 của TNM001 (Ocean). Chờ Admin: LATE_GRACE của TNM001, giải trình của TNM003.
+ * - Absence: 2 ca P của TNM003 và 5 ca Ro (TNM010 chiều, TNM012 2 ca, TNM040 2 ca) = 7 ca của 4 người.
+ * - Exceptions: 0. Ca Ro không phải vi phạm (ADR 0001); muộn có ân hạn đang chờ chưa là vi phạm.
+ * - Chờ Head: 0. Chờ Admin: LATE_GRACE của TNM001.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
@@ -50,10 +50,10 @@ describe('UAT #14: báo cáo ngày vai CEO', () => {
       'Total Active Personnel': '9',
       'Attendance Rate': expect.stringContaining('(10/15 shifts, 1 open)') as string,
       'On-time Rate': expect.stringContaining('(10/11)') as string,
-      Absence: '2 shifts (1 people)',
-      Exceptions: '5',
+      Absence: '7 shifts (4 people)',
+      Exceptions: '0',
     });
-    expect(metricsOf(doc, 'Approval Bottlenecks')).toEqual({ 'Pending Head': '0', 'Pending Admin': '3' });
+    expect(metricsOf(doc, 'Approval Bottlenecks')).toEqual({ 'Pending Head': '0', 'Pending Admin': '1' });
   });
 
   it('báo cáo CEO không có tên nhân viên', () => {

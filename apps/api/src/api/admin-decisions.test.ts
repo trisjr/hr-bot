@@ -175,13 +175,13 @@ describe('mở lại đơn đã quyết', () => {
   test('mở lại đơn đã Accept: công tính lại, phần làm bù không còn được tính', async () => {
     const { h, lateGrace, decide, reopen, act } = setup();
     const id = await lateGrace(MEMBER, 'TNM001');
-    const punch = async (time: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều', choice = 'confirm') => {
+    const punch = async (time: string, card: 'CHECK_IN' | 'CHECK_OUT', shift: 'Sáng' | 'Chiều') => {
       h.clock.set(vn(DAY, time));
-      await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card, shift, choice });
+      await act(MEMBER, { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card, shift, choice: 'confirm' });
     };
     await punch('12:00', 'CHECK_OUT', 'Sáng');
     await punch('13:30', 'CHECK_IN', 'Chiều');
-    await punch('17:50', 'CHECK_OUT', 'Chiều', 'actual');
+    await punch('17:50', 'CHECK_OUT', 'Chiều');
     await decide(ADMIN_1, id, 'approve');
     const recordOf = async () => (await h.repos.attendance.listInRange(D, D)).find((r) => r.personnelId === 'TNM001');
     expect(await recordOf()).toMatchObject({ lateMinutes: 20, shortfallMinutes: 0, isCompensated: true });

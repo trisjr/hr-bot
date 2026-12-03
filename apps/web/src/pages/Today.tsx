@@ -157,13 +157,13 @@ function RowChevron() {
 }
 
 /**
- * Mọi việc người xem phải xử lý, luôn hiện: giải trình của chính mình (theo hạn) rồi tới đơn còn mở chờ Admin quyết
- * (chỉ Admin, tối đa 5 đơn chờ lâu nhất kèm "View all (n)"). Không có gì thì một dòng "Nothing to handle".
+ * Mọi việc người xem phải xử lý, luôn hiện: đơn còn mở chờ Admin quyết (chỉ Admin, tối đa 5 đơn chờ lâu nhất kèm
+ * "View all (n)"). Không có gì thì một dòng "Nothing to handle".
  */
-function NeedsActionPanel({ todo, pending }: { todo: TodayDto['todo']; pending: TodayDto['pending'] }) {
+function NeedsActionPanel({ pending }: { pending: TodayDto['pending'] }) {
   const me = useMe();
   const approvals = me.employee?.role === 'Admin' ? pending : [];
-  const total = todo.length + approvals.length;
+  const total = approvals.length;
   return (
     <section aria-label="Needs action" className="rounded-md border bg-card">
       <div className="flex items-center justify-between gap-3 px-3.5 py-2">
@@ -174,18 +174,6 @@ function NeedsActionPanel({ todo, pending }: { todo: TodayDto['todo']; pending: 
         {total > 0 && <Badge variant="warning">{total}</Badge>}
       </div>
       {total === 0 && <p className="border-t px-3.5 py-3 text-sm text-muted-foreground">Nothing to handle</p>}
-      {todo.length > 0 && (
-        <ul aria-label="Your explanations" className="divide-y border-t">
-          {todo.map((t) => (
-            <li key={t.href}>
-              <Link to={t.href} className={rowLink}>
-                <span className="leading-snug">{t.text}</span>
-                <RowChevron />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
       {approvals.length > 0 && (
         <div className="border-t">
           <p className="label-caps flex items-center gap-2 px-3.5 pt-2.5 pb-1 text-label">
@@ -238,7 +226,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
       {data.punches.flatMap(({ view }, i) =>
         isPunch(view) ? [] : [<ViewCard key={i} view={view} returnTo="/" onResult={onChanged} onError={onChanged} />],
       )}
-      <NeedsActionPanel todo={data.todo} pending={data.pending} />
+      <NeedsActionPanel pending={data.pending} />
     </>
   );
 
@@ -249,7 +237,7 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
           title={emptyTitle(data.dayOff)}
           icon={<CheckCircle2Icon className="size-5 text-info" aria-hidden="true" />}
         >
-          Have a productive workday or a restful day off. Any pending explanations will appear under Needs action.
+          Have a productive workday or a restful day off.
         </EmptyState>
         {extras}
       </div>
@@ -293,7 +281,6 @@ function TodayContent({ data, onChanged }: { data: TodayDto; onChanged: () => vo
                       view={view}
                       returnTo="/"
                       inPanel
-                      autoFilled={view.kind === 'checkOut' && key === 'morning' && data.sources.autoFilledMorningOut}
                       onResult={onChanged}
                       onError={onChanged}
                     />

@@ -5,13 +5,10 @@ import { linkFor, notificationCard } from './notification-card.js';
 
 const BASE = 'https://hr.example.com';
 const workDate = parseLocalDate('2026-12-07');
-const deadline = new Date('2026-12-09T03:00:00Z');
 
 const intents: Record<string, CardIntent> = {
   checkIn: { kind: 'CHECK_IN', workDate, shift: 'Sáng' },
   checkOut: { kind: 'CHECK_OUT', workDate, shift: 'Chiều', logwork: null },
-  explainShift: { kind: 'EXPLANATION', workDate, requestType: 'MISSING_PUNCH', shift: 'Sáng', deadline },
-  explainDay: { kind: 'EXPLANATION', workDate, requestType: 'NO_LOGWORK', shift: null, deadline },
   approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-Sáng' },
   reportDay: { kind: 'REPORT', workDate, period: 'Ngày', audience: { role: 'Admin' } },
   reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'Tuần', audience: { role: 'Admin' } },
@@ -20,14 +17,6 @@ const intents: Record<string, CardIntent> = {
 };
 
 describe('linkFor', () => {
-  test('giải trình ca: có ca, mã hóa dấu tiếng Việt', () => {
-    expect(linkFor(intents.explainShift!, BASE)).toBe('https://hr.example.com/giai-trinh/2026-12-07/MISSING_PUNCH/S%C3%A1ng');
-  });
-
-  test('giải trình ngày không có ca thì không thêm đoạn ca', () => {
-    expect(linkFor(intents.explainDay!, BASE)).toBe('https://hr.example.com/giai-trinh/2026-12-07/NO_LOGWORK');
-  });
-
   test('check-in, check-out mở trang Hôm nay', () => {
     for (const key of ['checkIn', 'checkOut']) expect(linkFor(intents[key]!, BASE)).toBe('https://hr.example.com/');
   });
@@ -87,12 +76,6 @@ describe('notificationCard', () => {
       lines: ['It is time to check-out for the afternoon shift on 07/12/2026.'],
       button: 'Open attendance page',
     });
-    expect(view('explainShift')).toMatchObject({
-      title: 'HR Bot: Explanation required',
-      lines: ['Missing attendance punch for the morning shift on 07/12/2026.', 'Due: 10:00 09/12/2026.'],
-      button: 'Submit explanation',
-    });
-    expect(view('explainDay').lines).toEqual(['Missing ClickUp logwork for 07/12/2026.', 'Due: 10:00 09/12/2026.']);
     expect(view('approval')).toMatchObject({
       title: 'HR Bot: Approval needed',
       lines: ['A new request is waiting for your approval.'],

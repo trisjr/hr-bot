@@ -67,12 +67,10 @@ async function stored(h: ReturnType<typeof createHarness>) {
 }
 
 const SANG = encodeURIComponent('Sáng');
-const EXPLAIN = `/api/explanations/${DAY}/MISSING_PUNCH/${SANG}`;
 
 describe('mọi route đọc yêu cầu phiên', () => {
   test.each([
     '/api/today',
-    EXPLAIN,
     '/api/approvals',
     '/api/approvals/x',
     `/api/reports/ngay/${DAY}`,
@@ -98,7 +96,7 @@ describe('GET /api/today', () => {
       shift: 'Sáng',
       state: { kind: 'open' },
     });
-    expect(today.todo).toEqual([]);
+    expect(today).not.toHaveProperty('todo');
     expect(today.pending).toEqual([]);
   });
 
@@ -154,21 +152,12 @@ describe('GET /api/today', () => {
     ]);
   });
 
-  test('18:05 ca sáng Chờ giải trình: việc cần làm có link giải trình', async () => {
-    const { get, seed } = setup('18:05');
-    await seed('TNM001', { shift1Status: 'Chờ giải trình', inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') });
-    const today = (await (await get('/api/today')).json()) as TodayDto;
-    expect(today.todo).toEqual([
-      { text: 'Submit explanation for missing morning shift punch on 07/12, due 10:00 08/12', href: `/giai-trinh/${DAY}/MISSING_PUNCH/${SANG}` },
-    ]);
-  });
-
   test('người không nhận ra (owner, UPN lạ): trang trống, không lỗi', async () => {
     const { get } = setup();
     for (const upn of [OWNER_EMAIL, STRANGER]) {
       const res = await get('/api/today', upn);
       expect(res.status).toBe(200);
-      expect(await res.json()).toMatchObject({ punches: [], todo: [], pending: [] });
+      expect(await res.json()).toMatchObject({ punches: [], pending: [] });
     }
   });
 
@@ -339,90 +328,12 @@ describe('GET /api/today', () => {
   });
 });
 
-describe('GET /api/explanations/:date/:type/:shift?', () => {
-  test('thiếu Out sáng: view giải trình mở, cho chính người xem', async () => {
-    const { get, seedMissingOut } = setup('18:05');
-    await seedMissingOut();
-    const res = await get(EXPLAIN);
-    expect(res.status).toBe(200);
-    const dto = (await res.json()) as ViewDto;
-    expect(dto.kind).toBe('explanation');
-    expect(dto.kind === 'explanation' && dto.view).toMatchObject({
-      personnelId: 'TNM001',
-      workDate: DAY,
-      requestType: 'MISSING_PUNCH',
-      shift: 'Sáng',
-      state: { kind: 'open' },
-    });
-    expect(dto.kind === 'explanation' && dto.view.deadline).toBe(vn('2026-12-08', '10:00').toISOString());
-  });
-
-  test('NO_LOGWORK không cần ca', async () => {
+describe('GET /api/explanations: đã gỡ', () => {
+  test('trang giải trình không còn: 404', async () => {
     const { get } = setup('18:05');
-    const res = await get(`/api/explanations/${DAY}/NO_LOGWORK`);
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as ViewDto).kind).toBe('explanation');
-  });
-
-  test('tham số sai: 404 JSON', async () => {
-    const { get } = setup('18:05');
-    const bad = [
-      `/api/explanations/${DAY}/NO_LOGWORK/${SANG}`,
-      `/api/explanations/${DAY}/MISSING_PUNCH`,
-      `/api/explanations/${DAY}/MISSING_PUNCH/Toi`,
-      `/api/explanations/${DAY}/LATE_GRACE/${SANG}`,
-      '/api/explanations/2026-13-40/NO_LOGWORK',
-      '/api/explanations/hom-nay/NO_LOGWORK',
-    ];
-    for (const path of bad) {
-      const res = await get(path);
-      expect(res.status, path).toBe(404);
-      expect(await res.json()).toEqual({ error: expect.any(String) as string });
+    for (const path of [`/api/explanations/${DAY}/MISSING_PUNCH/${SANG}`, `/api/explanations/${DAY}/NO_LOGWORK`]) {
+      expect((await get(path)).status, path).toBe(404);
     }
-  });
-
-  test('trước 18:00: view thông báo, không phải form', async () => {
-    const { get } = setup('17:59');
-    const dto = (await (await get(EXPLAIN)).json()) as ViewDto;
-    expect(dto).toEqual({ kind: 'notice', title: expect.any(String) as string, lines: ['Explanations open at 18:00 on 07/12/2026.'] });
-  });
-
-  test('UPN lạ: 403 JSON', async () => {
-    const { get } = setup('18:05');
-    const res = await get(EXPLAIN, STRANGER);
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: expect.any(String) as string });
-  });
-
-  test('GET không ghi dữ liệu', async () => {
-    const { h, get, seedMissingOut } = setup('18:05');
-    await seedMissingOut();
-    const before = await stored(h);
-    expect((await get(EXPLAIN)).status).toBe(200);
-    expect(await stored(h)).toEqual(before);
-  });
-
-  test('đúng 18:00 mở form, 17:59 mới chỉ có thông báo', async () => {
-    const { h, get, seedMissingOut } = setup('17:59');
-    await seedMissingOut();
-    expect(((await (await get(EXPLAIN)).json()) as ViewDto).kind).toBe('notice');
-    h.clock.set(vn(DAY, '18:00'));
-    expect(((await (await get(EXPLAIN)).json()) as ViewDto).kind).toBe('explanation');
-  });
-
-  test('TNM002 mở link giải trình của TNM001: chỉ thấy view của chính mình', async () => {
-    const { get, seedMissingOut, seed } = setup('18:05');
-    await seedMissingOut();
-    await seed('TNM002', {
-      inMorning: vn(DAY, '08:00'),
-      outMorning: vn(DAY, '12:00'),
-      inAfternoon: vn(DAY, '13:30'),
-      outAfternoon: vn(DAY, '17:30'),
-    });
-    const text = await (await get(EXPLAIN, 'tnm002@tenomad.test')).text();
-    const dto = JSON.parse(text) as ViewDto;
-    expect(dto.kind === 'explanation' && dto.view).toMatchObject({ personnelId: 'TNM002', state: { kind: 'resolved' } });
-    expect(text).not.toContain('TNM001');
   });
 });
 
@@ -580,9 +491,9 @@ describe('GET /api/reports/:period/:date', () => {
 
     test('Head có Unit: chỉ số liệu Unit mình, không có mục của Admin hay CEO', async () => {
       const { get, seed } = setup('18:05');
-      const missingOut = { inMorning: vn(DAY, '08:00'), inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') };
-      await seed('TNM001', missingOut); // Ocean
-      await seed('TNM003', missingOut); // Pixel
+      const late = { inMorning: vn(DAY, '08:20'), outMorning: vn(DAY, '12:00'), inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') };
+      await seed('TNM001', late); // Ocean
+      await seed('TNM003', late); // Pixel
       const daily = await load(get, 'ngay', HEAD);
       expect(daily.title).toBe(LABELS.headDaily.title('Ocean', date));
       expect(headings(daily)).toContain(LABELS.headDaily.headings.members);
@@ -763,31 +674,31 @@ describe('GET /api/today: sources', () => {
     ({ verb: 'punch', personnelId: 'TNM001', workDate: DAY, card, shift, choice: 'confirm' });
   const sourcesOf = async (get: ReturnType<typeof setup>['get']) => ((await (await get('/api/today')).json()) as TodayDto).sources;
 
-  test('quên Out sáng, bấm In chiều: autoFilledMorningOut true', async () => {
+  test('quên Out sáng, bấm In chiều: không có nguồn tự điền', async () => {
     const { h, get } = setup('08:05');
     expect((await post(h, MEMBER, punch('CHECK_IN', 'Sáng'))).status).toBe(200);
     h.clock.set(vn(DAY, '13:35'));
     expect((await post(h, MEMBER, punch('CHECK_IN', 'Chiều'))).status).toBe(200);
-    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: true, hasProxyPunch: false });
+    expect(await sourcesOf(get)).toEqual({ hasProxyPunch: false });
   });
 
   test('Admin chấm hộ một mốc: hasProxyPunch true', async () => {
     const { h, get } = setup('15:00');
     const proxy = { verb: 'proxy', mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: DAY, time: '08:00', reason: 'lỗi mạng sáng nay' };
     expect((await post(h, ADMIN, proxy)).status).toBe(200);
-    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: true });
+    expect(await sourcesOf(get)).toEqual({ hasProxyPunch: true });
   });
 
-  test('chưa có bản ghi, hoặc chỉ tự bấm: cả hai false', async () => {
+  test('chưa có bản ghi, hoặc chỉ tự bấm: false', async () => {
     const { h, get } = setup('08:05');
-    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
+    expect(await sourcesOf(get)).toEqual({ hasProxyPunch: false });
     expect((await post(h, MEMBER, punch('CHECK_IN', 'Sáng'))).status).toBe(200);
-    expect(await sourcesOf(get)).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
+    expect(await sourcesOf(get)).toEqual({ hasProxyPunch: false });
   });
 
-  test('người không nhận ra: cả hai false', async () => {
+  test('người không nhận ra: false', async () => {
     const { get } = setup();
     const today = (await (await get('/api/today', OWNER_EMAIL)).json()) as TodayDto;
-    expect(today.sources).toEqual({ autoFilledMorningOut: false, hasProxyPunch: false });
+    expect(today.sources).toEqual({ hasProxyPunch: false });
   });
 });

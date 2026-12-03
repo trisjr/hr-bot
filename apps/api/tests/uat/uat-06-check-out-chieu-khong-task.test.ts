@@ -54,7 +54,7 @@ describe('UAT #6: màn Check-out chiều 17:30 khi không có task ClickUp', () 
   it('không cập nhật mà vẫn xác nhận lúc 17:45: ghi Out, LogworkStatus Không, công vẫn X', async () => {
     const { sim, sent } = await afternoonCard();
     sim.at(DAY, '17:45');
-    await sim.pressPunch('TNM001', sent, 'confirm');
+    await sim.pressPunch('TNM001', sent);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:45'),
       logworkStatus: 'Không',
@@ -72,7 +72,7 @@ describe('UAT #6: màn Check-out chiều 17:30 khi không có task ClickUp', () 
     expect(checkOutOf(sent).logwork?.status).toBe('Lỗi đọc');
 
     sim.at(DAY, '17:45');
-    await sim.pressPunch('TNM001', sent, 'confirm');
+    await sim.pressPunch('TNM001', sent);
     expect(await sim.record('TNM001', DAY)).toMatchObject({ logworkStatus: 'Lỗi đọc', dailyCode: 'X' });
   });
 });

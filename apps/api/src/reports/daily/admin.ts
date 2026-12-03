@@ -3,7 +3,7 @@ import { isOpenRequest } from '../../shared/model/request.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import { buildFacts, isEligible, type PersonRef } from '../facts.js';
-import { formatDate, formatDateTime } from '../../shared/format.js';
+import { formatDate } from '../../shared/format.js';
 import { formatPercent } from '../format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
@@ -38,7 +38,7 @@ export interface AdminDailyData {
   leaves: { person: PersonRef; type: LeaveType; half: LeaveHalf }[];
   missing: { person: PersonRef; missingPunches: string[] }[];
   audit: { sent: number; pending: number; approved: number; rejected: number };
-  exceptions: { proxyCases: number; adjustCases: number; autoFillCases: number; dataErrors: number };
+  exceptions: { proxyCases: number; dataErrors: number };
   pending: PendingItem[];
   actionItems: string[];
   dataErrors: DataError[];
@@ -59,16 +59,9 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
   const errors = dataErrors(dataset, date, rules);
   const pending = pendingFor({ role: 'Admin' }, pendingApprovals(dataset));
   const missing = missingEntries(eligible);
-  const holidays = dataset.holidays.map((h) => h.date);
 
   const actionItems = [
-    ...missing.map((m) =>
-      L.actionMissing(
-        m.person.fullName,
-        m.missingPunches,
-        formatDateTime(rules.explanationDeadline(date, holidays)),
-      ),
-    ),
+    ...missing.map((m) => L.actionMissing(m.person.fullName, m.missingPunches)),
     ...pending
       .filter(waitsForAdmin)
       .map((p) => L.actionPending(p.requesterName, LABELS.common.requestType[p.request.type])),
@@ -93,8 +86,6 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
     },
     exceptions: {
       proxyCases: countDistinct(logsOfDay.filter((l) => l.source === 'ADMIN_PROXY').map((l) => l.recordId)),
-      adjustCases: countDistinct(logsOfDay.filter((l) => l.source === 'Giải trình duyệt').map((l) => l.recordId)),
-      autoFillCases: countDistinct(logsOfDay.filter((l) => l.source === 'Tự điền').map((l) => l.recordId)),
       dataErrors: errors.length,
     },
     pending,
@@ -187,8 +178,6 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         heading: H.exceptions,
         items: [
           { label: M.proxy, value: String(data.exceptions.proxyCases) },
-          { label: M.adjust, value: String(data.exceptions.adjustCases) },
-          { label: M.autoFill, value: String(data.exceptions.autoFillCases) },
           { label: M.dataErrors, value: String(data.exceptions.dataErrors) },
         ],
       },

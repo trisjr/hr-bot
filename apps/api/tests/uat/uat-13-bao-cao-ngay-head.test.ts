@@ -16,16 +16,15 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
-import { DAY2, reportDay, TNM001_EXPLANATION, UNREACHED_NAME } from './report-day.js';
-import { d, listOf, messageIn, metricsOf, type SiteSim, textOf } from './support.js';
+import { DAY2, reportDay, UNREACHED_NAME } from './report-day.js';
+import { d, listOf, metricsOf, textOf } from './support.js';
 
 let h: Harness;
-let sim: SiteSim;
 let ocean: ReportDocument;
 let pixel: ReportDocument;
 
 beforeAll(async () => {
-  ({ h, sim } = await reportDay());
+  ({ h } = await reportDay());
   h.clock.set(vn(DAY2, '18:00'));
   ocean = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Ocean' }, date: d(DAY2) });
   pixel = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Pixel' }, date: d(DAY2) });
@@ -48,21 +47,9 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });
 
-  it('Head không có đơn chờ: mọi đơn của Unit (kể cả giải trình của Nguyễn Văn A) về Admin', () => {
+  it('Head không có đơn chờ: mọi đơn của Unit về Admin', () => {
     expect(listOf(ocean, 'Pending Your Approval')).toEqual([]);
     expect(listOf(pixel, 'Pending Your Approval')).toEqual([]);
     expect(textOf(ocean)).not.toContain('Late grace');
-  });
-
-  it('Head bấm Duyệt đơn của Unit mình: bị từ chối riêng, đơn vẫn chờ; Admin duyệt từ báo cáo thì đơn thành Đã duyệt', async () => {
-    sim.at(DAY2, '18:30');
-    expect(messageIn(await sim.pressDecision('TNM010', TNM001_EXPLANATION, 'approve', { from: 'report' }))).toBe(
-      'You do not have permission to decide on this request.',
-    );
-    expect((await h.repos.requests.get(TNM001_EXPLANATION))?.status).toBe('Chờ duyệt');
-
-    const reply = messageIn(await sim.pressDecision('TNM020', TNM001_EXPLANATION, 'approve', { from: 'report' }));
-    expect(reply).toContain('Accepted');
-    expect(await h.repos.requests.get(TNM001_EXPLANATION)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM020', decidedAt: vn(DAY2, '18:30') });
   });
 });

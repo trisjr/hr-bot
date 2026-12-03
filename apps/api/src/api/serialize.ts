@@ -4,7 +4,6 @@ import type {
   ApprovalViewDto,
   CheckInViewDto,
   CheckOutViewDto,
-  ExplanationViewDto,
   HrRequestDto,
   ViewDto,
 } from '@hr-bot/contract';
@@ -14,7 +13,6 @@ import type {
   ApprovalView,
   CheckInView,
   CheckOutView,
-  ExplanationView,
   View,
 } from '../bot/view.js';
 import type { HrRequest } from '../shared/model/request.js';
@@ -60,17 +58,12 @@ function checkOutDto(v: CheckOutView): CheckOutViewDto {
   const { state } = v;
   switch (state.kind) {
     case 'open':
-    case 'choices':
       return { ...v, state };
     case 'expired':
       return { ...v, state: { kind: 'expired', outAt: isoOrNull(state.outAt) } };
     case 'done':
       return { ...v, state: { kind: 'done', outAt: iso(state.outAt) } };
   }
-}
-
-function explanationDto(v: ExplanationView): ExplanationViewDto {
-  return { ...v, deadline: iso(v.deadline) };
 }
 
 function approvalDto(v: ApprovalView): ApprovalViewDto {
@@ -98,8 +91,6 @@ export function toDto(view: View): ViewDto {
       return { kind: 'checkIn', view: checkInDto(view.view) };
     case 'checkOut':
       return { kind: 'checkOut', view: checkOutDto(view.view) };
-    case 'explanation':
-      return { kind: 'explanation', view: explanationDto(view.view) };
     case 'approval':
       return { kind: 'approval', view: approvalDto(view.view) };
     case 'exportReady':

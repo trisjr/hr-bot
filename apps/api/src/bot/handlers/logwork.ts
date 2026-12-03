@@ -5,7 +5,7 @@ import { instantAt, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import type { BotDeps } from '../deps.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
-import { CHECKOUT_CHOICE_TIME, isOpen, punchWindow } from '../windows.js';
+import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
 
 /**
  * Đọc logwork trong ngày. `null`: người đó không phải logwork hoặc chưa có ClickUp user.
@@ -44,10 +44,8 @@ export async function handleRecheckLogwork(
   if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', 'Chiều', deps.config.shifts), now)) {
     return checkOut({ logwork: null, state: { kind: 'expired', outAt } });
   }
-  const state = outAt !== null ? { kind: 'done' as const, outAt } : null;
-  if (now >= instantAt(a.workDate, CHECKOUT_CHOICE_TIME)) {
-    return checkOut({ logwork: null, state: state ?? { kind: 'choices' } });
-  }
+  const state = outAt !== null ? { kind: 'done' as const, outAt } : { kind: 'open' as const };
+  if (now >= instantAt(a.workDate, LOGWORK_SHOWN_UNTIL)) return checkOut({ logwork: null, state });
   const daily = await readLogwork(deps, actor, a.workDate);
-  return checkOut({ logwork: daily, state: state ?? { kind: 'open' } });
+  return checkOut({ logwork: daily, state });
 }

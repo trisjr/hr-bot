@@ -33,7 +33,6 @@ function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee
         at,
         trigger: 'proxy',
         overwrite,
-        shifts: deps.config.shifts,
       }),
   });
 }

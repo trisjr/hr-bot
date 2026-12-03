@@ -111,13 +111,13 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(alerts(h)[0]).not.toContain('báo cáo');
   });
 
-  test('chết từ chiều tới sáng hôm sau: việc 23:59 chạy bù trong khung hạn giải trình (thẻ giải trình của hôm trước)', async () => {
+  test('chết từ chiều tới sáng hôm sau: việc 23:59 chạy bù, ca thiếu mốc thành Ro, không gửi thẻ giải trình nào', async () => {
     const h = createHarness({ now: vn('2026-12-09', '07:00'), goLiveDate: D });
     await h.jobs.bootstrap();
-    const explanations = h.recorder.sent.filter((s) => s.intent.kind === 'EXPLANATION');
-    expect(explanations.every((s) => s.intent.workDate === D)).toBe(true);
-    expect(receivers(h, 'EXPLANATION MISSING_PUNCH Chiều')).toEqual(REQUIRED);
-    expect(receivers(h, 'EXPLANATION NO_LOGWORK')).toEqual(['TNM001']);
+    expect(sentCards(h).filter(([, , l]) => l.startsWith('EXPLANATION'))).toEqual([]);
+    const records = await h.repos.attendance.listInRange(D, D);
+    expect(records.map((r) => r.personnelId).sort()).toEqual(REQUIRED);
+    for (const r of records) expect([r.shift1Status, r.shift2Status]).toEqual(['Vắng (Ro)', 'Vắng (Ro)']);
   });
 
   test('chết từ 14:00 hôm trước tới 07:50 hôm sau: một cảnh báo liệt kê các khung đã lỡ của hôm trước, không gửi bù; khởi động lại lần nữa không báo lại', async () => {

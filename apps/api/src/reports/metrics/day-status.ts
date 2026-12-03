@@ -88,14 +88,14 @@ export interface MissingEntry {
 const punchLabel = (kind: 'In' | 'Out', shift: ShiftName) =>
   LABELS.common.punch(kind, shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon);
 
-/** Ca đã đóng mà thiếu mốc (`Chờ giải trình`): các mốc còn thiếu của từng ca. */
+/** Ca `Ro` (thiếu mốc khi khung bấm đã đóng): các mốc còn thiếu của từng ca. */
 export function missingEntries(facts: DayFact[]): MissingEntry[] {
   const entries: MissingEntry[] = [];
   for (const f of facts) {
     if (!f.eligible) continue;
     const missingPunches: string[] = [];
     for (const s of f.shifts) {
-      if (s.status !== 'Chờ giải trình') continue;
+      if (s.status !== 'Vắng (Ro)') continue;
       if (!s.hasIn) missingPunches.push(punchLabel('In', s.shift));
       if (!s.hasOut) missingPunches.push(punchLabel('Out', s.shift));
     }

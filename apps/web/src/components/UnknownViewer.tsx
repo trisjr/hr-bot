@@ -2,7 +2,7 @@ import { UserXIcon } from 'lucide-react';
 
 import { EmptyState } from '@/components/ui/states';
 
-/** Người xem chưa có hồ sơ nhân sự: dùng chung cho Hôm nay, Giải trình, Duyệt đơn. */
+/** Người xem chưa có hồ sơ nhân sự: dùng chung cho Hôm nay, Duyệt đơn. */
 export function UnknownViewer() {
   return (
     <EmptyState

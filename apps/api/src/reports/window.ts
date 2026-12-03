@@ -7,7 +7,7 @@ export interface DateWindow {
 }
 
 /**
- * Báo cáo ngày: từ đầu tháng trước (đơn chờ từ ngày cũ) tới `date + 31` (ngày lễ cho hạn giải trình).
+ * Báo cáo ngày: từ đầu tháng trước (đơn chờ từ ngày cũ) tới `date + 31` (ngày lễ).
  */
 export function dailyWindow(date: LocalDate): DateWindow {
   return { from: firstOfPreviousMonth(date), to: addDays(date, 31) };

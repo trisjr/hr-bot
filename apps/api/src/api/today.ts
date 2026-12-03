@@ -1,27 +1,17 @@
-import { explanationOpensAt, punchWindow } from '../bot/windows.js';
-import { SHIFT_LABELS } from '../bot/labels.js';
+import { punchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
-import { pendingExplanations } from '../jobs/cards.js';
 import { isOnLeave, isScheduled, leaveOn } from '../jobs/recipients.js';
-import { linkFor } from '../notify/notification-card.js';
-import { formatDate, formatTime } from '../shared/format.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
-import { addDays, localDateOf } from '../shared/time.js';
+import { localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
 
-export interface TodoItem {
-  text: string;
-  href: string;
-}
-
 /** Nguồn mốc của bản ghi hôm nay; chấm hộ chỉ biết theo ngày vì `sourceAudit` là tập theo bản ghi. */
 export interface TodaySources {
-  autoFilledMorningOut: boolean;
   hasProxyPunch: boolean;
 }
 
@@ -29,12 +19,9 @@ export interface TodaySources {
 export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
 
 const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
-const EXPLANATION_LOOKBACK_DAYS = 14;
-
-const shortDate = (date: Parameters<typeof formatDate>[0]) => formatDate(date).slice(0, 5);
 
 /**
- * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, việc giải trình còn nợ, nguồn mốc hôm nay và đơn chờ
+ * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, nguồn mốc hôm nay và đơn chờ
  * `employee` duyệt tại `now`: đơn nộp sớm nhất trước, kèm tên người nộp (rơi về mã nhân viên nếu không tìm thấy).
  */
 export async function todayPage(
@@ -45,17 +32,15 @@ export async function todayPage(
   punches: View[];
   dayOff: DayOff;
   shiftsOnLeave: { shift: ShiftName; type: LeaveType }[];
-  todo: TodoItem[];
   pending: { request: HrRequest; requesterName: string }[];
   sources: TodaySources;
 }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
-  const from = addDays(today, -EXPLANATION_LOOKBACK_DAYS) < goLiveDate ? goLiveDate : addDays(today, -EXPLANATION_LOOKBACK_DAYS);
-  const [holidays, leaves, records, pending] = await Promise.all([
-    deps.holidays.listInRange(from, addDays(today, 31)),
+  const [holidays, leaves, own, pending] = await Promise.all([
+    deps.holidays.listInRange(today, today),
     deps.leaves.listInRange(today, today),
-    deps.attendance.listInRange(from, today),
+    deps.attendance.get(recordIdOf(today, employee.personnelId)),
     pendingForViewer(deps, employee, today),
   ]);
   const holidayDates = holidays.map((h) => h.date).sort();
@@ -93,35 +78,11 @@ export async function todayPage(
     }
   }
 
-  const byId = new Map(records.map((r) => [r.recordId, r]));
-  const todo: TodoItem[] = [];
-  for (let date = from; date <= today; date = addDays(date, 1)) {
-    const record = byId.get(recordIdOf(date, pid));
-    if (record === undefined || !isScheduled(employee, date, goLiveDate)) continue;
-    // Giải trình (cả thiếu mốc lẫn NO_LOGWORK) chỉ mở từ 18:00 ngày đó; trước đó người dùng còn thời gian bổ sung.
-    if (now < explanationOpensAt(date)) continue;
-    const deadline = deps.rules.explanationDeadline(date, holidayDates);
-    for (const { requestType, shift } of pendingExplanations(record, { noLogwork: true })) {
-      const intent = { kind: 'EXPLANATION' as const, workDate: date, requestType, shift, deadline };
-      const view = await viewOfIntent(deps, pid, intent, now);
-      if (view.kind !== 'explanation' || view.view.state.kind !== 'open') continue;
-      const what =
-        shift === null
-          ? `logwork on ${shortDate(date)}`
-          : `${SHIFT_LABELS[shift].toLowerCase()} shift punch on ${shortDate(date)}`;
-      const due = `${formatTime(deadline)} ${shortDate(localDateOf(deadline))}`;
-      todo.push({ text: `Submit explanation for missing ${what}, due ${due}`, href: linkFor(intent, '') });
-    }
-  }
   pending.sort(
     (a, b) => a.request.createdAt.getTime() - b.request.createdAt.getTime() || a.request.requestId.localeCompare(b.request.requestId),
   );
-  const own = byId.get(recordIdOf(today, pid));
-  const sources: TodaySources = {
-    autoFilledMorningOut: own?.flags.includes('AUTO_OUT_MORNING') ?? false,
-    hasProxyPunch: own?.sourceAudit.includes('ADMIN_PROXY') ?? false,
-  };
-  return { punches, dayOff, shiftsOnLeave, todo, pending, sources };
+  const sources: TodaySources = { hasProxyPunch: own?.sourceAudit.includes('ADMIN_PROXY') ?? false };
+  return { punches, dayOff, shiftsOnLeave, pending, sources };
 }
 
 /**

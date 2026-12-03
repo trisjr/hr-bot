@@ -10,7 +10,6 @@ import type {
   Violation,
 } from '../shared/ports/attendance-rules.js';
 import { dayOfWeek } from '../shared/time.js';
-import { explanationDeadline } from './calendar.js';
 import { formatDailyCode, type HalfCode } from './daily-code.js';
 import { isLogworkViolation } from './logwork.js';
 import { isShiftClosed, shiftEarlyMinutes, shiftEnd, shiftLateMinutes, wholeMinutes } from './shift.js';
@@ -92,7 +91,7 @@ function graceOf(input: DayInput, shift: ShiftName): ShiftEval['grace'] {
 }
 
 function evalWorkShift(input: DayInput, shift: ShiftName): ShiftEval {
-  const { workDate, shifts, now, requests, holidays } = input;
+  const { workDate, shifts, now } = input;
   const { punchIn, punchOut } = punchesOf(input, shift);
   const lateMinutes = punchIn === null ? 0 : shiftLateMinutes(workDate, shift, punchIn, shifts);
   const earlyMinutes = punchOut === null ? 0 : shiftEarlyMinutes(workDate, shift, punchOut, shifts);
@@ -106,15 +105,8 @@ function evalWorkShift(input: DayInput, shift: ShiftName): ShiftEval {
     return shiftEval('work', base);
   }
 
-  // Ca hỏng: thiếu mốc mà đã đóng, hoặc Out sớm hơn In.
-  const explanation = requests.find((r) => r.type === 'MISSING_PUNCH' && r.shift === shift);
-  const ro =
-    explanation !== undefined
-      ? explanation.status === 'Từ chối'
-      : now.getTime() >= explanationDeadline(workDate, holidays).getTime();
-  return ro
-    ? shiftEval('work', { ...base, status: 'Vắng (Ro)', half: 'Ro' })
-    : shiftEval('work', { ...base, status: 'Chờ giải trình' });
+  // Ca hỏng: thiếu mốc mà khung bấm đã đóng, hoặc Out sớm hơn In. Chỉ chấm hộ mới sửa được (ADR 0001).
+  return shiftEval('work', { ...base, status: 'Vắng (Ro)', half: 'Ro' });
 }
 
 function evalShift(input: DayInput, shift: ShiftName): ShiftEval {
@@ -141,8 +133,8 @@ function compensationOf(input: DayInput, morning: ShiftEval, afternoon: ShiftEva
 
 /**
  * Mỗi phút muộn hoặc về sớm vào lũy kế đúng một lần (design mục 7):
- * - Ca `Ro` không góp phút nào, cả muộn lẫn về sớm (ca đó đã mất 0.5 công). Ca `Chờ giải trình` và ca
- *   đang mở tạm cộng như ca thường; ca thành `Ro` thì lần tính lại bỏ ra.
+ * - Ca `Ro` không góp phút nào, cả muộn lẫn về sớm (ca đó đã mất 0.5 công). Ca đang mở tạm cộng như ca
+ *   thường; ca thành `Ro` thì lần tính lại bỏ ra.
  * - Phút muộn được ân hạn chỉ vào lũy kế phần chưa được làm bù.
  * - Ca có Out sớm hơn In không góp phút nào, vì số phút đo từ hai mốc mâu thuẫn.
  */
@@ -192,7 +184,6 @@ function cellOf(s: ShiftEval): ShiftCell {
       return s.half;
     case 'work':
       if (s.valid) return s.grace === 'pending' ? 'Chờ' : 'X';
-      if (s.status === 'Chờ giải trình') return 'Chờ';
       if (s.status === 'Vắng (Ro)') return 'Ro';
       return null;
   }
@@ -202,7 +193,6 @@ function shiftViolations(s: ShiftEval): Violation[] {
   const violations: Violation[] = [];
   if (s.valid && s.lateMinutes > 0 && s.grace === 'none') violations.push('LATE_NOT_GRACED');
   if (s.valid && s.earlyMinutes > 0) violations.push('EARLY_LEAVE');
-  if (s.status === 'Chờ giải trình' || s.status === 'Vắng (Ro)') violations.push('MISSING_DATA');
   return violations;
 }
 

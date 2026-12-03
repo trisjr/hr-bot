@@ -78,28 +78,25 @@ lượt để lại dấu vết riêng kiểm được, và kết quả cuối k
 
 | Lượt | Số lượt | Đường ghi | Dấu vết kiểm |
 | :--- | :---: | :--- | :--- |
-| Check-out chiều tự bấm (`actual`, 18:05) | 1 | `handlePunch` | Out chiều = 18:05 |
-| Head duyệt giải trình thiếu Out sáng | 1 | `handleDecision` → `writeDay` | Out sáng = 12:00; đúng 1 dòng log `Giải trình duyệt` từ trống; đơn `Đã duyệt` |
+| Check-out chiều tự bấm (18:05) | 1 | `handlePunch` | Out chiều = 18:05 |
+| Admin chấm hộ Out sáng 12:00 | 1 | `submitProxy` → `writeDay` | Out sáng = 12:00; đúng 1 dòng log `ADMIN_PROXY` OutMorning từ trống |
 | Admin chấm hộ "1 nhân viên" ghi đè In chiều, 23 giờ khác nhau (13:31..13:53) | 23 | `submitProxy` → `writeDay` | 23 dòng log `ADMIN_PROXY` nối thành **một chuỗi** giá trị cũ → mới |
 
-Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải trình thiếu Out sáng (18:00, giờ giải trình mở). Cả 25 lượt
-chạy lúc 18:05, sau khi giải trình đã nộp; sau 18:00 `confirm` chỉ hiện lựa chọn, nên Check-out chiều dùng `actual`. Mỗi mốc chỉ do một loại lượt ghi.
+Chuẩn bị (tuần tự, không tính lượt): Check-in sáng. Cả 25 lượt chạy lúc 18:05. Mỗi mốc chỉ do một loại lượt ghi.
 Chuỗi log chấm hộ đạt khi: 23 giá trị mới đôi một khác nhau và đúng 23 giờ đã gửi; đúng 1 dòng có giá trị cũ trống; mỗi
 giá trị cũ khác trống là giá trị mới của đúng một dòng khác; In chiều cuối là giá trị mới duy nhất không làm giá trị cũ
 của dòng nào. Hai lượt cùng đọc một bản ghi rồi cùng ghi (mất lượt) để lại hai dòng cùng giá trị cũ, nên chuỗi gãy.
 
 **Thước đo (cả 2 kịch bản)**: 0 lượt bị reject (promise của handler lỗi), 0 `notice` (handler trả message thay vì trang), bản ghi
 cuối đủ mốc như bảng trên, đủ dòng log (kịch bản 1: 0; kịch bản 2: 24), cột tính toán của bản ghi cuối khớp `computeDay`
-trên chính các mốc đó, SourceAudit đủ 3 nguồn.
+trên chính các mốc đó, SourceAudit đủ nguồn (kịch bản 2: `Tự bấm Teams` và `ADMIN_PROXY`).
 
 **Chỗ chưa đủ mạnh:**
 - Chưa có lượt **làm mới của jobs** (`src/jobs` chưa cài). Phần 2 nên thêm lượt tính lại không đổi mốc và kiểm cột tính toán.
-- **Tan ca sớm** và **AUTO_OUT_MORNING** (Check-in chiều khi thiếu Out sáng) không có trong 25 lượt: chúng ghi cùng mốc với lượt
-  khác (Out sáng, Out chiều) nên kết quả phụ thuộc thứ tự, không kiểm được bằng giá trị cuối. Mỗi đường tự bấm chỉ có 1 lượt và chỉ
-  kiểm bằng giá trị cuối, vì tự bấm không ghi log.
+- Mỗi đường tự bấm chỉ có 1 lượt và chỉ kiểm bằng giá trị cuối, vì tự bấm không ghi log.
 - **Duyệt `LATE_GRACE` song song với lượt ghi mốc** không có trong kịch bản. Em đã tái hiện được một lỗi ở đường này (báo cáo
   gửi lead, mục "Phát hiện"): `writeDay` đọc đơn trước khi vào hàng đợi, nên lượt ghi mốc chạy sau lượt duyệt có thể ghi cột
-  tính toán từ trạng thái đơn cũ. Kịch bản 2 dùng giải trình thiếu mốc, mà domain không xét trạng thái đơn này, nên không bắt được.
+  tính toán từ trạng thái đơn cũ. Kịch bản 2 dùng chấm hộ, không có đơn nào để domain xét, nên không bắt được.
 - Service chạy **1 process** (spec mục 3), nên stress chỉ chạy một instance; không còn kiểm nhiều process cùng ghi.
 - Log điều chỉnh ghi sau `mutate`; process chết giữa hai bước thì mất dòng log (design mục 5 chấp nhận), không kiểm ở đây.
 

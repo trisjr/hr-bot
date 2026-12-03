@@ -17,9 +17,9 @@ export interface CheckInView {
   shift: ShiftName;
   state:
     | { kind: 'open' }
-    /** `outAt`: chỉ Out tan ca sớm (trước khi khung Check-in đóng). */
+    /** `outAt`: chỉ Out trước khi khung Check-in đóng (Admin chấm hộ về sớm). */
     | { kind: 'expired'; inAt: Date | null; outAt: Date | null }
-    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null; canLeaveEarly: boolean };
+    | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null };
 }
 
 export interface CheckOutView {
@@ -27,21 +27,7 @@ export interface CheckOutView {
   workDate: LocalDate;
   shift: ShiftName;
   logwork: DailyLogwork | null;
-  state: { kind: 'open' } | { kind: 'choices' } | { kind: 'expired'; outAt: Date | null } | { kind: 'done'; outAt: Date };
-}
-
-export interface ExplanationView {
-  personnelId: string;
-  workDate: LocalDate;
-  requestType: 'MISSING_PUNCH' | 'NO_LOGWORK';
-  shift: ShiftName | null;
-  deadline: Date;
-  issue: string;
-  state:
-    | { kind: 'open'; hint?: string }
-    | { kind: 'expired' }
-    | { kind: 'resolved' }
-    | { kind: 'submitted'; status: RequestStatus };
+  state: { kind: 'open' } | { kind: 'expired'; outAt: Date | null } | { kind: 'done'; outAt: Date };
 }
 
 export type ApprovalPunches = Pick<AttendanceRecord, 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon'>;
@@ -65,7 +51,6 @@ export interface ApprovalView {
 export type View =
   | { kind: 'checkIn'; view: CheckInView }
   | { kind: 'checkOut'; view: CheckOutView }
-  | { kind: 'explanation'; view: ExplanationView }
   | { kind: 'approval'; view: ApprovalView }
   | { kind: 'exportReady'; month: string; url: string }
   | { kind: 'notice'; title: string; lines: string[] };

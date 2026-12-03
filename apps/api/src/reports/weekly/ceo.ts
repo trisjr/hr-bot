@@ -10,7 +10,7 @@ import { personnelChanges } from '../metrics/personnel.js';
 import { absenceRate, attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
 import { rankUnits, type UnitRank } from '../metrics/ranking.js';
 import { complianceTrend, type ComplianceTrend } from '../metrics/trend.js';
-import { repeatViolators, violationsOf } from '../metrics/violations.js';
+import { repeatViolators, roShiftsOf, violationsOf } from '../metrics/violations.js';
 import { previousWeek } from '../weeks.js';
 import { reportDates, weekFacts } from './common.js';
 
@@ -48,7 +48,7 @@ export function ceoWeeklyData(input: WeeklyInput): CeoWeeklyData {
 
   const pending = pendingApprovals(dataset);
   const overdue = pendingOverHours(pending, ctx.now, 24).length;
-  const missingShifts = violationsOf(current).filter((v) => v.kind === 'MISSING_DATA').length;
+  const missingShifts = roShiftsOf(current).length;
   const repeaters = repeatViolators(current).length;
   const outstanding: string[] = [];
   if (repeaters > 0) outstanding.push(L.outstanding.repeatViolators(repeaters));

@@ -14,7 +14,6 @@ import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import { expectView } from '../../src/bot/testing/views.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import { recordIdOf } from '../../src/shared/model/attendance.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { detailOf, readWorkbook, SHEETS, SiteSim, summaryOf } from './support.js';
 import {
@@ -96,7 +95,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     }
   });
 
-  it('ô của từng tình huống: lễ L, P, Ô nửa ngày, KL, Ro, Chờ (ân hạn chờ duyệt, thiếu Out còn hạn), vào/nghỉ giữa tháng là —', async () => {
+  it('ô của từng tình huống: lễ L, P, Ô nửa ngày, KL, Ro (cả ca thiếu Out ngày 31/12), Chờ (ân hạn chờ duyệt), vào/nghỉ giữa tháng là —', async () => {
     const h = await sampleHarness();
     await new SiteSim(h).exportMonth(ADMIN, '12/2026');
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
@@ -109,7 +108,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     expect([cell('TNM106', '14-S'), cell('TNM106', '14-C')]).toEqual(['KL', 'KL']);
     expect([cell('TNM302', '15-S'), cell('TNM302', '15-C')]).toEqual(['Ro', 'Ro']);
     expect([cell('TNM204', '17-S'), cell('TNM204', '17-C')]).toEqual(['Pending', 'X']);
-    expect([cell('TNM205', '31-S'), cell('TNM205', '31-C')]).toEqual(['X', 'Pending']);
+    expect([cell('TNM205', '31-S'), cell('TNM205', '31-C')]).toEqual(['X', 'Ro']);
     expect([cell('TNM406', '14-S'), cell('TNM406', '15-S')]).toEqual(['—', 'X']);
     expect([cell('TNM206', '18-C'), cell('TNM206', '21-S')]).toEqual(['X', '—']);
   });
@@ -139,7 +138,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     const all = texts.join('\n');
     expect(all).toContain('Pending Shifts');
     expect(all).toContain('"Member Ocean 4","17/12/2026","Morning"');
-    expect(all).toContain('"Member Ocean 5","31/12/2026","Afternoon"');
+    expect(all).not.toContain('"Member Ocean 5","31/12/2026","Afternoon"');
 
     const log = wb.getWorksheet('Adjustment_Log')!;
     const logText: string[] = [];
@@ -148,7 +147,7 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     for (const r of SAMPLE_REQUESTS) expect(logText.join('\n')).toContain(r.requestId);
   });
 
-  it('HR sửa HR_Leaves và HR_Holidays ngay trước /xuatcong: rescanLeaves thật làm mới cache và bản ghi, file phản ánh đúng trong ≤ 15 giây', async () => {
+  it('HR sửa HR_Leaves và HR_Holidays ngay trước /xuatcong: rescanLeaves thật làm mới cache, file phản ánh đúng trong ≤ 15 giây', async () => {
     const h = await sampleHarness();
     // Làm nóng cache và snapshot trước khi HR sửa SharePoint.
     await h.jobs.rescanLeaves();
@@ -166,10 +165,10 @@ describe('UAT #16: xuất công 25 người × tháng 12/2026', () => {
     const wb = await readWorkbook(h.exportStore.files.get(FILE)!);
     const cell = (pid: string, key: string) => detailOf(wb, pid, 31)[key];
 
-    // TNM302 từ Ro thành P, cộng thêm ngày lễ 24/12 nên còn 16 ngày X và 2 ngày L; bản ghi chấm công cũng được rescanLeaves cập nhật.
+    // TNM302 từ Ro thành P, cộng thêm ngày lễ 24/12 nên còn 16 ngày X và 2 ngày L. Tháng 12 đã chốt lúc 10:30 01/01
+    // (ADR 0001) nên rescanLeaves không ghi lại bản ghi tháng 12; file vẫn tính lại từ dữ liệu hiện tại.
     expect([cell('TNM302', '15-S'), cell('TNM302', '15-C')]).toEqual(['P', 'P']);
     expect(summaryOf(wb, 'TNM302')).toMatchObject({ totalWork: 16, x: 16, p: 1, l: 2, ro: 0 });
-    expect((await h.repos.attendance.get(recordIdOf(parseLocalDate('2026-12-15'), 'TNM302')))?.dailyCode).toBe('P');
 
     // Ngày lễ mới 24/12: người đang làm thành L, người đã nghỉ trước 24/12 (TNM206, endDate 18/12) vẫn là —.
     expect([cell('TNM101', '24-S'), cell('TNM101', '24-C')]).toEqual(['L', 'L']);

@@ -27,7 +27,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
     expect(await h.repos.attendance.listInRange(d(DAY), d(DAY))).toEqual([]);
 
     sim.at(DAY, '08:05');
-    await sim.pressPunch('TNM001', sent, 'confirm');
+    await sim.pressPunch('TNM001', sent);
 
     const records = await h.repos.attendance.listInRange(d(DAY), d(DAY));
     expect(records).toHaveLength(1);
@@ -49,22 +49,22 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
     expect(await h.repos.logs.listInRange(d(DAY), d(DAY))).toEqual([]);
   });
 
-  it('màn trả về chuyển sang đã check-in lúc 08:05, không còn nút Check-in, không muộn, cho Tan ca sớm', async () => {
+  it('màn trả về chuyển sang đã check-in lúc 08:05, không còn nút Check-in, không muộn, không có lựa chọn Tan ca sớm', async () => {
     const { sim } = setup();
     const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'Sáng');
     sim.at(DAY, '08:05');
-    const after = checkInOf(await sim.pressPunch('TNM001', sent, 'confirm'));
+    const after = checkInOf(await sim.pressPunch('TNM001', sent));
 
-    expect(after.state).toEqual({ kind: 'done', inAt: vn(DAY, '08:05'), late: { kind: 'none' }, outAt: null, canLeaveEarly: true });
+    expect(after.state).toEqual({ kind: 'done', inAt: vn(DAY, '08:05'), late: { kind: 'none' }, outAt: null });
   });
 
   it('bấm lại lúc 08:07 không tạo bản ghi thứ hai, giữ In sáng 08:05', async () => {
     const { h, sim } = setup();
     const sent = await sim.punchView('TNM001', DAY, 'CHECK_IN', 'Sáng');
     sim.at(DAY, '08:05');
-    await sim.pressPunch('TNM001', sent, 'confirm');
+    await sim.pressPunch('TNM001', sent);
     sim.at(DAY, '08:07');
-    const again = checkInOf(await sim.pressPunch('TNM001', sent, 'confirm'));
+    const again = checkInOf(await sim.pressPunch('TNM001', sent));
 
     expect(again.state).toMatchObject({ kind: 'done', inAt: vn(DAY, '08:05') });
     const records = await h.repos.attendance.listInRange(d(DAY), d(DAY));

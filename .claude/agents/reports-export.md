@@ -30,7 +30,7 @@ Các phần cần làm:
 - **Excel** bằng `exceljs`, gồm 3 sheet `Tong_Hop_Cong`, `Chi_Tiet_Thang`, `Nhat_Ky_Dieu_Chinh`:
   - Ở `Chi_Tiet_Thang`, mỗi ô chỉ chứa 1 mã.
   - Ngày trước `GoLiveDate` thì ghi `—`.
-  - Ca đang chờ giải trình hoặc chờ duyệt thì ghi `Chờ` và tô màu.
+  - Ca đang chờ duyệt ân hạn thì ghi `Chờ` và tô màu; ca thiếu mốc là `Ro`, không chờ.
 
 ## Ranh giới với `attendance-rules`
 

@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Member** (khoảng 25 nhân viên Tenomad, làm Full-Remote, 4 Unit: Mountain, Ocean, Pixel, Moon Nomad): người dùng chính. Mở site từ link trong thông báo Teams, chủ yếu trên điện thoại, để bấm 4 mốc mỗi ngày (In/Out sáng, In/Out chiều), xem ca hôm nay và nộp giải trình.
+- **Member** (khoảng 25 nhân viên Tenomad, làm Full-Remote, 4 Unit: Mountain, Ocean, Pixel, Moon Nomad): người dùng chính. Mở site từ link trong thông báo Teams, chủ yếu trên điện thoại, để bấm 4 mốc mỗi ngày (In/Out sáng, In/Out chiều), xem ca hôm nay.
 - **Head**: trưởng một Unit, duyệt đơn của thành viên Unit mình, xem báo cáo theo Unit.
 - **Admin** (người làm HR): duyệt đơn `LATE_GRACE` và đơn của Head, chấm hộ, xuất bảng công tháng, quản lý danh sách nhân viên; làm chủ yếu trên desktop.
 - **CEO**: xem báo cáo ngày và tuần toàn công ty.
@@ -22,18 +22,18 @@ Thành công là công của mọi người được tính đúng mà không ai 
 
 ## Positioning
 
-Công cụ nội bộ viết riêng cho quy tắc tính công của Tenomad (ca, ân hạn, làm bù, phút thiếu hụt lũy kế, giải trình), không phải sản phẩm HR bán ra. Mọi câu chữ, nhận xét và báo cáo sinh từ quy tắc cố định, không dùng AI.
+Công cụ nội bộ viết riêng cho quy tắc tính công của Tenomad (ca, ân hạn, làm bù, phút thiếu hụt lũy kế), không phải sản phẩm HR bán ra. Mọi câu chữ, nhận xét và báo cáo sinh từ quy tắc cố định, không dùng AI.
 
 ## Operating Context
 
 - Ngày làm việc Thứ 2 đến Thứ 6, hai ca: sáng 08:00–12:00, chiều 13:30–17:30 (cấu hình được), khung đúng giờ 15 phút. Múi giờ nghiệp vụ `Asia/Ho_Chi_Minh`.
-- Nhịp trong ngày: thông báo Teams nhắc từng mốc, người dùng bấm link mở site, bấm mốc rồi đóng. Sau giờ làm có giải trình (thiếu mốc, thiếu logwork) và báo cáo ngày cho Admin, Head, CEO; báo cáo tuần; chốt công cuối tháng.
+- Nhịp trong ngày: thông báo Teams nhắc từng mốc, người dùng bấm link mở site, bấm mốc rồi đóng. Ca thiếu mốc tự thành Ro khi khung đóng, Admin chấm hộ nếu có lý do. Sau giờ làm có báo cáo ngày cho Admin, Head, CEO; báo cáo tuần; chốt công cuối tháng.
 - Đăng nhập bằng magic link gửi qua Teams, phiên 7 ngày tự gia hạn. Không có Entra ID hay SharePoint.
-- Thuật ngữ nghiệp vụ theo `GLOSSARY.md` ở gốc repo (Ca, Mốc, Ca đang mở, Tự điền, Chấm hộ, Ân hạn, Làm bù, Giải trình, Unit, Head, Admin).
+- Thuật ngữ nghiệp vụ theo `GLOSSARY.md` ở gốc repo (Ca, Mốc, Ca đang mở, Chấm hộ, Ân hạn, Làm bù, Unit, Head, Admin).
 
 ## Capabilities and Constraints
 
-- Trang hiện có: Hôm nay (chấm công), Giải trình, Duyệt đơn và chi tiết đơn, Chấm hộ, Xuất công, Nhân viên (thêm, sửa, nhập CSV/Excel), Báo cáo ngày và tuần, 403, 404. Mỗi trang chỉ hiện theo vai.
+- Trang hiện có: Hôm nay (chấm công), Duyệt đơn và chi tiết đơn, Chấm hộ, Xuất công, Nhân viên (thêm, sửa, nhập CSV/Excel), Báo cáo ngày và tuần, 403, 404. Mỗi trang chỉ hiện theo vai.
 - Chấm công phải xong trong một chạm; không chèn bước phụ cản việc bấm mốc.
 - Copy giao diện chỉ viết tiếng Anh. Route URL và tài liệu nội bộ vẫn là tiếng Việt.
 - Chỉ dùng nội bộ Tenomad: một công ty, không đa tenant, không bán.

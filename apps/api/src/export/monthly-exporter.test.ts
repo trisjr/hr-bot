@@ -94,7 +94,7 @@ test('exporter: đơn duyệt muộn sau cuối tháng vẫn vào Nhat_Ky_Dieu_C
       at: new Date('2027-01-03T04:00:00Z'), // sửa sau cuối tháng
       actor: PEOPLE.giang.personnelId,
       subject: an,
-      source: 'Giải trình duyệt',
+      source: 'ADMIN_PROXY',
       recordId: 'ATT-20261231-TNM001', // bản ghi của tháng 12
       field: 'OutAfternoon',
       oldValue: null,

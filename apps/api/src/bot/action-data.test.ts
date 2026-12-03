@@ -9,17 +9,6 @@ const samples: Record<string, { data: Record<string, unknown>; required: string;
   },
   lateReason: { data: { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng', reason: 'kẹt xe' }, required: 'shift' },
   recheckLogwork: { data: { personnelId: 'TNM001', workDate: '2026-12-07' }, required: 'workDate' },
-  explain: {
-    data: {
-      personnelId: 'TNM001',
-      workDate: '2026-12-07',
-      requestType: 'MISSING_PUNCH',
-      shift: 'Chiều',
-      reasonChoice: 'Quên bấm',
-      note: '',
-    },
-    required: 'requestType',
-  },
   decide: {
     data: { requestId: 'REQ-1', decision: 'pending', note: '', from: 'approval', version: '0' },
     required: 'version',
@@ -64,9 +53,13 @@ describe('parseActionData', () => {
     expect(a).toMatchObject({ reason: '' });
   });
 
-  test('explain không có ca và proxy không chọn người thì null', () => {
-    const e = parseActionData('explain', { ...samples.explain!.data, requestType: 'NO_LOGWORK', shift: '' });
-    expect(e).toMatchObject({ shift: null });
+  test('punch với lựa chọn early, forgot, actual đã gỡ thì null', () => {
+    for (const choice of ['early', 'forgot', 'actual']) {
+      expect(parseActionData('punch', { ...samples.punch!.data, choice })).toBeNull();
+    }
+  });
+
+  test('proxy không chọn người thì null', () => {
     const p = parseActionData('proxy', { ...samples.proxy!.data, mode: 'all', personnelId: '' });
     expect(p).toMatchObject({ personnelId: null });
   });

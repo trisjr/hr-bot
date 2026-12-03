@@ -61,7 +61,7 @@ describe('scheduler', () => {
     await jobs.tick();
 
     expect(slotErrors(h, 'CHECK_IN_AM:2026-12-08')[0]).toContain('quá hạn 20 ms');
-    // DEADLINE_1000 chạy sau slot bị treo: bản ghi của Thứ 2 đã được tạo.
+    // END_OF_DAY của Thứ 2 chạy sau slot bị treo: bản ghi của Thứ 2 đã được tạo.
     expect(await h.repos.attendance.get(recordIdOf(prev, 'TNM001'))).not.toBeNull();
 
     h.faults.hang = false;

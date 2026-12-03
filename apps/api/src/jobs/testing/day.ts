@@ -38,12 +38,11 @@ export async function punch(
   personnelId: string,
   card: 'CHECK_IN' | 'CHECK_OUT',
   shift: ShiftName,
-  choice: 'confirm' | 'early' | 'forgot' | 'actual' = 'confirm',
 ): Promise<ActionResult> {
   const actor = (await h.botDeps.employees.list()).find((e) => e.personnelId === personnelId);
   if (!actor) throw new Error(`Không có ${personnelId}`);
   const workDate = localDateOf(h.clock.now());
-  return handlePunch(h.botDeps, actor, { verb: 'punch', personnelId, workDate, card, shift, choice });
+  return handlePunch(h.botDeps, actor, { verb: 'punch', personnelId, workDate, card, shift, choice: 'confirm' });
 }
 
 export const recipient = (t: CardTarget) => (t.kind === 'person' ? t.personnelId : t.email);
@@ -54,8 +53,6 @@ export function cardLabel(i: CardIntent): string {
     case 'CHECK_IN':
     case 'CHECK_OUT':
       return `${i.kind} ${i.shift}`;
-    case 'EXPLANATION':
-      return `EXPLANATION ${i.requestType}${i.shift === null ? '' : ` ${i.shift}`}`;
     case 'REPORT':
       return `REPORT ${i.period} ${i.audience.role}`;
     default:

@@ -114,7 +114,6 @@ interface Crumb {
 
 function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/') return [{ label: 'Today' }];
-  if (pathname.startsWith('/giai-trinh')) return [{ label: 'Today', to: '/' }, { label: 'Explanation' }];
   if (pathname === '/duyet') return [{ label: 'Approvals' }];
   if (pathname.startsWith('/duyet/')) return [{ label: 'Approvals', to: '/duyet' }, { label: 'Request details' }];
   if (pathname === '/admin/cham-ho') return [{ label: 'HR Admin' }, { label: 'Proxy punch' }];

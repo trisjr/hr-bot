@@ -37,15 +37,16 @@ describe('routeAction', () => {
     expect(await recordsOn(t)).toEqual([]);
   });
 
-  test('routeAction: verb OT và báo trước đi muộn đã gỡ thì báo không hỗ trợ, không ghi', async () => {
+  test('routeAction: verb OT, báo trước đi muộn và giải trình đã gỡ thì báo không hỗ trợ, không ghi', async () => {
     const t = makeTestDeps(vn('2026-12-12', '09:05'));
     const cases: [string, Record<string, unknown>][] = [
       ['otPunch', { personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' }],
       ['otRequest', { workDate: '2026-12-12', start: '09:00', end: '12:00', reason: 'release' }],
       ['lateNotice', { workDate: '2026-12-14', shift: 'Sáng', reason: 'đi khám' }],
+      ['explain', { personnelId: 'TNM001', workDate: '2026-12-12', requestType: 'MISSING_PUNCH', shift: 'Chiều', reasonChoice: 'Quên bấm' }],
     ];
     for (const [verb, data] of cases) {
-      expect(await route(t, 'TNM001', verb, data)).toEqual(notice('OT and late notice are no longer supported.'));
+      expect(await route(t, 'TNM001', verb, data)).toEqual(notice('This action is no longer supported.'));
     }
     expect(await t.repos.requests.listInRange(parseLocalDate('2026-12-01'), parseLocalDate('2026-12-31'))).toEqual([]);
     expect(await recordOf(t, 'TNM001', SAT)).toBeNull();
@@ -70,18 +71,6 @@ describe('routeAction', () => {
       const t = makeTestDeps(at('17:40'));
       await route(t, 'TNM001', 'recheckLogwork', { personnelId: 'TNM001', workDate: '2026-12-07' });
       expect(t.logwork.calls).toHaveLength(1);
-    });
-
-    test('explain', async () => {
-      const t = makeTestDeps(at('18:30'));
-      await route(t, 'TNM001', 'explain', {
-        personnelId: 'TNM001',
-        workDate: '2026-12-07',
-        requestType: 'MISSING_PUNCH',
-        shift: 'Chiều',
-        reasonChoice: 'Quên bấm',
-      });
-      expect(await t.repos.requests.get(requestIdOf('MISSING_PUNCH', D, 'TNM001', 'Chiều'))).not.toBeNull();
     });
 
     test('decide', async () => {

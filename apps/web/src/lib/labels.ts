@@ -2,12 +2,7 @@ import type { RequestStatus, RequestType, Role, ShiftName } from '@hr-bot/contra
 
 /** Display labels matching `apps/api/src/bot/labels.ts`. */
 
-export const EXPIRED_TEXT = 'Expired — please submit an explanation';
-
-export const EXPLANATION_REASONS: Record<'MISSING_PUNCH' | 'NO_LOGWORK', string[]> = {
-  MISSING_PUNCH: ['Forgot to punch', 'Network or device issue', 'Working offsite', 'Other'],
-  NO_LOGWORK: ['Forgot to update ClickUp', 'Work has no task', 'Other'],
-};
+export const EXPIRED_TEXT = 'Expired — ask Admin for a proxy punch if needed';
 
 export const REQUEST_TITLE: Record<RequestType, string> = {
   LATE_GRACE: 'Late grace request',

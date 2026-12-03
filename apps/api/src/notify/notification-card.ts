@@ -1,8 +1,8 @@
 // Thẻ thông báo tĩnh cho Power Automate: tiêu đề, 1-3 dòng và đúng một nút mở trang trên site (design Power
 // Automate mục 5.2, 5.4). Không có ô nhập, không có nút ghi dữ liệu.
 import type { CardIntent } from '../shared/ports/card-sender.js';
-import { formatDate, formatTime } from '../shared/format.js';
-import { isoWeekOf, localDateOf } from '../shared/time.js';
+import { formatDate } from '../shared/format.js';
+import { isoWeekOf } from '../shared/time.js';
 
 export interface NotificationCard {
   type: 'AdaptiveCard';
@@ -18,10 +18,6 @@ export function linkFor(intent: CardIntent, baseUrl: string): string {
     case 'CHECK_IN':
     case 'CHECK_OUT':
       return `${baseUrl}/`;
-    case 'EXPLANATION': {
-      const page = `${baseUrl}/giai-trinh/${intent.workDate}/${intent.requestType}`;
-      return intent.shift === null ? page : `${page}/${encodeURIComponent(intent.shift)}`;
-    }
     case 'APPROVAL':
       return `${baseUrl}/duyet/${encodeURIComponent(intent.requestId)}`;
     case 'REPORT':
@@ -53,16 +49,6 @@ function copyOf(intent: CardIntent): Copy {
         lines: [`It is time to ${action} for the ${shift} shift on ${date}.`],
         button: 'Open attendance page',
       };
-    }
-    case 'EXPLANATION': {
-      const issue =
-        intent.requestType === 'NO_LOGWORK'
-          ? `Missing ClickUp logwork for ${date}.`
-          : intent.shift === null
-            ? `Missing attendance punch on ${date}.`
-            : `Missing attendance punch for the ${shiftWord(intent.shift)} shift on ${date}.`;
-      const due = `${formatTime(intent.deadline)} ${formatDate(localDateOf(intent.deadline))}`;
-      return { title: 'Explanation required', lines: [issue, `Due: ${due}.`], button: 'Submit explanation' };
     }
     case 'APPROVAL':
       return { title: 'Approval needed', lines: ['A new request is waiting for your approval.'], button: 'View request' };

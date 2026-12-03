@@ -13,7 +13,6 @@ import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sende
 import type { Clock } from '../../src/shared/ports/clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../src/shared/model/attendance.js';
 import type { Employee } from '../../src/shared/model/employee.js';
-import { requestIdOf } from '../../src/shared/model/request.js';
 import type {
   AdjustmentLogRepo,
   AttendanceRepo,
@@ -25,7 +24,7 @@ import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/sh
 
 export const STRESS_SIZE = 25;
 export const STRESS_UNIT = 'STRESS';
-/** Head của Unit STRESS: duyệt giải trình thiếu mốc. */
+/** Head của Unit STRESS. */
 export const STRESS_HEAD = 'STRESS-24';
 /** Admin: chấm công hộ. */
 export const STRESS_ADMIN = 'STRESS-25';
@@ -160,14 +159,13 @@ const punchData = (
   workDate: LocalDate,
   card: 'CHECK_IN' | 'CHECK_OUT',
   shift: 'Sáng' | 'Chiều',
-  choice: 'confirm' | 'actual' = 'confirm',
 ) => ({
   verb: 'punch',
   personnelId,
   workDate,
   card,
   shift,
-  choice,
+  choice: 'confirm',
 });
 
 /**
@@ -247,49 +245,34 @@ export async function runCrowd(instances: BotDeps[], workDate: LocalDate): Promi
   return report('25 người cùng bấm Check-in sáng', outcomes, problems, { actual: logs.length, expected: 0 });
 }
 
-/** Số lượt chấm hộ trong kịch bản 2: tổng 25 = 1 Check-out chiều + 1 duyệt giải trình + 23 chấm hộ. */
+/** Số lượt chấm hộ In chiều trong kịch bản 2: tổng 25 = 1 Check-out chiều + 1 chấm hộ Out sáng + 23 chấm hộ In chiều. */
 export const PROXY_TURNS = STRESS_SIZE - 2;
 
 /**
- * Kịch bản 2: 25 lượt cùng lúc vào bản ghi của STRESS-01. Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải
- * trình thiếu Out sáng (18:00). Cả 25 lượt chạy lúc 18:05, sau khi giải trình đã nộp. Lượt: Check-out chiều tự bấm
- * (`actual`, Out chiều = 18:05), Admin duyệt giải trình (điền Out sáng 12:00), và 23 lượt
- * Admin chấm hộ "1 nhân viên" ghi đè In chiều với 23 giờ khác nhau. Mỗi mốc chỉ do một loại lượt ghi, nên kết quả cuối
- * không phụ thuộc thứ tự; 23 dòng log chấm hộ phải nối thành một chuỗi giá trị cũ → mới duy nhất (không ai ghi đè mất ai).
+ * Kịch bản 2: 25 lượt cùng lúc vào bản ghi của STRESS-01. Chuẩn bị (tuần tự, không tính lượt): Check-in sáng. Cả 25 lượt
+ * chạy lúc 18:05. Lượt: Check-out chiều tự bấm (Out chiều = 18:05), Admin chấm hộ Out sáng 12:00, và 23 lượt Admin chấm
+ * hộ "1 nhân viên" ghi đè In chiều với 23 giờ khác nhau. Mỗi mốc chỉ do một loại lượt ghi, nên kết quả cuối không phụ
+ * thuộc thứ tự; 23 dòng log chấm hộ In chiều phải nối thành một chuỗi giá trị cũ → mới duy nhất (không ai ghi đè mất ai).
  */
 export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): Promise<ScenarioReport> {
   const deps = instances[0]!;
   const owner = SAME_RECORD_PERSON;
   const recordId = recordIdOf(workDate, owner);
-  const requestId = requestIdOf('MISSING_PUNCH', workDate, owner, 'Sáng');
   const problems: string[] = [];
 
   // Chuẩn bị, tuần tự.
   const setup = await burst([deps], [
     { label: 'Chuẩn bị: Check-in sáng', personnelId: owner, at: at(workDate, '08:10'), verb: 'punch', data: punchData(owner, workDate, 'CHECK_IN', 'Sáng') },
   ]);
-  setup.push(
-    ...(await burst([deps], [
-      {
-        label: 'Chuẩn bị: nộp giải trình thiếu Out sáng',
-        personnelId: owner,
-        at: at(workDate, '18:00'),
-        verb: 'explain',
-        data: { personnelId: owner, workDate, requestType: 'MISSING_PUNCH', shift: 'Sáng', reasonChoice: 'Quên bấm', note: '' },
-      },
-    ])),
-  );
-  const pendingRequest = await deps.requests.get(requestId);
   const prepared = await deps.attendance.get(recordId);
-  if (setup.some((o) => o.status !== 'view') || pendingRequest?.status !== 'Chờ duyệt' || prepared?.inMorning == null) {
-    problems.push(`Chuẩn bị không xong: ${JSON.stringify(setup)}; đơn ${pendingRequest?.status ?? 'không có'}`);
+  if (setup.some((o) => o.status !== 'view') || prepared?.inMorning == null) {
+    problems.push(`Chuẩn bị không xong: ${JSON.stringify(setup)}`);
     return report('25 lượt vào 1 bản ghi', [], problems, { actual: 0, expected: 0 });
   }
   if (prepared.outMorning !== null || prepared.inAfternoon !== null || prepared.outAfternoon !== null) {
     problems.push(`${recordId} đã có mốc khác ngoài In sáng trước khi chạy; chọn ngày khác`);
   }
 
-  // Sau 18:00 giải trình đã nộp và Check-out chiều chọn `actual` (lúc này `confirm` chỉ hiện lựa chọn, không ghi).
   const burstAt = at(workDate, '18:05');
   const proxyTimes = Array.from({ length: PROXY_TURNS }, (_, k) => at(workDate, '13:31', k));
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -298,13 +281,13 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
     return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
   };
   const turns: Turn[] = [
-    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều', 'actual') },
+    { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều') },
     {
-      label: 'Admin duyệt giải trình',
+      label: 'Chấm hộ Out sáng 12:00',
       personnelId: STRESS_ADMIN,
       at: burstAt,
-      verb: 'decide',
-      data: { requestId, decision: 'approve', note: '', from: 'approval', version: String(pendingRequest.version) },
+      verb: 'proxy',
+      data: { mode: 'one', personnelId: owner, slot: 'outMorning', workDate, time: '12:00', reason: 'stress Out sáng' },
     },
     ...proxyTimes.map((_, k): Turn => ({
       label: `Chấm hộ In chiều ${hhmm(k)}`,
@@ -318,30 +301,26 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
 
   const final = await deps.attendance.get(recordId);
   const logs = (await deps.logs.listInRange(workDate, workDate)).filter((l) => l.recordId === recordId);
-  const proxyLogs = logs.filter((l) => l.source === 'ADMIN_PROXY');
-  const explanationLogs = logs.filter((l) => l.source === 'Giải trình duyệt');
-  const other = logs.filter((l) => l.source !== 'ADMIN_PROXY' && l.source !== 'Giải trình duyệt');
+  const proxyLogs = logs.filter((l) => l.source === 'ADMIN_PROXY' && l.field === 'InAfternoon');
+  const outMorningLogs = logs.filter((l) => l.source === 'ADMIN_PROXY' && l.field === 'OutMorning');
+  const other = logs.filter((l) => !proxyLogs.includes(l) && !outMorningLogs.includes(l));
 
   if (final === null) {
     problems.push(`${recordId}: không còn bản ghi`);
   } else {
     if (!sameTime(final.inMorning, prepared.inMorning)) problems.push(`${recordId}: In sáng bị đổi`);
-    if (!sameTime(final.outMorning, at(workDate, '12:00'))) problems.push(`${recordId}: Out sáng ${String(final.outMorning?.toISOString())}, kỳ vọng 12:00 do duyệt giải trình`);
+    if (!sameTime(final.outMorning, at(workDate, '12:00'))) problems.push(`${recordId}: Out sáng ${String(final.outMorning?.toISOString())}, kỳ vọng 12:00 do chấm hộ`);
     if (!sameTime(final.outAfternoon, burstAt)) problems.push(`${recordId}: Out chiều ${String(final.outAfternoon?.toISOString())}, kỳ vọng ${burstAt.toISOString()} do tự bấm`);
-    for (const s of ['Tự bấm Teams', 'Giải trình duyệt', 'ADMIN_PROXY'] as const) {
+    for (const s of ['Tự bấm Teams', 'ADMIN_PROXY'] as const) {
       if (!final.sourceAudit.includes(s)) problems.push(`${recordId}: SourceAudit thiếu ${s}`);
     }
     problems.push(...checkProxyChain(proxyLogs, proxyTimes, final));
     problems.push(...(await checkComputed(deps, final, burstAt)));
   }
-  if (explanationLogs.length !== 1 || explanationLogs[0]!.field !== 'OutMorning' || explanationLogs[0]!.oldValue !== null) {
-    problems.push(`Log Giải trình duyệt: ${JSON.stringify(explanationLogs)}, kỳ vọng đúng 1 dòng OutMorning từ trống`);
+  if (outMorningLogs.length !== 1 || outMorningLogs[0]!.oldValue !== null) {
+    problems.push(`Log chấm hộ Out sáng: ${JSON.stringify(outMorningLogs)}, kỳ vọng đúng 1 dòng từ trống`);
   }
   if (other.length > 0) problems.push(`Log ngoài dự kiến: ${JSON.stringify(other)}`);
-  const decided = await deps.requests.get(requestId);
-  if (decided?.status !== 'Đã duyệt' || decided.decidedBy !== STRESS_ADMIN) {
-    problems.push(`Đơn ${requestId}: ${decided?.status ?? 'không có'} bởi ${decided?.decidedBy ?? '-'}`);
-  }
   return report('25 lượt cùng lúc vào 1 bản ghi', outcomes, problems, { actual: logs.length, expected: 1 + PROXY_TURNS });
 }
 
