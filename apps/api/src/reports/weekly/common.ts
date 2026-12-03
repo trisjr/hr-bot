@@ -1,6 +1,6 @@
 import type { LeaveType } from '../../shared/model/leave.js';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
-import type { HrRequest } from '../../shared/model/request.js';
+import { isOpenRequest, type HrRequest } from '../../shared/model/request.js';
 import { addDays, localDateOf, type IsoWeek, type LocalDate } from '../../shared/time.js';
 import { buildFacts, type DayFact } from '../facts.js';
 import type { ReportInput } from '../input.js';
@@ -45,7 +45,7 @@ export function auditCounts(requests: HrRequest[]): AuditCounts {
   return {
     approved: explanations.filter((r) => r.status === 'Đã duyệt').length,
     rejected: explanations.filter((r) => r.status === 'Từ chối').length,
-    pending: explanations.filter((r) => r.status === 'Chờ duyệt').length,
+    pending: explanations.filter((r) => isOpenRequest(r.status)).length,
   };
 }
 

@@ -1,24 +1,19 @@
-import { canDecide } from '../bot/handlers/approval.js';
+import { approvalStateOf, approvalView, canDecide } from '../bot/handlers/approval.js';
 import type { View } from '../bot/view.js';
-import { viewOfIntent } from '../bot/views.js';
 import type { Employee } from '../shared/model/employee.js';
+import { isOpenRequest } from '../shared/model/request.js';
 import type { SiteDeps } from '../site/deps.js';
 
 /**
- * View chi tiết một đơn; `null` (404) khi không có đơn hoặc người xem không phải người duyệt lẫn người nộp.
- * Người nộp xem đơn còn chờ thì nhận state `forbidden` (không có nút duyệt).
+ * View chi tiết một đơn; `null` (404) khi không có đơn hoặc người xem không phải Admin quyết được đơn lẫn người nộp.
+ * Người nộp (kể cả Admin xem đơn của chính mình) xem đơn còn mở thì nhận state `forbidden` (không có nút).
  */
 export async function approvalDetailView(deps: SiteDeps, actor: Employee | null, requestId: string): Promise<View | null> {
   if (actor === null) return null;
   const [request, employees] = await Promise.all([deps.requests.get(requestId), deps.employees.list()]);
   if (request === null) return null;
-  const decider = canDecide(actor, request, employees);
+  const decider = canDecide(actor, request);
   if (!decider && request.personnelId !== actor.personnelId) return null;
-
-  const view = await viewOfIntent(deps, null, { kind: 'APPROVAL', workDate: request.workDate, requestId }, deps.clock.now());
-  if (view.kind !== 'approval') return null;
-  if (view.view.state.kind === 'pending' && !decider) {
-    return { kind: 'approval', view: { ...view.view, state: { kind: 'forbidden' } } };
-  }
-  return view;
+  if (!decider && isOpenRequest(request.status)) return approvalView(deps, request, employees, { kind: 'forbidden' });
+  return approvalView(deps, request, employees, await approvalStateOf(deps, request, employees, decider));
 }

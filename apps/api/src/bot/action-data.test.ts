@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { parseActionData } from './action-data.js';
 
-const samples: Record<string, { data: Record<string, unknown>; required: string }> = {
+/** `parsed`: trường mà parse đổi kiểu (vd `version` thành số). */
+const samples: Record<string, { data: Record<string, unknown>; required: string; parsed?: Record<string, unknown> }> = {
   punch: {
     data: { personnelId: 'TNM001', workDate: '2026-12-07', card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' },
     required: 'choice',
@@ -19,7 +20,12 @@ const samples: Record<string, { data: Record<string, unknown>; required: string 
     },
     required: 'requestType',
   },
-  decide: { data: { requestId: 'REQ-1', decision: 'approve', note: '', from: 'approval' }, required: 'decision' },
+  decide: {
+    data: { requestId: 'REQ-1', decision: 'pending', note: '', from: 'approval', version: '0' },
+    required: 'version',
+    parsed: { version: 0 },
+  },
+  reopen: { data: { requestId: 'REQ-1', reason: 'thêm thông tin', version: '2' }, required: 'version', parsed: { version: 2 } },
   proxy: {
     data: { mode: 'one', personnelId: 'TNM001', slot: 'inMorning', workDate: '2026-12-07', time: '08:00', reason: 'lỗi mạng' },
     required: 'slot',
@@ -27,9 +33,9 @@ const samples: Record<string, { data: Record<string, unknown>; required: string 
 };
 
 describe('parseActionData', () => {
-  for (const [verb, { data, required }] of Object.entries(samples)) {
+  for (const [verb, { data, required, parsed }] of Object.entries(samples)) {
     test(`${verb}: nhận data mẫu`, () => {
-      expect(parseActionData(verb, data)).toMatchObject({ ...data, verb });
+      expect(parseActionData(verb, data)).toMatchObject({ ...data, ...parsed, verb });
     });
 
     test(`${verb}: thiếu ${required} thì null`, () => {
@@ -38,6 +44,12 @@ describe('parseActionData', () => {
       expect(parseActionData(verb, rest)).toBeNull();
     });
   }
+
+  test('version không phải số nguyên không âm thì null', () => {
+    for (const version of ['', '-1', '1.5', 'abc']) {
+      expect(parseActionData('decide', { ...samples.decide!.data, version })).toBeNull();
+    }
+  });
 
   test('ngày không tồn tại thì null', () => {
     expect(parseActionData('punch', { ...samples.punch!.data, workDate: '2026-02-30' })).toBeNull();

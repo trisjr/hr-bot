@@ -84,6 +84,7 @@ function approvalDto(v: ApprovalView): ApprovalViewDto {
   };
   switch (state.kind) {
     case 'pending':
+      return { ...base, state: { ...state, heldBy: state.heldBy && { name: state.heldBy.name, at: iso(state.heldBy.at) } } };
     case 'forbidden':
       return { ...base, state };
     case 'decided':

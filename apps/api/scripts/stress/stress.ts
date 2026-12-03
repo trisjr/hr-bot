@@ -253,7 +253,7 @@ export const PROXY_TURNS = STRESS_SIZE - 2;
 /**
  * Kịch bản 2: 25 lượt cùng lúc vào bản ghi của STRESS-01. Chuẩn bị (tuần tự, không tính lượt): Check-in sáng và nộp giải
  * trình thiếu Out sáng (18:00). Cả 25 lượt chạy lúc 18:05, sau khi giải trình đã nộp. Lượt: Check-out chiều tự bấm
- * (`actual`, Out chiều = 18:05), Head duyệt giải trình (điền Out sáng 12:00), và 23 lượt
+ * (`actual`, Out chiều = 18:05), Admin duyệt giải trình (điền Out sáng 12:00), và 23 lượt
  * Admin chấm hộ "1 nhân viên" ghi đè In chiều với 23 giờ khác nhau. Mỗi mốc chỉ do một loại lượt ghi, nên kết quả cuối
  * không phụ thuộc thứ tự; 23 dòng log chấm hộ phải nối thành một chuỗi giá trị cũ → mới duy nhất (không ai ghi đè mất ai).
  */
@@ -300,11 +300,11 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
   const turns: Turn[] = [
     { label: 'Check-out chiều', personnelId: owner, at: burstAt, verb: 'punch', data: punchData(owner, workDate, 'CHECK_OUT', 'Chiều', 'actual') },
     {
-      label: 'Head duyệt giải trình',
-      personnelId: STRESS_HEAD,
+      label: 'Admin duyệt giải trình',
+      personnelId: STRESS_ADMIN,
       at: burstAt,
       verb: 'decide',
-      data: { requestId, decision: 'approve', note: '', from: 'approval' },
+      data: { requestId, decision: 'approve', note: '', from: 'approval', version: String(pendingRequest.version) },
     },
     ...proxyTimes.map((_, k): Turn => ({
       label: `Chấm hộ In chiều ${hhmm(k)}`,
@@ -339,7 +339,7 @@ export async function runSameRecord(instances: BotDeps[], workDate: LocalDate): 
   }
   if (other.length > 0) problems.push(`Log ngoài dự kiến: ${JSON.stringify(other)}`);
   const decided = await deps.requests.get(requestId);
-  if (decided?.status !== 'Đã duyệt' || decided.decidedBy !== STRESS_HEAD) {
+  if (decided?.status !== 'Đã duyệt' || decided.decidedBy !== STRESS_ADMIN) {
     problems.push(`Đơn ${requestId}: ${decided?.status ?? 'không có'} bởi ${decided?.decidedBy ?? '-'}`);
   }
   return report('25 lượt cùng lúc vào 1 bản ghi', outcomes, problems, { actual: logs.length, expected: 1 + PROXY_TURNS });

@@ -8,7 +8,8 @@
  * Design Power Automate mục 5.4, 7 (đổi so với design gốc): Head không nhận thông báo báo cáo, họ mở trang báo cáo vai
  * Head trên site; jobs chỉ gửi link báo cáo cho Admin và owner. Nên ở đây nội dung báo cáo Head dựng như trang báo cáo
  * (`loadReport`), còn "không gửi link" là khẳng định riêng.
- * Spec khác design: đơn đi muộn do Admin duyệt nên không có trong báo cáo Head (design 13 #9). Dữ liệu: report-day.ts.
+ * Spec khác design: đơn đi muộn do Admin duyệt nên không có trong báo cáo Head (design 13 #9). Từ issue #34 mọi đơn do Admin
+ * quyết, Head không duyệt gì: báo cáo Head không còn đơn chờ và Head bấm Duyệt 1 chạm thì bị từ chối. Dữ liệu: report-day.ts.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
@@ -16,7 +17,7 @@ import type { Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, reportDay, TNM001_EXPLANATION, UNREACHED_NAME } from './report-day.js';
-import { d, listOf, messageIn, metricsOf, sectionOf, type SiteSim, textOf } from './support.js';
+import { d, listOf, messageIn, metricsOf, type SiteSim, textOf } from './support.js';
 
 let h: Harness;
 let sim: SiteSim;
@@ -47,27 +48,21 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });
 
-  it('đơn chờ Head Ocean: chỉ giải trình thiếu mốc của Nguyễn Văn A, không có đơn LATE_GRACE (chờ Admin) dù cùng người, có nút duyệt', () => {
-    const s = sectionOf(ocean, 'Pending Your Approval');
-    if (s.kind !== 'list') throw new Error('cần danh sách');
-    expect(s.items).toEqual([
-      { text: 'Nguyễn Văn A: Missing punch explanation on 07/12/2026 (Quên bấm)', approvalRequestId: TNM001_EXPLANATION },
-    ]);
-    expect(textOf(ocean)).not.toContain('Late grace');
-    // Pixel có 2 Head nên đơn của Pixel về Admin: báo cáo Pixel (cả hai Head cùng thấy) không có đơn chờ.
+  it('Head không có đơn chờ: mọi đơn của Unit (kể cả giải trình của Nguyễn Văn A) về Admin', () => {
+    expect(listOf(ocean, 'Pending Your Approval')).toEqual([]);
     expect(listOf(pixel, 'Pending Your Approval')).toEqual([]);
+    expect(textOf(ocean)).not.toContain('Late grace');
   });
 
-  it('bấm Duyệt 1 chạm trên trang báo cáo: Head khác Unit bị từ chối riêng; Head Ocean duyệt thì đơn thành Đã duyệt', async () => {
+  it('Head bấm Duyệt đơn của Unit mình: bị từ chối riêng, đơn vẫn chờ; Admin duyệt từ báo cáo thì đơn thành Đã duyệt', async () => {
     sim.at(DAY2, '18:30');
-    // Nút Duyệt và Từ chối của trang báo cáo gắn với `approvalRequestId` của dòng (đã kiểm ở test trên).
-    expect(messageIn(await sim.pressDecision('TNM011', TNM001_EXPLANATION, 'approve', { from: 'report' }))).toBe(
+    expect(messageIn(await sim.pressDecision('TNM010', TNM001_EXPLANATION, 'approve', { from: 'report' }))).toBe(
       'You do not have permission to decide on this request.',
     );
     expect((await h.repos.requests.get(TNM001_EXPLANATION))?.status).toBe('Chờ duyệt');
 
-    const reply = messageIn(await sim.pressDecision('TNM010', TNM001_EXPLANATION, 'approve', { from: 'report' }));
-    expect(reply).toContain('Approved');
-    expect(await h.repos.requests.get(TNM001_EXPLANATION)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM010', decidedAt: vn(DAY2, '18:30') });
+    const reply = messageIn(await sim.pressDecision('TNM020', TNM001_EXPLANATION, 'approve', { from: 'report' }));
+    expect(reply).toContain('Accepted');
+    expect(await h.repos.requests.get(TNM001_EXPLANATION)).toMatchObject({ status: 'Đã duyệt', decidedBy: 'TNM020', decidedAt: vn(DAY2, '18:30') });
   });
 });

@@ -157,6 +157,10 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE requests DROP COLUMN pre_notified, DROP COLUMN ot_start, DROP COLUMN ot_end;
   ALTER TABLE attendance_records DROP COLUMN ot_minutes;
   `,
+  // Admin quyết mọi đơn: phiên bản cho kiểm tra lạc quan (issue #34).
+  `
+  ALTER TABLE requests ADD COLUMN version integer NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

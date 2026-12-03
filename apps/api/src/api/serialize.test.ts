@@ -26,6 +26,7 @@ const request: HrRequest = {
   decidedAt: AT,
   submitDeadline: LATER,
   createdAt: AT,
+  version: 1,
 };
 
 test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
@@ -109,13 +110,13 @@ test('approval: request, punches (có null và null cả khối) và mọi state
   };
   const punches = { inMorning: AT, outMorning: null, inAfternoon: null, outAfternoon: LATER };
 
-  expect(toDto({ kind: 'approval', view: { request, requester, punches, state: { kind: 'pending', approveBlocked: null } } })).toEqual({
+  expect(toDto({ kind: 'approval', view: { request, requester, punches, state: { kind: 'pending', approveBlocked: null, heldBy: { name: 'B', at: AT } } } })).toEqual({
     kind: 'approval',
     view: {
       request: requestDto,
       requester,
       punches: { inMorning: AT_ISO, outMorning: null, inAfternoon: null, outAfternoon: LATER_ISO },
-      state: { kind: 'pending', approveBlocked: null },
+      state: { kind: 'pending', approveBlocked: null, heldBy: { name: 'B', at: AT_ISO } },
     },
   });
   expect(toDto({ kind: 'approval', view: { request, requester, punches: null, state: { kind: 'forbidden' } } })).toMatchObject({
@@ -124,7 +125,7 @@ test('approval: request, punches (có null và null cả khối) và mọi state
   expect(
     toDto({
       kind: 'approval',
-      view: { request, requester, punches: null, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT, retry: true } },
+      view: { request, requester, punches: null, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT, retry: true, canReopen: false } },
     }),
   ).toMatchObject({ view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: AT_ISO, retry: true } } });
 });

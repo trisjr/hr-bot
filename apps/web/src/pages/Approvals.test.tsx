@@ -5,10 +5,10 @@ import { callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const headMe: MeDto = {
-  upn: 'h@x.vn',
+const adminMe: MeDto = {
+  upn: 'a@x.vn',
   isOwner: false,
-  employee: { personnelId: 'H1', fullName: 'Trần Thị Head', role: 'Head', unit: 'Dev' },
+  employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 
 const list: ApprovalListDto = {
@@ -19,7 +19,7 @@ const list: ApprovalListDto = {
 };
 
 test('liệt kê đơn chờ kèm link View', async () => {
-  mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/approvals': () => json(list) });
+  mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/approvals': () => json(list) });
   renderRoute('/duyet');
   const table = await screen.findByRole('table', { name: /pending requests/i });
   const rows = within(table).getAllByRole('row');
@@ -40,14 +40,13 @@ test('liệt kê đơn chờ kèm link View', async () => {
 });
 
 test('không có đơn hiện lời nhắn', async () => {
-  mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/approvals': () => json({ items: [] }) });
+  mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/approvals': () => json({ items: [] }) });
   renderRoute('/duyet');
   expect(await screen.findByText('No requests pending your approval.')).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
 
 test('hiện đúng các đơn API trả', async () => {
-  const adminMe: MeDto = { ...headMe, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
   const many: ApprovalListDto = {
     items: Array.from({ length: 5 }, (_, i) => ({
       requestId: `R${i}`,
@@ -67,7 +66,7 @@ test('hiện đúng các đơn API trả', async () => {
 test('lỗi tải hiện Retry và tải lại được', async () => {
   let n = 0;
   const mock = mockApi({
-    'GET /api/me': () => json(headMe),
+    'GET /api/me': () => json(adminMe),
     'GET /api/approvals': () => (++n === 1 ? json({ error: 'Bot error.' }, 500) : json(list)),
   });
   renderRoute('/duyet');
@@ -78,7 +77,7 @@ test('lỗi tải hiện Retry và tải lại được', async () => {
 });
 
 test('đang tải hiện trạng thái đang tải', async () => {
-  mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/approvals': () => new Promise<Response>(() => undefined) });
+  mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/approvals': () => new Promise<Response>(() => undefined) });
   renderRoute('/duyet');
   expect(within(await screen.findByRole('main')).getByRole('status')).toHaveTextContent('Loading');
 });
@@ -91,14 +90,20 @@ test('người xem không có hồ sơ nhân viên hiện lời nhắn liên h�
   expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(0);
 });
 
-test('Member không có đơn: vẫn gọi API và hiện lời nhắn', async () => {
-  mockApi({ 'GET /api/me': () => json(memberMe), 'GET /api/approvals': () => json({ items: [] }) });
-  renderRoute('/duyet');
-  expect(await screen.findByText('No requests pending your approval.')).toBeInTheDocument();
+test('Member, Head và CEO: trang 403, không gọi API', async () => {
+  for (const role of ['Member', 'Head', 'CEO'] as const) {
+    const me: MeDto = { ...memberMe, employee: { ...memberMe.employee!, role } };
+    const mock = mockApi({ 'GET /api/me': () => json(me), 'GET /api/approvals': () => json({ items: [] }) });
+    const { unmount } = renderRoute('/duyet');
+    expect(await screen.findByText('Only Admin can access this page.')).toBeInTheDocument();
+    expect(callsTo(mock, 'GET /api/approvals')).toHaveLength(0);
+    unmount();
+    vi.unstubAllGlobals();
+  }
 });
 
 test('tìm kiếm theo tên và lọc theo loại đơn ngay trên danh sách', async () => {
-  mockApi({ 'GET /api/me': () => json(headMe), 'GET /api/approvals': () => json(list) });
+  mockApi({ 'GET /api/me': () => json(adminMe), 'GET /api/approvals': () => json(list) });
   renderRoute('/duyet');
   await screen.findByRole('table', { name: /pending requests/i });
 

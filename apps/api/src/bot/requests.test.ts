@@ -16,13 +16,13 @@ const draft = (patch: Partial<RequestDraft> = {}): RequestDraft => ({
 });
 
 describe('submitRequest', () => {
-  test('đơn mới gửi APPROVAL đúng người duyệt', async () => {
+  test('đơn mới gửi APPROVAL cho Admin, không cho Head của Unit', async () => {
     const t = makeTestDeps(NOW);
     const { request, created } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(created).toBe(true);
-    expect(request).toMatchObject({ status: 'Chờ duyệt', approver: 'TNM010', personnelId: 'TNM001' });
+    expect(request).toMatchObject({ status: 'Chờ duyệt', approver: 'TNM020', personnelId: 'TNM001', version: 0 });
     expect(t.cards.sent).toHaveLength(1);
-    expect(t.cards.sent[0]!.target).toEqual({ kind: 'person', personnelId: 'TNM010' });
+    expect(t.cards.sent[0]!.target).toEqual({ kind: 'person', personnelId: 'TNM020' });
     expect(t.cards.sent[0]!.intent).toEqual({ kind: 'APPROVAL', workDate: D, requestId: request.requestId });
   });
 
@@ -53,11 +53,12 @@ describe('submitRequest', () => {
 
   test('gửi thẻ duyệt lỗi thì đơn vẫn tạo và cảnh báo Admin', async () => {
     const t = makeTestDeps(NOW);
-    t.cards.failFor({ kind: 'person', personnelId: 'TNM010' });
+    t.cards.failFor({ kind: 'person', personnelId: 'TNM020' });
     const { request } = await submitRequest(t.deps, { requester: t.employee('TNM001'), draft: draft(), now: NOW });
     expect(await t.repos.requests.get(requestIdOf('MISSING_PUNCH', D, 'TNM001', 'Chiều'))).not.toBeNull();
-    expect(request.approver).toBe('TNM010');
-    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT', 'ADMIN_ALERT']);
+    expect(request.approver).toBe('TNM020');
+    // TNM020 vẫn lỗi nên chỉ TNM021 và owner nhận cảnh báo.
+    expect(t.cards.sent.map((s) => s.intent.kind)).toEqual(['ADMIN_ALERT', 'ADMIN_ALERT']);
     expect(t.logger.lines.some((l) => l.startsWith('ERROR'))).toBe(true);
   });
 });

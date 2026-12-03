@@ -65,6 +65,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
       decidedByName: 'Hoàng Admin 1',
       decidedAt: vn(MON, '14:00'),
       retry: false,
+      canReopen: true,
     });
 
     await sim.punch('TNM001', MON, 'CHECK_OUT', 'Chiều', '17:50');

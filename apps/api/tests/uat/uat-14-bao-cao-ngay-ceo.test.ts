@@ -53,7 +53,7 @@ describe('UAT #14: báo cáo ngày vai CEO', () => {
       Absence: '2 shifts (1 people)',
       Exceptions: '5',
     });
-    expect(metricsOf(doc, 'Approval Bottlenecks')).toEqual({ 'Pending Head': '1 (Ocean: 1)', 'Pending Admin': '2' });
+    expect(metricsOf(doc, 'Approval Bottlenecks')).toEqual({ 'Pending Head': '0', 'Pending Admin': '3' });
   });
 
   it('báo cáo CEO không có tên nhân viên', () => {

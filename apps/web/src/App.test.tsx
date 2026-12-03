@@ -25,7 +25,8 @@ function renderAt(path: string) {
 test('khung hiển thị tên người xem và form Đăng xuất POST /auth/logout', async () => {
   renderAt('/duyet');
   expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
+  // Member vào trang chỉ Admin dùng: vẫn trong khung, nhận trang 403.
+  expect(screen.getByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
   const button = screen.getByRole('button', { name: 'Sign out' });
   expect(button.closest('form')).toHaveAttribute('action', '/auth/logout');
   expect(button.closest('form')).toHaveAttribute('method', 'post');

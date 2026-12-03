@@ -385,6 +385,7 @@ describe('Check-out', () => {
       decision: 'approve',
       note: '',
       from: 'approval',
+      version: 0,
     });
     gated.open();
     await punching;

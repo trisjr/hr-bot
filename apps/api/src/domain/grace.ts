@@ -1,4 +1,4 @@
-import type { HrRequest } from '../shared/model/request.js';
+import { isOpenRequest, type HrRequest } from '../shared/model/request.js';
 import type { GraceCheckInput } from '../shared/ports/attendance-rules.js';
 import { weekRangeOf } from './calendar.js';
 
@@ -24,6 +24,6 @@ export function isGraceEligible(input: GraceCheckInput): boolean {
 
   return !others.some(
     (r) =>
-      r.status === 'Đã duyệt' || (r.status === 'Chờ duyệt' && (excluded === null || createdBefore(r, excluded))),
+      r.status === 'Đã duyệt' || (isOpenRequest(r.status) && (excluded === null || createdBefore(r, excluded))),
   );
 }

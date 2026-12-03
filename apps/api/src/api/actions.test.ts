@@ -280,7 +280,7 @@ describe('POST /api/actions: chấm công', () => {
 });
 
 describe('POST /api/actions: giải trình và duyệt đơn', () => {
-  test('explain: tạo đơn giao cho Head của Unit, gửi thẻ APPROVAL cho Head, trả state submitted', async () => {
+  test('explain: tạo đơn giao cho Admin, gửi thẻ APPROVAL cho Admin (không cho Head), trả state submitted', async () => {
     const { h, post, seed, requests, json } = setupVerbs('18:05');
     await seed('TNM001', ALL_PUNCHES);
     const res = await post(EXPLAIN);
@@ -290,10 +290,10 @@ describe('POST /api/actions: giải trình và duyệt đơn', () => {
       view: { state: { kind: 'submitted', status: 'Chờ duyệt' } },
     });
     const [request] = await requests();
-    expect(request).toMatchObject({ type: 'MISSING_PUNCH', personnelId: 'TNM001', approver: 'TNM010', status: 'Chờ duyệt' });
+    expect(request).toMatchObject({ type: 'MISSING_PUNCH', personnelId: 'TNM001', approver: 'TNM020', status: 'Chờ duyệt' });
     const approvals = h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL');
     expect(approvals).toHaveLength(1);
-    expect(approvals[0]!.target).toEqual({ kind: 'person', personnelId: 'TNM010' });
+    expect(approvals[0]!.target).toEqual({ kind: 'person', personnelId: 'TNM020' });
   });
 
   test('ngày tương lai: từ chối bằng thông báo mở lúc 18:00, không tạo đơn', async () => {
@@ -304,16 +304,18 @@ describe('POST /api/actions: giải trình và duyệt đơn', () => {
     expect(await h.repos.requests.listInRange(parseLocalDate(future), parseLocalDate(future))).toEqual([]);
   });
 
-  test('Head duyệt: Đã duyệt, mốc điền giờ chuẩn, có log Giải trình duyệt', async () => {
+  test('Admin duyệt: Đã duyệt, mốc điền giờ chuẩn, có log Giải trình duyệt; Head thì không được', async () => {
     const { h, post, as, seed, requests, json } = setupVerbs('18:05');
     await seed('TNM001', ALL_PUNCHES);
     await post(EXPLAIN);
     const [request] = await requests();
-    const res = await as(HEAD)({ verb: 'decide', requestId: request!.requestId, decision: 'approve', from: 'approval', note: '' });
+    const decide = { verb: 'decide', requestId: request!.requestId, decision: 'approve', from: 'approval', note: '', version: '0' };
+    expect(await json(await as(HEAD)(decide))).toEqual({ kind: 'message', text: 'You do not have permission to decide on this request.' });
+    const res = await as(ADMIN)(decide);
     expect(res.status).toBe(200);
     expect(viewOf(await json(res))).toMatchObject({
       kind: 'approval',
-      view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Phạm Head Ocean' } },
+      view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Hoàng Admin 1' } },
     });
     expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Đã duyệt');
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.outMorning).toEqual(vn(DAY, '12:00'));
@@ -327,7 +329,7 @@ describe('POST /api/actions: giải trình và duyệt đơn', () => {
       status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00'),
       submitDeadline: null,
     });
-    const res = await as(MEMBER_C)({ verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '' });
+    const res = await as(MEMBER_C)({ verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '', version: '0' });
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).toContain('You do not have permission to decide on this request.');
@@ -346,7 +348,7 @@ describe('POST /api/actions: giải trình và duyệt đơn', () => {
       });
     await make('2026-12-08', 'Đã duyệt');
     const pending = await make(DAY, 'Chờ duyệt');
-    const res = await as(ADMIN)({ verb: 'decide', requestId: pending.requestId, decision: 'approve', from: 'approval', note: '' });
+    const res = await as(ADMIN)({ verb: 'decide', requestId: pending.requestId, decision: 'approve', from: 'approval', note: '', version: '0' });
     // Từ chối bằng cách trả lại view còn chờ, nút Duyệt bị khóa; FE dựng cảnh báo từ `approveBlocked`.
     expect(viewOf(await res.json() as ActionResultDto)).toMatchObject({
       kind: 'approval',

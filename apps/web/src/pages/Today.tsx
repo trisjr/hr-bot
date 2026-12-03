@@ -157,12 +157,12 @@ function RowChevron() {
 }
 
 /**
- * Mọi việc người xem phải xử lý, luôn hiện: giải trình của chính mình (theo hạn) rồi tới đơn chờ mình duyệt
- * (Head/Admin/CEO, tối đa 5 đơn chờ lâu nhất kèm "View all (n)"). Không có gì thì một dòng "Nothing to handle".
+ * Mọi việc người xem phải xử lý, luôn hiện: giải trình của chính mình (theo hạn) rồi tới đơn còn mở chờ Admin quyết
+ * (chỉ Admin, tối đa 5 đơn chờ lâu nhất kèm "View all (n)"). Không có gì thì một dòng "Nothing to handle".
  */
 function NeedsActionPanel({ todo, pending }: { todo: TodayDto['todo']; pending: TodayDto['pending'] }) {
   const me = useMe();
-  const approvals = me.employee !== null && me.employee.role !== 'Member' ? pending : [];
+  const approvals = me.employee?.role === 'Admin' ? pending : [];
   const total = todo.length + approvals.length;
   return (
     <section aria-label="Needs action" className="rounded-md border bg-card">

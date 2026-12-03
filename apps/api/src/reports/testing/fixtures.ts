@@ -117,6 +117,7 @@ export function makeRequest(over: Partial<HrRequest> & { personnelId: string }):
     decidedAt: null,
     submitDeadline: null,
     createdAt: new Date('2026-12-08T03:00:00Z'),
+    version: 0,
     ...over,
   };
 }

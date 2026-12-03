@@ -21,7 +21,7 @@ export async function submitRequest(
   const requestId = requestIdOf(draft.type, draft.workDate, requester.personnelId, draft.shift);
   const [existing, employees] = await Promise.all([deps.requests.get(requestId), deps.employees.list()]);
   const created = existing === null;
-  const approver = resolveApprover(requester, draft.type, employees);
+  const approver = resolveApprover(requester, employees);
 
   const request = await deps.requests.create({
     ...draft,

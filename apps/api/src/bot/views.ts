@@ -4,7 +4,7 @@ import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { DailyLogwork } from '../shared/ports/logwork.js';
 import { instantAt } from '../shared/time.js';
 import type { BotDeps } from './deps.js';
-import { approvalView, approveBlockedOf, decidedState } from './handlers/approval.js';
+import { approvalStateOf, approvalView } from './handlers/approval.js';
 import { explanationIssue } from './handlers/explanation.js';
 import { assessLate, checkInDoneView } from './handlers/late.js';
 import { isReversedShift, missingSlots, slotOf } from './punches.js';
@@ -90,11 +90,7 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
     case 'APPROVAL': {
       const [request, employees] = await Promise.all([deps.requests.get(intent.requestId), deps.employees.list()]);
       if (request === null) return { kind: 'notice', title: 'Approval', lines: ['Request not found.'] };
-      const state =
-        request.status === 'Chờ duyệt'
-          ? { kind: 'pending' as const, approveBlocked: await approveBlockedOf(deps, request) }
-          : decidedState(request, employees);
-      return approvalView(deps, request, employees, state);
+      return approvalView(deps, request, employees, await approvalStateOf(deps, request, employees, false));
     }
   }
 }

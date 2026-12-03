@@ -30,7 +30,7 @@ const submit = async (t: TestDeps, a: Explain) =>
   expectView(await handleSubmitExplanation(t.deps, t.employee('TNM001'), a), 'explanation').view;
 
 describe('handleSubmitExplanation', () => {
-  test('gửi giải trình trước hạn: tạo MISSING_PUNCH Chờ duyệt, approver TNM010, gửi thẻ duyệt cho TNM010', async () => {
+  test('gửi giải trình trước hạn: tạo MISSING_PUNCH Chờ duyệt, approver TNM020, gửi thẻ duyệt cho Admin TNM020', async () => {
     const t = await setup();
     const c = await submit(t, explain());
     const req = await t.repos.requests.get(MP_ID);
@@ -38,13 +38,13 @@ describe('handleSubmitExplanation', () => {
       type: 'MISSING_PUNCH',
       shift: 'Chiều',
       status: 'Chờ duyệt',
-      approver: 'TNM010',
+      approver: 'TNM020',
       reason: 'Quên bấm',
       note: 'về vội',
       submitDeadline: vn('2026-12-08', '10:00'),
     });
     expect(t.cards.sent.map((s) => [s.target, s.intent])).toEqual([
-      [{ kind: 'person', personnelId: 'TNM010' }, { kind: 'APPROVAL', workDate: D, requestId: MP_ID }],
+      [{ kind: 'person', personnelId: 'TNM020' }, { kind: 'APPROVAL', workDate: D, requestId: MP_ID }],
     ]);
     expect(c.state).toEqual({ kind: 'submitted', status: 'Chờ duyệt' });
     expect(c.issue).toBe('Missing Afternoon Check-out');
@@ -91,7 +91,7 @@ describe('handleSubmitExplanation', () => {
     const t = await setup();
     await submit(t, explain({ requestType: 'NO_LOGWORK', shift: null, reasonChoice: 'Quên cập nhật ClickUp' }));
     const req = await t.repos.requests.get('REQ-20261207-TNM001-NO_LOGWORK');
-    expect(req).toMatchObject({ type: 'NO_LOGWORK', shift: null, approver: 'TNM010' });
+    expect(req).toMatchObject({ type: 'NO_LOGWORK', shift: null, approver: 'TNM020' });
   });
 
   test('MISSING_PUNCH không có ca: từ chối, không tạo đơn (domain bỏ qua đơn thiếu ca)', async () => {

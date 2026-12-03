@@ -87,7 +87,8 @@ export function navItemsFor(me: MeDto): NavItem[] {
   if (canSeeReports(me)) {
     items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: BuildingIcon });
   }
-  if (role === 'Head' || role === 'Admin' || role === 'CEO') {
+  // Mọi đơn do Admin quyết; Head và CEO không duyệt gì.
+  if (role === 'Admin') {
     items.push({ to: '/duyet', label: 'Approvals', shortLabel: 'Approvals', group: 'Management', Icon: ClipboardCheckIcon });
   }
   if (role === 'Admin') {

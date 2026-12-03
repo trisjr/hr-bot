@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals());
 const headMe: MeDto = {
   upn: 'h@x.vn',
   isOwner: false,
-  employee: { personnelId: 'H1', fullName: 'Trần Thị Head', role: 'Head', unit: 'Dev' },
+  employee: { personnelId: 'H1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 
 /** SSR cũ đặt `<title>${title} - HR</title>` cho mỗi trang; SPA không tải lại trang nên phải tự đặt khi đổi route. */

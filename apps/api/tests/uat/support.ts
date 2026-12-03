@@ -88,14 +88,18 @@ export class SiteSim {
     return this.pressView(personnelId, 'lateReason', { personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason });
   }
 
-  /** Duyệt hoặc từ chối đơn `requestId`; `from` là màn người duyệt đang bấm (màn duyệt hay báo cáo). */
+  /**
+   * Duyệt hoặc từ chối đơn `requestId`; `from` là màn người duyệt đang bấm (màn duyệt hay báo cáo).
+   * Gửi kèm phiên bản đơn hiện tại, như màn vừa mở.
+   */
   async pressDecision(
     personnelId: string,
     requestId: string,
     decision: 'approve' | 'reject',
     opts: { from?: 'approval' | 'report'; note?: string } = {},
   ): Promise<ActionResult> {
-    return this.press(personnelId, 'decide', { requestId, decision, from: opts.from ?? 'approval', note: opts.note ?? '' });
+    const version = String((await this.h.repos.requests.get(requestId))?.version ?? 0);
+    return this.press(personnelId, 'decide', { requestId, decision, from: opts.from ?? 'approval', note: opts.note ?? '', version });
   }
 
   /** Người bấm, đọc từ `HR_Employees` hiện tại (qua cache của harness). */

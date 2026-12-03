@@ -147,6 +147,11 @@ const headMe: MeDto = {
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Head', unit: 'Kỹ thuật' },
 };
 
+const adminMe: MeDto = {
+  ...memberMe,
+  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Admin', unit: null },
+};
+
 const TODO: TodayDto['todo'] = [
   { text: 'Submit explanation for missing morning shift punch on 30/11, due 10:00 08/12', href: '/giai-trinh/2026-11-30/MISSING_PUNCH/S%C3%A1ng' },
   { text: 'Submit explanation for missing logwork on 29/11, due 10:00 07/12', href: '/giai-trinh/2026-11-29/NO_LOGWORK' },
@@ -184,7 +189,7 @@ test('Needs action trống hiện Nothing to handle', async () => {
 });
 
 test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }), headMe);
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }), adminMe);
   renderRoute('/');
   const block = await needsAction();
   const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
@@ -201,7 +206,7 @@ test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp
 });
 
 test('Needs action có cả hai: giải trình đứng trước đơn chờ duyệt', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], todo: TODO, pending: PENDING }), headMe);
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], todo: TODO, pending: PENDING }), adminMe);
   renderRoute('/');
   const block = await needsAction();
   const own = within(block).getByRole('list', { name: 'Your explanations' });
@@ -210,7 +215,7 @@ test('Needs action có cả hai: giải trình đứng trước đơn chờ duy�
 });
 
 test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tới Approvals', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: manyPending(7) }), headMe);
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: manyPending(7) }), adminMe);
   renderRoute('/');
   const block = await needsAction();
   const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
@@ -218,8 +223,11 @@ test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tớ
   expect(within(block).getByRole('link', { name: 'View all (7)' })).toHaveAttribute('href', '/duyet');
 });
 
-test('Member không bao giờ thấy nhóm đơn chờ duyệt', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }));
+test.each([
+  ['Member', memberMe],
+  ['Head', headMe],
+])('%s không bao giờ thấy nhóm đơn chờ duyệt', async (_, me) => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }), me);
   renderRoute('/');
   const block = await needsAction();
   expect(within(block).queryByRole('list', { name: 'Waiting for your approval' })).not.toBeInTheDocument();

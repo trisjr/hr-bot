@@ -4,7 +4,9 @@ import {
   CheckCircle2Icon,
   CheckIcon,
   ClockIcon,
+  PauseCircleIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   ShieldAlertIcon,
   XCircleIcon,
   XIcon,
@@ -35,13 +37,13 @@ import { busyProps, REQUEST_SHORT_LABEL, requestTypeBadgeVariant, type Act } fro
 type State = ApprovalViewDto['state'];
 type Decided = Extract<State, { kind: 'decided' }>;
 
-/** Nhãn quyết định chuẩn nghiệp vụ: "Approved", "Rejected"; trạng thái khác giữ nguyên. */
+/** Nhãn quyết định chuẩn nghiệp vụ: "Accepted", "Rejected"; trạng thái khác giữ nguyên. */
 const decidedVerb = (status: Decided['status']) => REQUEST_STATUS_LABELS[status];
 
 function StatusBadge({ state }: { state: State }) {
-  if (state.kind === 'pending') return <Badge variant="warning">Pending</Badge>;
+  if (state.kind === 'pending') return <Badge variant="warning">{state.heldBy === null ? 'Open' : 'Pending'}</Badge>;
   if (state.kind === 'forbidden') return <Badge variant="secondary">View only</Badge>;
-  if (state.status === 'Đã duyệt') return <Badge variant="success">Approved</Badge>;
+  if (state.status === 'Đã duyệt') return <Badge variant="success">Accepted</Badge>;
   if (state.status === 'Từ chối') return <Badge variant="destructive">Rejected</Badge>;
   return <Badge variant="secondary">{REQUEST_STATUS_LABELS[state.status]}</Badge>;
 }
@@ -105,14 +107,59 @@ function RejectDialog({
   );
 }
 
+/** Hộp mở lại đơn đã quyết: lý do bắt buộc (tối đa 500 ký tự), được ghi vào nhật ký điều chỉnh. */
+function ReopenDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Reopen request</DialogTitle>
+          <DialogDescription>The request goes back to open so it can be decided again. The reason is saved in the adjustment log.</DialogDescription>
+        </DialogHeader>
+        <FormField label="Reason" counter={`${reason.length}/500`}>
+          <Textarea
+            name="reason"
+            maxLength={500}
+            rows={3}
+            placeholder="Why does this decision need to change?"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </FormField>
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button disabled={reason.trim() === ''} onClick={() => onConfirm(reason)}>
+            Confirm reopen
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act }) {
   const [rejecting, setRejecting] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const r = v.request;
   const s = v.state;
   const who = `${v.requester.fullName} (${v.requester.personnelId})${v.requester.unit ? ` · ${v.requester.unit}` : ''}`;
+  // Server so phiên bản: Admin kia đã quyết hoặc mở lại từ lúc trang này mở thì lượt bấm bị từ chối kèm lời nhắn.
+  const version = String(r.version);
 
-  const decide = (decision: 'approve' | 'reject', note = '') =>
-    act.run(decision, { verb: 'decide', requestId: r.requestId, decision, note, from: 'approval' });
+  const decide = (decision: 'approve' | 'pending' | 'reject', note = '') =>
+    act.run(decision, { verb: 'decide', requestId: r.requestId, decision, note, from: 'approval', version });
+  const reopen = (reason: string) => act.run('reopen', { verb: 'reopen', requestId: r.requestId, reason, version });
 
   const detailRows: [string, string][] = [
     ['Requester', who],
@@ -195,7 +242,7 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
       <div className="lg:col-span-5">
         <Card className="gap-4 py-5 shadow-2xs lg:sticky lg:top-20">
           <CardHeader className="px-5">
-            <CardTitle className="text-base">Approval decision</CardTitle>
+            <CardTitle className="text-base">Admin decision</CardTitle>
             <CardDescription className="text-xs">
               {s.kind === 'pending'
                 ? 'Review the punch times and reason carefully before deciding.'
@@ -228,6 +275,23 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                   </AlertDescription>
                 </Alert>
 
+                {s.canReopen && (
+                  <>
+                    <Button variant="outline" size="lg" className="w-full" onClick={() => setReopening(true)} {...busyProps(act, 'reopen')}>
+                      <RotateCcwIcon aria-hidden="true" />
+                      Reopen
+                    </Button>
+                    <ReopenDialog
+                      open={reopening}
+                      onOpenChange={setReopening}
+                      onConfirm={(reason) => {
+                        setReopening(false);
+                        reopen(reason);
+                      }}
+                    />
+                  </>
+                )}
+
                 {s.retry === true && (
                   <>
                     <Alert variant="warning" role="status">
@@ -253,11 +317,21 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
 
             {s.kind === 'pending' && (
               <>
+                {s.heldBy !== null && (
+                  <Alert role="status">
+                    <PauseCircleIcon aria-hidden="true" />
+                    <AlertDescription>
+                      <p>
+                        Pending by {s.heldBy.name} at {formatTime(s.heldBy.at)}
+                      </p>
+                    </AlertDescription>
+                  </Alert>
+                )}
                 {s.approveBlocked === 'WEEK_USED' && (
                   <Alert variant="warning" role="status">
                     <AlertTriangleIcon aria-hidden="true" />
                     <AlertDescription>
-                      <p>Grace has already been used this week, so this cannot be approved. You can still reject it.</p>
+                      <p>Grace has already been used this week, so this cannot be accepted. You can still reject it.</p>
                     </AlertDescription>
                   </Alert>
                 )}
@@ -270,7 +344,11 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                     disabled={act.busy !== null || s.approveBlocked === 'WEEK_USED'}
                   >
                     <CheckIcon aria-hidden="true" />
-                    Approve
+                    Accept
+                  </Button>
+                  <Button variant="outline" size="lg" className="w-full" onClick={() => decide('pending')} {...busyProps(act, 'pending')}>
+                    <PauseCircleIcon aria-hidden="true" />
+                    Pending
                   </Button>
                   <Button
                     variant="outline"

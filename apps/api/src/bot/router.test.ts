@@ -87,7 +87,7 @@ describe('routeAction', () => {
     test('decide', async () => {
       const t = makeTestDeps(at('19:00'));
       const req = await t.repos.requests.create(newRequest({ type: 'NO_LOGWORK', personnelId: 'TNM001', approver: 'TNM010' }));
-      await route(t, 'TNM010', 'decide', { requestId: req.requestId, decision: 'reject', from: 'approval' });
+      await route(t, 'TNM020', 'decide', { requestId: req.requestId, decision: 'reject', from: 'approval', version: '0' });
       expect((await t.repos.requests.get(req.requestId))?.status).toBe('Từ chối');
     });
 
@@ -110,7 +110,7 @@ describe('routeAction: người không có quyền', () => {
   test('Member bấm Duyệt: bị từ chối riêng, đơn không đổi', async () => {
     const t = makeTestDeps(at('18:30'));
     const req = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
-    const data = { requestId: req.requestId, decision: 'approve', from: 'approval' };
+    const data = { requestId: req.requestId, decision: 'approve', from: 'approval', version: '0' };
     const member = await route(t, 'TNM002', 'decide', data);
     expect(messageOf(member)).toBe('You do not have permission to decide on this request.');
     expect((await t.repos.requests.get(req.requestId))?.status).toBe('Chờ duyệt');

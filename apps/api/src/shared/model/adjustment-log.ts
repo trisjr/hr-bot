@@ -1,4 +1,5 @@
-export type AdjustmentSource = 'ADMIN_PROXY' | 'Giải trình duyệt' | 'Tự điền';
+/** `Admin xử lý`, `Mở lại`: trạng thái một việc Admin xử lý đổi (`recordId` là mã việc, `field` là `Status`). */
+export type AdjustmentSource = 'ADMIN_PROXY' | 'Giải trình duyệt' | 'Tự điền' | 'Admin xử lý' | 'Mở lại';
 
 /** Người thực hiện khi thao tác do bot tự làm. */
 export const BOT_ACTOR = 'BOT';

@@ -21,9 +21,9 @@ export interface MonthRowsInput {
   goLiveDate: LocalDate;
 }
 
-/** Ngày của `recordId` dạng `ATT-YYYYMMDD-<PersonnelID>`; `null` nếu không đúng dạng. */
+/** Ngày công trong mã bản ghi chấm công (`ATT-…`) hoặc mã đơn (`REQ-…`, log Admin xử lý và mở lại). */
 function dateOfRecordId(recordId: string): LocalDate | null {
-  const m = /^ATT-(\d{4})(\d{2})(\d{2})-/.exec(recordId);
+  const m = /^(?:ATT|REQ)-(\d{4})(\d{2})(\d{2})-/.exec(recordId);
   if (!m) return null;
   try {
     return parseLocalDate(`${m[1]}-${m[2]}-${m[3]}`);

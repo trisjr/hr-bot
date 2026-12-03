@@ -64,7 +64,7 @@ test('gửi form gọi POST /api/actions đúng body và hiện view trả về'
   fireEvent.click(await screen.findByRole('radio', { name: 'Forgot to punch' }));
   fireEvent.change(screen.getByLabelText('Detailed note'), { target: { value: 'Mải họp' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit explanation' }));
-  expect(await screen.findByText('Explanation submitted. Status: Pending.')).toBeInTheDocument();
+  expect(await screen.findByText('Explanation submitted. Status: Open.')).toBeInTheDocument();
   const posts = callsTo(mock, 'POST /api/actions');
   expect(posts).toHaveLength(1);
   expect(bodyOf(posts[0] as never)).toEqual({
@@ -126,7 +126,7 @@ test('thẻ không hợp lệ hiện đúng câu của API', async () => {
 test('đơn đã nộp hiện trạng thái, không còn nút', async () => {
   setup(explanation({ kind: 'submitted', status: 'Đã duyệt' }));
   renderRoute(SANG_PATH);
-  expect(await screen.findByText('Explanation submitted. Status: Approved.')).toBeInTheDocument();
+  expect(await screen.findByText('Explanation submitted. Status: Accepted.')).toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
 

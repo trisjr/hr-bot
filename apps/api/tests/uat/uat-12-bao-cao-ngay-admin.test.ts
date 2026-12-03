@@ -82,12 +82,13 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(Object.values(metricsOf(doc, 'Exceptions'))).toEqual(['1', '1', '0', '3']);
   });
 
-  it('10. Cần xử lý ngay: 3 người thiếu dữ liệu kèm hạn 09/12 10:00, 2 đơn chờ Admin, 3 lỗi dữ liệu', () => {
+  it('10. Cần xử lý ngay: 3 người thiếu dữ liệu kèm hạn 09/12 10:00, 3 đơn chờ Admin (mọi đơn về Admin), 3 lỗi dữ liệu', () => {
     const actions = listOf(doc, 'Immediate Actions');
-    expect(actions).toHaveLength(8);
+    expect(actions).toHaveLength(9);
     expect(actions[0]).toBe('Phạm Head Ocean: missing afternoon Check-in, explanation due 09/12/2026 10:00');
     expect(actions).toContain('Nguyễn Văn A: Late grace request pending Admin approval');
     expect(actions).toContain('Lê Văn C: Missing punch explanation pending Admin approval');
+    expect(actions).toContain('Nguyễn Văn A: Missing punch explanation pending Admin approval');
   });
 
   it('Lỗi dữ liệu: Out không có In, Unit 2 Head, Member không có Unit', () => {
@@ -108,7 +109,7 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(doc.sections.map((s) => s.heading)).not.toContain('Bot Not Installed');
   });
 
-  it('Đơn chờ duyệt: đơn chờ Admin và đơn chờ Head (Admin duyệt thay), mỗi đơn có nút duyệt 1 chạm', () => {
+  it('Đơn chờ duyệt: mọi đơn còn mở đều chờ Admin, mỗi đơn có nút duyệt 1 chạm', () => {
     const s = sectionOf(doc, 'Pending Approvals');
     if (s.kind !== 'list') throw new Error('cần danh sách');
     expect(s.items.map((i) => i.approvalRequestId).sort()).toEqual([GRACE_REQUEST, TNM001_EXPLANATION, TNM003_EXPLANATION].sort());

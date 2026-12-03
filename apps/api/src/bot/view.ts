@@ -51,9 +51,13 @@ export interface ApprovalView {
   requester: Pick<Employee, 'personnelId' | 'fullName' | 'unit'>;
   punches: ApprovalPunches | null;
   state:
-    | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null }
-    /** `retry`: đơn đã duyệt nhưng chưa cập nhật được bản ghi; bấm lại để thử. */
-    | { kind: 'decided'; status: RequestStatus; decidedByName: string; decidedAt: Date; retry?: boolean }
+    /** Đơn còn mở. `heldBy`: Admin đã chọn Pending (đơn `Tạm hoãn`), `null` khi chưa ai xử lý. */
+    | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null; heldBy: { name: string; at: Date } | null }
+    /**
+     * `retry`: đơn đã duyệt nhưng chưa cập nhật được bản ghi; bấm lại để thử.
+     * `canReopen`: người xem là Admin quyết được đơn này và đơn mở lại được.
+     */
+    | { kind: 'decided'; status: RequestStatus; decidedByName: string; decidedAt: Date; retry?: boolean; canReopen: boolean }
     | { kind: 'forbidden' };
 }
 
