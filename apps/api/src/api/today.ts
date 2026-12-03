@@ -1,7 +1,7 @@
 import { punchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
-import { isOnLeave, isScheduled, leaveOn } from '../jobs/recipients.js';
+import { isScheduled, leaveFor } from '../jobs/recipients.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
@@ -37,9 +37,10 @@ export async function todayPage(
 }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
-  const [holidays, leaves, own, pending] = await Promise.all([
+  const [holidays, leaves, requests, own, pending] = await Promise.all([
     deps.holidays.listInRange(today, today),
     deps.leaves.listInRange(today, today),
+    deps.requests.listInRange(today, today),
     deps.attendance.get(recordIdOf(today, employee.personnelId)),
     pendingForViewer(deps, employee, today),
   ]);
@@ -50,29 +51,32 @@ export async function todayPage(
   const scheduled = isScheduled(employee, today, goLiveDate);
   const workingDay = deps.rules.isWorkingDay(today, holidayDates);
   const holiday = holidays.find((h) => h.date === today);
-  const fullDayLeave = leaves.find((l) => l.personnelId === pid && l.date === today && l.half === 'Cả ngày');
+  // Vắng không phép không phải nghỉ, nên người đó vẫn có khối chấm công (mốc In luôn thắng).
+  const leaveTypeOn = (shift: ShiftName) => leaveFor(leaves, requests, pid, today, shift)?.type;
+  const morning = leaveFor(leaves, requests, pid, today, 'Sáng');
+  const fullDayType = morning?.half === 'Cả ngày' ? morning.type : undefined;
   const dayOff: DayOff = !scheduled
     ? null
     : holiday !== undefined
       ? { kind: 'holiday', name: holiday.name }
       : !workingDay
         ? { kind: 'weekend' }
-        : fullDayLeave !== undefined
-          ? { kind: 'leave', type: fullDayLeave.type }
+        : fullDayType !== undefined
+          ? { kind: 'leave', type: fullDayType }
           : null;
   // Không còn nghỉ cả ngày nên đơn nghỉ phủ ca nào cũng là đơn nửa ngày của đúng ca đó.
   const shiftsOnLeave =
     scheduled && dayOff === null
       ? SHIFTS.flatMap((shift) => {
-          const leave = leaveOn(leaves, pid, today, shift);
-          return leave === undefined ? [] : [{ shift, type: leave.type }];
+          const type = leaveTypeOn(shift);
+          return type === undefined ? [] : [{ shift, type }];
         })
       : [];
 
   const punches: View[] = [];
   if (scheduled && workingDay) {
     for (const shift of SHIFTS) {
-      if (isOnLeave(leaves, pid, today, shift)) continue;
+      if (leaveTypeOn(shift) !== undefined) continue;
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_IN', workDate: today, shift }, now));
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_OUT', workDate: today, shift, logwork: null }, now));
     }

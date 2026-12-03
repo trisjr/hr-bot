@@ -1,7 +1,8 @@
 // Ai nhận thẻ nào (Q10, Q19, plan P2 mục 3 "Báo cáo: ai nhận"). Toàn hàm thuần.
 import type { ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { Leave } from '../shared/model/leave.js';
+import type { Leave, LeaveHalf, LeaveType } from '../shared/model/leave.js';
+import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import type { CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
 
@@ -19,16 +20,33 @@ export function isScheduled(e: Employee, date: LocalDate, goLiveDate: LocalDate)
   );
 }
 
-/** Đơn nghỉ phủ ca `shift` ngày `date` của người đó (`Cả ngày` hoặc đúng ca), `undefined` nếu không nghỉ. */
-export function leaveOn(leaves: Leave[], personnelId: string, date: LocalDate, shift: ShiftName): Leave | undefined {
-  return leaves.find(
+/**
+ * Nghỉ phép phủ ca `shift` ngày `date` của người đó, `undefined` nếu không nghỉ. Hai nguồn, theo thứ tự: dòng nghỉ phép
+ * (`Cả ngày` hoặc đúng ca), rồi ca vắng Admin đã quyết P hoặc KL (ca đó, hoặc ca sáng quyết "Full day"). Mọi nơi cần
+ * biết ai nghỉ đọc qua hàm này. `half` là `Cả ngày` khi nghỉ phủ cả ngày.
+ */
+export function leaveFor(
+  leaves: Leave[],
+  requests: HrRequest[],
+  personnelId: string,
+  date: LocalDate,
+  shift: ShiftName,
+): { type: LeaveType; half: LeaveHalf } | undefined {
+  const row = leaves.find(
     (l) => l.personnelId === personnelId && l.date === date && (l.half === 'Cả ngày' || l.half === shift),
   );
-}
-
-/** Người đó nghỉ ca `shift` ngày `date` (`P`, `Ô`, `KL`; `Cả ngày` hoặc đúng ca). */
-export function isOnLeave(leaves: Leave[], personnelId: string, date: LocalDate, shift: ShiftName): boolean {
-  return leaveOn(leaves, personnelId, date, shift) !== undefined;
+  if (row) return { type: row.type, half: row.half };
+  const absence = requests.find(
+    (r) =>
+      r.type === 'ABSENT_SHIFT' &&
+      r.personnelId === personnelId &&
+      r.workDate === date &&
+      r.status === 'Đã duyệt' &&
+      (r.shift === shift || (shift === 'Chiều' && isFullDayAbsence(r))),
+  );
+  const code = absence?.absence?.code;
+  if (code !== 'P' && code !== 'KL') return undefined;
+  return { type: code, half: isFullDayAbsence(absence!) ? 'Cả ngày' : shift };
 }
 
 /**
@@ -38,12 +56,13 @@ export function isOnLeave(leaves: Leave[], personnelId: string, date: LocalDate,
 export function punchCardRecipients(
   employees: Employee[],
   leaves: Leave[],
+  requests: HrRequest[],
   date: LocalDate,
   shift: ShiftName,
   goLiveDate: LocalDate,
 ): Employee[] {
   return employees
-    .filter((e) => isScheduled(e, date, goLiveDate) && !isOnLeave(leaves, e.personnelId, date, shift))
+    .filter((e) => isScheduled(e, date, goLiveDate) && !leaveFor(leaves, requests, e.personnelId, date, shift))
     .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
 }
 

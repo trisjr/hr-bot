@@ -5,7 +5,7 @@ import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
-import { isOnLeave, isScheduled } from './recipients.js';
+import { isScheduled, leaveFor } from './recipients.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 
@@ -32,7 +32,7 @@ export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: 
     .filter(
       (e) =>
         isScheduled(e, date, ctx.config.goLiveDate) &&
-        !isOnLeave(leaves, e.personnelId, date, shift) &&
+        !leaveFor(leaves, requests, e.personnelId, date, shift) &&
         !hasIn(e) &&
         !(shift === 'Chiều' && coveredByFullDay(requests, e.personnelId)),
     )
