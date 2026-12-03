@@ -29,6 +29,6 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Unresolved
 
-- Tín hiệu màu: `ReportSectionDto` không có mức độ (tone) cho chỉ số, dòng list hay ô bảng; màn này để trung tính, đề xuất thêm field ở contract.
+- Tín hiệu màu: contract đã có `tone` do server quyết cho ô chỉ số (`figure`), phần `breakdown`, dòng `ranking` và ô `matrix`; dòng list và ô bảng vẫn chưa có. Chưa có mục tiêu cho tỷ lệ nên meter chỉ có vạch kỳ trước, không có vùng tốt/xấu.
 - Dòng list là chữ tự do: không tách cột tên/chi tiết; đề xuất field có cấu trúc.
 - Báo cáo có `sections: []` không có trạng thái riêng (giữ như cũ, server thật luôn có section).

@@ -463,6 +463,7 @@ describe('GET /api/reports/:period/:date', () => {
   describe('nội dung theo vai (audienceFor)', () => {
     const date = formatDate(D);
     const headings = (r: ReportDto) => r.sections.map((s) => s.heading);
+    const kinds = (r: ReportDto) => new Set(r.sections.map((s) => s.kind));
     const load = async (get: ReturnType<typeof setup>['get'], period: 'ngay' | 'tuan', upn: string) => {
       const res = await get(`/api/reports/${period}/${DAY}`, upn);
       expect(res.status, `${period} ${upn}`).toBe(200);
@@ -477,6 +478,8 @@ describe('GET /api/reports/:period/:date', () => {
       const weekly = await load(get, 'tuan', ADMIN);
       expect(weekly.title).toContain('(Admin)');
       expect(headings(weekly)).toContain(LABELS.adminWeekly.headings.personnel);
+      expect(kinds(daily)).toEqual(new Set(['metrics', 'breakdown', 'ranking', 'list']));
+      expect(kinds(weekly)).toEqual(new Set(['metrics', 'breakdown', 'ranking', 'matrix', 'list']));
     });
 
     test('owner (không có trong employees) nhận đúng báo cáo vai Admin, ngày và tuần', async () => {
@@ -507,6 +510,8 @@ describe('GET /api/reports/:period/:date', () => {
       expect(weekly.title).toContain('Unit Ocean');
       expect(headings(weekly)).toContain(LABELS.headWeekly.headings.compliance);
       expect(JSON.stringify(weekly)).not.toContain('Pixel');
+      expect(kinds(daily)).toEqual(new Set(['metrics', 'breakdown', 'ranking', 'list']));
+      expect(kinds(weekly)).toEqual(new Set(['metrics', 'breakdown', 'ranking', 'matrix', 'list']));
     });
 
     test('Head của Unit khác thấy Unit của họ, không lẫn Unit Ocean', async () => {
@@ -537,6 +542,9 @@ describe('GET /api/reports/:period/:date', () => {
       expect(weekly.title).toContain('Executive');
       expect(headings(weekly)).toEqual(expect.arrayContaining([LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.headings.ranking]));
       expect(headings(weekly)).not.toContain(LABELS.adminWeekly.headings.personnel);
+      // CEO giữ đầu ra cũ: chỉ metrics, list, table.
+      expect(kinds(daily)).toEqual(new Set(['metrics']));
+      expect(kinds(weekly)).toEqual(new Set(['metrics', 'table', 'list']));
       // phạm vi toàn công ty: xếp hạng có cả hai Unit
       const text = JSON.stringify(weekly);
       expect(text).toContain('Ocean');

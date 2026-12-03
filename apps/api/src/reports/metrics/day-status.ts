@@ -17,7 +17,7 @@ export const personOf = (f: DayFact): PersonRef => ({
 });
 
 /** Ca người đó phải làm: trong phạm vi tính công và không nghỉ (P, Ô, KL, L). */
-function requiredShifts(f: DayFact): ShiftFact[] {
+export function requiredShifts(f: DayFact): ShiftFact[] {
   return f.shifts.filter(
     (s) => s.cell !== '—' && (s.status === null || !(s.status in LEAVE_STATUS || s.status === 'Nghỉ lễ (L)')),
   );

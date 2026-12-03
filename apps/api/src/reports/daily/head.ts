@@ -2,10 +2,23 @@ import type { ReportAudience, ReportDocument } from '../../shared/ports/reports.
 import type { LocalDate } from '../../shared/time.js';
 import { buildFacts, type PersonRef } from '../facts.js';
 import { formatDate } from '../../shared/format.js';
+import { formatPercent } from '../format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
+import {
+  lateRanking,
+  memberBreakdown,
+  memberMix,
+  periodsByDate,
+  rateFigure,
+  ratePeriods,
+  recentWorkdays,
+  type MemberMix,
+  type RatePeriod,
+} from '../metrics/charts.js';
 import { checkInStatus, checkOutStatus, leaveEntries } from '../metrics/day-status.js';
 import { pendingApprovals, pendingFor, type PendingItem } from '../metrics/pending.js';
+import { onTimeRate, type RateValue } from '../metrics/rates.js';
 import { lateItems, type LateItem } from '../metrics/violations.js';
 import { scopeFacts } from '../scope.js';
 
@@ -18,6 +31,10 @@ export interface HeadDailyData {
   present: number;
   checkIn: { done: number; notYet: PersonRef[] };
   checkOut: { done: number; notYet: PersonRef[] };
+  onTime: RateValue;
+  /** 5 ngày làm việc kết thúc ở `date`, cũ trước, trên fact của Unit. */
+  onTimeTrend: RatePeriod<LocalDate>[];
+  memberMix: MemberMix;
   late: LateItem[];
   absent: { person: PersonRef; reason: string }[];
   pending: PendingItem[];
@@ -32,10 +49,12 @@ export function headUnitOf(audience: ReportAudience): string {
 export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyData {
   const { audience, dataset, ctx, rules, shifts } = input;
   const unit = headUnitOf(audience);
-  const facts = scopeFacts(
-    audience,
-    buildFacts({ dataset, dates: [date], ctx, rules, shifts }),
-  ).filter((f) => f.eligible);
+  const dates = recentWorkdays(date);
+  const periods = periodsByDate(
+    scopeFacts(audience, buildFacts({ dataset, dates, ctx, rules, shifts })).filter((f) => f.eligible),
+    dates,
+  );
+  const facts = periods[periods.length - 1]!.facts;
 
   const checkIn = checkInStatus(facts);
   const leaves = leaveEntries(facts);
@@ -66,6 +85,9 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
     present: facts.filter((f) => f.shifts.some((s) => s.status === 'Đúng giờ' || s.status === 'Muộn')).length,
     checkIn,
     checkOut: checkOutStatus(facts),
+    onTime: onTimeRate(facts),
+    onTimeTrend: ratePeriods(periods, onTimeRate),
+    memberMix: memberMix(facts),
     late: lateItems(facts),
     absent,
     pending: pendingFor(audience, pendingApprovals(dataset)),
@@ -77,9 +99,7 @@ const item = (text: string) => ({ text, approvalRequestId: null });
 
 export function renderHeadDaily(data: HeadDailyData): ReportDocument {
   const H = L.headings;
-  const checkInTotal = data.checkIn.done + data.checkIn.notYet.length;
-  const checkOutTotal = data.checkOut.done + data.checkOut.notYet.length;
-  const A = LABELS.adminDaily;
+  const noMembers = data.members === 0;
   return {
     title: L.title(data.unit, formatDate(data.date)),
     sections: [
@@ -92,26 +112,36 @@ export function renderHeadDaily(data: HeadDailyData): ReportDocument {
         ],
       },
       {
-        kind: 'list',
-        heading: H.attendance,
-        emptyText: data.members === 0 ? L.emptyText.noMembers : LABELS.common.noData,
-        items:
-          data.members === 0
-            ? []
-            : [
-                item(A.checkedIn(data.checkIn.done, checkInTotal)),
-                ...data.checkIn.notYet.map((p) => item(A.notCheckedIn(p.fullName))),
-                item(A.checkedOut(data.checkOut.done, checkOutTotal)),
-                ...data.checkOut.notYet.map((p) => item(A.notCheckedOut(p.fullName))),
-              ],
+        kind: 'metrics',
+        heading: H.onTime,
+        items: [
+          {
+            label: L.metric.onTime,
+            value: LABELS.common.rateDetail(data.onTime, formatPercent(data.onTime.value)),
+            figure: rateFigure(data.onTimeTrend, formatDate, LABELS.charts.prevDay),
+          },
+        ],
       },
+      memberBreakdown(
+        H.status,
+        formatDate(data.date),
+        data.memberMix,
+        noMembers ? L.emptyText.noMembers : LABELS.charts.noShifts,
+      ),
+      lateRanking(H.late, data.late, L.emptyText.late),
       {
         kind: 'list',
-        heading: H.late,
-        emptyText: L.emptyText.late,
-        items: data.late.map((l) =>
-          item(A.lateLine(l.fullName, l.lateMinutes, l.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon, l.graced)),
-        ),
+        heading: H.pending,
+        emptyText: L.emptyText.pending,
+        items: data.pending.map((p) => ({
+          text: LABELS.adminDaily.pendingLine(
+            p.requesterName,
+            LABELS.common.requestType[p.request.type],
+            formatDate(p.request.workDate),
+            p.request.reason,
+          ),
+          approvalRequestId: p.request.requestId,
+        })),
       },
       {
         kind: 'list',
@@ -121,17 +151,9 @@ export function renderHeadDaily(data: HeadDailyData): ReportDocument {
       },
       {
         kind: 'list',
-        heading: H.pending,
-        emptyText: L.emptyText.pending,
-        items: data.pending.map((p) => ({
-          text: A.pendingLine(
-            p.requesterName,
-            LABELS.common.requestType[p.request.type],
-            formatDate(p.request.workDate),
-            p.request.reason,
-          ),
-          approvalRequestId: p.request.requestId,
-        })),
+        heading: H.notCheckedOut,
+        emptyText: noMembers ? L.emptyText.noMembers : L.emptyText.notCheckedOut,
+        items: data.checkOut.notYet.map((p) => item(p.fullName)),
       },
       {
         kind: 'list',

@@ -241,18 +241,39 @@ export function metricsOf(doc: ReportDocument, heading: string): Record<string, 
   return Object.fromEntries(s.items.map((i) => [i.label, i.value]));
 }
 
-/** Toàn bộ chữ của báo cáo (tiêu đề, mục, dòng, ô bảng). */
+/** Các hàng của mục dạng xếp hạng: nhãn, số hiển thị và ghi chú. */
+export function rankingOf(doc: ReportDocument, heading: string) {
+  const s = sectionOf(doc, heading);
+  if (s.kind !== 'ranking') throw new Error(`Mục ${heading} không phải xếp hạng`);
+  return s.rows;
+}
+
+/** Toàn bộ chữ của báo cáo (tiêu đề, mục, dòng, ô bảng, chart). */
 export function textOf(doc: ReportDocument): string {
   return [
     doc.title,
-    ...doc.sections.flatMap((s) => [
-      s.heading,
-      ...(s.kind === 'metrics'
-        ? s.items.flatMap((i) => [i.label, i.value])
-        : s.kind === 'list'
-          ? s.items.map((i) => i.text)
-          : [...s.columns, ...s.rows.flat()]),
-    ]),
+    ...doc.sections.flatMap((s) => {
+      switch (s.kind) {
+        case 'metrics':
+          return [s.heading, ...s.items.flatMap((i) => [i.label, i.value])];
+        case 'list':
+          return [s.heading, ...s.items.map((i) => i.text)];
+        case 'table':
+          return [s.heading, ...s.columns, ...s.rows.flat()];
+        case 'breakdown':
+          return [s.heading, s.summary, s.openLabel, ...s.parts.map((p) => p.label), ...s.rows.map((r) => r.label)];
+        case 'ranking':
+          return [s.heading, s.summary, ...s.rows.flatMap((r) => [r.label, r.display, r.note ?? ''])];
+        case 'matrix':
+          return [
+            s.heading,
+            s.summary,
+            ...s.columns.flatMap((c) => [c.group, c.label]),
+            ...s.rows.flatMap((r) => [r.label, ...r.cells.flatMap((c) => (c === null ? [] : [c.code, c.title]))]),
+            ...s.legend.flatMap((l) => [l.code, l.label]),
+          ];
+      }
+    }),
   ].join('\n');
 }
 

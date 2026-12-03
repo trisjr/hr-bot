@@ -1,23 +1,30 @@
 import type { LeaveType } from '../../shared/model/leave.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
-import type { IsoWeek } from '../../shared/time.js';
+import type { IsoWeek, LocalDate } from '../../shared/time.js';
 import { headUnitOf } from '../daily/head.js';
 import type { PersonRef } from '../facts.js';
-import { formatDate } from '../../shared/format.js';
 import { formatNumber, formatPercent, formatWeek } from '../format.js';
 import type { WeeklyInput } from '../input.js';
 import { LABELS } from '../labels.js';
+import {
+  attendanceGrid,
+  dayLabel,
+  gridSection,
+  memberRanking,
+  rateFigure,
+  ratePeriods,
+  shiftBreakdown,
+  shiftMix,
+  violatorRanking,
+  type AttendanceGrid,
+  type RatePeriod,
+  type ShiftMix,
+} from '../metrics/charts.js';
 import { personOf } from '../metrics/day-status.js';
 import { pendingApprovals, pendingFor } from '../metrics/pending.js';
 import { attendanceRate, onTimeRate, scheduledShifts, type RateValue } from '../metrics/rates.js';
-import {
-  repeatViolators,
-  roShiftsOf,
-  type RepeatViolator,
-  type RoShiftItem,
-} from '../metrics/violations.js';
-import { scopeFacts } from '../scope.js';
-import { auditCounts, leaveDays, reportDates, shiftWord, weekFacts, type AuditCounts } from './common.js';
+import { repeatViolators, type RepeatViolator } from '../metrics/violations.js';
+import { auditCounts, leaveDays, reportDates, weekPeriods, type AuditCounts } from './common.js';
 
 const L = LABELS.headWeekly;
 
@@ -27,9 +34,13 @@ export interface HeadWeeklyData {
   members: number;
   attendance: RateValue;
   onTime: RateValue;
+  /** 3 tuần, cũ trước, tuần đang báo cáo ở cuối, trên fact của Unit. */
+  attendanceTrend: RatePeriod<IsoWeek>[];
+  onTimeTrend: RatePeriod<IsoWeek>[];
+  byDay: { date: LocalDate; mix: ShiftMix }[];
+  grid: AttendanceGrid;
   perMember: { person: PersonRef; late: number; early: number }[];
   leaves: Record<LeaveType, number>;
-  exceptions: RoShiftItem[];
   audit: AuditCounts;
   repeatViolators: RepeatViolator[];
   /** `null` khi `taskCounts = null` (không đọc được ClickUp). */
@@ -40,8 +51,10 @@ export interface HeadWeeklyData {
 export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
   const { audience, dataset, ctx, week, taskCounts } = input;
   const unit = headUnitOf(audience);
-  const facts = scopeFacts(audience, weekFacts(input, week)).filter((f) => f.eligible);
-  const dates = new Set(reportDates(week, ctx.now));
+  const periods = weekPeriods(input, week);
+  const facts = periods[periods.length - 1]!.facts;
+  const dateList = reportDates(week, ctx.now);
+  const dates = new Set(dateList);
 
   // Chỉ tính đơn của người đó vào đúng ngày họ thuộc Unit này.
   const inScope = new Set(facts.map((f) => `${f.personnelId}|${f.date}`));
@@ -79,9 +92,12 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
     members: people.size,
     attendance: attendanceRate(facts),
     onTime: onTimeRate(facts),
+    attendanceTrend: ratePeriods(periods, attendanceRate),
+    onTimeTrend: ratePeriods(periods, onTimeRate),
+    byDay: dateList.map((date) => ({ date, mix: shiftMix(facts.filter((f) => f.date === date)) })),
+    grid: attendanceGrid(facts, dateList),
     perMember,
     leaves: leaveDays(facts),
-    exceptions: roShiftsOf(facts),
     audit: auditCounts(requests),
     repeatViolators: repeat,
     tasks,
@@ -111,39 +127,22 @@ export function renderHeadWeekly(data: HeadWeeklyData): ReportDocument {
         kind: 'metrics',
         heading: H.attendance,
         items: [
-          metric(M.attendance, formatPercent(data.attendance.value)),
-          metric(M.onTime, formatPercent(data.onTime.value)),
+          {
+            label: M.attendance,
+            value: LABELS.common.rateDetail(data.attendance, formatPercent(data.attendance.value)),
+            figure: rateFigure(data.attendanceTrend, formatWeek, LABELS.charts.prevWeek),
+          },
+          {
+            label: M.onTime,
+            value: LABELS.common.rateDetail(data.onTime, formatPercent(data.onTime.value)),
+            figure: rateFigure(data.onTimeTrend, formatWeek, LABELS.charts.prevWeek),
+          },
         ],
       },
-      data.members === 0
-        ? { kind: 'list', heading: H.compliance, emptyText: L.emptyText.compliance, items: [] }
-        : {
-            kind: 'table',
-            heading: H.compliance,
-            columns: [...L.memberColumns],
-            rows: data.perMember.map((m) => [m.person.fullName, String(m.late), String(m.early)]),
-          },
       {
         kind: 'metrics',
         heading: H.leaves,
         items: (['P', 'KL', 'Ô'] as const).map((t) => metric(T[t], formatNumber(data.leaves[t]))),
-      },
-      {
-        kind: 'list',
-        heading: H.exceptions,
-        emptyText: L.emptyText.exceptions,
-        items: data.exceptions.map((v) => item(L.exceptionLine(v.fullName, formatDate(v.date), shiftWord(v.shift)))),
-      },
-      {
-        kind: 'metrics',
-        heading: H.audit,
-        items: [metric(M.approved, data.audit.approved), metric(M.rejected, data.audit.rejected), metric(M.pending, data.audit.pending)],
-      },
-      {
-        kind: 'list',
-        heading: H.repeat,
-        emptyText: L.emptyText.repeat,
-        items: data.repeatViolators.map((v) => item(L.repeatLine(v.fullName, v.count))),
       },
       {
         kind: 'metrics',
@@ -153,11 +152,23 @@ export function renderHeadWeekly(data: HeadWeeklyData): ReportDocument {
             ? [metric(M.done, LABELS.ceoWeekly.clickUpUnavailable)]
             : [metric(M.done, data.tasks.done), metric(M.inProgress, data.tasks.inProgress)],
       },
+      shiftBreakdown(
+        H.byDay,
+        data.byDay.map((d) => ({ label: dayLabel(d.date), mix: d.mix })),
+      ),
+      memberRanking(H.compliance, data.perMember, L.emptyText.noMembers),
+      gridSection(H.grid, data.grid, L.emptyText.noMembers),
+      violatorRanking(H.repeat, data.repeatViolators, L.emptyText.repeat),
       {
         kind: 'list',
         heading: H.actions,
         emptyText: L.emptyText.actions,
         items: data.actionItems.map(item),
+      },
+      {
+        kind: 'metrics',
+        heading: H.audit,
+        items: [metric(M.approved, data.audit.approved), metric(M.rejected, data.audit.rejected), metric(M.pending, data.audit.pending)],
       },
     ],
   };

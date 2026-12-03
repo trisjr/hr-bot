@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate as d } from '../../shared/time.js';
+import { formatDate } from '../format.js';
 import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import {
@@ -33,12 +34,140 @@ function matrixInput(over: Partial<ReportInput> = {}): ReportInput {
 
 const names = (people: { fullName: string }[]) => people.map((p) => p.fullName);
 
-test('adminDaily: dataset 7 người có đủ 10 nhóm và 2 mục thêm', () => {
+test('adminDaily: sections đúng thứ tự và đúng kind, bỏ hai list Check-in, Check-out cũ', () => {
+  const H = L.headings;
   const doc = renderAdminDaily(adminDailyData(matrixInput(), MATRIX_DATE));
-  const headings = doc.sections.map((s) => s.heading);
-  for (const heading of Object.values(L.headings)) expect(headings).toContain(heading);
   expect(doc.title).toBe(L.title('08/12/2026'));
-  expect(doc.sections.length).toBeGreaterThanOrEqual(12);
+  expect(doc.sections.map((s) => [s.kind, s.heading])).toEqual([
+    ['metrics', H.activeCount],
+    ['metrics', H.checkInOut],
+    ['metrics', H.rates],
+    ['breakdown', H.shiftStatus],
+    ['ranking', H.late],
+    ['list', H.actions],
+    ['list', H.pending],
+    ['list', H.notCheckedIn],
+    ['list', H.notCheckedOut],
+    ['list', H.leaves],
+    ['list', H.missing],
+    ['metrics', H.audit],
+    ['metrics', H.exceptions],
+    ['list', H.dataErrors],
+    ['list', H.notifications],
+  ]);
+  expect(Object.values(H)).toHaveLength(doc.sections.length);
+});
+
+const sectionOf = (data: ReturnType<typeof adminDailyData>, heading: string) => {
+  const section = renderAdminDaily(data).sections.find((s) => s.heading === heading);
+  if (!section) throw new Error(`Thiếu mục ${heading}`);
+  return section;
+};
+const metricsOf = (section: ReturnType<typeof sectionOf>) => {
+  if (section.kind !== 'metrics') throw new Error('Không phải metrics');
+  return Object.fromEntries(section.items.map((i) => [i.label, i]));
+};
+
+test('adminDaily: Checked in / Checked out là meter done trên tổng, giá trị dạng x/y', () => {
+  const items = metricsOf(sectionOf(adminDailyData(matrixInput(), MATRIX_DATE), L.headings.checkInOut));
+  expect(items[L.metric.checkedIn]).toEqual({ label: L.metric.checkedIn, value: '5/5', figure: { value: 5, max: 5 } });
+  // Khánh còn ca chiều đang mở: 3 người đã check-out trên 4 người đã có mặt.
+  expect(items[L.metric.checkedOut]).toEqual({ label: L.metric.checkedOut, value: '3/4', figure: { value: 3, max: 4 } });
+});
+
+test('adminDaily: Rates có On-time và Attendance, figure là tỷ lệ 0..1 không tone, vạch so sánh là ngày làm việc trước', () => {
+  const items = metricsOf(sectionOf(adminDailyData(matrixInput(), MATRIX_DATE), L.headings.rates));
+  expect(Object.keys(items)).toEqual([L.metric.onTime, L.metric.attendance]);
+  expect(items[L.metric.onTime]!.value).toBe(LABELS.common.rateDetail({ numerator: 6, denominator: 8 }, '75.0%'));
+  expect(items[L.metric.attendance]!.value).toBe(
+    LABELS.common.attendanceDetail('60.0%', { numerator: 6, denominator: 10 }, 1),
+  );
+  expect(items[L.metric.attendance]!.value).toBe('60.0% (6/10 shifts, 1 open)');
+
+  const attendance = items[L.metric.attendance]!.figure!;
+  expect(attendance).toMatchObject({ value: 0.6, max: 1 });
+  expect(attendance).not.toHaveProperty('tone');
+  // 5 ngày làm việc kết thúc ở thứ 3 08/12: thứ 4, 5, 6 trước GoLiveDate (chưa có tỷ lệ), thứ 2 (ngày trước đó), thứ 3.
+  expect(attendance.trend?.map((t) => t.label)).toEqual(
+    ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'].map((x) => formatDate(d(x))),
+  );
+  expect(attendance.trend?.map((t) => t.value)).toEqual([null, null, null, 1, 0.6]);
+  expect(attendance.compare).toEqual({ label: LABELS.charts.prevDay, value: 1, display: '100.0%' });
+
+  // Thứ 2 chưa có lượt In nào nên On-time Rate của kỳ trước chưa có: không có vạch so sánh.
+  const onTime = items[L.metric.onTime]!.figure!;
+  expect(onTime).toMatchObject({ value: 0.75, max: 1 });
+  expect(onTime.compare).toBeUndefined();
+});
+
+test('adminDaily: Shift Status là một hàng cơ cấu ca, tổng values + open bằng số ca theo lịch', () => {
+  const data = adminDailyData(matrixInput(), MATRIX_DATE);
+  const section = sectionOf(data, L.headings.shiftStatus);
+  if (section.kind !== 'breakdown') throw new Error('Không phải breakdown');
+  // Nam 2 đúng giờ; Bích P + đúng giờ; Chương Ro + đúng giờ; Khánh đúng giờ + mở; Yến Ro + Muộn (chờ ân hạn); Thắng KL, KL.
+  expect(section.rows).toEqual([{ label: formatDate(MATRIX_DATE), values: [5, 1, 3, 2], open: 1 }]);
+  expect(section.parts.map((p) => p.label)).toEqual(['On time', 'Late', 'Leave', 'Missing']);
+  expect(data.shiftMix).toEqual({ onTime: 5, late: 1, leave: 3, holiday: 0, missing: 2, open: 1 });
+});
+
+test('adminDaily: Shift Status có phần Holiday khi có ca L, người nghỉ lễ không tính vào Leave', () => {
+  const rules = matrixRules((i) =>
+    i.employee.personnelId === id('an') && i.workDate === MATRIX_DATE ? scriptedDay(SHIFT.holiday) : undefined,
+  );
+  const section = sectionOf(adminDailyData(matrixInput({ rules }), MATRIX_DATE), L.headings.shiftStatus);
+  if (section.kind !== 'breakdown') throw new Error('Không phải breakdown');
+  expect(section.parts.map((p) => p.label)).toEqual(['On time', 'Late', 'Leave', 'Holiday', 'Missing']);
+  expect(section.rows[0]).toEqual({ label: formatDate(MATRIX_DATE), values: [3, 1, 3, 2, 2], open: 1 });
+});
+
+test('adminDaily: Late là ranking phút giảm dần, có note ca', () => {
+  const section = sectionOf(adminDailyData(matrixInput(), MATRIX_DATE), L.headings.late);
+  expect(section).toMatchObject({
+    kind: 'ranking',
+    emptyText: L.emptyText.late,
+    rows: [
+      { label: PEOPLE.chi.fullName, value: 20, display: '20 min', note: 'morning shift', tone: 'warning' },
+      { label: PEOPLE.em.fullName, value: 20, display: '20 min', note: 'afternoon shift', tone: 'warning' },
+    ],
+  });
+});
+
+test('adminDaily: không ai muộn thì Late là ranking rỗng với emptyText cũ', () => {
+  const rules = matrixRules((i) => (i.workDate === MATRIX_DATE ? scriptedDay(SHIFT.onTime) : undefined));
+  const dataset = matrixDataset();
+  dataset.records = [];
+  const section = sectionOf(adminDailyData(matrixInput({ rules, dataset }), MATRIX_DATE), L.headings.late);
+  expect(section).toMatchObject({ kind: 'ranking', rows: [], emptyText: 'No late arrivals' });
+});
+
+test('adminDaily: Not Checked In, Not Checked Out chỉ liệt kê tên, trống thì emptyText', () => {
+  const data = adminDailyData(matrixInput(), MATRIX_DATE);
+  expect(sectionOf(data, L.headings.notCheckedIn)).toMatchObject({
+    kind: 'list',
+    items: [],
+    emptyText: L.emptyText.notCheckedIn,
+  });
+  expect(sectionOf(data, L.headings.notCheckedOut)).toMatchObject({
+    kind: 'list',
+    items: [{ text: PEOPLE.dung.fullName, approvalRequestId: null }],
+    emptyText: L.emptyText.notCheckedOut,
+  });
+});
+
+test('adminDaily: Data errors có tone critical khi > 0, bằng 0 thì không có figure', () => {
+  const none = metricsOf(sectionOf(adminDailyData(matrixInput(), MATRIX_DATE), L.headings.exceptions));
+  expect(none[L.metric.dataErrors]).toEqual({ label: L.metric.dataErrors, value: '0' });
+  expect(none[L.metric.proxy]).toEqual({ label: L.metric.proxy, value: '0' });
+
+  const dataset = matrixDataset();
+  dataset.records.push(makeRecord(id('giang'), '2026-12-08', { outMorning: punch('2026-12-08', '12:00') }));
+  const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
+  const some = metricsOf(sectionOf(data, L.headings.exceptions));
+  expect(some[L.metric.dataErrors]).toEqual({
+    label: L.metric.dataErrors,
+    value: String(data.dataErrors.length),
+    figure: { value: data.dataErrors.length, tone: 'critical' },
+  });
 });
 
 test('adminDaily: activeCount bằng số người AttendanceRequired = Có còn trong hạn', () => {

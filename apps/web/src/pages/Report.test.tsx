@@ -250,3 +250,186 @@ test('ô rỗng của bảng và giá trị lạ không làm hỏng trang', asyn
   expect(await screen.findByRole('table', { name: 'Bảng' })).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent('Invalid Date');
 });
+
+
+const chartReport: ReportDto = {
+  title: 'Daily Attendance Report — 30/11/2026 (Admin)',
+  sections: [
+    {
+      kind: 'metrics',
+      heading: 'Rates',
+      items: [
+        {
+          label: 'On-time',
+          value: '88.9% (16/18)',
+          figure: {
+            value: 0.889,
+            max: 1,
+            compare: { label: 'Prev. day', value: 0.912, display: '91.2%' },
+            trend: [
+              { label: '26/11/2026', value: 0.9, display: '90.0%' },
+              { label: '27/11/2026', value: 0.912, display: '91.2%' },
+              { label: '30/11/2026', value: 0.889, display: '88.9%' },
+            ],
+          },
+        },
+        { label: 'Data errors', value: '2', figure: { value: 2, tone: 'critical' } },
+      ],
+    },
+    {
+      kind: 'breakdown',
+      heading: 'Shift Status',
+      summary: '38 shifts: 30 on time, 2 late, 4 on leave, 2 missing.',
+      emptyText: 'No shifts scheduled',
+      parts: [
+        { label: 'On time', tone: 'good' },
+        { label: 'Late', tone: 'warning' },
+        { label: 'Leave', tone: 'neutral' },
+        { label: 'Missing', tone: 'critical' },
+      ],
+      openLabel: 'Open',
+      rows: [{ label: '30/11/2026', values: [30, 2, 4, 2], open: 7 }],
+    },
+    {
+      kind: 'ranking',
+      heading: 'Late',
+      summary: '2 late arrivals, longest 23 min.',
+      emptyText: 'No late arrivals',
+      rows: [
+        { label: 'Lê Văn C', value: 23, display: '23 min', note: 'morning shift', tone: 'warning' },
+        { label: 'Trần Thị B', value: 6, display: '6 min', note: 'afternoon shift, graced', tone: 'neutral' },
+      ],
+    },
+    {
+      kind: 'matrix',
+      heading: 'Attendance Grid',
+      summary: '2 members, 1 day: 1 missing-data shift, 1 late shift.',
+      emptyText: 'No attendance data',
+      columns: [
+        { group: 'Mon 30/11', label: 'AM' },
+        { group: 'Mon 30/11', label: 'PM' },
+      ],
+      rows: [
+        {
+          label: 'Lê Văn C',
+          cells: [
+            { code: '12', tone: 'warning', title: 'Mon 30/11, morning: late 12 min' },
+            { code: 'Ro', tone: 'critical', title: 'Mon 30/11, afternoon: missing data' },
+          ],
+        },
+        { label: 'Trần Thị B', cells: [{ code: 'X', tone: 'good', title: 'Mon 30/11, morning: on time' }, null] },
+      ],
+      legend: [
+        { code: 'X', label: 'On time', tone: 'good' },
+        { code: 'Ro', label: 'Missing data', tone: 'critical' },
+      ],
+    },
+  ],
+};
+
+test('ô chỉ số có figure: số chính, chi tiết, so kỳ trước và xu hướng cho trình đọc màn hình', async () => {
+  setup(adminMe, { [DAY_KEY]: () => json(chartReport) });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  expect(await screen.findByText('88.9%')).toBeInTheDocument();
+  expect(screen.getByText('(16/18)')).toBeInTheDocument();
+  expect(screen.getByText('Prev. day 91.2%')).toBeInTheDocument();
+  expect(screen.getByText('Trend: 26/11/2026 90.0%, 27/11/2026 91.2%, 30/11/2026 88.9%')).toBeInTheDocument();
+  expect(within(screen.getByText('Data errors').parentElement!).getByText('2')).toHaveClass('text-destructive');
+});
+
+test('breakdown: legend có tên và tổng từng phần, summary là figcaption, Show table mở bảng số', async () => {
+  setup(adminMe, { [DAY_KEY]: () => json(chartReport) });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  const figure = (await screen.findByText(/^38 shifts:/)).closest('figure')!;
+  expect(within(figure).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'On time30',
+    'Late2',
+    'Leave4',
+    'Missing2',
+    'Open7',
+  ]);
+  expect(screen.queryByRole('table', { name: 'Shift Status' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Show table' }));
+  const table = screen.getByRole('table', { name: 'Shift Status' });
+  expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+    'Shift Status',
+    'On time',
+    'Late',
+    'Leave',
+    'Missing',
+    'Open',
+    'Total',
+  ]);
+  expect(within(table).getAllByRole('row')[1]!.textContent).toBe('30/11/2026302427' + '45');
+  expect(screen.getByRole('button', { name: 'Hide table' })).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('ranking: mỗi dòng có tên, ghi chú và số; matrix là bảng có tiêu đề dòng và nghĩa đầy đủ của ô', async () => {
+  setup(adminMe, { [DAY_KEY]: () => json(chartReport) });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  const late = (await screen.findByText('2 late arrivals, longest 23 min.')).closest('figure')!;
+  expect(within(late).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Lê Văn Cmorning shift23 min',
+    'Trần Thị Bafternoon shift, graced6 min',
+  ]);
+
+  const grid = screen.getByRole('table', { name: 'Attendance Grid' });
+  expect(within(grid).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['Lê Văn C', 'Trần Thị B']);
+  expect(within(grid).getByText('Mon 30/11, afternoon: missing data')).toBeInTheDocument();
+  expect(within(grid).getByRole('columnheader', { name: 'Mon 30/11' })).toHaveAttribute('colspan', '2');
+});
+
+test('section kind lạ (server mới hơn trang) bị bỏ qua, các section khác vẫn hiện', async () => {
+  const future = {
+    title: 'Báo cáo',
+    sections: [
+      { kind: 'gauge', heading: 'Kind mới', value: 1 },
+      { kind: 'metrics', heading: 'Chỉ số', items: [{ label: 'Active', value: '25' }] },
+    ],
+  };
+  setup(adminMe, { [DAY_KEY]: () => json(future) });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  expect(await screen.findByText('25')).toBeInTheDocument();
+  expect(screen.queryByText('Kind mới')).not.toBeInTheDocument();
+});
+
+test('chart không có dữ liệu hiện emptyText', async () => {
+  setup(adminMe, {
+    [DAY_KEY]: () =>
+      json({
+        title: 'Báo cáo',
+        sections: [
+          { ...chartReport.sections[1]!, rows: [] } as ReportDto['sections'][number],
+          { kind: 'ranking', heading: 'Late', summary: '', emptyText: 'No late arrivals', rows: [] },
+        ],
+      } satisfies ReportDto),
+  });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  expect(await screen.findByText('No shifts scheduled')).toBeInTheDocument();
+  expect(screen.getByText('No late arrivals')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Show table' })).not.toBeInTheDocument();
+});
+
+test('list dài gập còn 8 dòng, Show all mở hết; mục ngắn xếp nhiều cột', async () => {
+  const names = Array.from({ length: 12 }, (_, i) => `Nhân viên ${i + 1}`);
+  setup(adminMe, {
+    [DAY_KEY]: () =>
+      json({
+        title: 'Báo cáo',
+        sections: [
+          {
+            kind: 'list',
+            heading: 'Not Checked In',
+            emptyText: 'Everyone has checked in',
+            items: names.map((text) => ({ text, approvalRequestId: null })),
+          },
+        ],
+      } satisfies ReportDto),
+  });
+  renderRoute(`/bao-cao/ngay/${DAY}`);
+  const list = within(await screen.findByRole('main')).getByRole('list');
+  expect(within(list).getAllByRole('listitem')).toHaveLength(8);
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 12' }));
+  expect(within(list).getAllByRole('listitem')).toHaveLength(12);
+  expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+});

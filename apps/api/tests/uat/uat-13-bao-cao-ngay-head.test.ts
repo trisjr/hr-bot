@@ -17,7 +17,7 @@ import type { Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, reportDay, UNREACHED_NAME } from './report-day.js';
-import { d, listOf, metricsOf, textOf } from './support.js';
+import { d, listOf, metricsOf, rankingOf, textOf } from './support.js';
 
 let h: Harness;
 let ocean: ReportDocument;
@@ -41,7 +41,7 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
   it('báo cáo Ocean: chỉ người Ocean; quân số 3, có mặt 2; đi muộn, vắng mặt đúng người', () => {
     const doc = ocean;
     expect(metricsOf(doc, 'Headcount')).toEqual({ Members: '3', Present: '2' });
-    expect(listOf(doc, 'Late').map((t) => t.split(':')[0])).toEqual(['Nguyễn Văn A']);
+    expect(rankingOf(doc, 'Late').map((r) => r.label)).toEqual(['Nguyễn Văn A']);
     expect(listOf(doc, 'Absent')).toEqual([`${UNREACHED_NAME}: no punch data yet`]);
     const text = textOf(doc);
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
