@@ -1,21 +1,19 @@
 import { recordIdOf } from '../shared/model/attendance.js';
-import { requestIdOf } from '../shared/model/request.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { DailyLogwork } from '../shared/ports/logwork.js';
 import { instantAt } from '../shared/time.js';
 import type { BotDeps } from './deps.js';
 import { approvalView, approveBlockedOf, decidedState } from './handlers/approval.js';
-import { explanationIssue } from './handlers/explanation.js';
 import { assessLate, checkInDoneView } from './handlers/late.js';
-import { isReversedShift, missingSlots, slotOf } from './punches.js';
+import { slotOf } from './punches.js';
 import type { CheckOutView, View } from './view.js';
-import { CHECKOUT_CHOICE_TIME, punchWindow } from './windows.js';
+import { LOGWORK_SHOWN_UNTIL, punchWindow } from './windows.js';
 
 /** Phần `BotDeps` đủ để dựng view; không gửi thông báo, không xuất file. */
 export type ViewDeps = Omit<BotDeps, 'cards' | 'exporter' | 'rescanLeaves'>;
 
 /** Các intent có view riêng; báo cáo, link file và cảnh báo vận hành không có view. */
-export type ViewIntent = Extract<CardIntent, { kind: 'CHECK_IN' | 'CHECK_OUT' | 'EXPLANATION' | 'APPROVAL' }>;
+export type ViewIntent = Extract<CardIntent, { kind: 'CHECK_IN' | 'CHECK_OUT' | 'APPROVAL' }>;
 
 function requirePerson(personnelId: string | null, kind: ViewIntent['kind']): string {
   if (personnelId === null) throw new Error(`Màn ${kind} phải dành cho một người`);
@@ -39,7 +37,7 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
         };
       }
       const late = await assessLate(deps, { personnelId: pid, workDate: intent.workDate, shift: intent.shift, inAt });
-      return checkInDoneView(deps, { ...base, record, late, now });
+      return checkInDoneView({ ...base, record, late });
     }
     case 'CHECK_OUT': {
       const pid = requirePerson(personnelId, intent.kind);
@@ -53,39 +51,8 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
       if (outAt !== null) return checkOut({ kind: 'done', outAt });
       const w = punchWindow(intent.workDate, 'CHECK_OUT', intent.shift, shifts);
       if (now >= w.end) return checkOut({ kind: 'expired', outAt: null });
-      if (intent.shift === 'Chiều' && now >= instantAt(intent.workDate, CHECKOUT_CHOICE_TIME)) {
-        return checkOut({ kind: 'choices' });
-      }
+      if (now >= instantAt(intent.workDate, LOGWORK_SHOWN_UNTIL)) return checkOut({ kind: 'open' });
       return checkOut({ kind: 'open' }, intent.logwork);
-    }
-    case 'EXPLANATION': {
-      const pid = requirePerson(personnelId, intent.kind);
-      const [record, request] = await Promise.all([
-        deps.attendance.get(recordIdOf(intent.workDate, pid)),
-        deps.requests.get(requestIdOf(intent.requestType, intent.workDate, pid, intent.shift)),
-      ]);
-      const missing = intent.shift === null ? [] : missingSlots(record, intent.shift);
-      const reversed = intent.shift !== null && isReversedShift(record, intent.shift);
-      const state =
-        request !== null
-          ? { kind: 'submitted' as const, status: request.status }
-          : now >= intent.deadline
-            ? { kind: 'expired' as const }
-            : intent.requestType === 'MISSING_PUNCH' && missing.length === 0 && !reversed
-              ? { kind: 'resolved' as const }
-              : { kind: 'open' as const };
-      return {
-        kind: 'explanation',
-        view: {
-          personnelId: pid,
-          workDate: intent.workDate,
-          requestType: intent.requestType,
-          shift: intent.shift,
-          deadline: intent.deadline,
-          issue: explanationIssue(intent.requestType, intent.shift, missing, reversed),
-          state,
-        },
-      };
     }
     case 'APPROVAL': {
       const [request, employees] = await Promise.all([deps.requests.get(intent.requestId), deps.employees.list()]);

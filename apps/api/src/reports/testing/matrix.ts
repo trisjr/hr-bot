@@ -12,14 +12,13 @@ import { SHIFT, scriptedDay, scriptedRules, type ScriptedDay } from './scripted-
  * | Vũ Thị Bích | Nghỉ phép (P) | Đúng giờ, In 13:40 |
  * | Đặng Minh Chương | Vắng (Ro), In 08:20, thiếu Out, MISSING_PUNCH bị từ chối | Đúng giờ, In 13:30 |
  * | Phan Gia Khánh | Đúng giờ, In 08:00 | đang mở, In 13:31, chưa Out |
- * | Lý Hải Yến | Chờ giải trình, chưa In | Muộn, In 13:50, LATE_GRACE đang chờ |
+ * | Lý Hải Yến | Vắng (Ro), chưa In | Muộn, In 13:50, LATE_GRACE đang chờ |
  * | Trịnh Công Thắng | KL | KL |
  * | Ngô Bảo Châu | AttendanceRequired = Không | |
  *
- * Kỳ vọng: Attendance 6/10 (1 ca mở), On-time 6/8, Absence 4/11.
+ * Kỳ vọng: Attendance 6/10 (1 ca mở), On-time 6/8, Absence 5/11.
  *
  * Mọi ca ở đây khớp với `attendanceRules` thật (có test đối chiếu trong `domain-integration.test.ts`).
- * Ca Ro của một ngày chưa quá hạn giải trình chỉ xảy ra khi đơn `MISSING_PUNCH` của ca đó bị từ chối.
  */
 export const MATRIX_DATE = parseLocalDate('2026-12-08');
 export const MATRIX_CTX: ReportContext = ctxAt('2026-12-08T11:00:00Z');
@@ -40,7 +39,7 @@ export function matrixRules(override?: (input: DayInput) => ScriptedDay | undefi
       case PEOPLE.dung.personnelId:
         return scriptedDay(SHIFT.onTime, SHIFT.open);
       case PEOPLE.em.personnelId:
-        return scriptedDay(SHIFT.missing, SHIFT.lateWaiting);
+        return scriptedDay(SHIFT.absent, SHIFT.lateWaiting);
       case PEOPLE.giang.personnelId:
         return scriptedDay(SHIFT.leaveKl);
       default:
@@ -111,7 +110,7 @@ export function matrixDataset(): ReportDataset {
         approver: id('giang'),
         createdAt: new Date('2026-12-08T06:50:00Z'),
       }),
-      // Đơn giải trình ca sáng của Chương bị từ chối nên ca đó là Vắng (Ro) ngay trong ngày
+      // Đơn MISSING_PUNCH cũ của Chương bị từ chối; ca sáng thiếu mốc nên vẫn là Vắng (Ro)
       makeRequest({
         personnelId: id('chi'),
         type: 'MISSING_PUNCH',

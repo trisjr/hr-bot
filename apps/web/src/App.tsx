@@ -5,7 +5,6 @@ import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
 import { EmployeesPage } from './pages/Employees';
-import { ExplanationPage } from './pages/Explanation';
 import { NotFoundPage } from './pages/NotFound';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
 import { TodayPage } from './pages/Today';
@@ -16,7 +15,6 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     children: [
       { path: '/', element: <TodayPage /> },
-      { path: '/giai-trinh/:date/:type/:shift?', element: <ExplanationPage /> },
       { path: '/duyet', element: <ApprovalsPage /> },
       { path: '/duyet/:id', element: <ApprovalPage /> },
       { path: '/admin/cham-ho', element: <AdminProxyPage /> },

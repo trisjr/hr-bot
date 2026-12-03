@@ -21,11 +21,11 @@ describe('stress: chạy trên Postgres', () => {
     expect(r).toMatchObject({ ok: true, rejected: [], notices: [], problems: [] });
   });
 
-  test('báo cáo liệt kê dữ liệu đã tạo: 25 bản ghi, 1 đơn giải trình, log của 1 bản ghi', async () => {
+  test('báo cáo liệt kê dữ liệu đã tạo: 25 bản ghi, không đơn nào, log của 1 bản ghi', async () => {
     const { instances } = await pgStressWorld();
     const r = await runStress(instances, FAKE_WORK_DATE);
     expect(r.created.recordIds).toEqual(STRESS_IDS.map((p) => recordIdOf(FAKE_WORK_DATE, p)).sort());
-    expect(r.created.requestIds).toEqual(['REQ-20261208-STRESS-01-MISSING_PUNCH-Sáng']);
+    expect(r.created.requestIds).toEqual([]);
     expect(r.created.logRecordIds).toEqual([recordIdOf(FAKE_WORK_DATE, 'STRESS-01')]);
     expect(formatReport(r)).toContain('ATT-20261208-STRESS-25');
   });

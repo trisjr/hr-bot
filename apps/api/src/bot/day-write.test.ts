@@ -26,7 +26,6 @@ function proxyWrite(t: TestDeps, time: string, patch: Partial<DayWrite> = {}): D
         at: at(time),
         trigger: 'proxy',
         overwrite: true,
-        shifts: SHIFTS,
       }),
     ...patch,
   };
@@ -286,17 +285,15 @@ describe('writeDay', () => {
 });
 
 describe('toLogEntries', () => {
-  test('Tự điền ghi actor BOT; proxy ghi actor là Admin; self không ra dòng', () => {
+  test('proxy ghi actor là Admin; self không ra dòng', () => {
     const entries = toLogEntries(
       [
         { slot: 'inAfternoon', oldValue: null, newValue: at('13:35'), source: null },
-        { slot: 'outMorning', oldValue: null, newValue: at('12:00'), source: 'Tự điền' },
         { slot: 'inMorning', oldValue: at('08:40'), newValue: at('08:00'), source: 'ADMIN_PROXY' },
       ],
       { at: at('15:00'), actor: 'TNM020', subject: 'TNM001', recordId: 'R', reason: 'lý do' },
     );
-    expect(entries).toHaveLength(2);
-    expect(entries[0]).toMatchObject({ actor: 'BOT', source: 'Tự điền', field: 'OutMorning', reason: null, oldValue: null });
-    expect(entries[1]).toMatchObject({ actor: 'TNM020', source: 'ADMIN_PROXY', field: 'InMorning', reason: 'lý do' });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ actor: 'TNM020', source: 'ADMIN_PROXY', field: 'InMorning', reason: 'lý do' });
   });
 });

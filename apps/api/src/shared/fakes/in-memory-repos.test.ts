@@ -276,9 +276,9 @@ describe('adjustment logs', () => {
   test('lọc theo ngày giờ VN của thời điểm ghi và đọc lại đủ mọi trường', async () => {
     const auto = {
       at: new Date('2026-12-06T17:00:00Z'),
-      actor: 'BOT',
+      actor: 'TNM020',
       subject: 'TNM001',
-      source: 'Tự điền' as const,
+      source: 'ADMIN_PROXY' as const,
       recordId: 'ATT-20261207-TNM001',
       field: 'OutMorning',
       oldValue: null,

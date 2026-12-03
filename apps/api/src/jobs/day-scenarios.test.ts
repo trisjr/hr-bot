@@ -83,10 +83,7 @@ describe('D1: kịch bản ngày', () => {
         ...rows('12:00', 'CHECK_OUT Sáng', morning),
         ...rows('13:30', 'CHECK_IN Chiều', afternoon),
         ...rows('17:30', 'CHECK_OUT Chiều', afternoon),
-        ...rows('18:00', 'EXPLANATION MISSING_PUNCH Chiều', ['TNM003']),
-        ...rows('18:00', 'EXPLANATION NO_LOGWORK', ['TNM001']),
         ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
-        ...rows('23:59', 'EXPLANATION MISSING_PUNCH Chiều', ['TNM020']),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-08', '07:55'));
@@ -145,7 +142,7 @@ describe('D1: kịch bản ngày', () => {
     const events: ClockEvent[] = [
       ...fullDay(h, D, except(REQUIRED, 'TNM001')),
       ...fullDay(h, D, ['TNM001']).slice(0, 3),
-      { at: vn(D, '19:30'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều', 'actual') },
+      { at: vn(D, '19:30'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều') },
     ];
     await h.jobs.bootstrap();
     await runClock(h, vn('2026-12-09', '00:00'), events);
@@ -162,7 +159,7 @@ describe('D1: kịch bản ngày', () => {
     expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
     const slotKinds = daySlots({ date: D, holidays: [], shifts: SHIFTS, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
     expect(slotKinds.sort()).toEqual(
-      ['CHAIN_1800', 'CHAIN_1815', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'DEADLINE_1000', 'END_OF_DAY'],
+      ['CHAIN_1800', 'CHAIN_1815', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'END_OF_DAY'],
     );
     const record = await h.repos.attendance.get(recordIdOf(D, 'TNM001'));
     expect(record).toMatchObject({ outAfternoon: vn(D, '19:30'), dailyCode: 'X', shortfallMinutes: 0 });

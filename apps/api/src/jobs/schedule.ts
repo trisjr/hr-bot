@@ -3,21 +3,20 @@ import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-ru
 import { addDays, dayOfWeek, instantAt, localDateOf, parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import type { MonthRef, Slot, SlotKind } from './types.js';
 
-export type CalendarRules = Pick<AttendanceRules, 'isWorkingDay' | 'explanationDeadline'>;
+export type CalendarRules = Pick<AttendanceRules, 'isWorkingDay'>;
 
 /** Hằng số giờ của design mục 8, 11, 12. Giờ ca lấy từ `config.shifts`. */
 export const CHAIN_1800_AT = parseLocalTime('18:00');
 const CHAIN_1815_AT = parseLocalTime('18:15');
 /** Domain đóng Out chiều lúc này (`src/domain/shift.ts`). */
 export const END_OF_DAY_AT = parseLocalTime('23:59');
-const DEADLINE_AT = parseLocalTime('10:00');
 const MONTH_CLOSE_AT = parseLocalTime('10:30');
 const MIDNIGHT = parseLocalTime('00:00');
 const DAY_MS = 86_400_000;
 const MONTH_CLOSE_WINDOW_MS = 7 * DAY_MS;
 
 /**
- * Số ngày nhìn lùi khi tìm slot còn mở: `END_OF_DAY` mở tới hạn giải trình, có thể sau một kỳ nghỉ dài.
+ * Số ngày nhìn lùi khi tìm slot còn mở và ngày làm việc liền trước, có thể trước một kỳ nghỉ dài.
  * Tết dài nhất vài ngày cộng cuối tuần, 14 ngày là dư.
  */
 export const LOOKBACK_DAYS = 14;
@@ -46,7 +45,7 @@ export const monthLabel = (m: MonthRef): string => `${pad(m.month)}/${m.year}`;
 
 export interface DayScheduleInput {
   date: LocalDate;
-  /** Ngày lễ phủ [`date`, `date + 31`] (hạn giải trình). */
+  /** Ngày lễ phủ `date`. */
   holidays: LocalDate[];
   shifts: ShiftConfig;
   goLiveDate: LocalDate;
@@ -66,32 +65,25 @@ export function daySlots(i: DayScheduleInput): Slot[] {
   const eod = at(END_OF_DAY_AT);
   const d = i.date;
   return [
-    slotOf('DEADLINE_1000', d, at(DEADLINE_AT), endOfDay(d)),
     slotOf('CHECK_IN_AM', d, at(morning.start), at(morning.end)),
     slotOf('CHECK_OUT_AM', d, at(morning.end), at(afternoon.start)),
     slotOf('CHECK_IN_PM', d, at(afternoon.start), at(afternoon.end)),
     slotOf('CHECK_OUT_PM', d, at(afternoon.end), eod),
     slotOf('CHAIN_1800', d, at(CHAIN_1800_AT), eod),
     slotOf('CHAIN_1815', d, at(CHAIN_1815_AT), eod),
-    slotOf('END_OF_DAY', d, eod, i.rules.explanationDeadline(d, i.holidays)),
+    // Mở tới hết ngày hôm sau: bot chết lúc 23:59 thì lần khởi động sau vẫn chạy bù.
+    slotOf('END_OF_DAY', d, eod, endOfDay(addDays(d, 1))),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 /**
- * Chốt công tháng `month` (design mục 12, Q15): 10:30 của ngày hết hạn giải trình cho ngày làm việc cuối
- * tháng, mở 7 ngày. `null` khi cả tháng nằm trước `GoLiveDate`. `holidays` phủ cuối tháng tới hạn đó.
+ * Chốt công tháng `month` (ADR 0001): 10:30 ngày 1 tháng sau, kể cả cuối tuần hay ngày lễ, mở 7 ngày.
+ * `null` khi cả tháng nằm trước `GoLiveDate`.
  */
-export function monthCloseSlot(
-  month: MonthRef,
-  holidays: LocalDate[],
-  goLiveDate: LocalDate,
-  rules: CalendarRules,
-): Slot | null {
+export function monthCloseSlot(month: MonthRef, goLiveDate: LocalDate): Slot | null {
   const last = lastDayOf(month);
   if (last < goLiveDate) return null;
-  let lastWorking = last;
-  while (!rules.isWorkingDay(lastWorking, holidays)) lastWorking = addDays(lastWorking, -1);
-  const closeDate = localDateOf(rules.explanationDeadline(lastWorking, holidays));
+  const closeDate = addDays(last, 1);
   const at = instantAt(closeDate, MONTH_CLOSE_AT);
   return {
     id: `MONTH_CLOSE:${month.year}-${pad(month.month)}`,
@@ -119,26 +111,13 @@ export function candidateSlots(i: ScheduleInput): Slot[] {
   for (let back = LOOKBACK_DAYS; back >= 0; back--) {
     out.push(...daySlots({ ...i, date: addDays(today, -back) }));
   }
-  const close = monthCloseSlot(previousMonthOf(today), i.holidays, i.goLiveDate, i.rules);
+  const close = monthCloseSlot(previousMonthOf(today), i.goLiveDate);
   if (close !== null) out.push(close);
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
 /** Slot đến hạn: `at ≤ now < until`. */
 export const isDue = (s: Slot, now: Date): boolean => s.at.getTime() <= now.getTime() && now.getTime() < s.until.getTime();
-
-/**
- * Các ngày có hạn giải trình là 10:00 của ngày làm việc `date`: ngày làm việc liền trước và các ngày không
- * làm việc xen giữa (không trước `GoLiveDate`).
- */
-export function daysDueAt(date: LocalDate, holidays: LocalDate[], goLiveDate: LocalDate, rules: CalendarRules): LocalDate[] {
-  const out: LocalDate[] = [];
-  for (let d = addDays(date, -1); d >= goLiveDate && out.length <= LOOKBACK_DAYS; d = addDays(d, -1)) {
-    out.unshift(d);
-    if (rules.isWorkingDay(d, holidays)) break;
-  }
-  return out;
-}
 
 /** Ngày làm việc cuối của tuần ISO chứa `date` (Q20). */
 export function isLastWorkingDayOfWeek(date: LocalDate, holidays: LocalDate[], rules: CalendarRules): boolean {
@@ -152,12 +131,12 @@ export function isLastWorkingDayOfWeek(date: LocalDate, holidays: LocalDate[], r
 
 /**
  * Khoảng ngày còn mở (design mục 5): tháng hiện tại, cộng tháng trước khi chưa tới giờ chốt công của nó;
- * không trước `GoLiveDate`. `holidays` như `ScheduleInput`.
+ * không trước `GoLiveDate`.
  */
-export function openRange(now: Date, holidays: LocalDate[], goLiveDate: LocalDate, rules: CalendarRules) {
+export function openRange(now: Date, goLiveDate: LocalDate) {
   const today = localDateOf(now);
   const prev = previousMonthOf(today);
-  const close = monthCloseSlot(prev, holidays, goLiveDate, rules);
+  const close = monthCloseSlot(prev, goLiveDate);
   const from = close !== null && now < close.at ? firstDayOf(prev) : firstOfMonth(today);
   return { from: from < goLiveDate ? goLiveDate : from, to: today };
 }

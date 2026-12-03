@@ -36,10 +36,10 @@ test('adminWeekly: biến động nhân sự gồm vào làm, nghỉ việc, chu
   ]);
 });
 
-test('adminWeekly: ca thiếu dữ liệu và giải trình theo tuần', () => {
+test('adminWeekly: ca Ro thiếu dữ liệu và đơn theo tuần', () => {
   const data = adminWeeklyData(weeklyInput());
   expect(data.missingShifts).toBe(1);
-  expect(data.missing[0]).toMatchObject({ personnelId: id('an'), shift: 'Sáng', kind: 'MISSING_DATA' });
+  expect(data.missing[0]).toMatchObject({ personnelId: id('an'), shift: 'Sáng' });
   expect(data.audit).toEqual({ approved: 1, rejected: 1, pending: 2 });
   expect(data.backlog.map((b) => b.request.personnelId).sort()).toEqual([id('chi'), id('dung')].sort());
 });

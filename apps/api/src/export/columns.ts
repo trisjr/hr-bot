@@ -7,8 +7,6 @@ import { formatDate, formatDateTime } from '../reports/format.js';
 
 const SOURCE_LABELS: Record<AdjustmentSource, string> = {
   ADMIN_PROXY: 'Admin proxy',
-  'Giải trình duyệt': 'Approved explanation',
-  'Tự điền': 'Auto-fill',
 };
 
 /**
@@ -135,7 +133,7 @@ export const LOG_COLUMNS: ColumnDef<AdjustmentLog>[] = [
   { key: 'at', header: 'Timestamp', width: 18, value: (r) => formatDateTime(r.at) },
   { key: 'actor', header: 'Actor', width: 16, value: (r) => r.actor },
   { key: 'subject', header: 'Subject', width: 16, value: (r) => r.subject },
-  { key: 'source', header: 'Source', width: 20, value: (r) => SOURCE_LABELS[r.source] },
+  { key: 'source', header: 'Source', width: 20, value: (r) => SOURCE_LABELS[r.source] ?? r.source },
   { key: 'recordId', header: 'Record ID', width: 26, value: (r) => r.recordId },
   { key: 'field', header: 'Field', width: 16, value: (r) => r.field },
   { key: 'oldValue', header: 'Old Value', width: 22, value: (r) => r.oldValue },

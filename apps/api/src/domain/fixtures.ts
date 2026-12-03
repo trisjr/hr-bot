@@ -127,7 +127,7 @@ export function request(type: RequestType, status: RequestStatus, o: RequestOpti
   };
 }
 
-/** Mặc định: ngày `D`, `now` = 09:00 ngày D+1 (mọi ca đã đóng, chưa tới hạn giải trình). */
+/** Mặc định: ngày `D`, `now` = 09:00 ngày D+1 (mọi ca đã đóng). */
 export function dayInput(overrides: Partial<DayInput> = {}): DayInput {
   const workDate = overrides.workDate ?? D;
   return {
@@ -203,7 +203,7 @@ export const SCENARIOS: Array<[string, DayInput]> = [
     'muộn rồi Ro, chiều về sớm',
     dayInput({ record: record({ in1: '08:20', in2: '13:30', out2: '17:00' }), now: at('2026-12-09', '10:00') }),
   ],
-  ['thiếu Out sáng, chờ giải trình', dayInput({ record: record({ in1: '08:30', in2: '13:30', out2: '17:30' }) })],
+  ['thiếu Out sáng, Ro', dayInput({ record: record({ in1: '08:30', in2: '13:30', out2: '17:30' }) })],
   [
     'Out sớm hơn In',
     dayInput({ record: fullDay({ in2: '14:00', out2: '13:40' }), now: at('2026-12-09', '10:00') }),

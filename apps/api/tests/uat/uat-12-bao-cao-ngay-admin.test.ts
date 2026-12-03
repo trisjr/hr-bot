@@ -2,7 +2,7 @@
  * UAT #12. Spec gốc mục III: "18:00 gửi Daily Report cho Admin → Thẻ kiểm soát gửi đúng Kênh Admin (đủ 10 nhóm chỉ số
  * chấm công, ngoại lệ & ca cần xử lý)." 10 nhóm theo spec mục 2.2 phần 1: Tổng nhân sự, Check-in, Check-out, Đúng giờ,
  * Đi muộn, Nghỉ phép, Thiếu dữ liệu, Giải trình, Ngoại lệ, Xử lý.
- * Design: mục 8 (chuỗi 18:00: quét, gửi thông báo giải trình, rồi báo cáo ngày Admin), mục 11 (mọi số đếm chỉ tính người
+ * Design: mục 8 (chuỗi 18:00: quét rồi gửi báo cáo ngày Admin; ADR 0001 bỏ thông báo giải trình), mục 11 (mọi số đếm chỉ tính người
  * AttendanceRequired = Có; đã check-in, chưa check-out, đã check-out theo người; On-time Rate theo lượt In mọi nguồn; ca
  * đóng mà thiếu mốc ở mục thiếu dữ liệu; Ngoại lệ đếm theo RecordID trong ngày VN của At; Lỗi dữ liệu; Thông báo gửi lỗi
  * (design Power Automate mục 7); danh sách đơn chờ có nút duyệt 1 chạm, gồm đơn chờ Admin và đơn chờ Head), mục 5 (nơi nhận
@@ -17,7 +17,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import { HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
-import { DAY2, GRACE_REQUEST, reportDay, TNM001_EXPLANATION, TNM003_EXPLANATION, UNREACHED_NAME } from './report-day.js';
+import { DAY2, GRACE_REQUEST, reportDay, UNREACHED_NAME } from './report-day.js';
 import { d, listOf, metricsOf, reportsSent, sectionOf } from './support.js';
 
 let sent: ReturnType<typeof reportsSent>;
@@ -74,20 +74,19 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(missing[0]).toBe('Phạm Head Ocean: missing afternoon Check-in');
   });
 
-  it('8. Giải trình nộp trong ngày: đã gửi 4, chờ duyệt 3, đã duyệt 1, từ chối 0', () => {
-    expect(metricsOf(doc, 'Explanations')).toEqual({ Sent: '4', Pending: '3', Approved: '1', Rejected: '0' });
+  it('8. Đơn nộp trong ngày: đã gửi 1 (LATE_GRACE), chờ duyệt 1, không còn đơn giải trình', () => {
+    expect(metricsOf(doc, 'Explanations')).toEqual({ Sent: '1', Pending: '1', Approved: '0', Rejected: '0' });
   });
 
-  it('9. Ngoại lệ: 1 chấm công hộ, 1 điều chỉnh công do giải trình duyệt, 0 tự điền, 3 lỗi dữ liệu', () => {
-    expect(Object.values(metricsOf(doc, 'Exceptions'))).toEqual(['1', '1', '0', '3']);
+  it('9. Ngoại lệ: 1 chấm công hộ, 3 lỗi dữ liệu', () => {
+    expect(Object.values(metricsOf(doc, 'Exceptions'))).toEqual(['1', '3']);
   });
 
-  it('10. Cần xử lý ngay: 3 người thiếu dữ liệu kèm hạn 09/12 10:00, 2 đơn chờ Admin, 3 lỗi dữ liệu', () => {
+  it('10. Cần xử lý ngay: 3 người thiếu dữ liệu kèm gợi ý chấm hộ, 1 đơn chờ Admin, 3 lỗi dữ liệu', () => {
     const actions = listOf(doc, 'Immediate Actions');
-    expect(actions).toHaveLength(8);
-    expect(actions[0]).toBe('Phạm Head Ocean: missing afternoon Check-in, explanation due 09/12/2026 10:00');
+    expect(actions).toHaveLength(7);
+    expect(actions[0]).toBe('Phạm Head Ocean: missing afternoon Check-in, add by proxy punch if there is a valid reason');
     expect(actions).toContain('Nguyễn Văn A: Late grace request pending Admin approval');
-    expect(actions).toContain('Lê Văn C: Missing punch explanation pending Admin approval');
   });
 
   it('Lỗi dữ liệu: Out không có In, Unit 2 Head, Member không có Unit', () => {
@@ -108,9 +107,9 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(doc.sections.map((s) => s.heading)).not.toContain('Bot Not Installed');
   });
 
-  it('Đơn chờ duyệt: đơn chờ Admin và đơn chờ Head (Admin duyệt thay), mỗi đơn có nút duyệt 1 chạm', () => {
+  it('Đơn chờ duyệt: đơn LATE_GRACE chờ Admin có nút duyệt 1 chạm', () => {
     const s = sectionOf(doc, 'Pending Approvals');
     if (s.kind !== 'list') throw new Error('cần danh sách');
-    expect(s.items.map((i) => i.approvalRequestId).sort()).toEqual([GRACE_REQUEST, TNM001_EXPLANATION, TNM003_EXPLANATION].sort());
+    expect(s.items.map((i) => i.approvalRequestId)).toEqual([GRACE_REQUEST]);
   });
 });

@@ -1,6 +1,6 @@
 ---
 name: attendance-rules
-description: Quy tắc tính công của HR bot trong apps/api/src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, hạn nộp giải trình, và mọi câu hỏi kiểu "ngày này tính công thế nào".
+description: Quy tắc tính công của HR bot trong apps/api/src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, ca thiếu mốc thành Ro, và mọi câu hỏi kiểu "ngày này tính công thế nào".
 model: opus
 effort: high
 ---
@@ -14,13 +14,12 @@ Thư mục `apps/api/src/domain/`. Tất cả là **hàm thuần**: nhận dữ 
 Đọc kỹ trong design:
 - Mục 7: toàn bộ quy tắc.
 - Mục 6: các cột của `HR_Attendance_Records`, giá trị của `Shift*Status` và `DailyCode`.
-- Mục 8: `AUTO_OUT_MORNING`, `[Tan ca sớm]`, 2 nút sau 18:00.
+- Không còn tự điền Out sáng, tan ca sớm hay giải trình: ca thiếu mốc khi khung đóng thành Ro, không tính vi phạm; Admin chấm hộ thì tính lại ngày (issue #33, ADR 0001).
 - Mục 12: trạng thái `Chờ` và `GoLiveDate`.
 
 Các hàm cần có (chữ ký cụ thể theo `apps/api/src/shared/`):
 - `computeDay(record, leaves, holidays, requests)` trả về trạng thái từng ca, `DailyCode`, `LateMinutes`, `EarlyMinutes`, `ShortfallMinutes`, `IsCompensated`.
 - Trừ công cuối tháng từ tổng phút lũy kế.
-- Hạn nộp giải trình: 10:00 của ngày làm việc kế tiếp, bỏ qua cuối tuần và ngày lễ.
 - Kiểm tra đủ điều kiện ân hạn, trong đó "lần đầu trong tuần" tính theo tuần Thứ 2 đến CN.
 - Không có OT: phút sau 17:30 chỉ dùng để làm bù phút muộn đã được ân hạn (issue #32).
 
@@ -38,7 +37,7 @@ Mỗi quy tắc ở mục 7 có ít nhất một test. Thêm test cho các biên
 - Ân hạn lần thứ 2 trong cùng tuần; ân hạn ngày CN rồi sang Thứ 2.
 - Làm bù đủ số phút muộn được ân hạn (tính sau ca cuối) và thiếu vài phút.
 - Nửa ngày phép + nửa ngày làm, ra mã ghép như `0.5X+0.5P`.
-- Hạn giải trình rơi qua cuối tuần và qua ngày lễ.
+- Ca có In không có Out: Ro khi khung Check-out đóng, không có trạng thái chờ.
 - Ngày trước `GoLiveDate`.
 
 Biên nào spec không nói rõ (ví dụ 08:15:30 tính đúng giờ hay muộn) thì làm theo cách hiểu đã đề xuất, ghi vào báo cáo và hỏi lead.

@@ -269,9 +269,9 @@ export function describeRepoContract(
     test('lọc theo ngày giờ VN của thời điểm ghi', async () => {
       const { logs } = await make();
       const base = {
-        actor: 'BOT',
+        actor: 'TNM020',
         subject: 'TNM001',
-        source: 'Tự điền' as const,
+        source: 'ADMIN_PROXY' as const,
         recordId: 'ATT-20261207-TNM001',
         field: 'OutMorning',
         oldValue: null,

@@ -190,7 +190,8 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   const items = await fresh.notifications.listInRange(D, D);
   const byRecipient = (email: string) => items.filter((i) => i.recipient === email).length;
   expect(byRecipient('tnm001@tenomad.test')).toBe(4);
-  expect(byRecipient('tnm002@tenomad.test')).toBe(5);
+  // TNM002 quên check-out chiều: ca chiều thành Ro lúc 23:59, không có thông báo giải trình (ADR 0001).
+  expect(byRecipient('tnm002@tenomad.test')).toBe(4);
   expect(byRecipient('tnm010@tenomad.test')).toBe(4);
   expect(byRecipient('tnm020@tenomad.test')).toBe(5);
   expect(byRecipient('tnm030@tenomad.test')).toBe(0);
@@ -216,14 +217,13 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
       ]),
       '18:00 TNM020 REPORT Ngày Admin',
       `18:00 ${OWNER} REPORT Ngày Admin`,
-      '23:59 TNM002 EXPLANATION MISSING_PUNCH Chiều',
     ].sort(),
   );
 
   const records = new Map((await fresh.attendance.listInRange(D, D)).map((r) => [r.personnelId, r]));
   expect([...records.keys()].sort()).toEqual(['TNM001', 'TNM002', 'TNM010', 'TNM020']);
   expect(records.get('TNM001')).toMatchObject({ dailyCode: 'X', logworkStatus: 'Có', shift1Status: 'Đúng giờ' });
-  expect(records.get('TNM002')).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Chờ giải trình' });
+  expect(records.get('TNM002')).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Vắng (Ro)' });
   expect(records.get('TNM020')?.logworkStatus).toBe('Không áp dụng');
   expect(await fresh.attendance.get(recordIdOf(D, 'TNM030'))).toBeNull();
 });

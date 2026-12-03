@@ -7,7 +7,6 @@ import type {
   MeDto,
   ReportDto,
   TodayDto,
-  ViewDto,
 } from '@hr-bot/contract';
 import { Hono, type HonoRequest } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -32,7 +31,6 @@ import {
   MAX_IMPORT_BYTES,
   updateEmployee,
 } from './employees.js';
-import { explanationData } from './explanation.js';
 import { ACTION_FAILED, PHASE1_VERBS, REPORT_FORBIDDEN, UNKNOWN_ACTION, UNKNOWN_VIEWER } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
@@ -40,7 +38,6 @@ import { punchOpensAt, todayPage } from './today.js';
 const UNAUTHENTICATED = 'Not signed in.';
 const BAD_ORIGIN = 'Invalid request.';
 const NOT_FOUND = 'Not found.';
-const UNRECOGNIZED = 'Account not recognized. Please contact HR.';
 const BAD_BODY = 'Request body must be a JSON object.';
 const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
 const NO_FILE = 'No file selected.';
@@ -117,13 +114,12 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       now: now.toISOString(),
     };
     if (employee === null) {
-      const sources = { autoFilledMorningOut: false, hasProxyPunch: false };
-      return c.json({ punches: [], todo: [], pending: [], dayOff: null, shiftsOnLeave: [], sources, ...day } satisfies TodayDto);
+      const sources = { hasProxyPunch: false };
+      return c.json({ punches: [], pending: [], dayOff: null, shiftsOnLeave: [], sources, ...day } satisfies TodayDto);
     }
     const page = await todayPage(deps, employee, now);
     const today: TodayDto = {
       punches: page.punches.map((v) => ({ view: toDto(v), opensAt: punchOpensAt(deps, v, now)?.toISOString() ?? null })),
-      todo: page.todo.map(({ text, href }) => ({ text, href })),
       pending: page.pending.map(listItem),
       dayOff: page.dayOff,
       shiftsOnLeave: page.shiftsOnLeave,
@@ -131,21 +127,6 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       ...day,
     };
     return c.json(today);
-  });
-
-  app.get('/api/explanations/:date/:type/:shift?', async (c) => {
-    const { date, type, shift } = c.req.param();
-    const data = await explanationData(deps, c.get('viewer'), { date, type, shift });
-    switch (data.kind) {
-      case 'invalid':
-        return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
-      case 'unrecognized':
-        return c.json({ error: UNRECOGNIZED } satisfies ApiError, 403);
-      case 'notOpen':
-        return c.json({ kind: 'notice', title: 'Explanation', lines: [data.text] } satisfies ViewDto);
-      case 'view':
-        return c.json(toDto(data.view));
-    }
   });
 
   app.get('/api/approvals', async (c) => {

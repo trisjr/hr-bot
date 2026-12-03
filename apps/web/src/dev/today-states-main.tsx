@@ -52,16 +52,12 @@ const checkOut = (
   view: { kind: 'checkOut', view: { personnelId: 'TNM001', workDate: DAY, shift, logwork, state: s } },
   opensAt,
 });
-const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE, canLeaveEarly = false) =>
-  ({ kind: 'done', inAt: at(hhmm), late, outAt: null, canLeaveEarly }) as const;
+const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) =>
+  ({ kind: 'done', inAt: at(hhmm), late, outAt: null }) as const;
 const doneOut = (hhmm: string) => ({ kind: 'done', outAt: at(hhmm) }) as const;
 const OPEN = { kind: 'open' } as const;
 
 const morningDone = [checkIn('Sáng', doneIn('08:04')), checkOut('Sáng', doneOut('12:01'))];
-const TODO = [
-  { text: 'Submit explanation for missing morning shift punch on 04/12, due 10:00 08/12', href: '/giai-trinh/2026-12-04/MISSING_PUNCH/S%C3%A1ng' },
-  { text: 'Submit explanation for missing logwork on 03/12, due 10:00 07/12', href: '/giai-trinh/2026-12-03/NO_LOGWORK' },
-];
 
 const PENDING: ApprovalListItemDto[] = [
   { requestId: 'R1', requesterName: 'Trần Thị Bích', type: 'LATE_GRACE', date: '2026-12-01', shift: 'Sáng' },
@@ -75,7 +71,6 @@ const PENDING: ApprovalListItemDto[] = [
 interface Scene {
   now: string;
   punches: TodayPunchDto[];
-  todo?: TodayDto['todo'];
   pending?: ApprovalListItemDto[];
   shiftsOnLeave?: TodayDto['shiftsOnLeave'];
   dayOff?: TodayDto['dayOff'];
@@ -96,7 +91,7 @@ const SCENES: Record<string, Scene> = {
   'checked-in': {
     now: '09:10',
     punches: [
-      checkIn('Sáng', doneIn('08:04', NONE, true)),
+      checkIn('Sáng', doneIn('08:04')),
       checkOut('Sáng', OPEN, at('12:00')),
       checkIn('Chiều', OPEN, at('13:30')),
       checkOut('Chiều', OPEN, at('17:30')),
@@ -105,7 +100,7 @@ const SCENES: Record<string, Scene> = {
   late: {
     now: '08:42',
     punches: [
-      checkIn('Sáng', doneIn('08:41', { kind: 'askReason', lateMinutes: 26 }, true)),
+      checkIn('Sáng', doneIn('08:41', { kind: 'askReason', lateMinutes: 26 })),
       checkOut('Sáng', OPEN, at('12:00')),
       checkIn('Chiều', OPEN, at('13:30')),
       checkOut('Chiều', OPEN, at('17:30')),
@@ -119,7 +114,6 @@ const SCENES: Record<string, Scene> = {
       checkIn('Chiều', OPEN),
       checkOut('Chiều', OPEN, at('17:30')),
     ],
-    todo: TODO.slice(0, 1),
   },
   'in-shift': {
     now: '15:20',
@@ -133,9 +127,9 @@ const SCENES: Record<string, Scene> = {
     now: '17:45',
     punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, LOGWORK)],
   },
-  choices: {
+  'after-18': {
     now: '18:30',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', { kind: 'choices' })],
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN)],
   },
   done: {
     now: '18:05',
@@ -149,14 +143,13 @@ const SCENES: Record<string, Scene> = {
       checkIn('Chiều', { kind: 'expired', inAt: null, outAt: null }),
       checkOut('Chiều', { kind: 'expired', outAt: null }),
     ],
-    todo: TODO,
   },
   halfday: {
     now: '13:42',
     punches: [checkIn('Chiều', OPEN), checkOut('Chiều', OPEN, at('17:30'))],
     shiftsOnLeave: [{ shift: 'Sáng', type: 'P' }],
   },
-  'auto-filled': {
+  proxy: {
     now: '13:42',
     punches: [
       checkIn('Sáng', doneIn('08:04')),
@@ -164,9 +157,9 @@ const SCENES: Record<string, Scene> = {
       checkIn('Chiều', doneIn('13:35')),
       checkOut('Chiều', OPEN, at('17:30')),
     ],
-    sources: { autoFilledMorningOut: true, hasProxyPunch: true },
+    sources: { hasProxyPunch: true },
   },
-  empty: { now: '09:00', punches: [], todo: TODO.slice(1) },
+  empty: { now: '09:00', punches: [] },
   holiday: { now: '09:00', punches: [], dayOff: { kind: 'holiday', name: 'Giỗ Tổ Hùng Vương' } },
   weekend: { now: '09:00', punches: [], dayOff: { kind: 'weekend' } },
   leave: { now: '09:00', punches: [], dayOff: { kind: 'leave', type: 'P' } },
@@ -179,7 +172,6 @@ const SCENES: Record<string, Scene> = {
       checkIn('Chiều', OPEN),
       checkOut('Chiều', OPEN, at('17:30')),
     ],
-    todo: TODO,
     pending: PENDING,
   },
 };
@@ -193,11 +185,10 @@ const me: MeDto =
 
 const today = (): TodayDto => ({
   punches: scene.punches,
-  todo: scene.todo ?? [],
   pending: scene.pending ?? [],
   dayOff: scene.dayOff ?? null,
   shiftsOnLeave: scene.shiftsOnLeave ?? [],
-  sources: scene.sources ?? { autoFilledMorningOut: false, hasProxyPunch: false },
+  sources: scene.sources ?? { hasProxyPunch: false },
   shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
   now: at(scene.now),
 });
@@ -213,7 +204,7 @@ function punch(fields: Record<string, string>): ActionResultDto {
   const old = scene.punches[i]!;
   const next =
     old.view.kind === 'checkIn'
-      ? checkIn(old.view.view.shift, doneIn(scene.now, NONE, true))
+      ? checkIn(old.view.view.shift, doneIn(scene.now))
       : old.view.kind === 'checkOut'
         ? checkOut(old.view.view.shift, doneOut(scene.now), null, old.view.view.logwork)
         : old;

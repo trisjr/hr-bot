@@ -1,8 +1,8 @@
 /**
  * UAT #3. Spec gốc mục III: "Đúng 12:00 gửi thẻ Check-out sáng → Bấm xác nhận → Ghi nhận giờ Out sáng trên SharePoint
  * (0.5 công)."
- * Design: mục 8 (trang Check-out sáng 12:00, bấm được 12:00–13:30; quên bấm mà vẫn Check-in chiều thì tự điền Out sáng
- * 12:00, cờ AUTO_OUT_MORNING, log nguồn Tự điền, người thực hiện BOT; bấm ngoài khung thì trang báo hết hạn), mục 7 (ca có đủ In,
+ * Design: mục 8 (trang Check-out sáng 12:00, bấm được 12:00–13:30; quên bấm thì ca sáng thành Ro, không tự điền Out sáng
+ * (ADR 0001); bấm ngoài khung thì trang báo hết hạn), mục 7 (ca có đủ In,
  * Out là ca hợp lệ, 0.5 công; ca còn lại đang mở thì DailyCode ghi 0.5X), mục 6 (log điều chỉnh). Plan P2 Q10 (thông báo
  * Check-out gửi cho mọi người nhận ca đó, kể cả người chưa check-in).
  * Spec khác design: không.
@@ -54,23 +54,20 @@ describe('UAT #3: 12:00 trang Check-out sáng, bấm ghi Out sáng', () => {
     await runClock(h, vn(DAY, '13:29'));
     const shown = await sim.sentView('TNM001', (i) => i.kind === 'CHECK_OUT' && i.shift === 'Sáng');
     sim.at(DAY, '13:30');
-    const after = checkOutOf(await sim.pressPunch('TNM001', shown, 'confirm'));
+    const after = checkOutOf(await sim.pressPunch('TNM001', shown));
     expect(after.state).toEqual({ kind: 'expired', outAt: null });
     expect((await sim.record('TNM001', DAY))?.outMorning).toBeNull();
   });
 
-  it('quên Check-out sáng nhưng tự Check-in chiều 13:35: Out sáng tự điền 12:00, cờ AUTO_OUT_MORNING, 1 dòng log Tự điền do BOT', async () => {
+  it('quên Check-out sáng nhưng tự Check-in chiều 13:35: không tự điền Out sáng, ca sáng Ro, không log (ADR 0001)', async () => {
     const { h, sim } = await morning();
     await runClock(h, vn(DAY, '13:40'), [{ at: vn(DAY, '13:35'), run: () => sim.pressSent('TNM001', 'CHECK_IN', 'Chiều') }]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
-      outMorning: vn(DAY, '12:00'),
+      outMorning: null,
       inAfternoon: vn(DAY, '13:35'),
-      shift1Status: 'Đúng giờ',
-      flags: ['AUTO_OUT_MORNING'],
+      shift1Status: 'Vắng (Ro)',
+      flags: [],
     });
-    const logs = await h.repos.logs.listInRange(d(DAY), d(DAY));
-    expect(logs).toMatchObject([
-      { actor: 'BOT', subject: 'TNM001', source: 'Tự điền', field: 'OutMorning', oldValue: null, newValue: vn(DAY, '12:00').toISOString() },
-    ]);
+    expect(await h.repos.logs.listInRange(d(DAY), d(DAY))).toEqual([]);
   });
 });

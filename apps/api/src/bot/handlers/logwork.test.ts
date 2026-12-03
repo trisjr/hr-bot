@@ -52,11 +52,11 @@ describe('handleRecheckLogwork', () => {
     expect(t.logwork.calls).toEqual([]);
   });
 
-  test('Kiểm tra lại sau 18:00 chưa có Out: view 2 lựa chọn, không hiện logwork', async () => {
+  test('Kiểm tra lại sau 18:00 chưa có Out: thẻ vẫn mở, không hiện logwork', async () => {
     const t = makeTestDeps(at('18:30'));
     t.logwork.setDaily('cu1', D, { status: 'Không', lines: [], error: null });
     const v = await checkOut(t);
-    expect(v.state).toEqual({ kind: 'choices' });
+    expect(v.state).toEqual({ kind: 'open' });
     expect(v.logwork).toBeNull();
     expect(t.logwork.calls).toEqual([]);
   });

@@ -62,8 +62,8 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
 
     h.repos.leaves.remove(leave!.id);
     await runClock(h, vn(D, '14:06'));
-    // Không có mốc In sáng, khung In sáng đã đóng lúc 12:00.
-    expect((await statuses(h, 'TNM001'))[0]).toBe('Chờ giải trình');
+    // Không có mốc In sáng, khung In sáng đã đóng lúc 12:00: Ro (ADR 0001).
+    expect((await statuses(h, 'TNM001'))[0]).toBe('Vắng (Ro)');
   });
 
   test('HR thêm nghỉ lúc 17:59:30, sau vòng quét cuối: chuỗi 18:00 tự quét trước khi gửi link báo cáo', async () => {
@@ -77,21 +77,17 @@ describe('D3: HR sửa nghỉ phép sau khi thẻ đã gửi', () => {
     ]);
     expect((await statuses(h, 'TNM002'))[1]).toBe('Nghỉ không lương (KL)');
     expect(listItems(await adminDaily(h), 'Leave').some((t) => t.includes('Trần Thị B'))).toBe(true);
-    // Thẻ giải trình 18:00 không gửi cho ca chiều đã nghỉ.
-    const explanations = sentCards(h).filter(([, who, l]) => who === 'TNM002' && l.startsWith('EXPLANATION'));
-    expect(explanations.map(([, , l]) => l)).toEqual(['EXPLANATION MISSING_PUNCH Sáng']);
   });
 });
 
 describe('D3: ngày lễ đổi, quét lỗi', () => {
-  test('bỏ ngày lễ Thứ 2: hạn giải trình của Thứ 6 về 10:00 Thứ 2, ca thiếu của mọi người thành Ro (Q14)', async () => {
+  test('bỏ ngày lễ Thứ 6 đã qua: quét lại thì ca thiếu của mọi người ngày đó thành Ro', async () => {
     const mon = d('2026-12-07');
     const fri = d('2026-12-04');
     const h = createHarness({ now: vn(mon, '10:30'), goLiveDate: d('2026-12-01') });
-    const [holiday] = h.repos.holidays.seed([{ date: mon, name: 'Lễ thử' }]);
+    const [holiday] = h.repos.holidays.seed([{ date: fri, name: 'Lễ thử' }]);
     await h.jobs.bootstrap();
-    expect(await statuses(h, 'TNM001', fri)).toEqual(['Chờ giải trình', 'Chờ giải trình']);
-    expect(await statuses(h, 'TNM020', fri)).toEqual(['Chờ giải trình', 'Chờ giải trình']);
+    expect(await statuses(h, 'TNM001', fri)).not.toContain('Vắng (Ro)');
 
     h.repos.holidays.remove(holiday!.id);
     await h.jobs.rescanLeaves();

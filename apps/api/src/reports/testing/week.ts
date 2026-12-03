@@ -35,7 +35,7 @@ export function weekRules(): AttendanceRules {
       return scriptedDay(SHIFT.onTime, { ...SHIFT.onTime, earlyMinutes: 30, violations: ['EARLY_LEAVE'] }, { shortfall: 30 });
     }
     if (p === id('binh') && day === d('2026-12-07')) return scriptedDay(SHIFT.leaveP, SHIFT.onTime);
-    if (p === id('an') && day === d('2026-12-09')) return scriptedDay(SHIFT.missing, SHIFT.onTime);
+    if (p === id('an') && day === d('2026-12-09')) return scriptedDay(SHIFT.absent, SHIFT.onTime);
     if (p === id('dung') && day === d('2026-12-08')) {
       return scriptedDay({ ...SHIFT.late, violations: ['LATE_NOT_GRACED'] }, SHIFT.onTime, { shortfall: 10 });
     }
@@ -100,8 +100,7 @@ export function weekDataset(opts: { transfer?: boolean } = {}): ReportDataset {
       log({ id: 'c', field: 'InAfternoon' }),
       log({ id: 'd', recordId: recordIdOf(d('2026-12-08'), id('binh')), subject: id('binh') }),
       log({ id: 'e', actor: id('em'), recordId: recordIdOf(d('2026-12-10'), id('dung')), subject: id('dung') }),
-      // Không phải chấm hộ, và ngoài tuần: không tính.
-      log({ id: 'f', source: 'Tự điền' }),
+      // Ngoài tuần: không tính.
       log({ id: 'g', at: new Date('2026-12-14T04:00:00Z'), recordId: recordIdOf(d('2026-12-14'), id('an')) }),
     ],
   });

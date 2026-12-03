@@ -22,7 +22,6 @@ export interface Jobs {
 }
 
 export type SlotKind =
-  | 'DEADLINE_1000'
   | 'CHECK_IN_AM'
   | 'CHECK_OUT_AM'
   | 'CHECK_IN_PM'

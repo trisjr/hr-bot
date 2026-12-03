@@ -10,7 +10,7 @@ interface LeaveSnapshot {
   holidays: Map<string, Holiday>;
 }
 
-/** Ngày lễ `H` đổi thì hạn giải trình của các ngày từ `H − 31` tới `H` có thể đổi (G5, Q14). */
+/** Ngày lễ `H` đổi thì tính lại các ngày từ `H − 31` tới `H` (G5, Q14). */
 const HOLIDAY_REACH_DAYS = 31;
 
 function leaveKey(l: Leave): string {
@@ -56,8 +56,7 @@ export class Rescanner {
     const today = localDateOf(now);
     const hw = holidayWindow(now);
     const holidayList = await ctx.holidays.listInRange(hw.from, hw.to);
-    const holidayDates = holidayList.map((h) => h.date);
-    const range = openRange(now, holidayDates, ctx.config.goLiveDate, ctx.rules);
+    const range = openRange(now, ctx.config.goLiveDate);
     const leaves = await ctx.leaves.listInRange(range.from, range.to);
     const next: LeaveSnapshot = {
       leaves: new Map(leaves.map((l) => [l.id, l])),

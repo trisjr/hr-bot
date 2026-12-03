@@ -1,14 +1,12 @@
 // Kịch bản 2 ngày dùng chung cho UAT #12, #13, #14: báo cáo ngày 08/12/2026 (Thứ 3) có đủ các tình huống của spec gốc
-// mục 2.2. Ngày 07/12 chỉ để có thông báo giải trình mà nhân viên nộp trong ngày 08/12. Mọi lượt bấm đi qua trang jobs đã thông báo
-// và handler thật; nghỉ phép, nhân viên đọc qua cache thật.
+// mục 2.2. Ngày 07/12 chỉ để có ngày trước có ca thiếu mốc (thành Ro, không có giải trình, ADR 0001). Mọi lượt bấm đi qua
+// trang jobs đã thông báo và handler thật; nghỉ phép, nhân viên đọc qua cache thật.
 //
 // Ngày 08/12 (fixture + TNM040):
-// - TNM001 (Ocean): In 08:20 có lý do (LATE_GRACE chờ Admin), đủ 3 mốc còn lại; 09:10 nộp giải trình thiếu Out chiều
-//   ngày 07/12 (chờ Head Ocean).
+// - TNM001 (Ocean): In 08:20 có lý do (LATE_GRACE chờ Admin), đủ 3 mốc còn lại.
 // - TNM002 (không Unit): đủ 4 mốc đúng giờ.
-// - TNM003 (Pixel): nghỉ P cả ngày; 09:00 nộp giải trình thiếu mốc ca sáng ngày 07/12 (Pixel có 2 Head nên chờ Admin).
-// - TNM010 (Head Ocean): In 08:05, Out sáng 12:01, không In chiều, Out chiều 17:40; 09:05 nộp giải trình thiếu In chiều
-//   ngày 07/12, Admin TNM020 duyệt lúc 09:30.
+// - TNM003 (Pixel): nghỉ P cả ngày.
+// - TNM010 (Head Ocean): In 08:05, Out sáng 12:01, không In chiều, Out chiều 17:40.
 // - TNM011 (Head Pixel): In 08:03, Out 12:02, In 13:31, chưa Out chiều lúc 18:00.
 // - TNM012 (Head Pixel): không bấm gì.
 // - TNM020 (Admin): In sáng do Admin TNM021 chấm hộ 08:00 (lúc 09:00), các mốc còn lại tự bấm.
@@ -26,10 +24,7 @@ export const DAY1 = '2026-12-07';
 export const DAY2 = '2026-12-08';
 export const UNREACHED = 'TNM040';
 export const UNREACHED_NAME = 'Đặng Văn E';
-export const TNM001_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM001', 'Chiều');
 export const GRACE_REQUEST = requestIdOf('LATE_GRACE', d(DAY2), 'TNM001', 'Sáng');
-export const TNM003_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM003', 'Sáng');
-export const TNM010_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM010', 'Chiều');
 
 export async function reportDay() {
   const h = createHarness({ now: vn(DAY1, '07:55'), goLiveDate: d(DAY1) });
@@ -69,24 +64,6 @@ export async function reportDay() {
     press(date, '13:32', p, 'CHECK_IN', 'Chiều'),
     press(date, '17:35', p, 'CHECK_OUT', 'Chiều'),
   ];
-  const explain = (time: string, p: string, shift: 'Sáng' | 'Chiều') =>
-    at(DAY2, time, async () => {
-      const shown = await sim.sentView(
-        p,
-        (i) => i.kind === 'EXPLANATION' && i.workDate === DAY1 && i.requestType === 'MISSING_PUNCH' && i.shift === shift,
-      );
-      if (shown.kind !== 'explanation') throw new Error(`Màn ${shown.kind}, cần màn giải trình`);
-      const v = shown.view;
-      return sim.press(p, 'explain', {
-        personnelId: v.personnelId,
-        workDate: v.workDate,
-        requestType: v.requestType,
-        shift: v.shift,
-        reasonChoice: 'Quên bấm',
-        note: '',
-      });
-    });
-
   const day1: ClockEvent[] = [
     ...['TNM002', 'TNM011', 'TNM012', 'TNM020', 'TNM021'].flatMap((p) => full(DAY1, p)),
     // TNM001 quên Out chiều ngày 07/12.
@@ -105,13 +82,6 @@ export async function reportDay() {
     press(DAY2, '17:35', 'TNM001', 'CHECK_OUT', 'Chiều'),
     ...full(DAY2, 'TNM002'),
     ...full(DAY2, 'TNM021'),
-    explain('09:00', 'TNM003', 'Sáng'),
-    explain('09:05', 'TNM010', 'Chiều'),
-    explain('09:10', 'TNM001', 'Chiều'),
-    at(DAY2, '09:30', async () => {
-      await sim.approvalViewFor('TNM020', TNM010_EXPLANATION);
-      return sim.pressDecision('TNM020', TNM010_EXPLANATION, 'approve');
-    }),
     at(DAY2, '09:00', () =>
       sim.press('TNM021', 'proxy', {
         mode: 'one',

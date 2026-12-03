@@ -29,6 +29,21 @@ export function violationsOf(facts: DayFact[]): ViolationItem[] {
   return items;
 }
 
+/** Một ca `Ro` của một người một ngày. */
+export type RoShiftItem = Omit<ViolationItem, 'kind' | 'shift'> & { shift: ShiftName };
+
+/** Ca `Ro` (thiếu mốc khi khung bấm đã đóng): không phải vi phạm (ADR 0001) nhưng báo cáo vẫn liệt kê. */
+export function roShiftsOf(facts: DayFact[]): RoShiftItem[] {
+  const items: RoShiftItem[] = [];
+  for (const f of facts) {
+    for (const s of f.shifts) {
+      if (s.status !== 'Vắng (Ro)') continue;
+      items.push({ personnelId: f.personnelId, fullName: f.fullName, unit: f.unit, date: f.date, shift: s.shift });
+    }
+  }
+  return items;
+}
+
 export interface RepeatViolator {
   personnelId: string;
   fullName: string;

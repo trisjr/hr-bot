@@ -30,7 +30,7 @@ describe('contract DTO types', () => {
 
   it('ViewDto kinds', () => {
     expectTypeOf<ViewDto['kind']>().toEqualTypeOf<
-      'checkIn' | 'checkOut' | 'explanation' | 'approval' | 'exportReady' | 'notice'
+      'checkIn' | 'checkOut' | 'approval' | 'exportReady' | 'notice'
     >();
   });
 
@@ -49,7 +49,7 @@ describe('contract DTO types', () => {
         personnelId: 'E1',
         workDate: DAY,
         shift: 'Sáng',
-        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null, canLeaveEarly: true },
+        state: { kind: 'done', inAt: ISO, late: { kind: 'askReason', lateMinutes: 5 }, outAt: null },
       },
     };
     const lates = [
@@ -72,21 +72,9 @@ describe('contract DTO types', () => {
     };
     const views: ViewDto[] = [
       { kind: 'checkOut', view: { ...base, logwork: null, state: { kind: 'open' } } },
-      { kind: 'checkOut', view: { ...base, logwork, state: { kind: 'choices' } } },
+      { kind: 'checkOut', view: { ...base, logwork, state: { kind: 'open' } } },
       { kind: 'checkOut', view: { ...base, logwork: { status: 'Lỗi đọc', lines: [], error: 'e' }, state: { kind: 'expired', outAt: null } } },
       { kind: 'checkOut', view: { ...base, logwork: null, state: { kind: 'done', outAt: ISO } } },
-    ];
-    expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
-  });
-
-  it('ViewDto explanation: every state', () => {
-    const base = { personnelId: 'E1', workDate: DAY, requestType: 'MISSING_PUNCH', shift: null, deadline: ISO, issue: 'i' } as const;
-    const views: ViewDto[] = [
-      { kind: 'explanation', view: { ...base, state: { kind: 'open' } } },
-      { kind: 'explanation', view: { ...base, requestType: 'NO_LOGWORK', shift: 'Sáng', state: { kind: 'open', hint: 'h' } } },
-      { kind: 'explanation', view: { ...base, state: { kind: 'expired' } } },
-      { kind: 'explanation', view: { ...base, state: { kind: 'resolved' } } },
-      { kind: 'explanation', view: { ...base, state: { kind: 'submitted', status: 'Chờ duyệt' } } },
     ];
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
   });
@@ -154,18 +142,16 @@ describe('contract DTO types', () => {
         { view: { kind: 'notice', title: 't', lines: [] }, opensAt: null },
         { view: { kind: 'notice', title: 't', lines: [] }, opensAt: ISO },
       ],
-      todo: [{ text: 'x', href: '/y' }],
       pending: [{ requestId: 'R1', requesterName: 'A', type: 'LATE_GRACE', date: DAY, shift: 'Sáng' }],
       dayOff: { kind: 'holiday', name: 'Tết' },
       shiftsOnLeave: [{ shift: 'Sáng', type: 'Ô' }],
-      sources: { autoFilledMorningOut: true, hasProxyPunch: false },
+      sources: { hasProxyPunch: false },
       shifts: { morning: { start: '08:00', end: '12:00' }, afternoon: { start: '13:30', end: '17:30' } },
       now: ISO,
     };
     expectTypeOf(today.punches).toEqualTypeOf<{ view: ViewDto; opensAt: string | null }[]>();
-    expectTypeOf(today.todo).toEqualTypeOf<{ text: string; href: string }[]>();
     expectTypeOf(today.pending).toEqualTypeOf<ApprovalListItemDto[]>();
-    expectTypeOf(today.sources).toEqualTypeOf<{ autoFilledMorningOut: boolean; hasProxyPunch: boolean }>();
+    expectTypeOf(today.sources).toEqualTypeOf<{ hasProxyPunch: boolean }>();
     expectTypeOf(today.shifts.morning).toEqualTypeOf<{ start: string; end: string }>();
     expectTypeOf(today.now).toEqualTypeOf<string>();
     expectTypeOf<LeaveType>().toEqualTypeOf<'P' | 'Ô' | 'KL'>();

@@ -50,7 +50,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có task ClickUp', () => {
   it('bấm xác nhận lúc 17:35: ghi Out chiều, ngày đủ 1.0 công (X), LogworkStatus Có, ClickUpTasks lưu các dòng logwork', async () => {
     const { h, sim, sent } = await morningAndAfternoonIn();
     sim.at(DAY, '17:35');
-    const after = await sim.pressPunch('TNM001', sent, 'confirm');
+    const after = await sim.pressPunch('TNM001', sent);
 
     expect(checkOutOf(after).state).toEqual({ kind: 'done', outAt: vn(DAY, '17:35') });
     const r = await sim.record('TNM001', DAY);

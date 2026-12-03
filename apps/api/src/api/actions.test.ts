@@ -117,17 +117,18 @@ describe('POST /api/actions', () => {
     expect(await h.repos.requests.listInRange(D, D)).toEqual([]);
   });
 
-  test('verb OT và báo trước đi muộn đã gỡ: 400 báo không hỗ trợ, không tạo đơn, không ghi', async () => {
+  test('verb OT, báo trước đi muộn và giải trình đã gỡ: 400 báo không hỗ trợ, không tạo đơn, không ghi', async () => {
     const { h, post, recordOf } = setup();
     const bodies: unknown[] = [
       { verb: 'lateNotice', workDate: DAY, shift: 'Sáng', reason: 'Kẹt xe' },
       { verb: 'otRequest', workDate: DAY, start: '18:00', end: '20:00', reason: 'Làm thêm' },
       { verb: 'otPunch', personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' },
+      { verb: 'explain', personnelId: 'TNM001', workDate: DAY, requestType: 'MISSING_PUNCH', shift: 'Sáng', reasonChoice: 'Quên bấm', note: '' },
     ];
     for (const body of bodies) {
       const res = await post(body);
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: 'OT and late notice are no longer supported.' });
+      expect(await res.json()).toEqual({ error: 'This action is no longer supported.' });
     }
     expect(await h.repos.requests.listInRange(D, D)).toEqual([]);
     expect(await recordOf('TNM001')).toBeNull();
@@ -238,10 +239,7 @@ describe('POST /api/admin/export', () => {
 });
 
 const SANG = 'Sáng';
-const EXPLAIN = { verb: 'explain', personnelId: 'TNM001', workDate: DAY, requestType: 'MISSING_PUNCH', shift: SANG, reasonChoice: 'Quên bấm', note: 'Ra ngoài gặp khách' };
-const HEAD = 'tnm010@tenomad.test';
 const MEMBER_C = 'tnm003@tenomad.test';
-const ALL_PUNCHES = { inMorning: vn(DAY, '08:00'), inAfternoon: vn(DAY, '13:30'), outAfternoon: vn(DAY, '17:30') };
 
 /** Setup như trên, kèm seed bản ghi chấm công và hàm gửi action bằng tên người dùng. */
 function setupVerbs(at: string) {
@@ -277,49 +275,49 @@ describe('POST /api/actions: chấm công', () => {
     expect((await requests())[0]).toMatchObject({ type: 'LATE_GRACE', status: 'Chờ duyệt', personnelId: 'TNM001' });
     expect(h.recorder.sent.length).toBeGreaterThan(0);
   });
+
+  for (const [shift, time, opens] of [
+    ['Sáng', '11:59', '12:00'],
+    ['Chiều', '17:29', '17:30'],
+  ] as const) {
+    test(`Check-out ${shift} lúc ${time}: bị từ chối, khung mở lúc ${opens}, không ghi Out`, async () => {
+      const { post, seed, recordOf } = setupVerbs(time);
+      await seed('TNM001', { inMorning: vn(DAY, '08:00'), outMorning: vn(DAY, '12:00'), inAfternoon: vn(DAY, '13:30') });
+      const before = await recordOf('TNM001');
+      const res = await post({ ...PUNCH, card: 'CHECK_OUT', shift });
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(await res.json())).toContain(`Check-out opens at ${opens}.`);
+      expect(await recordOf('TNM001')).toEqual(before);
+    });
+  }
+
+  test('lựa chọn tan ca sớm (early) đã gỡ: thẻ không hợp lệ, không ghi Out', async () => {
+    const { h, post, recordOf } = setupVerbs('08:05');
+    await post(PUNCH);
+    h.clock.set(vn(DAY, '10:30'));
+    const res = await post({ ...PUNCH, choice: 'early' });
+    expect(JSON.stringify(await res.json())).toContain('This card is invalid or no longer usable.');
+    expect((await recordOf('TNM001'))?.outMorning).toBeNull();
+  });
+
+  test('view check-in đã bấm không có lựa chọn tan ca sớm', async () => {
+    const { post, json } = setupVerbs('08:05');
+    const view = viewOf(await json(await post(PUNCH)));
+    expect(view).toMatchObject({ kind: 'checkIn', view: { state: { kind: 'done' } } });
+    expect(JSON.stringify(view)).not.toContain('canLeaveEarly');
+  });
+
+  test('In sáng 08:02, không Out sáng, In chiều 13:35: không tự điền Out sáng 12:00, không log', async () => {
+    const { h, post, recordOf } = setupVerbs('08:02');
+    await post(PUNCH);
+    h.clock.set(vn(DAY, '13:35'));
+    expect((await post({ ...PUNCH, shift: 'Chiều' })).status).toBe(200);
+    expect(await recordOf('TNM001')).toMatchObject({ outMorning: null, inAfternoon: vn(DAY, '13:35'), flags: [] });
+    expect(await h.repos.logs.listInRange(D, D)).toEqual([]);
+  });
 });
 
-describe('POST /api/actions: giải trình và duyệt đơn', () => {
-  test('explain: tạo đơn giao cho Head của Unit, gửi thẻ APPROVAL cho Head, trả state submitted', async () => {
-    const { h, post, seed, requests, json } = setupVerbs('18:05');
-    await seed('TNM001', ALL_PUNCHES);
-    const res = await post(EXPLAIN);
-    expect(res.status).toBe(200);
-    expect(viewOf(await json(res))).toMatchObject({
-      kind: 'explanation',
-      view: { state: { kind: 'submitted', status: 'Chờ duyệt' } },
-    });
-    const [request] = await requests();
-    expect(request).toMatchObject({ type: 'MISSING_PUNCH', personnelId: 'TNM001', approver: 'TNM010', status: 'Chờ duyệt' });
-    const approvals = h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL');
-    expect(approvals).toHaveLength(1);
-    expect(approvals[0]!.target).toEqual({ kind: 'person', personnelId: 'TNM010' });
-  });
-
-  test('ngày tương lai: từ chối bằng thông báo mở lúc 18:00, không tạo đơn', async () => {
-    const { h, post } = setupVerbs('18:05');
-    const future = '2026-12-14';
-    const res = await post({ ...EXPLAIN, workDate: future });
-    expect(JSON.stringify(await res.json())).toContain('Explanations open at 18:00 on 14/12/2026.');
-    expect(await h.repos.requests.listInRange(parseLocalDate(future), parseLocalDate(future))).toEqual([]);
-  });
-
-  test('Head duyệt: Đã duyệt, mốc điền giờ chuẩn, có log Giải trình duyệt', async () => {
-    const { h, post, as, seed, requests, json } = setupVerbs('18:05');
-    await seed('TNM001', ALL_PUNCHES);
-    await post(EXPLAIN);
-    const [request] = await requests();
-    const res = await as(HEAD)({ verb: 'decide', requestId: request!.requestId, decision: 'approve', from: 'approval', note: '' });
-    expect(res.status).toBe(200);
-    expect(viewOf(await json(res))).toMatchObject({
-      kind: 'approval',
-      view: { state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Phạm Head Ocean' } },
-    });
-    expect((await h.repos.requests.get(request!.requestId))?.status).toBe('Đã duyệt');
-    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.outMorning).toEqual(vn(DAY, '12:00'));
-    expect((await h.repos.logs.listInRange(D, D)).some((l) => l.source === 'Giải trình duyệt')).toBe(true);
-  });
-
+describe('POST /api/actions: duyệt đơn', () => {
   test('Member decide đơn đã quyết của đồng nghiệp: chỉ nhận từ chối, không lộ chi tiết đơn', async () => {
     const { h, as } = setupVerbs('09:00');
     const decided = await h.repos.requests.create({

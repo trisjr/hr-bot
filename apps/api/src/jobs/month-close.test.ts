@@ -39,7 +39,7 @@ async function seedMonth(h: Harness, days: LocalDate[]) {
 }
 
 describe('D7: chốt công tháng', () => {
-  test('ngày làm việc cuối tháng là Thứ 5: 10:30 ngày 1 xuất file tháng trước, Admin nhận link, workDate ghim bằng ngày chốt', async () => {
+  test('10:30 ngày 1 xuất file tháng trước, Admin nhận link, workDate ghim bằng ngày chốt', async () => {
     const h = createHarness({ now: vn('2027-01-01', '10:25') });
     await seedMonth(h, [d('2026-12-01'), d('2026-12-15'), d('2026-12-31')]);
     await h.jobs.bootstrap();
@@ -60,19 +60,15 @@ describe('D7: chốt công tháng', () => {
     );
   });
 
-  test('ngày làm việc cuối tháng là Thứ 6 (30/04/2027): không chốt thứ 7 ngày 1, chốt 10:30 Thứ 2 ngày 3', async () => {
-    const h = createHarness({ now: vn('2027-05-01', '10:00') });
+  test('ngày 1 rơi vào Thứ 7 (01/05/2027): vẫn chốt 10:30 ngày 1 (ADR 0001)', async () => {
+    const h = createHarness({ now: vn('2027-05-01', '10:25') });
     await h.jobs.bootstrap();
-    await runClock(h, vn('2027-05-01', '11:00'));
-    expect(files(h)).toEqual([]);
-
-    h.clock.set(vn('2027-05-03', '10:25'));
-    await runClock(h, vn('2027-05-03', '10:31'));
-    expect(files(h)).toEqual(['BangCong_2027-04_20270503-103000.xlsx']);
-    expect(exportCards(h).map((c) => [c.workDate, c.month])).toEqual(TARGETS.map(() => ['2027-05-03', '04/2027']));
+    await runClock(h, vn('2027-05-01', '10:31'));
+    expect(files(h)).toEqual(['BangCong_2027-04_20270501-103000.xlsx']);
+    expect(exportCards(h).map((c) => [c.workDate, c.month])).toEqual(TARGETS.map(() => ['2027-05-01', '04/2027']));
   });
 
-  test('sau kỳ nghỉ Tết 01/02–09/02/2027: chốt tháng 1 lúc 10:30 ngày 10/02', async () => {
+  test('ngày 1 nằm giữa Tết 01/02–09/02/2027: vẫn chốt tháng 1 lúc 10:30 ngày 01/02', async () => {
     const h = createHarness({ now: vn('2027-02-01', '10:25'), goLiveDate: d('2027-01-04') });
     h.repos.holidays.seed(
       ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09'].map((date) => ({
@@ -81,12 +77,8 @@ describe('D7: chốt công tháng', () => {
       })),
     );
     await h.jobs.bootstrap();
-    await runClock(h, vn('2027-02-01', '10:35'));
-    expect(files(h)).toEqual([]);
-
-    h.clock.set(vn('2027-02-10', '10:25'));
-    await runClock(h, vn('2027-02-10', '10:31'));
-    expect(files(h)).toEqual(['BangCong_2027-01_20270210-103000.xlsx']);
+    await runClock(h, vn('2027-02-01', '10:31'));
+    expect(files(h)).toEqual(['BangCong_2027-01_20270201-103000.xlsx']);
   });
 
   test('chạy lại và khởi động lại: không gửi lần 2, không thêm file', async () => {
