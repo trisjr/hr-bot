@@ -6,14 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { handlePunch } from './bot/handlers/punch.js';
-import { SHIFTS, vn } from './bot/testing/fixtures.js';
+import { testConfig, vn } from './bot/testing/fixtures.js';
 import { createPgRepos } from './data/postgres/index.js';
 import { openTestDatabase } from './data/testing/pglite.js';
 import type { FlowClient } from './notify/flow-client.js';
 import { buildService } from './service.js';
 import { FakeClock } from './shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from './shared/fakes/fake-logwork-source.js';
-import type { Config } from './shared/config.js';
 import type { Employee } from './shared/model/employee.js';
 import { recordIdOf } from './shared/model/attendance.js';
 import { parseLocalDate, parseLocalTime } from './shared/time.js';
@@ -24,18 +23,13 @@ const D = parseLocalDate('2026-12-08');
 const OWNER = 'owner@tenomad.com';
 const BASE_URL = 'https://hr.example.com';
 
-const config: Config = {
-  appEnv: 'development',
-  port: 3978,
+const base = testConfig();
+const config = testConfig({
   goLiveDate: D,
-  shifts: SHIFTS,
-  site: { baseUrl: BASE_URL, sessionSecret: 'service-test-session-secret-0123456789' },
+  site: { ...base.site, baseUrl: BASE_URL },
   ownerEmail: OWNER,
-  data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
-  notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
-  clickup: { apiToken: 'unused', teamId: 'unused' },
-  devClockStart: null,
-};
+  notify: { ...base.notify, adminChatId: '19:admins@thread.v2' },
+});
 
 const PEOPLE: Partial<Omit<Employee, 'id'>>[] = [
   { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', unit: 'Ocean', role: 'Member', clickUpUserId: '101' },

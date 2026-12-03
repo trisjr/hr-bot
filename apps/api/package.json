@@ -10,7 +10,7 @@
     "dev": "node --env-file=.env --import tsx src/main.ts",
     "dev:fake": "APP_ENV=${APP_ENV-development} node --import tsx scripts/dev-fake.ts",
     "start": "NODE_ENV=production node --import tsx src/main.ts",
-    "test": "TZ=UTC vitest run",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit --pretty false",
     "lint": "eslint .",
     "stress": "node --env-file-if-exists=.env --import tsx scripts/stress/run.ts",

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
+import { newNotification } from '../../shared/fakes/notifications.js';
 import { parseLocalDate } from '../../shared/time.js';
 import { openTestDatabase } from '../testing/pglite.js';
 import { PgNotificationRepo } from './notification-repo.js';
@@ -22,14 +23,7 @@ async function setup() {
   return { clock, db, repo, row };
 }
 
-const checkIn = (key: string, recipient = 'a@x.com') => ({
-  key,
-  recipient,
-  kind: 'CHECK_IN' as const,
-  target: 'user' as const,
-  workDate: d('2026-12-07'),
-  card,
-});
+const checkIn = (key: string, recipient = 'a@x.com') => newNotification({ key, recipient, workDate: d('2026-12-07'), card });
 const toGroup = (key: string) => ({ ...checkIn(key, '19:abc@thread.v2'), kind: 'APPROVAL' as const, target: 'group' as const });
 const card2 = { type: 'AdaptiveCard', body: [{ type: 'TextBlock', text: 'Accepted by Ngọc at 09:12' }] };
 

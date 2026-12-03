@@ -2,6 +2,7 @@
 // Chỉ dùng API của port, nên cùng một ca test chứng minh hai bản cài khớp nhau.
 import { describe, expect, test } from 'vitest';
 import type { FakeClock } from '../../shared/fakes/fake-clock.js';
+import { newNotification } from '../../shared/fakes/notifications.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { Employee } from '../../shared/model/employee.js';
@@ -342,14 +343,8 @@ export function describeRepoContract(
 
   group('notifications', `${label}: notifications`, () => {
     const card = { type: 'AdaptiveCard', version: '1.5', body: [{ type: 'TextBlock', text: 'Chấm công ca sáng' }] };
-    const notification = (day: string) => ({
-      key: `CARD-${day}-CHECK_IN-Sáng-TNM001`,
-      recipient: 'a@tenomad.com',
-      kind: 'CHECK_IN' as const,
-      target: 'user' as const,
-      workDate: d(day),
-      card,
-    });
+    const notification = (day: string) =>
+      newNotification({ key: `CARD-${day}-CHECK_IN-Sáng-TNM001`, recipient: 'a@tenomad.com', workDate: d(day), card });
 
     test('enqueue tạo item Chờ gửi, giữ nguyên card', async () => {
       const { notifications } = await make();

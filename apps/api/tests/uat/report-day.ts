@@ -16,6 +16,7 @@
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
+import { newNotification } from '../../src/shared/fakes/notifications.js';
 import { requestIdOf } from '../../src/shared/model/request.js';
 import { parseLocalTime } from '../../src/shared/time.js';
 import { d, SiteSim } from './support.js';
@@ -42,10 +43,10 @@ export async function reportDay() {
   h.faults.failFor({ kind: 'person', personnelId: UNREACHED }, `Không gửi được thông báo cho ${UNREACHED}`);
   // Thông báo của TNM040 trong `HR_Notifications` (harness gửi qua `LoggingCardSender`, không qua `NotificationSender`):
   // một cái flow ghi Lỗi, một cái còn Chờ gửi từ đầu tuần.
-  const note = { recipient: 'tnm040@tenomad.test', target: 'user' as const, workDate: d(DAY2), card: {} };
-  await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-IN`, kind: 'CHECK_IN' });
+  const note = { recipient: 'tnm040@tenomad.test', workDate: d(DAY2) };
+  await h.repos.notifications.enqueue(newNotification({ ...note, key: `NOTI-${DAY2}-IN`, kind: 'CHECK_IN' }));
   h.repos.notifications.markFailed(`NOTI-${DAY2}-IN`, 'Teams 502');
-  await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-OUT`, kind: 'CHECK_OUT' });
+  await h.repos.notifications.enqueue(newNotification({ ...note, key: `NOTI-${DAY2}-OUT`, kind: 'CHECK_OUT' }));
   h.repos.leaves.seed([{ personnelId: 'TNM003', date: d(DAY2), type: 'P', half: 'Cả ngày' }]);
   for (const day of [DAY1, DAY2]) {
     h.logwork.setDaily('cu1', d(day), {

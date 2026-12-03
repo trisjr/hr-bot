@@ -13,16 +13,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MeDto } from '@hr-bot/contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
+import { testConfig, vn } from '../../src/bot/testing/fixtures.js';
 import type { Database } from '../../src/data/postgres/db.js';
 import { createPgRepos, type PgRepos } from '../../src/data/postgres/index.js';
 import { openTestDatabase } from '../../src/data/testing/pglite.js';
 import { createFlowClient } from '../../src/notify/flow-client.js';
 import { createServer } from '../../src/server.js';
 import { buildService, type Service } from '../../src/service.js';
-import type { Config } from '../../src/shared/config.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
+import { newNotification } from '../../src/shared/fakes/notifications.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { loadReport } from '../../src/site/reports.js';
 import { postForm, TEST_ORIGIN } from '../../src/site/testing.js';
@@ -35,18 +35,12 @@ const MEMBER = 'tnm001@tenomad.test';
 const ADMIN = 'tnm020@tenomad.test';
 const MIN = 60_000;
 
-const config: Config = {
-  appEnv: 'development',
-  port: 3978,
+const base = testConfig();
+const config = testConfig({
   goLiveDate: D,
-  shifts: SHIFTS,
-  site: { baseUrl: BASE, sessionSecret: 'uat-17-session-secret-0123456789abcdef' },
-  ownerEmail: 'owner@tenomad.test',
-  data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
-  notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
-  clickup: { apiToken: 'unused', teamId: 'unused' },
-  devClockStart: null,
-};
+  site: { ...base.site, baseUrl: BASE },
+  notify: { ...base.notify, flowSecret: SECRET },
+});
 
 interface FlowCall {
   secret: string | undefined;
@@ -262,14 +256,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     const first = await startService(dir, dead.url, clock);
 
     await postForm(first.app, '/auth/request', { email: MEMBER, returnTo: '/' });
-    await first.pg.repos.notifications.enqueue({
-      key: 'NOTI-UAT17-RESTART',
-      recipient: ADMIN,
-      target: 'user',
-      workDate: D,
-      kind: 'ADMIN_ALERT',
-      card: {},
-    });
+    await first.pg.repos.notifications.enqueue(newNotification({ key: 'NOTI-UAT17-RESTART', recipient: ADMIN, workDate: D, kind: 'ADMIN_ALERT' }));
     await first.service.dispatcher.drain();
     const pending = (
       await first.pg.db.query<{ key: string; kind: string; card: unknown; status: string; attempts: number }>(

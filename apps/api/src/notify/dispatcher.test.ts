@@ -4,7 +4,7 @@ import { PgNotificationRepo } from '../data/postgres/notification-repo.js';
 import { openTestDatabase } from '../data/testing/pglite.js';
 import type { BotLogger } from '../bot/deps.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
-import { parseLocalDate } from '../shared/time.js';
+import { newNotification } from '../shared/fakes/notifications.js';
 import { createDispatcher, MAX_ATTEMPTS, retryDelayMs } from './dispatcher.js';
 import type { FlowClient, FlowResult } from './flow-client.js';
 
@@ -66,7 +66,7 @@ async function setup(flows: FlowClient[], existing?: Database, clock = new FakeC
     ).rows[0]!;
   const add = async (n: number, prefix = 'N') => {
     for (let i = 1; i <= n; i++) {
-      await repo.enqueue({ key: prefix + i, recipient: 'a@x.com', kind: 'CHECK_IN', target: 'user', workDate: parseLocalDate('2026-12-07'), card });
+      await repo.enqueue(newNotification({ key: prefix + i, recipient: 'a@x.com', card }));
       clock.advance(1);
     }
   };
@@ -304,8 +304,7 @@ describe('createDispatcher', () => {
   test('thẻ Nhóm Admin: post lần đầu vào group, sau replaceCard thì update đúng tin đó với thẻ mới', async () => {
     const f = fakeFlow();
     const { dispatcher, repo, row } = await setup([f.flow]);
-    const workDate = parseLocalDate('2026-12-07');
-    await repo.enqueue({ key: 'G1', recipient: '19:abc@thread.v2', kind: 'APPROVAL', target: 'group', workDate, card });
+    await repo.enqueue(newNotification({ key: 'G1', recipient: '19:abc@thread.v2', kind: 'APPROVAL', target: 'group', card }));
     expect(await dispatcher.drain()).toMatchObject({ sent: 1 });
     const updated = { type: 'AdaptiveCard', body: ['Accepted by Ngọc at 09:12'] };
     await repo.replaceCard('G1', updated);
@@ -320,8 +319,8 @@ describe('createDispatcher', () => {
   test('post vào group mà flow không trả messageId: vẫn Đã gửi nhưng ghi lỗi', async () => {
     const flow: FlowClient = { post: () => Promise.resolve({ ok: true, messageId: null }), update: () => Promise.resolve({ ok: true }) };
     const { dispatcher, repo, row, errors } = await setup([flow]);
-    await repo.enqueue({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', workDate: parseLocalDate('2026-12-07'), card });
-    await repo.enqueue({ key: 'U1', recipient: 'a@x.com', kind: 'CHECK_IN', target: 'user', workDate: parseLocalDate('2026-12-07'), card });
+    await repo.enqueue(newNotification({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', card }));
+    await repo.enqueue(newNotification({ key: 'U1', recipient: 'a@x.com', card }));
     await dispatcher.drain();
     expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
     expect(errors).toEqual([expect.objectContaining({ meta: { key: 'G1' } })]);
@@ -331,7 +330,7 @@ describe('createDispatcher', () => {
     let n = 0;
     const f = fakeFlow(() => (++n === 2 ? tooMany(10_000) : { ok: true }));
     const { dispatcher, repo, row, clock } = await setup([f.flow]);
-    await repo.enqueue({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', workDate: parseLocalDate('2026-12-07'), card });
+    await repo.enqueue(newNotification({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', card }));
     await dispatcher.drain();
     await repo.replaceCard('G1', card);
     expect((await dispatcher.drain()).deferred).toBe(true);

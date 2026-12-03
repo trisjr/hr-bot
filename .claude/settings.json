@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -d node_modules ] || pnpm install --frozen-lockfile >/dev/null 2>&1 || echo 'pnpm install --frozen-lockfile thất bại; chạy lại lệnh đó để xem lỗi.'",
+            "timeout": 180,
+            "statusMessage": "Cài dependency cho worktree..."
+          }
+        ]
+      }
+    ]
+  }
+}
