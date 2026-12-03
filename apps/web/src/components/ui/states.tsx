@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { AlertCircleIcon, InboxIcon, RefreshCwIcon } from 'lucide-react';
 
 import { BrandMark } from '@/components/ui/brand-mark';
@@ -279,26 +279,41 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
 
       {variant === 'report' && (
         <div className="flex flex-col gap-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }, (_, i) => (
-              <Card key={i}>
-                <CardContent className="flex flex-col gap-2 pt-6">
-                  <Skeleton className="h-3.5 w-24" />
-                  <Skeleton className="h-8 w-20" />
-                </CardContent>
-              </Card>
+          {/* Cùng khung với Report: dải snapshot (nhãn trên panel, ô ngăn Hairline, rộng theo số ô), rồi các list panel. */}
+          <div className="@container flex flex-wrap gap-x-4 gap-y-6">
+            {[2, 4].map((cells) => (
+              <div
+                key={cells}
+                style={{ '--cells': cells } as CSSProperties}
+                className="flex min-w-0 grow-(--cells) basis-[calc(var(--cells)*9rem)] flex-col gap-2 @3xl:max-w-[calc(var(--cells)*(100%_-_3rem)/4_+_(var(--cells)_-_1)*1rem)]"
+              >
+                <Skeleton className="my-0.5 h-3 w-36" />
+                <div className="flex flex-1 flex-wrap gap-px overflow-hidden rounded-md border bg-border">
+                  {Array.from({ length: cells }, (_, i) => (
+                    <div key={i} className="flex min-w-32 flex-1 basis-32 flex-col gap-2.5 bg-card px-3.5 py-3">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="h-6 w-14" />
+                    </div>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-5 w-48" />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2.5">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-10 w-full rounded-md" />
-              ))}
-            </CardContent>
-          </Card>
+          {[4, 2].map((rows) => (
+            <div key={rows} className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="my-0.5 h-3 w-28" />
+                <Skeleton className="my-0.5 h-3 w-4" />
+              </div>
+              <div className="divide-y rounded-md border bg-card">
+                {Array.from({ length: rows }, (_, i) => (
+                  <div key={i} className="px-3.5 py-3">
+                    <Skeleton className={cn('h-4', i % 2 === 0 ? 'w-3/5' : 'w-2/5')} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
