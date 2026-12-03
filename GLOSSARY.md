@@ -56,9 +56,21 @@ _Avoid_: phút phạt, penalty
 Tổng phút thiếu hụt của mọi ngày trong tháng. Đây là con số tính ra, không phải một bộ đếm riêng.
 _Avoid_: bộ đếm lũy kế, counter
 
+**Nghỉ phép** (`Leave`):
+Ca người đó được nghỉ với mã P, Ô hoặc KL. Có hai nguồn: dòng nghỉ phép HR nhập, và ca vắng Admin quyết P hoặc KL. Người nghỉ ca nào thì không phải chấm công ca đó.
+_Avoid_: vắng (đó là ca vắng hoặc vắng không phép)
+
 **Vi phạm** (`Violation`):
 Một lần không tuân thủ được ghi nhận: đi muộn không được ân hạn, về sớm, thiếu logwork bị Admin từ chối, vắng không phép, hoặc vi phạm nội quy về thời gian do Admin đánh dấu. Ca thiếu mốc không phải vi phạm.
 _Avoid_: lỗi, lần phạt
+
+**Vắng không phép** (`AbsentUnexcused`):
+Ca vắng Admin quyết Ro. Là một vi phạm; ca vắng quyết "Full day" chỉ tính một vi phạm.
+_Avoid_: nghỉ không phép (đó là KL, nghỉ không lương)
+
+**Vi phạm nội quy thời gian** (`TimeRuleBreach`):
+Vi phạm Admin đánh dấu thêm khi quyết một ca vắng, bất kể mã P, KL hay Ro.
+_Avoid_: vi phạm khác
 
 **Người vi phạm lặp lại** (`RepeatViolator`):
 Người có từ 2 vi phạm trở lên trong một tuần.
@@ -81,6 +93,10 @@ _Avoid_: group HR, kênh duyệt
 **Ca vắng** (`AbsentShift`):
 Ca mà đến 08:30 (sáng) hoặc 14:00 (chiều) người đó chưa có mốc In, chờ Admin xác nhận. Ca thôi là ca vắng ngay khi người đó tự bấm In.
 _Avoid_: nghỉ (đó là mã P hoặc KL), absent
+
+**Quyết định ca vắng** (`AbsenceDecision`):
+Admin chọn cho một ca vắng: mã P, KL hoặc Ro; với ca sáng, chỉ ca sáng hay cả ngày ("Full day"); và có vi phạm nội quy thời gian hay không. Admin cũng có thể để Pending. Mốc In đến sau vẫn hủy ca vắng.
+_Avoid_: duyệt ca vắng
 
 **Hoạt động ClickUp** (`ClickUpActivity`):
 Dấu hiệu người đó làm việc trên ClickUp trong ngày: một task được giao cho họ có cập nhật, hoặc họ có thời gian ghi nhận. Ngày không có hoạt động ClickUp là ngày thiếu logwork.

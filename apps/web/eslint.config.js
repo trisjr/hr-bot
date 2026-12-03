@@ -16,4 +16,24 @@ export default tseslint.config(
     files: ['**/*.js'],
     ...tseslint.configs.disableTypeChecked,
   },
+  {
+    // Chữ hiện trên UI viết tiếng Anh; giá trị domain tiếng Việt ('Sáng', 'Đã duyệt') chỉ dùng để so sánh và tra nhãn.
+    files: ['src/**/*.tsx', 'src/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/*.test.tsx', 'src/dev/**'],
+    rules: {
+      'no-restricted-syntax': ['error', ...uiCopySelectors()],
+    },
+  },
 );
+
+function uiCopySelectors() {
+  const vi = '[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵÀÁẢÃẠẰẮẲẴẶẦẤẨẪẬÈÉẺẼẸỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌỒỐỔỖỘỜỚỞỠỢÙÚỦŨỤỪỨỬỮỰỲÝỶỸỴ]';
+  const message = 'UI copy is English; map Vietnamese domain values through a label in src/lib/labels.ts.';
+  return [
+    `JSXText[value=/${vi}/]`,
+    `JSXAttribute > Literal[value=/${vi}/]`,
+    `JSXExpressionContainer > Literal[value=/${vi}/]`,
+    `JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=/${vi}/]`,
+    `Property[key.name=/^(label|title|description|placeholder|hint)$/] > Literal[value=/${vi}/]`,
+  ].map((selector) => ({ selector, message }));
+}

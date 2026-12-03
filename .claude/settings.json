@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { [ -d apps/api/node_modules ] && [ -d apps/web/node_modules ] || pnpm install --frozen-lockfile >/dev/null 2>&1; } ; exit 0",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
