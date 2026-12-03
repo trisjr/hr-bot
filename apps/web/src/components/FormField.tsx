@@ -79,7 +79,7 @@ export function ChoiceRow({ label, description, selected = false, className, chi
   return (
     <label
       className={cn(
-        'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3.5 text-sm transition-colors hover:bg-accent/60 has-data-[state=checked]:border-primary-edge has-data-[state=checked]:bg-primary-soft/50 has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-primary-edge/30 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+        'flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3.5 text-sm transition-colors hover:bg-accent/60 has-data-[state=checked]:border-primary-edge has-data-[state=checked]:bg-primary-soft/50 has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-primary-edge/30 has-focus-visible:ring-2 has-focus-visible:ring-ring',
         selected && 'border-primary-edge bg-primary-soft/50 ring-1 ring-primary-edge/30',
         className,
       )}
