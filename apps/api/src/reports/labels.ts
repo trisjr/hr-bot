@@ -14,7 +14,7 @@ export const LABELS = {
     unitMissing: (name: string) => `${name}: Member or Head is missing a Unit`,
     inactiveNoEndDate: (name: string) => `${name}: Active = No but EndDate is missing`,
     leaveOverlap: (name: string, shift: string) => `${name}: overlapping leave records for ${shift}`,
-    parts: { morning: 'morning shift', afternoon: 'afternoon shift', weekend: 'OT day' },
+    parts: { morning: 'morning shift', afternoon: 'afternoon shift', weekend: 'non-working day' },
   },
   adminDaily: {
     title: (date: string) => `Daily Attendance Report — ${date} (Admin)`,
@@ -59,8 +59,8 @@ export const LABELS = {
     notCheckedIn: (name: string) => `Not checked in: ${name}`,
     checkedOut: (done: number, total: number) => `Checked out: ${done}/${total}`,
     notCheckedOut: (name: string) => `Not checked out: ${name}`,
-    lateLine: (name: string, minutes: number, shift: string, notified: boolean, graced: boolean) =>
-      `${name}: ${minutes} min late for ${shift} shift (${notified ? 'pre-notified' : 'not pre-notified'}${graced ? ', graced' : ''})`,
+    lateLine: (name: string, minutes: number, shift: string, graced: boolean) =>
+      `${name}: ${minutes} min late for ${shift} shift${graced ? ' (graced)' : ''}`,
     leaveLine: (name: string, type: string, half: string) => `${name}: ${type} (${half})`,
     missingLine: (name: string, punches: string[]) => `${name}: missing ${punches.join(', ')}`,
     actionMissing: (name: string, punches: string[], deadline: string) =>
@@ -252,8 +252,6 @@ export const LABELS = {
       LATE_GRACE: 'Late grace request',
       MISSING_PUNCH: 'Missing punch explanation',
       NO_LOGWORK: 'Missing logwork explanation',
-      OT: 'OT request',
-      LATE_NOTICE: 'Late notice',
     },
     violation: {
       LATE_NOT_GRACED: 'late without grace',

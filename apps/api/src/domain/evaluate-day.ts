@@ -9,10 +9,9 @@ import type {
   Violation,
 } from '../shared/ports/attendance-rules.js';
 import { dayOfWeek } from '../shared/time.js';
-import { classifyOtDay, explanationDeadline } from './calendar.js';
+import { explanationDeadline } from './calendar.js';
 import { formatDailyCode, type HalfCode } from './daily-code.js';
 import { isLogworkViolation } from './logwork.js';
-import { otMinutes } from './ot.js';
 import { isShiftClosed, shiftEarlyMinutes, shiftEnd, shiftLateMinutes, wholeMinutes } from './shift.js';
 
 export interface ShiftEval {
@@ -172,12 +171,6 @@ export function evaluateDay(input: DayInput): DayEval {
       lateMinutes: morning.lateMinutes + afternoon.lateMinutes,
       earlyMinutes: morning.earlyMinutes + afternoon.earlyMinutes,
       shortfallMinutes: shortfall,
-      otMinutes: isInScope(input)
-        ? otMinutes(input, {
-            afternoonValid: afternoon.valid,
-            compensationUsed: Math.min(compensation, gracedLate),
-          })
-        : 0,
       isCompensated: gracedLate > 0 && compensation >= gracedLate,
     },
   };
@@ -224,11 +217,10 @@ function shiftDetail(s: ShiftEval): ShiftDetail {
 
 /** Ô từng ca và vi phạm, dựng từ cùng một lần đánh giá với `computeDay`. */
 export function describeDay(input: DayInput): DayDetail {
-  const { morning, afternoon, result } = evaluateDay(input);
+  const { morning, afternoon } = evaluateDay(input);
   return {
     morning: shiftDetail(morning),
     afternoon: shiftDetail(afternoon),
     dayViolations: isInScope(input) && isLogworkViolation(input) ? ['NO_LOGWORK'] : [],
-    otDayType: result.otMinutes > 0 ? classifyOtDay(input.workDate, input.holidays) : null,
   };
 }

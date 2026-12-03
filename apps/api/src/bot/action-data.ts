@@ -13,7 +13,6 @@ export type ActionData =
       shift: ShiftName;
       choice: 'confirm' | 'early' | 'forgot' | 'actual';
     }
-  | { verb: 'otPunch'; personnelId: string; requestId: string; punch: 'In' | 'Out' }
   | { verb: 'lateReason'; personnelId: string; workDate: LocalDate; shift: ShiftName; reason: string }
   | { verb: 'recheckLogwork'; personnelId: string; workDate: LocalDate }
   | {
@@ -32,8 +31,6 @@ export type ActionData =
       note: string;
       from: 'approval' | 'report';
     }
-  | { verb: 'lateNotice'; workDate: LocalDate; shift: ShiftName; reason: string }
-  | { verb: 'otRequest'; workDate: LocalDate; start: LocalTime; end: LocalTime; reason: string }
   | {
       verb: 'proxy';
       mode: 'one' | 'all';
@@ -45,6 +42,10 @@ export type ActionData =
     };
 
 export type ActionVerb = ActionData['verb'];
+
+/** Verb của OT và báo trước đi muộn, đã gỡ khỏi hệ thống: thẻ hoặc trang cũ gửi lên thì báo không hỗ trợ. */
+export const REMOVED_VERBS: ReadonlySet<string> = new Set(['otPunch', 'otRequest', 'lateNotice']);
+export const REMOVED_VERB_MESSAGE = 'OT and late notice are no longer supported.';
 
 /** Dữ liệu đặt sẵn trên nút: `verb` và các trường cố định; phần còn lại đến từ ô nhập. */
 type Seed<T> = T extends { verb: infer V } ? { verb: V } & Partial<Omit<T, 'verb'>> : never;
@@ -79,7 +80,6 @@ const schema = z.discriminatedUnion('verb', [
     shift,
     choice: z.enum(['confirm', 'early', 'forgot', 'actual']),
   }),
-  z.object({ verb: z.literal('otPunch'), personnelId: id, requestId: id, punch: z.enum(['In', 'Out']) }),
   z.object({ verb: z.literal('lateReason'), personnelId: id, workDate: localDate, shift, reason: input }),
   z.object({ verb: z.literal('recheckLogwork'), personnelId: id, workDate: localDate }),
   z.object({
@@ -98,8 +98,6 @@ const schema = z.discriminatedUnion('verb', [
     note: input,
     from: z.enum(['approval', 'report']),
   }),
-  z.object({ verb: z.literal('lateNotice'), workDate: localDate, shift, reason: input }),
-  z.object({ verb: z.literal('otRequest'), workDate: localDate, start: localTime, end: localTime, reason: input }),
   z.object({
     verb: z.literal('proxy'),
     mode: z.enum(['one', 'all']),

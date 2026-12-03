@@ -9,7 +9,7 @@
  * Admin là các Admin Active và owner).
  * Spec khác design: On-time tính theo lượt check-in, không theo người (design 13 #4); thêm "Thông báo gửi lỗi", "Lỗi dữ liệu",
  * "Đơn chờ duyệt" (design mục 11). "Giải trình" đếm cả đơn xin ân hạn LATE_GRACE như ví dụ của spec 2.2 phần 2 ("giải
- * trình vào muộn"), theo plan P1 của reports-export; OT chỉ vào danh sách chờ duyệt.
+ * trình vào muộn"), theo plan P1 của reports-export.
  * Dữ liệu: tests/uat/report-day.ts.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -17,7 +17,7 @@ import { vn } from '../../src/bot/testing/fixtures.js';
 import { HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
-import { DAY2, GRACE_REQUEST, OT_REQUEST, reportDay, TNM003_EXPLANATION, UNREACHED_NAME } from './report-day.js';
+import { DAY2, GRACE_REQUEST, reportDay, TNM001_EXPLANATION, TNM003_EXPLANATION, UNREACHED_NAME } from './report-day.js';
 import { d, listOf, metricsOf, reportsSent, sectionOf } from './support.js';
 
 let sent: ReturnType<typeof reportsSent>;
@@ -74,8 +74,8 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(missing[0]).toBe('Phạm Head Ocean: missing afternoon Check-in');
   });
 
-  it('8. Giải trình nộp trong ngày: đã gửi 3, chờ duyệt 2, đã duyệt 1, từ chối 0', () => {
-    expect(metricsOf(doc, 'Explanations')).toEqual({ Sent: '3', Pending: '2', Approved: '1', Rejected: '0' });
+  it('8. Giải trình nộp trong ngày: đã gửi 4, chờ duyệt 3, đã duyệt 1, từ chối 0', () => {
+    expect(metricsOf(doc, 'Explanations')).toEqual({ Sent: '4', Pending: '3', Approved: '1', Rejected: '0' });
   });
 
   it('9. Ngoại lệ: 1 chấm công hộ, 1 điều chỉnh công do giải trình duyệt, 0 tự điền, 3 lỗi dữ liệu', () => {
@@ -111,6 +111,6 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
   it('Đơn chờ duyệt: đơn chờ Admin và đơn chờ Head (Admin duyệt thay), mỗi đơn có nút duyệt 1 chạm', () => {
     const s = sectionOf(doc, 'Pending Approvals');
     if (s.kind !== 'list') throw new Error('cần danh sách');
-    expect(s.items.map((i) => i.approvalRequestId).sort()).toEqual([GRACE_REQUEST, OT_REQUEST, TNM003_EXPLANATION].sort());
+    expect(s.items.map((i) => i.approvalRequestId).sort()).toEqual([GRACE_REQUEST, TNM001_EXPLANATION, TNM003_EXPLANATION].sort());
   });
 });

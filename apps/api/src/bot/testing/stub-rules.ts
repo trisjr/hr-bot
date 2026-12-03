@@ -7,7 +7,6 @@ import type {
   DayResult,
   GraceCheckInput,
   LogworkStatusInput,
-  OtDayType,
   ShiftConfig,
 } from '../../shared/ports/attendance-rules.js';
 import { addDays, dayOfWeek, instantAt, parseLocalTime, type LocalDate } from '../../shared/time.js';
@@ -22,7 +21,6 @@ export class StubRules implements AttendanceRules {
     lateMinutes: 0,
     earlyMinutes: 0,
     shortfallMinutes: 0,
-    otMinutes: 0,
     isCompensated: false,
   };
   lateMinutes: (shift: ShiftName, punchIn: Date) => number = () => 0;
@@ -32,8 +30,6 @@ export class StubRules implements AttendanceRules {
   deadline: Date | null = null;
   workingDay: (d: LocalDate, holidays: LocalDate[]) => boolean = (d, holidays) =>
     dayOfWeek(d) <= 5 && !holidays.includes(d);
-  /** `null`: suy từ ngày lễ và cuối tuần. */
-  otDay: OtDayType | null = null;
 
   private record(method: string, input: unknown): void {
     this.calls.push({ method, input: structuredClone(input) });
@@ -79,12 +75,5 @@ export class StubRules implements AttendanceRules {
   isWorkingDay(date: LocalDate, holidays: LocalDate[]): boolean {
     this.record('isWorkingDay', { date, holidays });
     return this.workingDay(date, holidays);
-  }
-
-  classifyOtDay(date: LocalDate, holidays: LocalDate[]): OtDayType {
-    this.record('classifyOtDay', { date, holidays });
-    if (this.otDay !== null) return this.otDay;
-    if (holidays.includes(date)) return 'Ngày lễ';
-    return dayOfWeek(date) >= 6 ? 'Cuối tuần' : 'Ngày thường';
   }
 }

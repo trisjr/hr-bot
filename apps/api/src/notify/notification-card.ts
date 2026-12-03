@@ -17,7 +17,6 @@ export function linkFor(intent: CardIntent, baseUrl: string): string {
   switch (intent.kind) {
     case 'CHECK_IN':
     case 'CHECK_OUT':
-    case 'OT_PUNCH':
       return `${baseUrl}/`;
     case 'EXPLANATION': {
       const page = `${baseUrl}/giai-trinh/${intent.workDate}/${intent.requestType}`;
@@ -79,8 +78,6 @@ function copyOf(intent: CardIntent): Copy {
       return { title: `Timesheet ${intent.month}`, lines: ['The timesheet export file is ready.'], button: 'Open file' };
     case 'ADMIN_ALERT':
       return { title: 'Alert', lines: [intent.message], button: "Open today's report" };
-    case 'OT_PUNCH':
-      return { title: 'OT punch', lines: [`It is time to punch OT on ${date}.`], button: 'Open attendance page' };
   }
 }
 

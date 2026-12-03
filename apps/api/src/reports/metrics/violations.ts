@@ -61,8 +61,6 @@ export interface LateItem {
   fullName: string;
   shift: ShiftName;
   lateMinutes: number;
-  /** Có `LATE_NOTICE` (hoặc `LATE_GRACE` có `preNotified`) cho ca đó. */
-  preNotified: boolean;
   graced: boolean;
 }
 
@@ -71,17 +69,11 @@ export function lateItems(facts: DayFact[]): LateItem[] {
   for (const f of facts) {
     for (const s of f.shifts) {
       if (s.cell === '—' || s.lateMinutes <= 0) continue;
-      const preNotified = f.requests.some(
-        (r) =>
-          (r.type === 'LATE_NOTICE' || (r.type === 'LATE_GRACE' && r.preNotified)) &&
-          (r.shift === null || r.shift === s.shift),
-      );
       items.push({
         personnelId: f.personnelId,
         fullName: f.fullName,
         shift: s.shift,
         lateMinutes: s.lateMinutes,
-        preNotified,
         graced: s.graced,
       });
     }

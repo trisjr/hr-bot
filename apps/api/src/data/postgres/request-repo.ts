@@ -20,20 +20,17 @@ interface Row {
   shift: string | null;
   reason: string;
   note: string | null;
-  pre_notified: boolean;
   status: string;
   approver: string | null;
   decided_by: string | null;
   decided_at: Date | null;
   submit_deadline: Date | null;
-  ot_start: Date | null;
-  ot_end: Date | null;
   created_at: Date;
 }
 
 const UPSERT = upsertSql('requests', 'request_id', [
-  'request_id', 'type', 'personnel_id', 'work_date', 'shift', 'reason', 'note', 'pre_notified', 'status',
-  'approver', 'decided_by', 'decided_at', 'submit_deadline', 'ot_start', 'ot_end', 'created_at',
+  'request_id', 'type', 'personnel_id', 'work_date', 'shift', 'reason', 'note', 'status',
+  'approver', 'decided_by', 'decided_at', 'submit_deadline', 'created_at',
 ]);
 
 function toRequest(r: Row): HrRequest {
@@ -45,14 +42,11 @@ function toRequest(r: Row): HrRequest {
     shift: r.shift as ShiftName | null,
     reason: r.reason,
     note: r.note,
-    preNotified: r.pre_notified,
     status: r.status as RequestStatus,
     approver: r.approver,
     decidedBy: r.decided_by,
     decidedAt: r.decided_at,
     submitDeadline: r.submit_deadline,
-    otStart: r.ot_start,
-    otEnd: r.ot_end,
     createdAt: r.created_at,
   };
 }
@@ -71,14 +65,11 @@ async function write(q: Queryable, r: HrRequest): Promise<void> {
     r.shift,
     r.reason,
     r.note,
-    r.preNotified,
     r.status,
     r.approver,
     r.decidedBy,
     r.decidedAt,
     r.submitDeadline,
-    r.otStart,
-    r.otEnd,
     r.createdAt,
   ]);
 }
@@ -98,15 +89,6 @@ export class PgRequestRepo implements RequestRepo {
         const existing = await read(tx, requestId, ' FOR UPDATE');
         if (!existing) {
           await write(tx, { ...req, requestId, createdAt: this.clock.now() });
-        } else if (existing.type === 'OT' && existing.status === 'Từ chối') {
-          await write(tx, {
-            ...req,
-            requestId,
-            createdAt: existing.createdAt,
-            status: 'Chờ duyệt',
-            decidedBy: null,
-            decidedAt: null,
-          });
         } else {
           return existing;
         }

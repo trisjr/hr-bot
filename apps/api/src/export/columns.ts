@@ -49,9 +49,6 @@ export interface SummaryRow {
   /** `monthlyDeduction(shortfallMinutes)`, tính một lần. */
   deduction: number;
   compensatedCount: number;
-  otWeekdayHours: number;
-  otWeekendHours: number;
-  otHolidayHours: number;
 }
 
 /** Một ô của `Monthly_Detail`: đúng một mã, hoặc trống (`null`). */
@@ -106,9 +103,6 @@ export const SUMMARY_COLUMNS: ColumnDef<SummaryRow>[] = [
   { key: 'shortfallMinutes', header: 'Monthly Shortfall (min)', width: 22, value: (r) => r.shortfallMinutes },
   { key: 'deduction', header: 'Deducted Work', width: 14, numFmt: '0.00', value: (r) => r.deduction },
   { key: 'compensatedCount', header: 'Compensated Shifts', width: 18, value: (r) => r.compensatedCount },
-  { key: 'otWeekdayHours', header: 'Weekday OT (hrs)', width: 20, numFmt: '0.00', value: (r) => r.otWeekdayHours },
-  { key: 'otWeekendHours', header: 'Weekend OT (hrs)', width: 20, numFmt: '0.00', value: (r) => r.otWeekendHours },
-  { key: 'otHolidayHours', header: 'Holiday OT (hrs)', width: 20, numFmt: '0.00', value: (r) => r.otHolidayHours },
 ];
 
 const pad = (n: number) => String(n).padStart(2, '0');

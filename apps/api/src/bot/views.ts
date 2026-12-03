@@ -9,13 +9,13 @@ import { explanationIssue } from './handlers/explanation.js';
 import { assessLate, checkInDoneView } from './handlers/late.js';
 import { isReversedShift, missingSlots, slotOf } from './punches.js';
 import type { CheckOutView, View } from './view.js';
-import { CHECKOUT_CHOICE_TIME, isOpen, otWindow, punchWindow } from './windows.js';
+import { CHECKOUT_CHOICE_TIME, punchWindow } from './windows.js';
 
 /** Phần `BotDeps` đủ để dựng view; không gửi thông báo, không xuất file. */
 export type ViewDeps = Omit<BotDeps, 'cards' | 'exporter' | 'rescanLeaves'>;
 
 /** Các intent có view riêng; báo cáo, link file và cảnh báo vận hành không có view. */
-export type ViewIntent = Extract<CardIntent, { kind: 'CHECK_IN' | 'CHECK_OUT' | 'OT_PUNCH' | 'EXPLANATION' | 'APPROVAL' }>;
+export type ViewIntent = Extract<CardIntent, { kind: 'CHECK_IN' | 'CHECK_OUT' | 'EXPLANATION' | 'APPROVAL' }>;
 
 function requirePerson(personnelId: string | null, kind: ViewIntent['kind']): string {
   if (personnelId === null) throw new Error(`Màn ${kind} phải dành cho một người`);
@@ -38,8 +38,8 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
           view: { ...base, state: now >= w.end ? { kind: 'expired', inAt: null, outAt: null } : { kind: 'open' } },
         };
       }
-      const { prompt } = await assessLate(deps, { personnelId: pid, workDate: intent.workDate, shift: intent.shift, inAt });
-      return checkInDoneView(deps, { ...base, record, late: prompt, now });
+      const late = await assessLate(deps, { personnelId: pid, workDate: intent.workDate, shift: intent.shift, inAt });
+      return checkInDoneView(deps, { ...base, record, late, now });
     }
     case 'CHECK_OUT': {
       const pid = requirePerson(personnelId, intent.kind);
@@ -57,34 +57,6 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
         return checkOut({ kind: 'choices' });
       }
       return checkOut({ kind: 'open' }, intent.logwork);
-    }
-    case 'OT_PUNCH': {
-      const pid = requirePerson(personnelId, intent.kind);
-      const request = await deps.requests.get(intent.requestId);
-      if (request === null || request.otStart === null || request.otEnd === null) {
-        return { kind: 'notice', title: 'OT', lines: ['OT request not found.'] };
-      }
-      const record = await deps.attendance.get(recordIdOf(request.workDate, pid));
-      const at = record?.[intent.punch === 'In' ? 'inMorning' : 'outAfternoon'] ?? null;
-      const w = otWindow(request, intent.punch);
-      const state =
-        at !== null
-          ? { kind: 'done' as const, at }
-          : isOpen(w, now) || now < w.start
-            ? { kind: 'open' as const }
-            : { kind: 'expired' as const, at: null };
-      return {
-        kind: 'otPunch',
-        view: {
-          personnelId: pid,
-          requestId: request.requestId,
-          workDate: request.workDate,
-          punch: intent.punch,
-          otStart: request.otStart,
-          otEnd: request.otEnd,
-          state,
-        },
-      };
     }
     case 'EXPLANATION': {
       const pid = requirePerson(personnelId, intent.kind);

@@ -10,7 +10,6 @@ const deadline = new Date('2026-12-09T03:00:00Z');
 const intents: Record<string, CardIntent> = {
   checkIn: { kind: 'CHECK_IN', workDate, shift: 'Sáng' },
   checkOut: { kind: 'CHECK_OUT', workDate, shift: 'Chiều', logwork: null },
-  otPunch: { kind: 'OT_PUNCH', workDate, punch: 'In', requestId: 'REQ-1' },
   explainShift: { kind: 'EXPLANATION', workDate, requestType: 'MISSING_PUNCH', shift: 'Sáng', deadline },
   explainDay: { kind: 'EXPLANATION', workDate, requestType: 'NO_LOGWORK', shift: null, deadline },
   approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-Sáng' },
@@ -29,8 +28,8 @@ describe('linkFor', () => {
     expect(linkFor(intents.explainDay!, BASE)).toBe('https://hr.example.com/giai-trinh/2026-12-07/NO_LOGWORK');
   });
 
-  test('check-in, check-out, OT mở trang Hôm nay', () => {
-    for (const key of ['checkIn', 'checkOut', 'otPunch']) expect(linkFor(intents[key]!, BASE)).toBe('https://hr.example.com/');
+  test('check-in, check-out mở trang Hôm nay', () => {
+    for (const key of ['checkIn', 'checkOut']) expect(linkFor(intents[key]!, BASE)).toBe('https://hr.example.com/');
   });
 
   test('đơn cần duyệt mở trang đơn, mã hóa requestId', () => {
@@ -111,11 +110,6 @@ describe('notificationCard', () => {
       button: 'Open file',
     });
     expect(view('alert')).toMatchObject({ title: 'HR Bot: Alert', button: "Open today's report" });
-    expect(view('otPunch')).toMatchObject({
-      title: 'HR Bot: OT punch',
-      lines: ['It is time to punch OT on 07/12/2026.'],
-      button: 'Open attendance page',
-    });
   });
 
   test('body của ADMIN_ALERT chứa nguyên message', () => {

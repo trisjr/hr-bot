@@ -61,28 +61,13 @@ describe('refreshRecords', () => {
     expect(await h.repos.attendance.get(recordIdOf(D, 'TNM030'))).toBeNull();
   });
 
-  test('ngày không làm việc: chỉ làm mới bản ghi OT đã có', async () => {
+  test('ngày không làm việc: chỉ làm mới bản ghi đã có (mốc chấm hộ), không tạo bản ghi mới', async () => {
     const sat = d('2026-12-12');
     const h = createHarness({ now: vn(sat, '20:00'), goLiveDate: D });
-    await seed(h, 'TNM001', sat, { inMorning: vn(sat, '09:00'), outAfternoon: vn(sat, '12:00') });
-    await h.repos.requests.create({
-      type: 'OT',
-      personnelId: 'TNM001',
-      workDate: sat,
-      shift: null,
-      reason: 'Deploy',
-      note: null,
-      preNotified: false,
-      status: 'Đã duyệt',
-      approver: 'TNM010',
-      decidedBy: 'TNM010',
-      decidedAt: vn('2026-12-11', '09:00'),
-      submitDeadline: null,
-      otStart: vn(sat, '09:00'),
-      otEnd: vn(sat, '12:00'),
-    });
+    // Trường tính toán cũ (99) thì được tính lại.
+    await seed(h, 'TNM001', sat, { inMorning: vn(sat, '09:00'), outAfternoon: vn(sat, '12:00'), shortfallMinutes: 99 });
     expect(await refreshRecords(ctxOf(h), { from: sat, to: sat }, vn(sat, '20:00'))).toBe(1);
-    expect((await h.repos.attendance.get(recordIdOf(sat, 'TNM001')))?.otMinutes).toBe(180);
+    expect((await h.repos.attendance.get(recordIdOf(sat, 'TNM001')))?.shortfallMinutes).toBe(0);
     expect(await h.repos.attendance.listInRange(sat, sat)).toHaveLength(1);
   });
 
@@ -123,14 +108,11 @@ describe('refreshRecords: dữ liệu đổi giữa lượt đọc hàng loạt 
       shift: 'Sáng',
       reason: 'Kẹt xe',
       note: null,
-      preNotified: true,
       status: 'Chờ duyệt',
       approver: 'TNM020',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: null,
-      otEnd: null,
     });
   }
 

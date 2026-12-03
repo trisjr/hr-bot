@@ -37,14 +37,13 @@ test('scriptedRules: ngày trước go-live và ngoài StartDate–EndDate là �
 
 test('scriptedRules: computeDay và describeDay cùng đọc một kịch bản', () => {
   const rules = scriptedRules(() =>
-    scriptedDay(SHIFT.lateWaiting, SHIFT.leaveP, { shortfall: 20, ot: 30 }),
+    scriptedDay(SHIFT.lateWaiting, SHIFT.leaveP, { shortfall: 20 }),
   );
   const result = rules.computeDay(input('2026-12-08'));
   const detail = rules.describeDay(input('2026-12-08'));
   expect(result.shift1Status).toBe('Muộn');
   expect(result.shift2Status).toBe('Nghỉ phép (P)');
   expect(result.shortfallMinutes).toBe(20);
-  expect(result.otMinutes).toBe(30);
   expect(detail.morning.cell).toBe('Chờ');
   expect(detail.afternoon.cell).toBe('P');
 });
@@ -72,11 +71,8 @@ test('scriptedRules.explanationDeadline: thứ 6 là 10:00 thứ 2, bỏ qua ng�
   );
 });
 
-test('scriptedRules: ngày làm việc và loại ngày OT theo thứ và ngày lễ', () => {
+test('scriptedRules: ngày làm việc theo thứ và ngày lễ', () => {
   const rules = scriptedRules();
   expect(rules.isWorkingDay(d('2026-12-12'), [])).toBe(false);
   expect(rules.isWorkingDay(d('2026-12-08'), [d('2026-12-08')])).toBe(false);
-  expect(rules.classifyOtDay(d('2026-12-08'), [])).toBe('Ngày thường');
-  expect(rules.classifyOtDay(d('2026-12-12'), [])).toBe('Cuối tuần');
-  expect(rules.classifyOtDay(d('2026-12-08'), [d('2026-12-08')])).toBe('Ngày lễ');
 });

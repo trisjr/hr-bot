@@ -23,7 +23,7 @@ const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
 };
 
 const hasView = (i: CardIntent): i is ViewIntent =>
-  i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT' || i.kind === 'OT_PUNCH' || i.kind === 'EXPLANATION' || i.kind === 'APPROVAL';
+  i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT' || i.kind === 'EXPLANATION' || i.kind === 'APPROVAL';
 
 export class SiteSim {
   constructor(readonly h: Harness) {}

@@ -15,7 +15,7 @@
  * - On-time: 11 lượt In, chỉ In sáng 08:20 của TNM001 muộn.
  * - Absence: 2 ca nghỉ P của 1 người (Chờ giải trình chưa phải Ro).
  * - Exceptions: 5 ca thiếu dữ liệu (TNM010 chiều, TNM012 2 ca, TNM040 2 ca); muộn có ân hạn đang chờ chưa là vi phạm.
- * - Chờ Head: OT của TNM001 (Ocean). Chờ Admin: LATE_GRACE của TNM001, giải trình của TNM003.
+ * - Chờ Head: giải trình thiếu Out chiều 07/12 của TNM001 (Ocean). Chờ Admin: LATE_GRACE của TNM001, giải trình của TNM003.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';

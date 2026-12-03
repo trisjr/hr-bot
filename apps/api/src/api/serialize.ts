@@ -6,7 +6,6 @@ import type {
   CheckOutViewDto,
   ExplanationViewDto,
   HrRequestDto,
-  OtPunchViewDto,
   ViewDto,
 } from '@hr-bot/contract';
 import type {
@@ -16,7 +15,6 @@ import type {
   CheckInView,
   CheckOutView,
   ExplanationView,
-  OtPunchView,
   View,
 } from '../bot/view.js';
 import type { HrRequest } from '../shared/model/request.js';
@@ -33,8 +31,6 @@ function requestDto(r: HrRequest): HrRequestDto {
     ...r,
     decidedAt: isoOrNull(r.decidedAt),
     submitDeadline: isoOrNull(r.submitDeadline),
-    otStart: isoOrNull(r.otStart),
-    otEnd: isoOrNull(r.otEnd),
     createdAt: iso(r.createdAt),
   };
 }
@@ -73,19 +69,6 @@ function checkOutDto(v: CheckOutView): CheckOutViewDto {
   }
 }
 
-function otPunchDto(v: OtPunchView): OtPunchViewDto {
-  const { state } = v;
-  const base = { ...v, otStart: iso(v.otStart), otEnd: iso(v.otEnd) };
-  switch (state.kind) {
-    case 'open':
-      return { ...base, state };
-    case 'expired':
-      return { ...base, state: { kind: 'expired', at: isoOrNull(state.at) } };
-    case 'done':
-      return { ...base, state: { kind: 'done', at: iso(state.at) } };
-  }
-}
-
 function explanationDto(v: ExplanationView): ExplanationViewDto {
   return { ...v, deadline: iso(v.deadline) };
 }
@@ -114,8 +97,6 @@ export function toDto(view: View): ViewDto {
       return { kind: 'checkIn', view: checkInDto(view.view) };
     case 'checkOut':
       return { kind: 'checkOut', view: checkOutDto(view.view) };
-    case 'otPunch':
-      return { kind: 'otPunch', view: otPunchDto(view.view) };
     case 'explanation':
       return { kind: 'explanation', view: explanationDto(view.view) };
     case 'approval':

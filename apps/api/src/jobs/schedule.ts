@@ -1,5 +1,4 @@
 // Lịch slot trong ngày (plan P2 mục 3, Q3, Q14, Q15, Q16, Q20). Toàn hàm thuần.
-import type { HrRequest } from '../shared/model/request.js';
 import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-rules.js';
 import { addDays, dayOfWeek, instantAt, localDateOf, parseLocalDate, parseLocalTime, type LocalDate } from '../shared/time.js';
 import type { MonthRef, Slot, SlotKind } from './types.js';
@@ -51,37 +50,17 @@ export interface DayScheduleInput {
   holidays: LocalDate[];
   shifts: ShiftConfig;
   goLiveDate: LocalDate;
-  /** Đơn của ngày `date`; hàm tự lọc đơn OT đã duyệt. */
-  requests: HrRequest[];
   rules: CalendarRules;
 }
 
-function slotOf(kind: SlotKind, date: LocalDate, at: Date, until: Date, requestId: string | null = null): Slot {
-  const id = requestId === null ? `${kind}:${date}` : `${kind}:${date}:${requestId}`;
-  return { id, kind, workDate: date, at, until, requestId, month: null };
+function slotOf(kind: SlotKind, date: LocalDate, at: Date, until: Date): Slot {
+  return { id: `${kind}:${date}`, kind, workDate: date, at, until, month: null };
 }
 
-/**
- * Thẻ OT ngày không làm việc (Q16, design mục 7): chỉ đơn `Đã duyệt` có mốc giờ.
- * - `OT_IN` khi duyệt trước `OTStart`. Duyệt trong [`OTStart`, `OTEnd`) thì handler duyệt gửi thẻ In ngay,
- *   job không gửi (p1-decisions J), để không gửi trùng khi tick chen vào lượt duyệt.
- * - `OT_OUT` khi duyệt không sau `OTEnd`; duyệt sau `OTEnd` thì không có mốc, OT = 0.
- */
-function otSlots(i: DayScheduleInput): Slot[] {
-  const out: Slot[] = [];
-  for (const r of i.requests) {
-    if (r.type !== 'OT' || r.status !== 'Đã duyệt' || r.workDate !== i.date) continue;
-    if (r.otStart === null || r.otEnd === null || r.decidedAt === null) continue;
-    if (r.decidedAt < r.otStart) out.push(slotOf('OT_IN', i.date, r.otStart, r.otEnd, r.requestId));
-    if (r.decidedAt <= r.otEnd) out.push(slotOf('OT_OUT', i.date, r.otEnd, endOfDay(i.date), r.requestId));
-  }
-  return out;
-}
-
-/** Slot có `at` rơi vào ngày `date`. Ngày trước `GoLiveDate` không có slot; ngày không làm việc chỉ có OT (Q20). */
+/** Slot có `at` rơi vào ngày `date`. Ngày trước `GoLiveDate` và ngày không làm việc không có slot (Q20). */
 export function daySlots(i: DayScheduleInput): Slot[] {
   if (i.date < i.goLiveDate) return [];
-  if (!i.rules.isWorkingDay(i.date, i.holidays)) return otSlots(i);
+  if (!i.rules.isWorkingDay(i.date, i.holidays)) return [];
   const at = (t: typeof MIDNIGHT) => instantAt(i.date, t);
   const { morning, afternoon } = i.shifts;
   const eod = at(END_OF_DAY_AT);
@@ -120,7 +99,6 @@ export function monthCloseSlot(
     workDate: closeDate,
     at,
     until: new Date(at.getTime() + MONTH_CLOSE_WINDOW_MS),
-    requestId: null,
     month,
   };
 }
@@ -131,8 +109,6 @@ export interface ScheduleInput {
   holidays: LocalDate[];
   shifts: ShiftConfig;
   goLiveDate: LocalDate;
-  /** Đơn của hôm nay (chỉ cần khi hôm nay không phải ngày làm việc). */
-  requestsToday: HrRequest[];
   rules: CalendarRules;
 }
 
@@ -141,9 +117,7 @@ export function candidateSlots(i: ScheduleInput): Slot[] {
   const today = localDateOf(i.now);
   const out: Slot[] = [];
   for (let back = LOOKBACK_DAYS; back >= 0; back--) {
-    const date = addDays(today, -back);
-    // OT chỉ mở trong chính ngày đó nên chỉ cần đơn của hôm nay.
-    out.push(...daySlots({ ...i, date, requests: back === 0 ? i.requestsToday : [] }));
+    out.push(...daySlots({ ...i, date: addDays(today, -back) }));
   }
   const close = monthCloseSlot(previousMonthOf(today), i.holidays, i.goLiveDate, i.rules);
   if (close !== null) out.push(close);

@@ -36,7 +36,7 @@ test('dataErrors: Out chiều không có In chiều', () => {
   ]);
 });
 
-test('dataErrors: bản ghi OT cuối tuần so inMorning với outAfternoon và không báo sai', () => {
+test('dataErrors: bản ghi cuối tuần so inMorning với outAfternoon và không báo sai', () => {
   const ds = world();
   ds.records = [
     makeRecord(an.personnelId, '2026-12-12', {

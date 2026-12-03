@@ -78,21 +78,11 @@ test('adminDaily: đúng giờ 6 trên 8 lượt In', () => {
   expect([data.onTime.numerator, data.onTime.denominator]).toEqual([6, 8]);
 });
 
-test('adminDaily: đi muộn kèm số phút, cờ báo trước và graced', () => {
-  const dataset = matrixDataset();
-  dataset.requests.push(
-    makeRequest({
-      personnelId: id('chi'),
-      type: 'LATE_NOTICE',
-      shift: 'Sáng',
-      status: 'Đã ghi nhận',
-      workDate: MATRIX_DATE,
-    }),
-  );
-  const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
+test('adminDaily: đi muộn kèm số phút và graced', () => {
+  const data = adminDailyData(matrixInput(), MATRIX_DATE);
   expect(data.late).toEqual([
-    { personnelId: id('chi'), fullName: PEOPLE.chi.fullName, shift: 'Sáng', lateMinutes: 20, preNotified: true, graced: false },
-    { personnelId: id('em'), fullName: PEOPLE.em.fullName, shift: 'Chiều', lateMinutes: 20, preNotified: false, graced: false },
+    { personnelId: id('chi'), fullName: PEOPLE.chi.fullName, shift: 'Sáng', lateMinutes: 20, graced: false },
+    { personnelId: id('em'), fullName: PEOPLE.em.fullName, shift: 'Chiều', lateMinutes: 20, graced: false },
   ]);
 });
 
@@ -155,7 +145,7 @@ test('adminDaily: đơn tạo 17:00Z tính vào ngày kế tiếp', () => {
   expect(adminDailyData(input, d('2026-12-07')).audit.sent).toBe(0);
 });
 
-test('adminDaily: giải trình tách theo trạng thái và bỏ đơn OT, LATE_NOTICE', () => {
+test('adminDaily: giải trình tách theo trạng thái', () => {
   const dataset = world();
   const created = new Date('2026-12-08T03:00:00Z');
   const base = { createdAt: created, personnelId: id('an'), approver: id('chi') };
@@ -163,8 +153,6 @@ test('adminDaily: giải trình tách theo trạng thái và bỏ đơn OT, LATE
     makeRequest({ ...base, type: 'LATE_GRACE', status: 'Đã duyệt' }),
     makeRequest({ ...base, type: 'MISSING_PUNCH', status: 'Từ chối' }),
     makeRequest({ ...base, type: 'NO_LOGWORK', shift: null }),
-    makeRequest({ ...base, type: 'OT', shift: null }),
-    makeRequest({ ...base, type: 'LATE_NOTICE', status: 'Đã ghi nhận' }),
   ];
   const data = adminDailyData(
     { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T11:00:00Z'), rules: scriptedRules(), shifts: SHIFTS },
@@ -307,7 +295,6 @@ test('adminDaily: đơn chờ Head có approvalRequestId và đơn chờ CEO kh�
   expect(section.items.map((i) => i.approvalRequestId).sort()).toEqual(
     data.pending.map((p) => p.request.requestId).sort(),
   );
-  expect(data.pending.some((p) => p.request.type === 'OT')).toBe(false);
   // Chỉ đơn chờ Admin vào "Cần xử lý ngay" dưới dạng đơn chờ.
   expect(data.actionItems).toContain(
     L.actionPending(PEOPLE.em.fullName, LABELS.common.requestType.LATE_GRACE),

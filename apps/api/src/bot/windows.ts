@@ -1,7 +1,6 @@
 import type { ShiftName } from '../shared/model/attendance.js';
-import type { HrRequest } from '../shared/model/request.js';
 import type { ShiftConfig } from '../shared/ports/attendance-rules.js';
-import { addDays, instantAt, parseLocalTime, type LocalDate, type LocalTime } from '../shared/time.js';
+import { instantAt, parseLocalTime, type LocalDate, type LocalTime } from '../shared/time.js';
 
 /** Khung bấm nửa mở `[start, end)`. */
 export interface Window {
@@ -21,9 +20,6 @@ export const explanationOpensAt = (workDate: LocalDate): Date => instantAt(workD
  */
 const AFTERNOON_CHECKOUT_CLOSES_AT: LocalTime = parseLocalTime('23:59');
 
-/** Thẻ Out OT bấm được tới 24:00 của `workDate` (design mục 7). */
-const endOfDay = (workDate: LocalDate) => instantAt(addDays(workDate, 1), parseLocalTime('00:00'));
-
 /** Khung tính theo `workDate` của thẻ, không theo ngày hôm nay. */
 export function punchWindow(
   workDate: LocalDate,
@@ -38,16 +34,6 @@ export function punchWindow(
   }
   if (shift === 'Sáng') return { start: at(shifts.morning.end), end: at(shifts.afternoon.start) };
   return { start: at(shifts.afternoon.end), end: at(AFTERNOON_CHECKOUT_CLOSES_AT) };
-}
-
-/** In: `[otStart, otEnd)`. Out: `[otEnd, 24:00 của workDate)`. */
-export function otWindow(request: HrRequest, punch: 'In' | 'Out'): Window {
-  if (request.otStart === null || request.otEnd === null) {
-    throw new Error(`Đơn ${request.requestId} không có OTStart/OTEnd`);
-  }
-  return punch === 'In'
-    ? { start: request.otStart, end: request.otEnd }
-    : { start: request.otEnd, end: endOfDay(request.workDate) };
 }
 
 export function isOpen(w: Window, now: Date): boolean {

@@ -1,6 +1,6 @@
 ---
 name: attendance-rules
-description: Quy tắc tính công của HR bot trong apps/api/src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, hạn nộp giải trình, OT, và mọi câu hỏi kiểu "ngày này tính công thế nào".
+description: Quy tắc tính công của HR bot trong apps/api/src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, hạn nộp giải trình, và mọi câu hỏi kiểu "ngày này tính công thế nào".
 model: opus
 effort: high
 ---
@@ -18,11 +18,11 @@ Thư mục `apps/api/src/domain/`. Tất cả là **hàm thuần**: nhận dữ 
 - Mục 12: trạng thái `Chờ` và `GoLiveDate`.
 
 Các hàm cần có (chữ ký cụ thể theo `apps/api/src/shared/`):
-- `computeDay(record, leaves, holidays, requests)` trả về trạng thái từng ca, `DailyCode`, `LateMinutes`, `EarlyMinutes`, `ShortfallMinutes`, `OTMinutes`, `IsCompensated`.
+- `computeDay(record, leaves, holidays, requests)` trả về trạng thái từng ca, `DailyCode`, `LateMinutes`, `EarlyMinutes`, `ShortfallMinutes`, `IsCompensated`.
 - Trừ công cuối tháng từ tổng phút lũy kế.
 - Hạn nộp giải trình: 10:00 của ngày làm việc kế tiếp, bỏ qua cuối tuần và ngày lễ.
 - Kiểm tra đủ điều kiện ân hạn, trong đó "lần đầu trong tuần" tính theo tuần Thứ 2 đến CN.
-- Phân loại phút OT theo loại ngày: ngày thường, cuối tuần, ngày lễ.
+- Không có OT: phút sau 17:30 chỉ dùng để làm bù phút muộn đã được ân hạn (issue #32).
 
 ## Điều quan trọng nhất
 

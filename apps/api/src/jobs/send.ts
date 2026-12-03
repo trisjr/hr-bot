@@ -6,7 +6,7 @@ import type { LocalDate } from '../shared/time.js';
 import { adminTargets } from './recipients.js';
 import type { JobDeps, RunMode } from './types.js';
 
-/** `Đang gửi` mới hơn mốc này có thể là lượt gửi khác đang chạy (handler duyệt OT): không gửi lại (Q5). */
+/** `Đang gửi` mới hơn mốc này có thể là lượt gửi khác đang chạy: không gửi lại (Q5). */
 export const SENDING_STALE_MS = 2 * 60_000;
 
 export interface SendItem {

@@ -56,7 +56,6 @@ export function emptyRecord(employee: Employee, workDate: LocalDate): Attendance
     lateMinutes: 0,
     earlyMinutes: 0,
     shortfallMinutes: 0,
-    otMinutes: 0,
     isCompensated: false,
     logworkStatus: null,
     clickUpTasks: null,

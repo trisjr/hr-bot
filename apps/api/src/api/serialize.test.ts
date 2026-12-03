@@ -13,21 +13,18 @@ const LATER = new Date('2026-12-07T05:00:00.000Z');
 const LATER_ISO = '2026-12-07T05:00:00.000Z';
 
 const request: HrRequest = {
-  requestId: 'REQ-20261207-TNM001-OT',
-  type: 'OT',
+  requestId: 'REQ-20261207-TNM001-MISSING_PUNCH',
+  type: 'MISSING_PUNCH',
   personnelId: 'TNM001',
   workDate: DAY,
   shift: null,
   reason: 'deadline',
   note: null,
-  preNotified: false,
   status: 'Đã duyệt',
   approver: 'TNM002',
   decidedBy: 'TNM002',
   decidedAt: AT,
-  submitDeadline: null,
-  otStart: AT,
-  otEnd: LATER,
+  submitDeadline: LATER,
   createdAt: AT,
 };
 
@@ -87,20 +84,6 @@ test('checkOut: mọi state và logwork', () => {
   });
 });
 
-test('otPunch: otStart/otEnd và mọi state', () => {
-  const base = { personnelId: 'TNM001', requestId: 'R1', workDate: DAY, punch: 'In' as const, otStart: AT, otEnd: LATER };
-  const out = { ...base, workDate: '2026-12-07', otStart: AT_ISO, otEnd: LATER_ISO };
-  expect(toDto({ kind: 'otPunch', view: { ...base, state: { kind: 'open' } } })).toEqual({ kind: 'otPunch', view: { ...out, state: { kind: 'open' } } });
-  expect(toDto({ kind: 'otPunch', view: { ...base, state: { kind: 'expired', at: null } } })).toEqual({
-    kind: 'otPunch',
-    view: { ...out, state: { kind: 'expired', at: null } },
-  });
-  expect(toDto({ kind: 'otPunch', view: { ...base, state: { kind: 'done', at: AT } } })).toEqual({
-    kind: 'otPunch',
-    view: { ...out, state: { kind: 'done', at: AT_ISO } },
-  });
-});
-
 test('explanation: deadline và mọi state (kể cả hint)', () => {
   const base = { personnelId: 'TNM001', workDate: DAY, requestType: 'NO_LOGWORK' as const, shift: null, deadline: AT, issue: 'thiếu' };
   const out = { ...base, workDate: '2026-12-07', deadline: AT_ISO };
@@ -121,10 +104,8 @@ test('approval: request, punches (có null và null cả khối) và mọi state
     ...request,
     workDate: '2026-12-07',
     decidedAt: AT_ISO,
-    otStart: AT_ISO,
-    otEnd: LATER_ISO,
     createdAt: AT_ISO,
-    submitDeadline: null,
+    submitDeadline: LATER_ISO,
   };
   const punches = { inMorning: AT, outMorning: null, inAfternoon: null, outAfternoon: LATER };
 
@@ -200,7 +181,7 @@ test('toActionDto: view và message', () => {
   expect(
     toActionDto({
       kind: 'view',
-      view: { kind: 'otPunch', view: { personnelId: 'T', requestId: 'R', workDate: DAY, punch: 'Out', otStart: AT, otEnd: LATER, state: { kind: 'done', at: AT } } },
+      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logwork: null, state: { kind: 'done', outAt: AT } } },
     }),
-  ).toMatchObject({ view: { view: { otStart: AT_ISO, state: { at: AT_ISO } } } });
+  ).toMatchObject({ view: { view: { state: { outAt: AT_ISO } } } });
 });

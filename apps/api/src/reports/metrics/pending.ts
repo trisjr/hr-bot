@@ -3,7 +3,7 @@ import type { HrRequest, RequestType } from '../../shared/model/request.js';
 import type { ReportAudience, ReportDataset } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 
-/** Các loại đơn tính là "giải trình" trong báo cáo. `OT` chỉ vào danh sách chờ duyệt. */
+/** Các loại đơn tính là "giải trình" trong báo cáo. */
 export const EXPLANATION_TYPES: RequestType[] = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK'];
 
 export interface PendingItem {
@@ -28,11 +28,11 @@ export function createdOnDate(request: HrRequest): LocalDate {
   return localDateOf(request.createdAt);
 }
 
-/** Đơn `Chờ duyệt`, bỏ `LATE_NOTICE`, cũ trước. Đơn có `workDate` ngày trước vẫn có mặt. */
+/** Đơn `Chờ duyệt`, cũ trước. Đơn có `workDate` ngày trước vẫn có mặt. */
 export function pendingApprovals(dataset: ReportDataset): PendingItem[] {
   const byId = new Map(dataset.employees.map((e) => [e.personnelId, e]));
   return dataset.requests
-    .filter((r) => r.status === 'Chờ duyệt' && r.type !== 'LATE_NOTICE')
+    .filter((r) => r.status === 'Chờ duyệt')
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .map((request) => {
       const requester = byId.get(request.personnelId);

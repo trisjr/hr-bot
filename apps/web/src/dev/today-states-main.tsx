@@ -67,8 +67,8 @@ const PENDING: ApprovalListItemDto[] = [
   { requestId: 'R1', requesterName: 'Trần Thị Bích', type: 'LATE_GRACE', date: '2026-12-01', shift: 'Sáng' },
   { requestId: 'R2', requesterName: 'Lê Văn Cường', type: 'MISSING_PUNCH', date: '2026-12-01', shift: 'Chiều' },
   { requestId: 'R3', requesterName: 'Phạm Minh Đức', type: 'NO_LOGWORK', date: '2026-12-02', shift: null },
-  { requestId: 'R4', requesterName: 'Võ Thị Hà', type: 'OT', date: '2026-12-02', shift: null },
-  { requestId: 'R5', requesterName: 'Đỗ Quang Huy', type: 'LATE_NOTICE', date: '2026-12-03', shift: 'Sáng' },
+  { requestId: 'R4', requesterName: 'Võ Thị Hà', type: 'MISSING_PUNCH', date: '2026-12-02', shift: 'Sáng' },
+  { requestId: 'R5', requesterName: 'Đỗ Quang Huy', type: 'NO_LOGWORK', date: '2026-12-03', shift: null },
   { requestId: 'R6', requesterName: 'Bùi Thu Lan', type: 'MISSING_PUNCH', date: '2026-12-03', shift: 'Sáng' },
 ];
 
@@ -123,7 +123,7 @@ const SCENES: Record<string, Scene> = {
   },
   'in-shift': {
     now: '15:20',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:52', { kind: 'graceRequested', lateMinutes: 7, preNotified: false })), checkOut('Chiều', OPEN, at('17:30'))],
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:52', { kind: 'graceRequested', lateMinutes: 7 })), checkOut('Chiều', OPEN, at('17:30'))],
   },
   checkout: {
     now: '17:40',

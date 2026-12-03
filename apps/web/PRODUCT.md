@@ -39,7 +39,7 @@ Công cụ nội bộ viết riêng cho quy tắc tính công của Tenomad (ca,
 - Chỉ dùng nội bộ Tenomad: một công ty, không đa tenant, không bán.
 - Không dùng AI để sinh nội dung hiển thị.
 - Một service Node.js/TypeScript phục vụ cả API và bản build web trên một origin. Web là Vite + React SPA, Tailwind v4 + shadcn/ui.
-- Chưa làm (giai đoạn 2): báo trước đi muộn, đăng ký OT và chấm OT cuối tuần, ngày lễ.
+- Ngoài phạm vi: báo trước đi muộn và OT (HR đã bỏ khỏi sản phẩm).
 
 ## Evidence on Hand
 

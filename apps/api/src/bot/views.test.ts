@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest';
-import { parseLocalDate } from '../shared/time.js';
 import { D, makeTestDeps, newRequest, seedRecord, vn } from './testing/fixtures.js';
 import { expectView } from './testing/views.js';
 import { viewOfIntent, type ViewIntent } from './views.js';
@@ -7,12 +6,8 @@ import { viewOfIntent, type ViewIntent } from './views.js';
 const at = (t: string) => vn('2026-12-07', t);
 
 describe('viewOfIntent', () => {
-  test('viewOfIntent dựng được cả 5 loại intent có view', async () => {
+  test('viewOfIntent dựng được cả 4 loại intent có view', async () => {
     const t = makeTestDeps(at('08:00'));
-    const sat = parseLocalDate('2026-12-12');
-    const ot = await t.repos.requests.create(
-      newRequest({ type: 'OT', personnelId: 'TNM001', workDate: sat, status: 'Đã duyệt', otStart: vn('2026-12-12', '09:00'), otEnd: vn('2026-12-12', '12:00') }),
-    );
     const mp = await t.repos.requests.create(newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', approver: 'TNM010' }));
     const cases: [ViewIntent, string, Date, object][] = [
       [
@@ -26,15 +21,6 @@ describe('viewOfIntent', () => {
         'TNM001',
         at('17:30'),
         { kind: 'checkOut', view: { shift: 'Chiều', logwork: { status: 'Không' }, state: { kind: 'open' } } },
-      ],
-      [
-        { kind: 'OT_PUNCH', workDate: sat, punch: 'In', requestId: ot.requestId },
-        'TNM001',
-        vn('2026-12-12', '09:00'),
-        {
-          kind: 'otPunch',
-          view: { punch: 'In', otStart: vn('2026-12-12', '09:00'), otEnd: vn('2026-12-12', '12:00'), state: { kind: 'open' } },
-        },
       ],
       [
         { kind: 'EXPLANATION', workDate: D, requestType: 'NO_LOGWORK', shift: null, deadline: vn('2026-12-08', '10:00') },
@@ -75,18 +61,17 @@ describe('viewOfIntent', () => {
     expect(expectView(after, 'checkOut').view.state).toEqual({ kind: 'expired', outAt: null });
   });
 
-  test('viewOfIntent CHECK_IN đã bấm: view đã check-in, không tạo đơn từ lời báo trước', async () => {
+  test('viewOfIntent CHECK_IN đã bấm muộn: view đã check-in hỏi lý do, không tạo đơn', async () => {
     const t = makeTestDeps(at('08:30'));
     t.rules.lateMinutes = () => 20;
     await seedRecord(t, 'TNM001', { inMorning: at('08:20') });
-    await t.repos.requests.create(newRequest({ type: 'LATE_NOTICE', personnelId: 'TNM001', shift: 'Sáng', status: 'Đã ghi nhận' }));
     const v = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_IN', workDate: D, shift: 'Sáng' }, at('08:30'));
     expect(expectView(v, 'checkIn').view.state).toMatchObject({
       kind: 'done',
       inAt: at('08:20'),
       late: { kind: 'askReason', lateMinutes: 20 },
     });
-    expect(await t.repos.requests.listInRange(D, D)).toHaveLength(1);
+    expect(await t.repos.requests.listInRange(D, D)).toEqual([]);
   });
 
   test('viewOfIntent CHECK_OUT chiều sau 18:00 chưa bấm: 2 lựa chọn', async () => {
@@ -114,7 +99,7 @@ describe('viewOfIntent', () => {
   test('viewOfIntent APPROVAL đã quyết: hiện người quyết', async () => {
     const t = makeTestDeps(at('19:00'));
     const req = await t.repos.requests.create(
-      newRequest({ type: 'OT', personnelId: 'TNM001', status: 'Đã duyệt', approver: 'TNM010', decidedBy: 'TNM021', decidedAt: at('18:50') }),
+      newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', status: 'Đã duyệt', approver: 'TNM010', decidedBy: 'TNM021', decidedAt: at('18:50') }),
     );
     const v = await viewOfIntent(t.deps, 'TNM010', { kind: 'APPROVAL', workDate: D, requestId: req.requestId }, at('19:00'));
     expect(expectView(v, 'approval').view.state).toMatchObject({

@@ -45,15 +45,12 @@ function excelCell(fact: DayFact, shiftIndex: 0 | 1, today: LocalDate, goLiveDat
   return { code: cell === null || cell === 'Chờ' ? 'Pending' : cell, weekend };
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 export function buildMonthRows(input: MonthRowsInput): MonthRows {
   const { dataset, month, now, rules, shifts, goLiveDate } = input;
   const first = firstDayOf(month);
   const last = lastDayOf(month);
   const dates = daysOfMonth(month);
   const today = localDateOf(now);
-  const holidays = dataset.holidays.map((h) => h.date);
 
   // Người có dòng: phải chấm công, không phải `Active = Không` thiếu EndDate, còn hạn ít nhất một ngày.
   const people = dataset.employees
@@ -89,7 +86,6 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
     let lateCount = 0;
     let shortfallMinutes = 0;
     let compensatedCount = 0;
-    const otMinutes = { 'Ngày thường': 0, 'Cuối tuần': 0, 'Ngày lễ': 0 };
 
     for (const fact of days) {
       const day = Number(fact.date.slice(8));
@@ -103,9 +99,6 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
       }
       shortfallMinutes += fact.shortfallMinutes;
       if (fact.isCompensated) compensatedCount += 1;
-      if (fact.otMinutes > 0) {
-        otMinutes[fact.otDayType ?? rules.classifyOtDay(fact.date, holidays)] += fact.otMinutes;
-      }
     }
 
     const half = (n: number) => n * 0.5;
@@ -124,9 +117,6 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
       shortfallMinutes,
       deduction: rules.monthlyDeduction(shortfallMinutes),
       compensatedCount,
-      otWeekdayHours: round2(otMinutes['Ngày thường'] / 60),
-      otWeekendHours: round2(otMinutes['Cuối tuần'] / 60),
-      otHolidayHours: round2(otMinutes['Ngày lễ'] / 60),
     });
     detail.push({ personnelId: e.personnelId, fullName: e.fullName, unit: e.unit, cells });
   }

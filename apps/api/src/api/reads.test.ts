@@ -47,14 +47,11 @@ function setup(at = '09:00', employees = FIXTURE_EMPLOYEES, ownerEmail = OWNER_E
       shift: 'Sáng',
       reason: 'Quên bấm',
       note: null,
-      preNotified: false,
       status: 'Chờ duyệt',
       approver: 'TNM010',
       decidedBy: null,
       decidedAt: null,
       submitDeadline: null,
-      otStart: null,
-      otEnd: null,
       ...patch,
     });
   return { h, get, seed, seedMissingOut, newRequest };
@@ -154,9 +151,9 @@ describe('GET /api/today', () => {
 
   test('CEO: pending có đơn giao cho CEO', async () => {
     const { get, newRequest } = setup();
-    const request = await newRequest({ personnelId: 'TNM020', type: 'OT', shift: null, approver: 'TNM030' });
+    const request = await newRequest({ personnelId: 'TNM020', type: 'NO_LOGWORK', shift: null, approver: 'TNM030' });
     expect(await pendingOf(get, CEO)).toEqual([
-      { requestId: request.requestId, requesterName: 'Hoàng Admin 1', type: 'OT', date: DAY, shift: null },
+      { requestId: request.requestId, requesterName: 'Hoàng Admin 1', type: 'NO_LOGWORK', date: DAY, shift: null },
     ]);
   });
 
@@ -381,7 +378,7 @@ describe('GET /api/explanations/:date/:type/:shift?', () => {
       `/api/explanations/${DAY}/NO_LOGWORK/${SANG}`,
       `/api/explanations/${DAY}/MISSING_PUNCH`,
       `/api/explanations/${DAY}/MISSING_PUNCH/Toi`,
-      `/api/explanations/${DAY}/OT/${SANG}`,
+      `/api/explanations/${DAY}/LATE_GRACE/${SANG}`,
       '/api/explanations/2026-13-40/NO_LOGWORK',
       '/api/explanations/hom-nay/NO_LOGWORK',
     ];

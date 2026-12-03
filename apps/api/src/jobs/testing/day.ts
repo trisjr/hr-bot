@@ -58,8 +58,6 @@ export function cardLabel(i: CardIntent): string {
       return `EXPLANATION ${i.requestType}${i.shift === null ? '' : ` ${i.shift}`}`;
     case 'REPORT':
       return `REPORT ${i.period} ${i.audience.role}`;
-    case 'OT_PUNCH':
-      return `OT_PUNCH ${i.punch}`;
     default:
       return i.kind;
   }

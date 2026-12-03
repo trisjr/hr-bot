@@ -119,10 +119,10 @@ test('buildFacts: lateMinutes là shiftLateMinutes của mốc In, 0 khi chưa c
   expect(fact.shifts.map((s) => s.hasOut)).toEqual([true, false]);
 });
 
-test('buildFacts: mốc OT ở ngày không làm việc không tính là check-in ca', () => {
+test('buildFacts: mốc ở ngày không làm việc không tính là check-in ca', () => {
   const an = PEOPLE.an.personnelId;
   const dataset = world();
-  // OT ghi In vào `inMorning` và Out vào `outAfternoon` (quyết định G1): thứ 3 là ngày lễ, 12/12 là thứ 7.
+  // Mốc ngày không làm việc (Admin chấm hộ) nằm ở `inMorning` và `outAfternoon`: thứ 3 là ngày lễ, 12/12 là thứ 7.
   dataset.holidays = [{ id: 'h', date: d('2026-12-08'), name: 'Lễ' }];
   dataset.records = [
     makeRecord(an, '2026-12-08', { inMorning: punch('2026-12-08', '09:30'), outAfternoon: punch('2026-12-08', '15:00') }),

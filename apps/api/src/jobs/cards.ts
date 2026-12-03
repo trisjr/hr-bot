@@ -1,4 +1,4 @@
-// Danh sách thẻ của từng slot: Check-in, Check-out, OT, giải trình (design mục 8, 10, Q10, Q16, Q17, G4).
+// Danh sách thẻ của từng slot: Check-in, Check-out, giải trình (design mục 8, 10, Q10, Q17, G4).
 import { recordIdOf, type AttendanceRecord, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
@@ -6,7 +6,7 @@ import type { LocalDate } from '../shared/time.js';
 import { isScheduled, punchCardRecipients } from './recipients.js';
 import { loadDays } from './refresh.js';
 import { sendAdminAlert, shortHash, type SendItem, type SendRun } from './send.js';
-import type { JobContext, Slot } from './types.js';
+import type { JobContext } from './types.js';
 
 const person = (personnelId: string): CardTarget => ({ kind: 'person', personnelId });
 
@@ -26,20 +26,6 @@ export async function punchCardItems(
     const intent: CardIntent = { kind: 'CHECK_OUT', workDate: date, shift, logwork: null };
     return { target, intent };
   });
-}
-
-/** Thẻ OT In hoặc Out của đơn trong slot; đơn đã bị đổi, không còn `Đã duyệt` thì không gửi. */
-export async function otCardItems(ctx: JobContext, slot: Slot): Promise<SendItem[]> {
-  if (slot.requestId === null) return [];
-  const request = await ctx.requests.get(slot.requestId);
-  if (request === null || request.status !== 'Đã duyệt') return [];
-  const punch = slot.kind === 'OT_IN' ? 'In' : 'Out';
-  return [
-    {
-      target: person(request.personnelId),
-      intent: { kind: 'OT_PUNCH', workDate: request.workDate, punch, requestId: request.requestId },
-    },
-  ];
 }
 
 /**

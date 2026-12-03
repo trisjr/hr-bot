@@ -40,10 +40,7 @@ export interface AttendanceRepo {
 }
 
 export interface RequestRepo {
-  /**
-   * Trùng mã đơn thì trả đơn đã có, không ném lỗi. Ngoại lệ: đơn `OT` đang `Từ chối`
-   * thì ghi đè bằng dữ liệu mới, `status = 'Chờ duyệt'`, `decidedBy` và `decidedAt` về `null`.
-   */
+  /** Trùng mã đơn thì trả đơn đã có, không ném lỗi. */
   create(req: NewHrRequest): Promise<HrRequest>;
   get(requestId: string): Promise<HrRequest | null>;
   listInRange(from: LocalDate, to: LocalDate): Promise<HrRequest[]>;

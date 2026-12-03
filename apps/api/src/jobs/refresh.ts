@@ -18,7 +18,6 @@ const COMPUTED: (keyof DayResult)[] = [
   'lateMinutes',
   'earlyMinutes',
   'shortfallMinutes',
-  'otMinutes',
   'isCompensated',
 ];
 

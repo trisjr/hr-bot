@@ -20,20 +20,17 @@ const sameShift = (r: HrRequest, type: HrRequest['type'], workDate: LocalDate, s
 
 type LateDeps = Pick<BotDeps, 'rules' | 'requests' | 'config'>;
 
-/**
- * Đánh giá một lượt In muộn, chỉ đọc. `askReason` kèm `notice` khi có lời báo trước của ca đó.
- * Mọi ngưỡng đều hỏi domain.
- */
+/** Đánh giá một lượt In muộn, chỉ đọc. Mọi ngưỡng đều hỏi domain. */
 export async function assessLate(
   deps: LateDeps,
   i: { personnelId: string; workDate: LocalDate; shift: ShiftName; inAt: Date },
-): Promise<{ prompt: LatePrompt; notice: HrRequest | null }> {
+): Promise<LatePrompt> {
   const lateMinutes = deps.rules.shiftLateMinutes(i.workDate, i.shift, i.inAt, deps.config.shifts);
-  if (lateMinutes === 0) return { prompt: { kind: 'none' }, notice: null };
+  if (lateMinutes === 0) return { kind: 'none' };
 
   const weekRequests = await weekRequestsOf(deps, i.personnelId, i.workDate);
   const grace = weekRequests.find((r) => sameShift(r, 'LATE_GRACE', i.workDate, i.shift));
-  if (grace) return { prompt: { kind: 'graceRequested', lateMinutes, preNotified: grace.preNotified }, notice: null };
+  if (grace) return { kind: 'graceRequested', lateMinutes };
 
   const check = (minutes: number) =>
     deps.rules.isGraceEligible({
@@ -45,40 +42,7 @@ export async function assessLate(
     });
   if (!check(lateMinutes)) {
     // Hỏi lại với 1 phút để biết lý do mà không tự giữ ngưỡng 30 phút.
-    return { prompt: { kind: 'ineligible', lateMinutes, why: check(1) ? 'TOO_LATE' : 'WEEK_USED' }, notice: null };
-  }
-  const notice = weekRequests.find((r) => sameShift(r, 'LATE_NOTICE', i.workDate, i.shift)) ?? null;
-  return { prompt: { kind: 'askReason', lateMinutes }, notice };
-}
-
-/**
- * Thẻ hỏi lý do muộn sau khi đã ghi In (design mục 8, C10). Có `LATE_NOTICE` và `createFromNotice`
- * thì tạo `LATE_GRACE` ngay.
- */
-export async function decideLatePrompt(
-  deps: BotDeps,
-  i: { employee: Employee; workDate: LocalDate; shift: ShiftName; inAt: Date; now: Date; createFromNotice: boolean },
-): Promise<LatePrompt> {
-  const { prompt, notice } = await assessLate(deps, { ...i, personnelId: i.employee.personnelId });
-  if (prompt.kind !== 'askReason') return prompt;
-  const lateMinutes = prompt.lateMinutes;
-  if (notice && i.createFromNotice) {
-    await submitRequest(deps, {
-      requester: i.employee,
-      draft: {
-        type: 'LATE_GRACE',
-        workDate: i.workDate,
-        shift: i.shift,
-        reason: notice.reason,
-        note: null,
-        preNotified: true,
-        submitDeadline: null,
-        otStart: null,
-        otEnd: null,
-      },
-      now: i.now,
-    });
-    return { kind: 'graceRequested', lateMinutes, preNotified: true };
+    return { kind: 'ineligible', lateMinutes, why: check(1) ? 'TOO_LATE' : 'WEEK_USED' };
   }
   return { kind: 'askReason', lateMinutes };
 }
@@ -141,14 +105,7 @@ export async function handleLateReason(
     return notice('No check-in time recorded for this shift yet. Please check in first.');
   }
 
-  let late = await decideLatePrompt(deps, {
-    employee: actor,
-    workDate: a.workDate,
-    shift: a.shift,
-    inAt,
-    now,
-    createFromNotice: true,
-  });
+  let late = await assessLate(deps, { ...base, inAt });
   if (late.kind === 'askReason') {
     const reason = a.reason.trim();
     if (reason === '') {
@@ -162,14 +119,11 @@ export async function handleLateReason(
           shift: a.shift,
           reason,
           note: null,
-          preNotified: false,
           submitDeadline: null,
-          otStart: null,
-          otEnd: null,
         },
         now,
       });
-      late = { kind: 'graceRequested', lateMinutes: late.lateMinutes, preNotified: false };
+      late = { kind: 'graceRequested', lateMinutes: late.lateMinutes };
     }
   }
   return viewResult(checkInDoneView(deps, { ...base, record, late, now }));

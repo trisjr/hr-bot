@@ -123,28 +123,6 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
   await write((current) => ({ record: current ?? existing, changes: [] }));
 }
 
-/** Đơn OT cuối tuần, ngày lễ được duyệt trong khung giờ OT: gửi thẻ In ngay. */
-async function sendOtPunchIfOpen(deps: BotDeps, request: HrRequest, now: Date) {
-  if (request.type !== 'OT' || request.status !== 'Đã duyệt' || !request.otStart || !request.otEnd) return;
-  if (now < request.otStart || now >= request.otEnd) return;
-  const holidays = (await deps.holidays.listInRange(request.workDate, request.workDate)).map((h) => h.date);
-  if (deps.rules.classifyOtDay(request.workDate, holidays) === 'Ngày thường') return;
-  try {
-    await deps.cards.send(
-      { kind: 'person', personnelId: request.personnelId },
-      { kind: 'OT_PUNCH', workDate: request.workDate, punch: 'In', requestId: request.requestId },
-    );
-  } catch (e) {
-    deps.logger.error('Không gửi được thẻ OT', { requestId: request.requestId, error: String(e) });
-    await alertAdmin(
-      deps,
-      `OT-PUNCH-FAILED-${request.requestId}`,
-      `Failed to send OT In card for request ${request.requestId}`,
-      now,
-    );
-  }
-}
-
 export async function handleDecision(
   deps: BotDeps,
   actor: Employee,
@@ -238,9 +216,8 @@ export async function handleDecision(
     return respond(latest, decidedState(latest, employees), decidedMessage(latest));
   }
 
-  // 6, 7. Tác động lên bản ghi và thẻ OT.
+  // 6, 7. Tác động lên bản ghi.
   const ok = await effects(decided);
-  await sendOtPunchIfOpen(deps, decided, now);
 
   // 8.
   return respond(decided, decidedState(decided, employees, !ok), decidedMessage(decided));

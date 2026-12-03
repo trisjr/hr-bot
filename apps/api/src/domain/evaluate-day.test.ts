@@ -13,7 +13,6 @@ const EMPTY: DayResult = {
   lateMinutes: 0,
   earlyMinutes: 0,
   shortfallMinutes: 0,
-  otMinutes: 0,
   isCompensated: false,
 };
 
@@ -237,7 +236,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
   it('R40 đơn LATE_GRACE có Shift trống không áp cho ca nào', () => {
     const r = run({
       record: fullDay({ in1: '08:20', out2: '17:50' }),
-      requests: [request('LATE_GRACE', 'Đã duyệt', { shift: null, preNotified: true })],
+      requests: [request('LATE_GRACE', 'Đã duyệt', { shift: null })],
     });
     expect(r).toMatchObject({ lateMinutes: 20, shortfallMinutes: 20, isCompensated: false });
   });
@@ -267,7 +266,7 @@ describe('computeDay: trạng thái ca, DailyCode, phút thiếu hụt', () => {
 
 describe('computeDay: ân hạn và làm bù', () => {
   const grace = (status: 'Đã duyệt' | 'Chờ duyệt' | 'Từ chối' = 'Đã duyệt') =>
-    request('LATE_GRACE', status, { shift: 'Sáng', preNotified: true });
+    request('LATE_GRACE', status, { shift: 'Sáng' });
 
   it('R9 bù sau 17:30', () => {
     const r = run({ record: fullDay({ in1: '08:20', out2: '17:40' }), requests: [grace()] });
@@ -356,10 +355,10 @@ describe('computeDay: ân hạn và làm bù', () => {
   it('R39 ân hạn ở ca Chờ giải trình được bù như ca thường', () => {
     const r = run({ record: record({ in1: '08:20', in2: '13:30', out2: '17:50' }), requests: [grace()] });
     expect(r).toMatchObject({ shift1Status: 'Chờ giải trình', shortfallMinutes: 0, isCompensated: true });
-    // Phút bù được dùng trước, nên OT chỉ còn [17:50, 18:30].
-    const ot = request('OT', 'Đã duyệt', { otStart: at(D, '17:30'), otEnd: at(D, '19:00') });
-    const withOt = run({ record: record({ in1: '08:20', in2: '13:30', out2: '18:30' }), requests: [grace(), ot] });
-    expect(withOt).toMatchObject({ shortfallMinutes: 0, isCompensated: true, otMinutes: 40 });
+    // Phút sau giờ chỉ dùng để làm bù; phần dư không thành OT.
+    const later = run({ record: record({ in1: '08:20', in2: '13:30', out2: '18:30' }), requests: [grace()] });
+    expect(later).toMatchObject({ shortfallMinutes: 0, isCompensated: true });
+    expect(later).not.toHaveProperty('otMinutes');
   });
 
   it('R7 ân hạn nhưng ca thành Ro', () => {

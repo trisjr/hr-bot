@@ -1,4 +1,4 @@
-// Dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16: đi muộn, nghỉ phép (P, Ô, KL), ngày lễ, OT cuối tuần và ngày thường,
+// Dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16: đi muộn, nghỉ phép (P, Ô, KL), ngày lễ, mốc cuối tuần, Out muộn sau giờ,
 // ca Chờ (đơn ân hạn đang chờ, thiếu Out chiều còn trong hạn giải trình), vắng Ro, chấm hộ có log, người vào và nghỉ giữa
 // tháng, người ngoài phạm vi (CEO không phải chấm công, người Active = Không mà thiếu EndDate).
 // Bản ghi chấm công là bản jobs sẽ ghi: mốc giờ cộng cột tính toán của `computeDay` thật.
@@ -75,28 +75,7 @@ export const SAMPLE_LEAVES: Omit<Leave, 'id'>[] = [
   { personnelId: 'TNM106', date: d('2026-12-14'), type: 'KL', half: 'Cả ngày' },
 ];
 
-const otRequest = (personnelId: string, date: string, start: string, end: string): HrRequest => ({
-  requestId: requestIdOf('OT', d(date), personnelId, null),
-  type: 'OT',
-  personnelId,
-  workDate: d(date),
-  shift: null,
-  reason: 'Release',
-  note: null,
-  preNotified: false,
-  status: 'Đã duyệt',
-  approver: 'TNM201',
-  decidedBy: 'TNM201',
-  decidedAt: vn(date, '08:00'),
-  submitDeadline: null,
-  otStart: vn(date, start),
-  otEnd: vn(date, end),
-  createdAt: vn(date, '07:00'),
-});
-
 export const SAMPLE_REQUESTS: HrRequest[] = [
-  otRequest('TNM202', '2026-12-12', '09:00', '12:00'),
-  otRequest('TNM203', '2026-12-16', '18:00', '20:00'),
   {
     requestId: requestIdOf('LATE_GRACE', d('2026-12-17'), 'TNM204', 'Sáng'),
     type: 'LATE_GRACE',
@@ -105,14 +84,11 @@ export const SAMPLE_REQUESTS: HrRequest[] = [
     shift: 'Sáng',
     reason: 'Kẹt xe',
     note: null,
-    preNotified: false,
     status: 'Chờ duyệt',
     approver: ADMIN,
     decidedBy: null,
     decidedAt: null,
     submitDeadline: null,
-    otStart: null,
-    otEnd: null,
     createdAt: vn('2026-12-17', '08:26'),
   },
 ];
@@ -153,7 +129,7 @@ function punchesOf(p: Person, date: string, i: number): Punches | null {
     case 'TNM105 2026-12-11':
       return { ...normal, inMorning: null, outMorning: null }; // nghỉ Ô buổi sáng
     case 'TNM203 2026-12-16':
-      return { ...normal, outAfternoon: t('19:00') }; // OT 18:00–20:00 đã duyệt
+      return { ...normal, outAfternoon: t('19:00') }; // Out 19:00: không có OT
     case 'TNM204 2026-12-17':
       return { ...normal, inMorning: t('08:25') }; // muộn 25, đơn ân hạn đang chờ
     case 'TNM205 2026-12-31':
@@ -165,7 +141,7 @@ function punchesOf(p: Person, date: string, i: number): Punches | null {
   }
 }
 
-/** Bản ghi chấm công của cả tháng như jobs sẽ ghi, kể cả bản ghi OT Thứ 7 của TNM202. */
+/** Bản ghi chấm công của cả tháng như jobs sẽ ghi, kể cả bản ghi Thứ 7 (Admin chấm hộ) của TNM202. */
 export function sampleRecords(employees: Employee[]): AttendanceRecord[] {
   const out: AttendanceRecord[] = [];
   const holidayDates = SAMPLE_HOLIDAYS.map((h) => h.date);
@@ -194,8 +170,8 @@ export function sampleRecords(employees: Employee[]): AttendanceRecord[] {
       push(e, date, punches, e.personnelId === 'TNM303' && date === d('2026-12-21') ? { sourceAudit: ['ADMIN_PROXY'] } : {});
     }
   });
-  const ot = employees.find((e) => e.personnelId === 'TNM202')!;
-  push(ot, d('2026-12-12'), {
+  const weekend = employees.find((e) => e.personnelId === 'TNM202')!;
+  push(weekend, d('2026-12-12'), {
     inMorning: vn('2026-12-12', '09:00'),
     outMorning: null,
     inAfternoon: null,

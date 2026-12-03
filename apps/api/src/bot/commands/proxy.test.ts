@@ -94,7 +94,7 @@ describe('/chamcongho', () => {
     });
   });
 
-  test('1 nhân viên dùng được ngày cuối tuần (OT duyệt sau OTEnd)', async () => {
+  test('1 nhân viên dùng được ngày cuối tuần', async () => {
     const t = makeTestDeps(vn('2026-12-13', '10:00'));
     const sat = parseLocalDate('2026-12-12');
     await submit(t, proxy({ workDate: sat, slot: 'outAfternoon', time: parseLocalTime('12:00') }));

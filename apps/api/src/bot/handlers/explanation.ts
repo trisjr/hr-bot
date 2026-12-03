@@ -80,10 +80,7 @@ export async function handleSubmitExplanation(
       shift: a.shift,
       reason,
       note: a.note.trim() || null,
-      preNotified: false,
       submitDeadline: deadline,
-      otStart: null,
-      otEnd: null,
     },
     now,
   });

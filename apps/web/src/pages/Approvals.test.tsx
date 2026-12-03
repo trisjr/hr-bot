@@ -14,7 +14,7 @@ const headMe: MeDto = {
 const list: ApprovalListDto = {
   items: [
     { requestId: 'R1', requesterName: 'Nguyễn Văn A', type: 'LATE_GRACE', date: '2026-11-30', shift: 'Sáng' },
-    { requestId: 'R/2', requesterName: 'Lê Thị B', type: 'OT', date: '2026-12-01', shift: null },
+    { requestId: 'R/2', requesterName: 'Lê Thị B', type: 'NO_LOGWORK', date: '2026-12-01', shift: null },
   ],
 };
 
@@ -33,7 +33,7 @@ test('liệt kê đơn chờ kèm link View', async () => {
   expect(first.getByText('Morning')).toBeInTheDocument();
   expect(first.getByRole('link', { name: /View/ })).toHaveAttribute('href', '/duyet/R1');
   const second = within(rows[2]!);
-  expect(second.getByText('OT request')).toBeInTheDocument();
+  expect(second.getByText('Missing logwork explanation')).toBeInTheDocument();
   // Ca trống hiện dấu gạch
   expect(second.getByText('—')).toBeInTheDocument();
   expect(second.getByRole('link', { name: /View/ })).toHaveAttribute('href', '/duyet/R%2F2');

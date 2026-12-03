@@ -3,7 +3,8 @@
 // và handler thật; nghỉ phép, nhân viên đọc qua cache thật.
 //
 // Ngày 08/12 (fixture + TNM040):
-// - TNM001 (Ocean): In 08:20 có lý do (LATE_GRACE chờ Admin), đủ 3 mốc còn lại; 10:00 /dangkyot 18:30–20:00 (OT chờ Head Ocean).
+// - TNM001 (Ocean): In 08:20 có lý do (LATE_GRACE chờ Admin), đủ 3 mốc còn lại; 09:10 nộp giải trình thiếu Out chiều
+//   ngày 07/12 (chờ Head Ocean).
 // - TNM002 (không Unit): đủ 4 mốc đúng giờ.
 // - TNM003 (Pixel): nghỉ P cả ngày; 09:00 nộp giải trình thiếu mốc ca sáng ngày 07/12 (Pixel có 2 Head nên chờ Admin).
 // - TNM010 (Head Ocean): In 08:05, Out sáng 12:01, không In chiều, Out chiều 17:40; 09:05 nộp giải trình thiếu In chiều
@@ -25,7 +26,7 @@ export const DAY1 = '2026-12-07';
 export const DAY2 = '2026-12-08';
 export const UNREACHED = 'TNM040';
 export const UNREACHED_NAME = 'Đặng Văn E';
-export const OT_REQUEST = requestIdOf('OT', d(DAY2), 'TNM001', null);
+export const TNM001_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM001', 'Chiều');
 export const GRACE_REQUEST = requestIdOf('LATE_GRACE', d(DAY2), 'TNM001', 'Sáng');
 export const TNM003_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM003', 'Sáng');
 export const TNM010_EXPLANATION = requestIdOf('MISSING_PUNCH', d(DAY1), 'TNM010', 'Chiều');
@@ -87,7 +88,9 @@ export async function reportDay() {
     });
 
   const day1: ClockEvent[] = [
-    ...['TNM001', 'TNM002', 'TNM011', 'TNM012', 'TNM020', 'TNM021'].flatMap((p) => full(DAY1, p)),
+    ...['TNM002', 'TNM011', 'TNM012', 'TNM020', 'TNM021'].flatMap((p) => full(DAY1, p)),
+    // TNM001 quên Out chiều ngày 07/12.
+    ...full(DAY1, 'TNM001').slice(0, 3),
     press(DAY1, '08:05', 'TNM010', 'CHECK_IN', 'Sáng'),
     press(DAY1, '12:01', 'TNM010', 'CHECK_OUT', 'Sáng'),
     press(DAY1, '17:40', 'TNM010', 'CHECK_OUT', 'Chiều'),
@@ -104,6 +107,7 @@ export async function reportDay() {
     ...full(DAY2, 'TNM021'),
     explain('09:00', 'TNM003', 'Sáng'),
     explain('09:05', 'TNM010', 'Chiều'),
+    explain('09:10', 'TNM001', 'Chiều'),
     at(DAY2, '09:30', async () => {
       await sim.approvalViewFor('TNM020', TNM010_EXPLANATION);
       return sim.pressDecision('TNM020', TNM010_EXPLANATION, 'approve');
@@ -117,9 +121,6 @@ export async function reportDay() {
         time: '08:00',
         reason: 'Quên điện thoại, Admin xác nhận',
       }),
-    ),
-    at(DAY2, '10:00', () =>
-      sim.press('TNM001', 'otRequest', { workDate: DAY2, start: '18:30', end: '20:00', reason: 'Hỗ trợ release' }),
     ),
     press(DAY2, '08:05', 'TNM010', 'CHECK_IN', 'Sáng'),
     press(DAY2, '12:01', 'TNM010', 'CHECK_OUT', 'Sáng'),
