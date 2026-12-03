@@ -23,7 +23,9 @@ export interface Jobs {
 
 export type SlotKind =
   | 'CHECK_IN_AM'
+  | 'ABSENT_AM'
   | 'CHECK_OUT_AM'
+  | 'ABSENT_PM'
   | 'CHECK_IN_PM'
   | 'CHECK_OUT_PM'
   | 'CHAIN_1800'

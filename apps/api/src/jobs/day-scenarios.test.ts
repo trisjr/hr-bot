@@ -82,6 +82,9 @@ describe('D1: kịch bản ngày', () => {
         ...rows('08:00', 'CHECK_IN Sáng', morning),
         ...rows('12:00', 'CHECK_OUT Sáng', morning),
         ...rows('13:30', 'CHECK_IN Chiều', afternoon),
+        // TNM003 chưa In chiều lúc 14:00: một ca vắng vào Nhóm Admin, tin gộp cho hai Head của Pixel.
+        ...rows('14:00', 'ABSENT_SHIFT Chiều TNM003', ['ADMIN_CHAT']),
+        ...rows('14:00', 'ABSENT_DIGEST Chiều 1', ['TNM011', 'TNM012']),
         ...rows('17:30', 'CHECK_OUT Chiều', afternoon),
         ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
       ]),
@@ -159,7 +162,7 @@ describe('D1: kịch bản ngày', () => {
     expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
     const slotKinds = daySlots({ date: D, holidays: [], shifts: SHIFTS, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
     expect(slotKinds.sort()).toEqual(
-      ['CHAIN_1800', 'CHAIN_1815', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'END_OF_DAY'],
+      ['ABSENT_AM', 'ABSENT_PM', 'CHAIN_1800', 'CHAIN_1815', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'END_OF_DAY'],
     );
     const record = await h.repos.attendance.get(recordIdOf(D, 'TNM001'));
     expect(record).toMatchObject({ outAfternoon: vn(D, '19:30'), dailyCode: 'X', shortfallMinutes: 0 });

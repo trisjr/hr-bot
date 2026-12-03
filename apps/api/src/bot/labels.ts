@@ -13,6 +13,7 @@ export const REQUEST_TITLE: Record<RequestType, string> = {
   LATE_GRACE: 'Late grace request',
   MISSING_PUNCH: 'Missing punch explanation',
   NO_LOGWORK: 'Missing logwork explanation',
+  ABSENT_SHIFT: 'Absent shift',
 };
 
 export const SHIFT_LABELS: Record<ShiftName, string> = {
@@ -26,4 +27,5 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   'Đã duyệt': 'Accepted',
   'Từ chối': 'Rejected',
   'Quá hạn': 'Expired',
+  'Đã hủy': 'Checked in',
 };

@@ -125,6 +125,7 @@ export function request(type: RequestType, status: RequestStatus, o: RequestOpti
     submitDeadline: null,
     createdAt: o.createdAt ?? at(workDate, '08:30'),
     version: 0,
+    absence: null,
   };
 }
 

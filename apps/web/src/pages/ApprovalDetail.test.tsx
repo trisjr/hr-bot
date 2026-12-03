@@ -30,6 +30,7 @@ const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
   submitDeadline: null,
   createdAt: '2026-11-30T01:00:00.000Z',
   version: 3,
+  absence: null,
   ...over,
 });
 
@@ -346,4 +347,34 @@ test('đơn đã quyết mà người xem không mở lại được: không có
   renderRoute(PATH);
   await screen.findByText('Rejected by Trần Thị Admin at 10:30');
   expect(screen.queryByRole('button', { name: 'Reopen' })).not.toBeInTheDocument();
+});
+
+test('ca vắng ca sáng: chọn KL, Full day, vi phạm nội quy rồi Confirm gửi decideAbsence; có nút chấm hộ đúng người, ngày, mốc', async () => {
+  const absentView = approval(undefined, {}, { type: 'ABSENT_SHIFT', reason: '' });
+  const decidedView = approval(
+    { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Trần Thị Admin', decidedAt: '2026-11-30T03:30:00.000Z', canReopen: true },
+    {},
+    { type: 'ABSENT_SHIFT', status: 'Đã duyệt', absence: { code: 'KL', fullDay: true, ruleBreach: true } },
+  );
+  const mock = setup(absentView, { 'POST /api/actions': () => json(result(decidedView)) });
+  renderRoute(PATH);
+  const main = within(await screen.findByRole('main'));
+  expect(await main.findByRole('link', { name: 'Proxy punch' })).toHaveAttribute(
+    'href',
+    '/admin/cham-ho?personnelId=P1&workDate=2026-11-30&slot=inMorning',
+  );
+  expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: /Unpaid leave \(KL\)/ }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Full day' }));
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+  expect(await screen.findByText('Unpaid leave (KL), full day, time-rule breach by Trần Thị Admin at 10:30')).toBeInTheDocument();
+  expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
+    verb: 'decideAbsence',
+    requestId: 'R1',
+    decision: 'KL',
+    fullDay: 'true',
+    ruleBreach: 'true',
+    version: '3',
+  });
 });

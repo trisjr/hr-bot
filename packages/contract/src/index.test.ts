@@ -95,6 +95,7 @@ describe('contract DTO types', () => {
       submitDeadline: null,
       createdAt: ISO,
       version: 0,
+      absence: null,
     } as const;
     const requester = { personnelId: 'E1', fullName: 'A', unit: null } as const;
     const punches = { inMorning: ISO, outMorning: null, inAfternoon: null, outAfternoon: null } as const;

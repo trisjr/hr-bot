@@ -27,7 +27,8 @@ const morningOf = async (h: Harness) => {
 const otherLabels = (h: Harness) =>
   sentCards(h)
     .map(([, , label]) => label)
-    .filter((l) => !/^(CHECK_IN|CHECK_OUT|REPORT) /.test(l));
+    // Ca vắng 08:30, 14:00 (issue #36) có test riêng ở `absent-shifts.test.ts`.
+    .filter((l) => !/^(CHECK_IN|CHECK_OUT|REPORT|ABSENT_SHIFT|ABSENT_DIGEST) /.test(l));
 
 describe('ca thiếu Out thành Ro', () => {
   test('In 08:02, không Out sáng: 13:30 thành Ro, không thẻ, không vi phạm; hôm sau không có thẻ giải trình hay hạn 10:00', async () => {
@@ -42,7 +43,8 @@ describe('ca thiếu Out thành Ro', () => {
 
     await runClock(h, vn('2026-12-09', '12:00'));
     expect(otherLabels(h)).toEqual([]);
-    expect(await h.repos.requests.listInRange(D, parseLocalDate('2026-12-09'))).toEqual([]);
+    const requests = await h.repos.requests.listInRange(D, parseLocalDate('2026-12-09'));
+    expect(requests.filter((r) => r.type !== 'ABSENT_SHIFT')).toEqual([]);
   });
 
   test('Admin chấm hộ Out sáng 12:00 cho ca Ro: ca tính lại thành X', async () => {

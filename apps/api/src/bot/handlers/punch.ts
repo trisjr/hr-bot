@@ -9,6 +9,7 @@ import { notice, type BotDeps } from '../deps.js';
 import { applyPunch, slotOf } from '../punches.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
+import { voidAbsentShift } from './absence.js';
 import { assessLate, checkInDoneView, expiredCheckInView } from './late.js';
 import { formatLogworkLines, readLogwork } from './logwork.js';
 
@@ -62,7 +63,9 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
   }
   const inSlot = slotOf('CHECK_IN', a.shift);
   const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot: inSlot, at: now, now, daily: null });
-  const late = await assessLate(deps, { ...base, inAt: record[inSlot]! });
+  const inAt = record[inSlot]!;
+  await voidAbsentShift(deps, { person: actor, workDate: a.workDate, shift: a.shift, inAt, actor: actor.personnelId, now });
+  const late = await assessLate(deps, { ...base, inAt });
   return viewResult(checkInDoneView({ ...base, record, late }));
 }
 

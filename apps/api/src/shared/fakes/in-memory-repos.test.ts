@@ -230,6 +230,7 @@ describe('requests', () => {
       requestId: requestIdOf('LATE_GRACE', d('2026-12-07'), 'TNM001', 'Sáng'),
       createdAt: new Date('2026-12-07T01:00:00Z'),
       version: 0,
+      absence: null,
     };
     expect(await repos.requests.create(input)).toEqual(expected);
     expect(await repos.requests.get(expected.requestId)).toEqual(expected);

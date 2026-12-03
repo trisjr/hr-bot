@@ -27,6 +27,7 @@ const request: HrRequest = {
   submitDeadline: LATER,
   createdAt: AT,
   version: 1,
+  absence: null,
 };
 
 test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {

@@ -1,0 +1,70 @@
+// Ca vắng lúc 08:30 và 14:00 (issue #36): tạo việc cho Admin, thẻ vào Nhóm Admin, tin gộp cho Head.
+import { resolveApprover } from '../bot/approver.js';
+import { absentCardIntent } from '../bot/handlers/approval.js';
+import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
+import type { Employee } from '../shared/model/employee.js';
+import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
+import type { LocalDate } from '../shared/time.js';
+import { isOnLeave, isScheduled } from './recipients.js';
+import type { SendItem } from './send.js';
+import type { JobContext } from './types.js';
+
+const IN_SLOT = { Sáng: 'inMorning', Chiều: 'inAfternoon' } as const;
+
+/** Ca sáng đã được quyết "Full day": ca chiều không thành ca vắng nữa. */
+export const coveredByFullDay = (requests: HrRequest[], personnelId: string) =>
+  requests.some((r) => r.personnelId === personnelId && isFullDayAbsence(r));
+
+/**
+ * Tạo ca vắng ca `shift` ngày `date` cho mỗi người phải chấm công chưa có In, không nghỉ P/KL và chưa được quyết
+ * "Full day" từ sáng; trả thẻ cho Nhóm Admin và một tin gộp cho mỗi Head có Unit có ca vắng. Chạy lại an toàn: đơn
+ * trùng mã được dùng lại, nhật ký thẻ chặn gửi trùng. Nơi gọi chỉ gọi cho ngày làm việc.
+ */
+export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: ShiftName): Promise<SendItem[]> {
+  const [employees, leaves, records, requests] = await Promise.all([
+    ctx.employees.list(),
+    ctx.leaves.listInRange(date, date),
+    ctx.attendance.listInRange(date, date),
+    ctx.requests.listInRange(date, date),
+  ]);
+  const hasIn = (e: Employee) => records.find((r) => r.recordId === recordIdOf(date, e.personnelId))?.[IN_SLOT[shift]] != null;
+  const absent = employees
+    .filter(
+      (e) =>
+        isScheduled(e, date, ctx.config.goLiveDate) &&
+        !isOnLeave(leaves, e.personnelId, date, shift) &&
+        !hasIn(e) &&
+        !(shift === 'Chiều' && coveredByFullDay(requests, e.personnelId)),
+    )
+    .sort((a, b) => a.personnelId.localeCompare(b.personnelId));
+
+  const items: SendItem[] = [];
+  for (const e of absent) {
+    const request = await ctx.requests.create({
+      type: 'ABSENT_SHIFT',
+      personnelId: e.personnelId,
+      workDate: date,
+      shift,
+      reason: '',
+      note: null,
+      status: 'Chờ duyệt',
+      approver: resolveApprover(e, employees)?.personnelId ?? null,
+      decidedBy: null,
+      decidedAt: null,
+      submitDeadline: null,
+      absence: null,
+    });
+    items.push({ target: { kind: 'adminChat' }, intent: absentCardIntent(request, employees, null) });
+  }
+
+  const heads = employees.filter((e) => e.active && e.role === 'Head' && e.unit !== null);
+  for (const head of heads.sort((a, b) => a.personnelId.localeCompare(b.personnelId))) {
+    const names = absent.filter((e) => e.unit === head.unit).map((e) => e.fullName);
+    if (names.length === 0) continue;
+    items.push({
+      target: { kind: 'person', personnelId: head.personnelId },
+      intent: { kind: 'ABSENT_DIGEST', workDate: date, shift, unit: head.unit!, names },
+    });
+  }
+  return items;
+}

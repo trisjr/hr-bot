@@ -27,6 +27,7 @@ export const REQUEST_SHORT_LABEL: Record<RequestType, string> = {
   LATE_GRACE: 'Late grace',
   MISSING_PUNCH: 'Missing punch',
   NO_LOGWORK: 'Missing logwork',
+  ABSENT_SHIFT: 'Absent shift',
 };
 
 /** Màu badge ngữ nghĩa nhất quán cho từng loại đơn HR trong toàn ứng dụng. */
@@ -40,6 +41,8 @@ export function requestTypeBadgeVariant(
       return 'destructive';
     case 'NO_LOGWORK':
       return 'info';
+    case 'ABSENT_SHIFT':
+      return 'primary';
   }
 }
 

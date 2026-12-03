@@ -91,6 +91,7 @@ export const SAMPLE_REQUESTS: HrRequest[] = [
     submitDeadline: null,
     createdAt: vn('2026-12-17', '08:26'),
     version: 0,
+    absence: null,
   },
 ];
 

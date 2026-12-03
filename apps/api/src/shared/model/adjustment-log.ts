@@ -1,5 +1,8 @@
-/** `Admin xử lý`, `Mở lại`: trạng thái một việc Admin xử lý đổi (`recordId` là mã việc, `field` là `Status`). */
-export type AdjustmentSource = 'ADMIN_PROXY' | 'Admin xử lý' | 'Mở lại';
+/**
+ * `Admin xử lý`, `Mở lại`: trạng thái một việc Admin xử lý đổi (`recordId` là mã việc, `field` là `Status`).
+ * `Hủy ca vắng`: ca vắng bị hủy vì người đó có mốc In (tự bấm hoặc chấm hộ; `actor` là người ghi mốc).
+ */
+export type AdjustmentSource = 'ADMIN_PROXY' | 'Admin xử lý' | 'Mở lại' | 'Hủy ca vắng';
 
 /** Một item của `HR_Adjustment_Logs`: mỗi trường bị đổi một dòng. */
 export interface AdjustmentLog {

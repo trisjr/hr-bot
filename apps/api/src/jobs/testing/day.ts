@@ -53,6 +53,10 @@ export function cardLabel(i: CardIntent): string {
       return `${i.kind} ${i.shift}`;
     case 'REPORT':
       return `REPORT ${i.period} ${i.audience.role}`;
+    case 'ABSENT_SHIFT':
+      return `ABSENT_SHIFT ${i.shift} ${i.personnelId}`;
+    case 'ABSENT_DIGEST':
+      return `ABSENT_DIGEST ${i.shift} ${i.names.length}`;
     default:
       return i.kind;
   }

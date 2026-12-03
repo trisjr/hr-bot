@@ -2,6 +2,7 @@
 import { KeyedQueue } from '../shared/keyed-queue.js';
 import { cardKey, targetLabel } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
+import { absentShiftItems } from './absent.js';
 import { alertLogworkErrors, punchCardItems } from './cards.js';
 import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
@@ -34,6 +35,8 @@ const RESCAN_QUEUE_KEY = 'rescan';
 
 const SLOT_NAMES: Record<SlotKind, string> = {
   CHECK_IN_AM: 'morning check-in cards',
+  ABSENT_AM: '08:30 absent shifts',
+  ABSENT_PM: '14:00 absent shifts',
   CHECK_OUT_AM: 'morning check-out cards',
   CHECK_IN_PM: 'afternoon check-in cards',
   CHECK_OUT_PM: 'afternoon check-out cards',
@@ -131,6 +134,12 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'CHECK_IN_AM':
         await refreshCacheSafe();
         await send(await plannedItems(slot));
+        break;
+      case 'ABSENT_AM':
+      case 'ABSENT_PM':
+        // Tạo ca vắng là ghi dữ liệu, nên không nằm trong `plannedItems` (không phát hiện lỡ khung).
+        await refreshCacheSafe();
+        await send(await absentShiftItems(ctx, d, slot.kind === 'ABSENT_AM' ? 'Sáng' : 'Chiều'));
         break;
       case 'CHECK_OUT_AM':
       case 'CHECK_IN_PM':
