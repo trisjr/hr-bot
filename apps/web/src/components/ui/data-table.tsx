@@ -10,14 +10,14 @@ export interface DataTableProps {
   rows: ReactNode[][];
   /** Ô đầu mỗi dòng là tiêu đề dòng (`<th scope="row">`). */
   rowHeader?: boolean;
-  /** Màn hình/container hẹp (`< 36rem`): tự động chuyển mỗi dòng bảng thành card dọc có nhãn cột. */
+  /** Container hẹp (`< 36rem`): mỗi dòng thành một khối dọc có nhãn cột, ngăn bằng Hairline trong cùng panel. */
   stack?: boolean;
   /** Chỉ số các cột chứa số liệu để căn phải và áp `tabular-nums`. */
   numericColumns?: number[];
   className?: string;
 }
 
-/** Bảng dữ liệu Enterprise dựng từ `shadcn/ui` Table + container-query responsive layout. */
+/** Bảng event (DESIGN.md "Bảng dày kiểu bảng event"): panel phẳng góc 4px, tiêu đề cột Label, dòng ngăn Hairline. */
 export function DataTable({
   caption,
   columns,
@@ -36,7 +36,7 @@ export function DataTable({
       aria-label={caption}
       tabIndex={0}
       className={cn(
-        'enterprise-table-container relative w-full overflow-x-auto rounded-xl border bg-card shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'enterprise-table-container relative w-full overflow-x-auto rounded-md border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         className,
       )}
     >
@@ -47,8 +47,8 @@ export function DataTable({
         )}
       >
         <caption className="sr-only">{caption}</caption>
-        <TableHeader className="sticky top-0 z-10 bg-muted/70 backdrop-blur-xs">
-          <TableRow className="border-b hover:bg-transparent">
+        <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableRow className="hover:bg-transparent">
             {columns.map((col, i) => {
               const isAction = col === '';
               const isNumeric = numericSet?.has(i) ?? false;
@@ -56,10 +56,7 @@ export function DataTable({
                 <TableHead
                   key={i}
                   scope="col"
-                  className={cn(
-                    'h-10 border-b border-border px-4 text-xs font-semibold tracking-wide text-muted-foreground whitespace-nowrap',
-                    (isNumeric || isAction) && 'text-right',
-                  )}
+                  className={cn('h-10 border-b px-3.5', (isNumeric || isAction) && 'text-right')}
                 >
                   {isAction ? <span className="sr-only">Actions</span> : col}
                 </TableHead>
@@ -69,15 +66,15 @@ export function DataTable({
         </TableHeader>
         <TableBody>
           {rows.map((row, r) => (
-            <TableRow key={r} className="group border-b border-border/70 transition-colors last:border-b-0 hover:bg-muted/40">
+            <TableRow key={r} className="group hover:bg-accent">
               {row.map((cell, i) => {
                 const label = columns[i] ?? '';
                 const isAction = label === '';
                 const isNumeric = numericSet?.has(i) ?? false;
                 const cellClass = cn(
-                  'border-b border-border/60 px-4 py-3 align-middle text-sm group-last:border-b-0',
+                  'border-b px-3.5 py-2.5 align-middle text-sm group-last:border-b-0',
                   isNumeric && 'text-right font-medium tabular-nums',
-                  isAction && 'text-right',
+                  isAction && 'py-1.5 text-right',
                 );
 
                 if (rowHeader && i === 0) {
@@ -88,7 +85,7 @@ export function DataTable({
                       data-label={label}
                       className={cn(
                         cellClass,
-                        'sticky left-0 bg-card font-medium text-foreground group-hover:bg-muted/40',
+                        'sticky left-0 bg-card font-medium text-foreground group-hover:bg-accent',
                       )}
                     >
                       {cell}

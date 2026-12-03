@@ -29,7 +29,7 @@ function Layout({ children }: { children: ReactNode }) {
           </Button>
         }
       />
-      <div className="max-w-5xl">{children}</div>
+      {children}
     </section>
   );
 }

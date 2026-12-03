@@ -153,29 +153,30 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'table' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Skeleton className="h-9 w-64 max-w-full" />
-            <div className="flex gap-2">
-              <Skeleton className="h-8 w-16 rounded-md" />
-              <Skeleton className="h-8 w-24 rounded-md" />
-              <Skeleton className="h-8 w-24 rounded-md" />
+        <div className="flex flex-col gap-3 sm:gap-4">
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-11 w-full sm:w-80 md:h-9" />
+            <div className="flex gap-1.5">
+              <Skeleton className="h-10 w-20 md:h-8" />
+              <Skeleton className="h-10 w-36 md:h-8" />
+              <Skeleton className="h-10 w-40 md:h-8" />
             </div>
           </div>
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="border-b bg-muted/50 px-4 py-3">
-              <Skeleton className="h-4 w-full" />
+          <div className="rounded-md border bg-card">
+            <div className="flex items-center gap-8 border-b px-3.5 py-3.5">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="hidden h-3 w-12 sm:block" />
+              <Skeleton className="hidden h-3 w-12 sm:block" />
             </div>
             <div className="divide-y">
               {Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="flex items-center justify-between gap-4 px-4 py-3.5">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="size-8 rounded-full" />
-                    <Skeleton className="h-4 w-36" />
-                  </div>
-                  <Skeleton className="h-5 w-28 rounded-full" />
+                <div key={i} className="flex items-center justify-between gap-4 px-3.5 py-3.5">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-4 w-44" />
                   <Skeleton className="hidden h-4 w-24 sm:block" />
-                  <Skeleton className="h-8 w-20 rounded-md" />
+                  <Skeleton className="hidden h-4 w-16 sm:block" />
+                  <Skeleton className="h-8 w-16" />
                 </div>
               ))}
             </div>
@@ -184,35 +185,60 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
       )}
 
       {variant === 'detail' && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-7">
-            <CardHeader className="gap-2">
-              <Skeleton className="h-6 w-52" />
-              <Skeleton className="h-4 w-40" />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Skeleton className="h-14 rounded-lg" />
-                <Skeleton className="h-14 rounded-lg" />
+        <div className="@container">
+          {/* Cùng khung với ApprovalCard: panel đơn và panel mốc bên trái, panel quyết định 22rem bên phải. */}
+          <div className="grid items-start gap-3 sm:gap-4 @4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:gap-8">
+            <div className="flex flex-col gap-3 sm:gap-4">
+              <div className="rounded-md border bg-card">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="h-5 w-14 rounded-sm" />
+                </div>
+                <div className="flex items-center gap-3 border-t px-3.5 py-3">
+                  <Skeleton className="size-10 rounded-full" />
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-5 w-44" />
+                    <Skeleton className="h-3.5 w-56 max-w-full" />
+                  </div>
+                </div>
+                <div className="divide-y border-t">
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <div key={i} className="flex items-center gap-6 px-3.5 py-3">
+                      <Skeleton className="h-3 w-16" />
+                      <Skeleton className="h-4 w-40" />
+                    </div>
+                  ))}
+                </div>
               </div>
-              <Skeleton className="h-24 w-full rounded-lg" />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {Array.from({ length: 4 }, (_, i) => (
-                  <Skeleton key={i} className="h-16 rounded-lg" />
-                ))}
+              <div className="@container rounded-md border bg-card">
+                <div className="flex flex-col gap-2 px-3.5 py-2.5">
+                  <Skeleton className="h-3 w-48" />
+                  <Skeleton className="h-3.5 w-64 max-w-full" />
+                </div>
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-md border-t bg-border @md:grid-cols-4">
+                  {Array.from({ length: 4 }, (_, i) => (
+                    <div key={i} className="flex flex-col gap-2 bg-card px-3.5 py-3">
+                      <Skeleton className="h-3 w-20" />
+                      <Skeleton className="ml-4 h-5 w-12" />
+                    </div>
+                  ))}
+                </div>
               </div>
-            </CardContent>
-          </Card>
-          <Card className="lg:col-span-5">
-            <CardHeader className="gap-2">
-              <Skeleton className="h-5 w-36" />
-              <Skeleton className="h-4 w-56 max-w-full" />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <Skeleton className="h-11 w-full rounded-md" />
-              <Skeleton className="h-11 w-full rounded-md" />
-            </CardContent>
-          </Card>
+            </div>
+            <div className="rounded-md border bg-card">
+              <div className="flex flex-col gap-2 px-3.5 py-2.5">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-3.5 w-56 max-w-full" />
+              </div>
+              <div className="flex flex-col gap-2.5 border-t px-3.5 py-3.5">
+                <Skeleton className="h-11 w-full" />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Skeleton className="h-11" />
+                  <Skeleton className="h-11" />
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

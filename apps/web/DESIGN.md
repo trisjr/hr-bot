@@ -182,7 +182,7 @@ components:
 
 **Reference image:** `.impeccable/reference/scientific-notation-particle-detector-event-display-hero.webp` (tính từ gốc repo). Đây là hình duy nhất của thế giới này và là neo cho mọi lần build: màu, nhãn, khung panel và vòng detector lấy từ đây. Ảnh là một hero dashboard trên desktop; mọi thứ dưới đây là bản dịch của nó sang app thao tác hằng ngày, ưu tiên điện thoại.
 
-Mọi đường dẫn code trong tài liệu này tính từ `apps/web/`. Tài liệu ghi theo code đã ship ở màn Hôm nay (`src/pages/Today.tsx`). Token gốc nằm ở `src/styles/tokens.css`; component nền ở `src/components/ui/`. Khi tài liệu và code lệch nhau, sửa một trong hai trong cùng PR, đừng để lệch tiếp.
+Mọi đường dẫn code trong tài liệu này tính từ `apps/web/`. Tài liệu ghi theo code đã ship ở màn Hôm nay (`src/pages/Today.tsx`) và hai màn duyệt đơn (`src/pages/Approvals.tsx`, `src/components/view-cards/ApprovalCard.tsx`). Token gốc nằm ở `src/styles/tokens.css`; component nền ở `src/components/ui/`. Khi tài liệu và code lệch nhau, sửa một trong hai trong cùng PR, đừng để lệch tiếp.
 
 ## Overview
 
@@ -292,7 +292,7 @@ Cả ba có glyph tiếng Việt và tự host qua fontsource (`src/styles/index
 - Từ 768px: sidebar trái rộng 16rem, thu về thanh icon 3rem, như cột nav của ảnh. Đầu sidebar cao 56px có BrandMark (vòng detector đứt đoạn nét steel) với "HR PORTAL" và nhãn `ATTENDANCE MANAGEMENT`. Nav chia nhóm (Personal, Management, HR Admin, Analytics), nhãn nhóm là Label in Label Blue, mục cao 40px. Đáy sidebar là khối trạng thái nhỏ viền Hairline: chấm Nominal Green, nhãn `VIETNAM TIME (GMT+7)`, vai trò và Unit. Thanh trên cùng giữ breadcrumb, menu tài khoản (kèm chọn theme) và Sign out.
 - Vùng nội dung: rộng tối đa 72rem (`max-w-6xl`), căn giữa, lề ngang 16px, 32px từ `lg` (1024px); lề trên 24px, 28px từ `lg`.
 
-**Bố cục trang** (mẫu: `src/pages/Today.tsx`): PageHeader, rồi lưới nội dung. Trang Hôm nay một cột trên điện thoại; từ `lg` chia hai cột: cột trái 24rem (28rem từ `xl`, 1280px) chứa vòng ngày dính khi cuộn (cách đỉnh 80px), cột phải co giãn. Cột phải là container: hai panel ca đứng cạnh nhau khi cột rộng từ 42rem (`@2xl`), theo bề rộng cột chứ không theo màn hình. Form và thẻ chấm công giới hạn bề rộng vừa đọc; bảng và báo cáo dùng hết bề rộng, có thể chia lưới panel như hàng "RUN SNAPSHOT" và "ACTIVE ALERTS" của ảnh.
+**Bố cục trang** (mẫu: `src/pages/Today.tsx`): PageHeader, rồi lưới nội dung. Trang Hôm nay một cột trên điện thoại; từ `lg` chia hai cột: cột trái 24rem (28rem từ `xl`, 1280px) chứa vòng ngày dính khi cuộn (cách đỉnh 80px), cột phải co giãn. Cột phải là container: hai panel ca đứng cạnh nhau khi cột rộng từ 42rem (`@2xl`), theo bề rộng cột chứ không theo màn hình. Form và thẻ chấm công giới hạn bề rộng vừa đọc; bảng và báo cáo dùng hết bề rộng, có thể chia lưới panel như hàng "RUN SNAPSHOT" và "ACTIVE ALERTS" của ảnh. Trang chi tiết đơn (`/duyet/:id`) là container: từ 56rem (`@4xl`) chia cột trái co giãn (panel đơn, panel mốc) và cột phải 22rem (panel quyết định, dính khi cuộn cách đỉnh 80px), hai cột cách nhau 32px; hẹp hơn thì một cột, panel quyết định đứng sau phần cần đọc.
 
 **Nhịp khoảng cách:** bội số 4px, cho phép nửa bước 2px trong panel. Giá trị đang dùng: lề ngang panel 14px, dòng trong panel cao 10px trên dưới (14px cho mốc đang mở), khoảng cách giữa panel 12px trên điện thoại và 16px từ `sm`, giữa hai cột 32px, PageHeader cách nội dung 24px. Nhãn mục đặt ngay trên panel nó gọi tên, hoặc làm dòng đầu của panel.
 
@@ -308,7 +308,7 @@ Góc gần vuông, ba bậc từ `--radius` (4px): `rounded-sm` 2px cho badge v�
 
 ## Components
 
-Phần này là chuẩn cho các màn sắp redesign (Approvals, ApprovalDetail, Report, Employees, AdminProxy, AdminExport, Forbidden, NotFound). Mỗi mục có dòng **Mẫu:** trỏ tới file làm chuẩn; component nào còn lệch thế giới thì ghi ở dòng **Lệch đã biết**, và PR redesign màn dùng nó sửa luôn chỗ lệch đó.
+Phần này là chuẩn cho các màn sắp redesign (Report, Employees, AdminProxy, AdminExport, Forbidden, NotFound). Mỗi mục có dòng **Mẫu:** trỏ tới file làm chuẩn; component nào còn lệch thế giới thì ghi ở dòng **Lệch đã biết**, và PR redesign màn dùng nó sửa luôn chỗ lệch đó.
 
 ### Page header
 Tiêu đề trang Chakra Petch 700 (24px, 30px từ `lg`), một badge tùy chọn cạnh tiêu đề, dòng mô tả 14px Muted Gray bên dưới, nhóm nút căn phải từ `sm`. Viền Hairline dưới, cách nội dung 24px. Component tự đặt `<title>` của tab thành `<title> - HR`.
@@ -317,7 +317,9 @@ Tiêu đề trang Chakra Petch 700 (24px, 30px từ `lg`), một badge tùy ch�
 
 ### Panel và nhãn mono in hoa
 Khối dựng chính của thế giới: panel nền Instrument Panel, viền Hairline 1px, góc 4px, không bóng. Dòng đầu panel là nhãn Label (`label-caps`) màu Label Blue, có thể kèm giá trị phụ Muted Gray sau dấu ` · ` (ví dụ `MORNING SHIFT · 08:00–12:00`) và một mã trạng thái Label căn phải. Thân panel là các dòng ngăn bằng Hairline (`divide-y border-t`), lề ngang 14px. Dòng là link thì cao ≥48px, hover Sky Tint, có chevron. Panel đang chứa thao tác mời bấm thì viền Amber Edge. Panel ở trạng thái nghỉ (nghỉ phép) dùng viền đứt và nền `muted` mờ.
-- **Mẫu:** `ShiftPanel`, `NeedsActionPanel` và `LeavePanel` trong `src/pages/Today.tsx`; utility `label-caps` trong `src/styles/tokens.css`.
+- **Mẫu:** `ShiftPanel`, `NeedsActionPanel` và `LeavePanel` trong `src/pages/Today.tsx`; panel đơn, panel mốc và panel quyết định trong `src/components/view-cards/ApprovalCard.tsx`; utility `label-caps` trong `src/styles/tokens.css`.
+- Panel một đơn: dòng đầu là avatar chữ tắt nền `secondary` viền Hairline (không amber), tiêu đề h2 Chakra Petch 600 18px có ô màu loại đơn đứng trước và dòng người nộp Muted Gray bên dưới; bên phải là mã Label Muted Gray (tên loại ngắn ` · #mã`) cạnh badge trạng thái, xuống dòng dưới tên khi panel hẹp hơn 36rem. Không đặt nhãn phía trên tiêu đề (eyebrow). Sau Hairline là các dòng `dl` với nhãn Label bên trái.
+- Ô đọc mốc: lưới 2×2 (4 cột khi panel rộng từ 28rem) ngăn bằng Hairline; mỗi ô có nhãn Label kèm chấm 8px (Track Cyan đã ghi, vòng rỗng Muted Gray khi thiếu) và giờ mono 18px Track Cyan, mốc thiếu ghi "—" Muted Gray. Chưa có dữ liệu chấm công thì một dòng chữ Muted Gray sau Hairline đứt.
 - Nhãn mục đặt riêng phía trên một vùng (không khung): như dòng `SHIFT CLOCK` · `n/4 RECORDED` trên vòng ngày ở desktop, nhãn trái Label Blue, số đọc phải Muted Gray, viền Hairline dưới.
 - Mã trạng thái màu theo nghĩa: Alarm Red cho hết hạn, Track Cyan cho xong, Muted Gray cho chưa tới, chữ chính cho đang mở; cảnh báo cần xử lý dùng Signal Orange kèm icon.
 - **Lệch đã biết:** `src/components/ui/card.tsx` (Card) góc 6px, lề 20px; panel mới dùng khung của Today, không dùng Card.
@@ -327,23 +329,31 @@ Khối dựng chính của thế giới: panel nền Instrument Panel, viền Ha
 - **Error:** `ErrorState` (`role="alert"`), nền `destructive-soft`, viền `destructive-border`, ô icon 44px, tiêu đề mặc định "Unable to load data", nút viền "Retry" khi có `onRetry`. Lỗi của một thao tác trong panel dùng `Alert variant="destructive"` ngay dưới dòng đó (xem `src/components/ViewCard.tsx`).
 - **Empty:** `EmptyState`, panel viền đứt Instrument Edge, ô icon 44px nền `muted`, tiêu đề Chakra Petch 600 18px, một câu hướng dẫn, nút tiếp theo tùy chọn. Khi trống vì lý do đã biết (ngày lễ, cuối tuần, nghỉ phép), tiêu đề ghi lý do (`emptyTitle` trong `src/pages/Today.tsx`). Trong panel, "không có gì" là một dòng chữ Muted Gray ("Nothing to handle"), không dùng EmptyState.
 - **Mẫu:** `src/components/ui/states.tsx`; cách dùng đủ ba trạng thái ở `PersonalToday` trong `src/pages/Today.tsx`.
-- **Lệch đã biết:** chỉ biến thể `today` của LoadingState khớp bố cục đã redesign. Các biến thể `table`, `detail`, `form`, `report` còn khung cũ (góc 6px, `rounded-full`); PR của từng màn sửa biến thể của màn đó.
+- **Lệch đã biết:** biến thể `form` và `report` của LoadingState còn khung cũ (góc 6px, `rounded-full`); PR của từng màn sửa biến thể của màn đó. Ở `/duyet/:id`, Alert lỗi thao tác của `ViewCard` nằm dưới cả lưới hai cột, không ngay dưới panel quyết định (toast vẫn báo lỗi).
 
 ### Bảng dày kiểu bảng event
-Đích của bảng là bảng event của ảnh (khối "LATEST EVENT"): panel phẳng góc 4px, tiêu đề cột Label (mono in hoa 11px, Muted Gray), dòng ngăn bằng Hairline, mọi số và giờ `tabular-nums` căn phải, hàng hover Sky Tint. Bảng là vùng cuộn được bằng bàn phím (`role="region"`, `tabIndex=0`), có caption ẩn; tiêu đề cột dính khi cuộn; ô đầu dòng có thể là tiêu đề dòng dính bên trái. Khi container hẹp dưới 36rem và bật `stack`, mỗi dòng thành một panel dọc, nhãn cột hiện bằng Label bên trái mỗi giá trị, cột thao tác xuống đáy panel.
-- **Mẫu:** `src/components/ui/data-table.tsx` cùng bố cục xếp chồng `.enterprise-table-stack` trong `src/styles/base.css`; `TableHead` trong `src/components/ui/table.tsx` đã dùng `label-caps`. Chưa có bảng nào ship theo thế giới mới; màn Approvals là màn đầu tiên nên làm chuẩn này.
-- **Lệch đã biết:** DataTable còn góc `rounded-xl` (6px), `shadow-2xs`, đầu bảng `bg-muted/70` với `backdrop-blur-xs`, tiêu đề cột ghi đè cỡ chữ và giãn chữ của `label-caps` (12px, semibold, `tracking-wide`), hàng hover `muted/40` thay vì `accent`, viền dòng bán trong suốt (`border/70`, `border/60`).
+Đích của bảng là bảng event của ảnh (khối "LATEST EVENT"): panel phẳng nền `card` góc 4px, không bóng; tiêu đề cột Label (mono in hoa 11px, Muted Gray) trên nền `card`, cao 40px; ô lề ngang 14px, cao 10px trên dưới; dòng ngăn bằng Hairline, mọi số và giờ `tabular-nums` căn phải, hàng hover Sky Tint (`accent`). Bảng là vùng cuộn được bằng bàn phím (`role="region"`, `tabIndex=0`), có caption ẩn; tiêu đề cột dính khi cuộn; ô đầu dòng có thể là tiêu đề dòng dính bên trái. Khi container hẹp dưới 36rem và bật `stack`, mỗi dòng thành một khối dọc trong cùng panel, các khối ngăn bằng Hairline; nhãn cột hiện bằng Label bên trái mỗi giá trị, cột thao tác xuống đáy khối.
+- **Mẫu:** `src/components/ui/data-table.tsx` cùng bố cục xếp chồng `.enterprise-table-stack` trong `src/styles/base.css`; `TableHead` trong `src/components/ui/table.tsx` dùng `label-caps`; ví dụ đang chạy: `ApprovalList` trong `src/pages/Approvals.tsx`.
+- Ô loại đơn: ô màu loại đơn rồi tên loại đơn sentence case, không dùng badge (badge in hoa dài tràn khối ở dạng xếp chồng).
+- Ô ngày: cột số (`numericColumns`) nên căn phải cả tiêu đề cột; ngày mono trong `<time>`, bên dưới là dòng tuổi mono 12px Muted Gray ("Today", "1 day ago", "n days ago") tính từ ngày công tới hôm nay; ngày sau hôm nay thì không có dòng tuổi.
+- Thao tác dòng: link ghost "View" kèm chevron Muted Gray; ở dạng xếp chồng thành nút viền tràn ngang cao 44px.
+- Thanh lọc trên bảng: ô tìm kiếm rộng 20rem (tràn ngang trên điện thoại), dòng dưới là nhóm nút lọc bật/tắt (`aria-pressed`) có số đếm mono; nút đang chọn viền Amber Edge nền amber mềm như `ChoiceRow`. Trên điện thoại nhóm nút cuộn ngang tới mép màn.
 
 ### Form field
 Nhãn ở trên ô (Be Vietnam Pro 500, 14px, sentence case), bộ đếm ký tự tùy chọn căn phải cùng dòng nhãn, gợi ý 12px Muted Gray dưới ô, lỗi 12px Alarm Red (`role="alert"`). Trường bắt buộc có dấu `*` đỏ sau nhãn. `FormField` tự nối `id`, `aria-describedby` và `aria-invalid`. Ô nhập, textarea và select trigger: nền `card`, viền Instrument Edge, góc 4px; ô nhập và select cao 44px trên điện thoại và 36px từ `md`, textarea tự giãn theo nội dung từ 64px; chữ 16px trên điện thoại (không zoom trên iOS) và 14px từ `md`; focus đổi viền sang `--ring` và thêm vành 3px `--ring` ở 30%; lỗi đổi viền sang Alarm Red. Lựa chọn radio/checkbox dạng thẻ (`ChoiceRow`) cao ≥44px, đang chọn thì viền Amber Edge và nền amber mềm. Form nằm trong một khối nền `muted` nhạt khi nó là phần phụ của một panel.
 - **Mẫu:** `FormField` và `ChoiceRow` trong `src/components/FormField.tsx`; control ở `src/components/ui/input.tsx`, `src/components/ui/textarea.tsx`, `src/components/ui/select.tsx`, `src/components/ui/checkbox.tsx`; ví dụ đang chạy: `LateReasonForm` trong `src/components/view-cards/PunchCards.tsx`.
-- **Lệch đã biết:** `ChoiceRow` góc 6px.
+
+### Dialog
+Raised Panel (`bg-popover`) viền Hairline, góc 6px, đệm 24px, không bóng, trên lớp phủ Scrim (`bg-scrim`). Tiêu đề Chakra Petch 600 18px và mô tả 14px Muted Gray căn trái ở mọi bề rộng, thẳng mép với ô nhập bên dưới; nhóm nút căn phải ở cuối; trên điện thoại nút xếp dọc, nút xác nhận ở trên. Mỗi dialog một nút xác nhận: Signal Amber cho thao tác thường, `destructive` cho thao tác từ chối hoặc gỡ bỏ.
+- **Mẫu:** `src/components/ui/dialog.tsx`; `RejectDialog` và `ReopenDialog` trong `src/components/view-cards/ApprovalCard.tsx`.
+- **Lệch đã biết:** `src/components/ui/alert-dialog.tsx` và `src/components/ui/sheet.tsx` còn lớp phủ `bg-black/50`, nền `background` và `shadow-lg`.
 
 ### Badge trạng thái
 Badge là mã trạng thái: chữ Label (mono in hoa 11px, 0.12em), góc 2px, viền 1px, đệm 2px × 8px, icon 12px tùy chọn. Biến thể theo nghĩa, dùng họ "mềm" của màu trạng thái: `info` (đã ghi, thông tin), `success` (đã duyệt, đủ), `warning` (đi muộn, cần xử lý), `destructive` (hết hạn, thiếu, từ chối), `secondary` và `outline` (trung tính, số đếm, mã nhân viên). `primary` (amber mềm) chỉ cho thứ đang mời bấm. Trạng thái luôn có chữ; màu chỉ làm rõ thêm.
 - Trong dòng mốc, trạng thái là một chấm 8px trước tiêu đề: Track Cyan đã ghi, Amber Ink đang mở, vòng rỗng Muted Gray chưa tới, Alarm Red hết hạn (`DOT`, `PunchHead` trong `src/components/view-cards/PunchCards.tsx`); chấm luôn đi cùng chữ hoặc giờ.
-- **Mẫu:** `src/components/ui/badge.tsx`; badge Recorded / Expired trong `src/components/view-cards/PunchCards.tsx`; màu theo loại đơn ở `requestTypeBadgeVariant` trong `src/components/view-cards/shared.tsx`; badge số đếm `warning` ở `NeedsActionPanel` trong `src/pages/Today.tsx`.
-- **Lệch đã biết:** `requestTypeBadgeVariant` trả `primary` (amber) cho ABSENT_SHIFT; badge `primary` cạnh tiêu đề trang ở `src/pages/AdminExport.tsx`, `src/pages/Employees.tsx`, `src/pages/AdminProxy.tsx`; avatar chữ tắt trong menu tài khoản nền amber mềm. Ba chỗ này là trạng thái hoặc trang trí, trái The One Signal Rule. Badge "Open" của thẻ chấm công đầy đủ dùng `primary`; ở ranh giới vì nó đi cùng nút mời bấm, nhưng trong panel ca trạng thái đang mở đã được chấm Amber Ink và viền panel nói thay.
+- Loại đơn là ô vuông 8px góc 2px đặt trước tên loại đơn (bảng Approvals, nhãn panel đơn), theo họ màu trạng thái: Signal Orange cho ân hạn đi muộn, Alarm Red cho thiếu mốc và ca vắng, Track Cyan cho thiếu logwork. Không dùng amber; ô màu luôn đi cùng chữ.
+- **Mẫu:** `src/components/ui/badge.tsx`; badge Recorded / Expired trong `src/components/view-cards/PunchCards.tsx`; ô màu loại đơn `RequestTypeMark` trong `src/components/view-cards/shared.tsx`; badge số đếm `warning` ở `NeedsActionPanel` trong `src/pages/Today.tsx`.
+- **Lệch đã biết:** badge `primary` cạnh tiêu đề trang ở `src/pages/AdminExport.tsx`, `src/pages/Employees.tsx`, `src/pages/AdminProxy.tsx`; avatar chữ tắt trong menu tài khoản nền amber mềm. Hai chỗ này là trạng thái hoặc trang trí, trái The One Signal Rule. Badge "Open" của thẻ chấm công đầy đủ dùng `primary`; ở ranh giới vì nó đi cùng nút mời bấm, nhưng trong panel ca trạng thái đang mở đã được chấm Amber Ink và viền panel nói thay.
 
 ### Buttons
 - **Shape:** góc 4px, chữ Be Vietnam Pro 500 14px, sentence case, icon 16px.
@@ -353,8 +363,10 @@ Badge là mã trạng thái: chữ Label (mono in hoa 11px, 0.12em), góc 2px, v
 - **Outline:** nền `card`, viền Instrument Edge, chữ chính; hover Sky Tint. Dùng cho thao tác phụ (Retry, Recheck, Sign out).
 - **Ghost / Link:** ghost chỉ hover Sky Tint; link chữ Amber Ink, gạch chân khi hover.
 - **Destructive:** nền Alarm Red, chữ `--destructive-foreground`.
+- **Từ chối** (thao tác phụ có hậu quả): nút viền, chữ và icon Alarm Red, hover nền `destructive-soft`; nút đặc `destructive` chỉ ở bước xác nhận trong dialog.
+- **Bị khóa:** khi thao tác chính bị chặn theo quy tắc (Accept lúc ân hạn tuần đã dùng, `WEEK_USED`), nút chuyển sang `outline` disabled kèm icon khóa, giữ nguyên chữ; Alert `warning` phía trên ghi lý do và panel bỏ viền Amber Edge. Không để nút amber mờ: amber chỉ cho thứ đang mời bấm.
 - **Hover / Focus / Active:** đổi màu 150ms ease-out; focus vành 2px `--ring` cách 2px; nhấn lún 1px; `loading` khóa nút và hiện vòng quay mà không đổi bề rộng; disabled mờ 50%.
-- **Mẫu:** `src/components/ui/button.tsx`; nút punch trong `src/components/view-cards/PunchCards.tsx`.
+- **Mẫu:** `src/components/ui/button.tsx`; nút punch trong `src/components/view-cards/PunchCards.tsx`; nhóm nút quyết định (Accept tràn ngang, Pending và Reject chia đôi dòng dưới) trong `src/components/view-cards/ApprovalCard.tsx`.
 - **Lệch đã biết:** cỡ `default` (36px), `sm` (32px) và `xs` (28px) thấp hơn vùng chạm 44px của Layout; trên điện thoại dùng `lg` trở lên cho thao tác chính. Nút Sign out và nút menu tài khoản ở thanh trên cao 36px cả trên điện thoại.
 
 ### Navigation

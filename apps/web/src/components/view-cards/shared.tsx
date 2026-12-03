@@ -30,20 +30,17 @@ export const REQUEST_SHORT_LABEL: Record<RequestType, string> = {
   ABSENT_SHIFT: 'Absent shift',
 };
 
-/** Màu badge ngữ nghĩa nhất quán cho từng loại đơn HR trong toàn ứng dụng. */
-export function requestTypeBadgeVariant(
-  type: RequestType,
-): 'warning' | 'destructive' | 'info' | 'primary' | 'secondary' {
-  switch (type) {
-    case 'LATE_GRACE':
-      return 'warning';
-    case 'MISSING_PUNCH':
-      return 'destructive';
-    case 'NO_LOGWORK':
-      return 'info';
-    case 'ABSENT_SHIFT':
-      return 'primary';
-  }
+/** Màu của loại đơn theo họ màu trạng thái: đi muộn là cam, thiếu mốc và ca vắng là đỏ, logwork là cyan. Không dùng amber. */
+const REQUEST_TYPE_MARK: Record<RequestType, string> = {
+  LATE_GRACE: 'bg-warning',
+  MISSING_PUNCH: 'bg-destructive',
+  NO_LOGWORK: 'bg-info',
+  ABSENT_SHIFT: 'bg-destructive',
+};
+
+/** Ô vuông 8px đánh dấu loại đơn, luôn đặt trước tên loại đơn (bảng Approvals, nhãn panel của chi tiết đơn). */
+export function RequestTypeMark({ type }: { type: RequestType }) {
+  return <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-sm', REQUEST_TYPE_MARK[type])} />;
 }
 
 /** Hiển thị một mốc giờ đã ghi nhận, luôn dùng `tabular-nums` và không bao giờ hiện "Invalid Date". */
