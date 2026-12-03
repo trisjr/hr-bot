@@ -275,7 +275,7 @@ test('bấm Check-in gọi POST /api/actions đúng body và hiện view trả v
   await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
 });
 
-test('check-in chiều xong thì tải lại /api/today và thẻ Check-out sáng hiện 12:00', async () => {
+test('sau lượt bấm tải lại /api/today và thẻ Check-out sáng hiện mốc server trả (12:00)', async () => {
   const afterNoon = (): TodayDto =>
     today({
       punches: [

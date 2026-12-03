@@ -110,7 +110,7 @@ export function matrixDataset(): ReportDataset {
         approver: id('giang'),
         createdAt: new Date('2026-12-08T06:50:00Z'),
       }),
-      // Đơn giải trình ca sáng của Chương bị từ chối nên ca đó là Vắng (Ro) ngay trong ngày
+      // Đơn MISSING_PUNCH cũ của Chương bị từ chối; ca sáng thiếu mốc nên vẫn là Vắng (Ro)
       makeRequest({
         personnelId: id('chi'),
         type: 'MISSING_PUNCH',

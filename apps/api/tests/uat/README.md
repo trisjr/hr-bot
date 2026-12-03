@@ -96,7 +96,7 @@ trên chính các mốc đó, SourceAudit đủ nguồn (kịch bản 2: `Tự b
 - Mỗi đường tự bấm chỉ có 1 lượt và chỉ kiểm bằng giá trị cuối, vì tự bấm không ghi log.
 - **Duyệt `LATE_GRACE` song song với lượt ghi mốc** không có trong kịch bản. Em đã tái hiện được một lỗi ở đường này (báo cáo
   gửi lead, mục "Phát hiện"): `writeDay` đọc đơn trước khi vào hàng đợi, nên lượt ghi mốc chạy sau lượt duyệt có thể ghi cột
-  tính toán từ trạng thái đơn cũ. Kịch bản 2 dùng giải trình thiếu mốc, mà domain không xét trạng thái đơn này, nên không bắt được.
+  tính toán từ trạng thái đơn cũ. Kịch bản 2 dùng chấm hộ, không có đơn nào để domain xét, nên không bắt được.
 - Service chạy **1 process** (spec mục 3), nên stress chỉ chạy một instance; không còn kiểm nhiều process cùng ghi.
 - Log điều chỉnh ghi sau `mutate`; process chết giữa hai bước thì mất dòng log (design mục 5 chấp nhận), không kiểm ở đây.
 

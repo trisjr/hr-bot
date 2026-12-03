@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/states';
 
-/** 404 dùng chung cho mọi route không khớp hoặc tham số sai (ngày, mã đơn, loại giải trình). */
+/** 404 dùng chung cho mọi route không khớp hoặc tham số sai (ngày, mã đơn). */
 export function NotFoundPage() {
   return (
     <section>

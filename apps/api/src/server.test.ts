@@ -21,7 +21,7 @@ const JS = 'console.log("bundle");';
 const CSS = 'body{margin:0}';
 const FONT = Buffer.from([0x77, 0x4f, 0x46, 0x32, 0x00, 0x01]);
 const SECRET = 'TOP-SECRET-OUTSIDE-DIST';
-const SANG_PATH = '/giai-trinh/2026-12-07/MISSING_PUNCH/Sáng';
+const SANG_PATH = '/bao-cao/ngay/2026-12-07?ca=Sáng';
 
 let root: string;
 let dist: string;
@@ -91,7 +91,7 @@ describe('route SPA', () => {
     const { get } = await setup();
     const res = await get(SANG_PATH, false);
     expect(res.status).toBe(302);
-    expect(res.headers.get('Location')).toBe(loginUrl('/giai-trinh/2026-12-07/MISSING_PUNCH/S%C3%A1ng'));
+    expect(res.headers.get('Location')).toBe(loginUrl('/bao-cao/ngay/2026-12-07?ca=S%C3%A1ng'));
     expect(await res.text()).not.toContain('spa-shell');
   });
 

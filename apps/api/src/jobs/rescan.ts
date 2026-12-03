@@ -10,7 +10,7 @@ interface LeaveSnapshot {
   holidays: Map<string, Holiday>;
 }
 
-/** Ngày lễ `H` đổi thì hạn giải trình của các ngày từ `H − 31` tới `H` có thể đổi (G5, Q14). */
+/** Ngày lễ `H` đổi thì tính lại các ngày từ `H − 31` tới `H` (G5, Q14). */
 const HOLIDAY_REACH_DAYS = 31;
 
 function leaveKey(l: Leave): string {
