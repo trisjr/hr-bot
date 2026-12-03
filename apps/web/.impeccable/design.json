@@ -1,0 +1,953 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T06:55:53.988Z",
+  "title": "Design System: HR Bot",
+  "extensions": {
+    "colorMeta": {
+      "signal-amber": {
+        "role": "primary",
+        "displayName": "Signal Amber",
+        "canonical": "oklch(77.8% 0.136 91.2)",
+        "tonalRamp": [
+          "#0F0B02",
+          "#322200",
+          "#5B3C00",
+          "#7E5C00",
+          "#A17E00",
+          "#C2A239",
+          "#DBC891",
+          "#F4EEDE"
+        ]
+      },
+      "signal-amber-hover": {
+        "role": "primary",
+        "displayName": "Signal Amber Hover",
+        "canonical": "oklch(82.6% 0.126 91.4)",
+        "tonalRamp": [
+          "#0E0B03",
+          "#312300",
+          "#593D00",
+          "#7C5D00",
+          "#9E7E00",
+          "#C0A245",
+          "#DAC896",
+          "#F3EEDF"
+        ]
+      },
+      "void-navy": {
+        "role": "neutral",
+        "displayName": "Void Navy",
+        "canonical": "oklch(14.3% 0.028 238.9)",
+        "tonalRamp": [
+          "#090B0D",
+          "#1E262C",
+          "#35444F",
+          "#536470",
+          "#738592",
+          "#97A8B4",
+          "#C0CBD2",
+          "#ECEFF1"
+        ]
+      },
+      "instrument-panel": {
+        "role": "neutral",
+        "displayName": "Instrument Panel",
+        "canonical": "oklch(19.4% 0.036 246.5)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1D262E",
+          "#334453",
+          "#516475",
+          "#718597",
+          "#95A8B9",
+          "#BFCBD6",
+          "#EBEFF2"
+        ]
+      },
+      "raised-panel": {
+        "role": "neutral",
+        "displayName": "Raised Panel",
+        "canonical": "oklch(23.7% 0.046 248.2)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1B2631",
+          "#304458",
+          "#4D647A",
+          "#6D859D",
+          "#91A8BF",
+          "#BDCBD9",
+          "#EBEFF3"
+        ]
+      },
+      "sidebar-navy": {
+        "role": "neutral",
+        "displayName": "Sidebar Navy",
+        "canonical": "oklch(16.7% 0.031 242.9)",
+        "tonalRamp": [
+          "#090B0D",
+          "#1E262D",
+          "#354450",
+          "#526472",
+          "#738594",
+          "#96A8B6",
+          "#C0CBD4",
+          "#ECEFF2"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(29.0% 0.035 247.5)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1E262E",
+          "#344453",
+          "#526374",
+          "#728597",
+          "#95A7B9",
+          "#C0CBD5",
+          "#EBEFF2"
+        ]
+      },
+      "instrument-edge": {
+        "role": "neutral",
+        "displayName": "Instrument Edge",
+        "canonical": "oklch(54.6% 0.055 250.7)",
+        "tonalRamp": [
+          "#080B0F",
+          "#1A2633",
+          "#2D445D",
+          "#496480",
+          "#6A85A3",
+          "#8DA8C5",
+          "#BBCBDD",
+          "#EAEFF5"
+        ]
+      },
+      "readout-white": {
+        "role": "neutral",
+        "displayName": "Readout White",
+        "canonical": "oklch(85.8% 0.016 241.8)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222629",
+          "#3B4349",
+          "#5A6369",
+          "#7A848B",
+          "#9DA6AD",
+          "#C4CACE",
+          "#EDEFF0"
+        ]
+      },
+      "secondary-gray": {
+        "role": "neutral",
+        "displayName": "Secondary Gray",
+        "canonical": "oklch(67.8% 0.024 250.3)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#20262B",
+          "#39434E",
+          "#57636F",
+          "#788490",
+          "#9BA6B3",
+          "#C3CAD1",
+          "#ECEFF1"
+        ]
+      },
+      "muted-gray": {
+        "role": "neutral",
+        "displayName": "Muted Gray",
+        "canonical": "oklch(61.7% 0.025 248.2)",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#20262B",
+          "#39434E",
+          "#56636F",
+          "#778491",
+          "#9AA7B3",
+          "#C2CAD2",
+          "#ECEFF1"
+        ]
+      },
+      "steel-blue": {
+        "role": "secondary",
+        "displayName": "Steel Blue",
+        "canonical": "oklch(53.9% 0.095 249.1)",
+        "tonalRamp": [
+          "#060C12",
+          "#0F273D",
+          "#14446E",
+          "#326595",
+          "#5387B9",
+          "#79AADA",
+          "#B0CDEA",
+          "#E7F0F9"
+        ]
+      },
+      "label-blue": {
+        "role": "secondary",
+        "displayName": "Label Blue",
+        "canonical": "oklch(63.4% 0.087 244.8)",
+        "tonalRamp": [
+          "#060C11",
+          "#0E273B",
+          "#14456A",
+          "#31668F",
+          "#5388B3",
+          "#79ABD5",
+          "#B0CDE7",
+          "#E7F0F8"
+        ]
+      },
+      "module-steel": {
+        "role": "secondary",
+        "displayName": "Module Steel",
+        "canonical": "oklch(43.9% 0.081 246.0)",
+        "tonalRamp": [
+          "#070C11",
+          "#112739",
+          "#1B4567",
+          "#37658C",
+          "#5887B0",
+          "#7EAAD2",
+          "#B2CDE5",
+          "#E7F0F7"
+        ]
+      },
+      "track-cyan": {
+        "role": "tertiary",
+        "displayName": "Track Cyan",
+        "canonical": "oklch(74.8% 0.137 221.2)",
+        "tonalRamp": [
+          "#020D12",
+          "#002C3E",
+          "#004E71",
+          "#007097",
+          "#0093BC",
+          "#20B6DD",
+          "#91D5EC",
+          "#DFF2F9"
+        ]
+      },
+      "nominal-green": {
+        "role": "tertiary",
+        "displayName": "Nominal Green",
+        "canonical": "oklch(71.5% 0.151 159.1)",
+        "tonalRamp": [
+          "#030E07",
+          "#003015",
+          "#005624",
+          "#007940",
+          "#009C60",
+          "#43BF85",
+          "#9ADAB6",
+          "#E1F4E8"
+        ]
+      },
+      "alarm-red": {
+        "role": "tertiary",
+        "displayName": "Alarm Red",
+        "canonical": "oklch(62.6% 0.193 23.0)",
+        "tonalRamp": [
+          "#170605",
+          "#4C0109",
+          "#890008",
+          "#B60D26",
+          "#DE4148",
+          "#FF6F6E",
+          "#FFAEA9",
+          "#FFE7E4"
+        ]
+      },
+      "signal-orange": {
+        "role": "tertiary",
+        "displayName": "Signal Orange",
+        "canonical": "oklch(72.7% 0.153 52.8)",
+        "tonalRamp": [
+          "#140803",
+          "#431500",
+          "#772000",
+          "#A03F00",
+          "#C76303",
+          "#E98947",
+          "#F6BB96",
+          "#FDEADF"
+        ]
+      },
+      "bright-amber": {
+        "role": "primary",
+        "displayName": "Bright Amber",
+        "canonical": "oklch(84.1% 0.160 88.7)",
+        "tonalRamp": [
+          "#100A01",
+          "#362100",
+          "#613800",
+          "#865800",
+          "#A97A00",
+          "#CB9F00",
+          "#E0C786",
+          "#F6EEDB"
+        ]
+      },
+      "bright-amber-hover": {
+        "role": "primary",
+        "displayName": "Bright Amber Hover",
+        "canonical": "oklch(79.9% 0.158 86.9)",
+        "tonalRamp": [
+          "#100A01",
+          "#372000",
+          "#633700",
+          "#875700",
+          "#AB7900",
+          "#CD9D04",
+          "#E2C687",
+          "#F6EEDB"
+        ]
+      },
+      "amber-edge": {
+        "role": "primary",
+        "displayName": "Amber Edge",
+        "canonical": "oklch(61.3% 0.126 83.6)",
+        "tonalRamp": [
+          "#0F0A03",
+          "#352100",
+          "#5F3900",
+          "#835800",
+          "#A67A00",
+          "#C89E45",
+          "#DFC696",
+          "#F5EEDF"
+        ]
+      },
+      "amber-ink": {
+        "role": "primary",
+        "displayName": "Amber Ink",
+        "canonical": "oklch(50.8% 0.108 73.3)",
+        "tonalRamp": [
+          "#100A04",
+          "#362000",
+          "#613700",
+          "#855600",
+          "#A9772E",
+          "#CB9B5A",
+          "#E1C49F",
+          "#F6EDE2"
+        ]
+      },
+      "amber-pastel": {
+        "role": "primary",
+        "displayName": "Amber Pastel",
+        "canonical": "oklch(96.7% 0.047 92.6)",
+        "tonalRamp": [
+          "#0C0B08",
+          "#292516",
+          "#4A4126",
+          "#6A6142",
+          "#8C8262",
+          "#AEA586",
+          "#CFC9B7",
+          "#F0EEE9"
+        ]
+      },
+      "amber-deep": {
+        "role": "primary",
+        "displayName": "Amber Deep",
+        "canonical": "oklch(42.6% 0.090 74.7)",
+        "tonalRamp": [
+          "#0F0A05",
+          "#332105",
+          "#5C3A00",
+          "#7F591D",
+          "#A27A41",
+          "#C49E69",
+          "#DDC5A6",
+          "#F5EDE4"
+        ]
+      },
+      "sky-white": {
+        "role": "neutral",
+        "displayName": "Sky White",
+        "canonical": "oklch(98.0% 0.006 239.8)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242526",
+          "#3F4245",
+          "#5E6264",
+          "#7F8385",
+          "#A2A5A8",
+          "#C7C9CB",
+          "#EEEEEF"
+        ]
+      },
+      "panel-white": {
+        "role": "neutral",
+        "displayName": "Panel White",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "sky-tint": {
+        "role": "neutral",
+        "displayName": "Sky Tint",
+        "canonical": "oklch(95.9% 0.018 229.0)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#202629",
+          "#394449",
+          "#576369",
+          "#78858B",
+          "#9BA7AD",
+          "#C3CACE",
+          "#ECEFF0"
+        ]
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "oklch(95.7% 0.012 239.9)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222628",
+          "#3D4347",
+          "#5B6267",
+          "#7C8389",
+          "#9FA6AB",
+          "#C5CACD",
+          "#EDEFF0"
+        ]
+      },
+      "haze": {
+        "role": "neutral",
+        "displayName": "Haze",
+        "canonical": "oklch(96.4% 0.009 242.8)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#232527",
+          "#3E4346",
+          "#5D6266",
+          "#7E8388",
+          "#A1A6AA",
+          "#C6C9CC",
+          "#EDEEEF"
+        ]
+      },
+      "hairline-light": {
+        "role": "neutral",
+        "displayName": "Hairline Light",
+        "canonical": "oklch(91.8% 0.016 248.0)",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222529",
+          "#3C434A",
+          "#5A626A",
+          "#7B838B",
+          "#9EA6AE",
+          "#C5CACF",
+          "#EDEFF0"
+        ]
+      },
+      "instrument-edge-light": {
+        "role": "neutral",
+        "displayName": "Instrument Edge Light",
+        "canonical": "oklch(63.8% 0.038 248.4)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1D262F",
+          "#334454",
+          "#516376",
+          "#718599",
+          "#94A7BB",
+          "#BFCBD6",
+          "#EBEFF3"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(22.2% 0.043 250.3)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1C2630",
+          "#324457",
+          "#4F6379",
+          "#6F859C",
+          "#93A7BE",
+          "#BECBD8",
+          "#EBEFF3"
+        ]
+      },
+      "secondary-gray-light": {
+        "role": "neutral",
+        "displayName": "Secondary Gray Light",
+        "canonical": "oklch(44.4% 0.049 250.0)",
+        "tonalRamp": [
+          "#090B0F",
+          "#1B2632",
+          "#2F4459",
+          "#4C647C",
+          "#6C859F",
+          "#90A8C1",
+          "#BDCBDA",
+          "#EAEFF4"
+        ]
+      },
+      "muted-gray-light": {
+        "role": "neutral",
+        "displayName": "Muted Gray Light",
+        "canonical": "oklch(51.3% 0.039 249.9)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1D262F",
+          "#334455",
+          "#506377",
+          "#718599",
+          "#94A7BC",
+          "#BFCBD7",
+          "#EBEFF3"
+        ]
+      },
+      "steel-blue-light": {
+        "role": "secondary",
+        "displayName": "Steel Blue Light",
+        "canonical": "oklch(49.4% 0.129 252.4)",
+        "tonalRamp": [
+          "#050C14",
+          "#062646",
+          "#00427F",
+          "#1E63A7",
+          "#4385CD",
+          "#6CA9EE",
+          "#A9CDF7",
+          "#E5F0FD"
+        ]
+      },
+      "module-steel-light": {
+        "role": "secondary",
+        "displayName": "Module Steel Light",
+        "canonical": "oklch(82.9% 0.038 247.0)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1D262F",
+          "#334454",
+          "#506476",
+          "#708598",
+          "#94A8BA",
+          "#BFCBD6",
+          "#EBEFF3"
+        ]
+      },
+      "track-cyan-light": {
+        "role": "tertiary",
+        "displayName": "Track Cyan Light",
+        "canonical": "oklch(52.6% 0.092 212.8)",
+        "tonalRamp": [
+          "#040D0F",
+          "#002B33",
+          "#004D5D",
+          "#006E80",
+          "#2E91A3",
+          "#5FB3C5",
+          "#A4D2DD",
+          "#E4F1F5"
+        ]
+      },
+      "track-cyan-pastel": {
+        "role": "tertiary",
+        "displayName": "Track Cyan Pastel",
+        "canonical": "oklch(95.5% 0.023 206.6)",
+        "tonalRamp": [
+          "#090C0C",
+          "#1E2728",
+          "#354548",
+          "#526568",
+          "#738789",
+          "#96A9AC",
+          "#C0CCCD",
+          "#ECEFF0"
+        ]
+      },
+      "track-cyan-deep": {
+        "role": "tertiary",
+        "displayName": "Track Cyan Deep",
+        "canonical": "oklch(44.6% 0.078 213.2)",
+        "tonalRamp": [
+          "#050D0E",
+          "#042A31",
+          "#004B59",
+          "#1A6D7C",
+          "#438F9E",
+          "#6DB1C0",
+          "#AAD1DA",
+          "#E5F1F4"
+        ]
+      },
+      "nominal-green-light": {
+        "role": "tertiary",
+        "displayName": "Nominal Green Light",
+        "canonical": "oklch(51.8% 0.118 157.9)",
+        "tonalRamp": [
+          "#050E08",
+          "#002E18",
+          "#00522A",
+          "#007546",
+          "#359766",
+          "#64BA8A",
+          "#A6D7B9",
+          "#E4F3E9"
+        ]
+      },
+      "nominal-green-pastel": {
+        "role": "tertiary",
+        "displayName": "Nominal Green Pastel",
+        "canonical": "oklch(95.6% 0.025 164.4)",
+        "tonalRamp": [
+          "#0A0C0B",
+          "#1F2723",
+          "#37463F",
+          "#55665E",
+          "#75877E",
+          "#98AAA1",
+          "#C2CCC7",
+          "#ECEFEE"
+        ]
+      },
+      "nominal-green-deep": {
+        "role": "tertiary",
+        "displayName": "Nominal Green Deep",
+        "canonical": "oklch(42.0% 0.094 158.5)",
+        "tonalRamp": [
+          "#060D09",
+          "#092C1B",
+          "#005030",
+          "#27714D",
+          "#4B946D",
+          "#74B691",
+          "#AED4BD",
+          "#E6F2EB"
+        ]
+      },
+      "alarm-red-light": {
+        "role": "tertiary",
+        "displayName": "Alarm Red Light",
+        "canonical": "oklch(53.7% 0.200 24.8)",
+        "tonalRamp": [
+          "#170505",
+          "#4E0005",
+          "#8B0000",
+          "#B8001D",
+          "#E13E40",
+          "#FF6D68",
+          "#FFADA5",
+          "#FFE6E3"
+        ]
+      },
+      "alarm-red-pastel": {
+        "role": "tertiary",
+        "displayName": "Alarm Red Pastel",
+        "canonical": "oklch(95.7% 0.018 17.5)",
+        "tonalRamp": [
+          "#0C0B0B",
+          "#2A2323",
+          "#4B3E3F",
+          "#6B5D5D",
+          "#8D7E7E",
+          "#B0A1A1",
+          "#D0C7C7",
+          "#F0EEEE"
+        ]
+      },
+      "alarm-red-deep": {
+        "role": "tertiary",
+        "displayName": "Alarm Red Deep",
+        "canonical": "oklch(46.0% 0.173 25.1)",
+        "tonalRamp": [
+          "#160606",
+          "#49080A",
+          "#83000B",
+          "#AE2529",
+          "#D64D4A",
+          "#FA7770",
+          "#FFB1AA",
+          "#FFE8E5"
+        ]
+      },
+      "signal-orange-light": {
+        "role": "tertiary",
+        "displayName": "Signal Orange Light",
+        "canonical": "oklch(55.3% 0.174 38.4)",
+        "tonalRamp": [
+          "#150704",
+          "#480B00",
+          "#820000",
+          "#AD2C00",
+          "#D55325",
+          "#F87C54",
+          "#FFB49C",
+          "#FFE8E1"
+        ]
+      },
+      "signal-orange-pastel": {
+        "role": "tertiary",
+        "displayName": "Signal Orange Pastel",
+        "canonical": "oklch(95.7% 0.027 60.4)",
+        "tonalRamp": [
+          "#0D0B09",
+          "#2B231E",
+          "#4C3F35",
+          "#6D5E52",
+          "#8F7F72",
+          "#B1A296",
+          "#D1C7C0",
+          "#F1EEEB"
+        ]
+      },
+      "signal-orange-deep": {
+        "role": "tertiary",
+        "displayName": "Signal Orange Deep",
+        "canonical": "oklch(47.0% 0.143 37.3)",
+        "tonalRamp": [
+          "#140805",
+          "#431305",
+          "#781B00",
+          "#A23B1B",
+          "#C85E3F",
+          "#EB8567",
+          "#F7B8A5",
+          "#FEE9E3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Tiêu đề trang (h1 của PageHeader), 24px, 30px từ lg."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Tiêu đề mốc trong panel ca và tiêu đề card (h2)."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "Mục điều hướng sidebar, in hoa giãn chữ."
+      },
+      "punch": {
+        "displayName": "Punch",
+        "purpose": "Chữ trên nút chấm công 64px."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Nội dung, mô tả, lý do; chữ phụ 14px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Nhãn mono in hoa (label-caps): nhãn mục, tiêu đề cột, badge, callout."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Mọi <time>, giờ và số liệu; tabular-nums."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Chuyển động trạng thái của vòng ngày."
+      },
+      {
+        "name": "track-pulse",
+        "value": "2.4s ease-out-expo infinite",
+        "purpose": "Nhịp chậm của điểm track đang mở; chỉ khi motion-safe."
+      },
+      {
+        "name": "track-hit",
+        "value": "700ms ease-out-expo",
+        "purpose": "Vòng lan Track Cyan một lần khi mốc vừa ghi (trong 90 giây)."
+      },
+      {
+        "name": "control-transition",
+        "value": "150ms ease-out",
+        "purpose": "Đổi màu nút và control khi hover."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation/transition 0.01ms",
+        "purpose": "Tắt mọi chuyển động khi prefers-reduced-motion (base.css)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Khung app đổi từ nav đáy + drawer sang sidebar."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Trang Hôm nay chia hai cột, cột vòng ngày 24rem."
+      },
+      {
+        "name": "xl",
+        "value": "1280px",
+        "purpose": "Cột vòng ngày 28rem."
+      },
+      {
+        "name": "@2xl (container)",
+        "value": "42rem",
+        "purpose": "Hai panel ca đứng cạnh nhau."
+      },
+      {
+        "name": "table-stack (container)",
+        "value": "< 36rem",
+        "purpose": "Bảng chuyển thành panel dọc."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Nút hành động chính: nền Signal Amber, viền Amber Edge, chữ navy.",
+      "html": "<button class=\"ds-btn-primary\">Submit reason</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:36px; padding:8px 16px; border:1px solid var(--primary-edge, #A87C00); border-radius:4px; background:var(--primary, #F5C431); color:var(--primary-foreground, #0A1C2E); font:500 14px/1 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif; cursor:pointer; transition:background-color 150ms ease-out; } .ds-btn-primary:hover { background:var(--primary-hover, #E9B51C); } .ds-btn-primary:focus-visible { outline:none; box-shadow:0 0 0 2px var(--background, #F5F9FC), 0 0 0 4px var(--ring, #8A5A00); } .ds-btn-primary:active { transform:translateY(1px); }"
+    },
+    {
+      "name": "Punch Button",
+      "kind": "button",
+      "refersTo": "button-punch",
+      "description": "Nút chấm công: cao 64px, tràn ngang, Chakra Petch 600 18px; mỗi màn tối đa một nút.",
+      "html": "<button class=\"ds-btn-punch\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4\"/><polyline points=\"10 17 15 12 10 7\"/><line x1=\"15\" x2=\"3\" y1=\"12\" y2=\"12\"/></svg>Check-in</button>",
+      "css": ".ds-btn-punch { display:flex; width:100%; align-items:center; justify-content:center; gap:8px; height:64px; padding:0 24px; border:1px solid var(--primary-edge, #A87C00); border-radius:4px; background:var(--primary, #F5C431); color:var(--primary-foreground, #0A1C2E); font:600 18px/1 'Chakra Petch', ui-sans-serif, system-ui, sans-serif; letter-spacing:0.025em; cursor:pointer; transition:background-color 150ms ease-out; } .ds-btn-punch:hover { background:var(--primary-hover, #E9B51C); } .ds-btn-punch:focus-visible { outline:none; box-shadow:0 0 0 2px var(--background, #F5F9FC), 0 0 0 4px var(--ring, #8A5A00); } .ds-btn-punch:active { transform:translateY(1px); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Nút phụ: viền Steel Blue, chữ Label Blue, nền trong.",
+      "html": "<button class=\"ds-btn-secondary\">View all</button>",
+      "css": ".ds-btn-secondary { display:inline-flex; align-items:center; height:36px; padding:8px 16px; border:1px solid var(--steel, #1F63A8); border-radius:4px; background:transparent; color:var(--label, #1F63A8); font:500 14px/1 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif; cursor:pointer; transition:background-color 150ms ease-out; } .ds-btn-secondary:hover { background:var(--accent, #E6F4FB); } .ds-btn-secondary:focus-visible { outline:none; box-shadow:0 0 0 2px var(--background, #F5F9FC), 0 0 0 4px var(--ring, #8A5A00); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Thao tác phụ (Retry, Recheck, Sign out): nền panel, viền Instrument Edge.",
+      "html": "<button class=\"ds-btn-outline\">Retry</button>",
+      "css": ".ds-btn-outline { display:inline-flex; align-items:center; height:36px; padding:8px 16px; border:1px solid var(--input, #7A8EA2); border-radius:4px; background:var(--card, #FFFFFF); color:var(--foreground, #0A1C2E); font:500 14px/1 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif; cursor:pointer; transition:background-color 150ms ease-out; } .ds-btn-outline:hover { background:var(--accent, #E6F4FB); } .ds-btn-outline:focus-visible { outline:none; box-shadow:0 0 0 2px var(--background, #F5F9FC), 0 0 0 4px var(--ring, #8A5A00); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Nhãn trên ô, viền Instrument Edge, focus đổi viền sang ring kèm vành 3px.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Reason for being late</span><input class=\"ds-input\" placeholder=\"Briefly explain why you are late...\"></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:6px; } .ds-field-label { font:500 14px/1.375 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif; color:var(--foreground, #0A1C2E); } .ds-input { height:44px; padding:4px 12px; border:1px solid var(--input, #7A8EA2); border-radius:4px; background:var(--card, #FFFFFF); color:var(--foreground, #0A1C2E); font:400 16px 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif; outline:none; transition:box-shadow 150ms ease-out; } .ds-input::placeholder { color:var(--muted-foreground, #56697D); } .ds-input:hover { border-color:var(--input, #7A8EA2); } .ds-input:focus-visible { border-color:var(--ring, #8A5A00); box-shadow:0 0 0 3px color-mix(in srgb, var(--ring, #8A5A00) 30%, transparent); }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge-info",
+      "description": "Mã trạng thái mono in hoa trên nền pastel cùng sắc; luôn có chữ.",
+      "html": "<span class=\"ds-badge ds-badge-info\">Recorded</span> <span class=\"ds-badge ds-badge-warning\">Late</span> <span class=\"ds-badge ds-badge-destructive\">Expired</span> <span class=\"ds-badge ds-badge-success\">Approved</span>",
+      "css": ".ds-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border:1px solid; border-radius:2px; font:500 11px/16px 'JetBrains Mono Variable', ui-monospace, Menlo, monospace; letter-spacing:0.12em; text-transform:uppercase; white-space:nowrap; } .ds-badge-info { background:var(--info-soft, #DFF5F8); border-color:var(--info-border, #9FDDE6); color:var(--info-soft-foreground, #005F6E); } .ds-badge-warning { background:var(--warning-soft, #FFEDDF); border-color:var(--warning-border, #FDC59B); color:var(--warning-soft-foreground, #9A3412); } .ds-badge-destructive { background:var(--destructive-soft, #FDECEC); border-color:var(--destructive-border, #F5B9BC); color:var(--destructive-soft-foreground, #A3161F); } .ds-badge-success { background:var(--success-soft, #E2F6EC); border-color:var(--success-border, #A6E3C5); color:var(--success-soft-foreground, #075C39); }"
+    },
+    {
+      "name": "Shift Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Panel phẳng góc 4px: dòng nhãn mono in hoa, mã trạng thái bên phải, các dòng mốc ngăn bằng Hairline.",
+      "html": "<section class=\"ds-panel\"><div class=\"ds-panel-head\"><p class=\"ds-label\">Afternoon shift <span class=\"ds-label-muted\">· 13:30–17:30</span></p><p class=\"ds-label ds-label-muted\">Upcoming</p></div><div class=\"ds-row\"><span class=\"ds-dot\"></span><h2 class=\"ds-row-title\">Afternoon Check-in</h2><span class=\"ds-row-value\">Opens at <time>13:30</time></span></div><div class=\"ds-row\"><span class=\"ds-dot\"></span><h2 class=\"ds-row-title\">Afternoon Check-out</h2><span class=\"ds-row-value\">Opens at <time>17:30</time></span></div></section>",
+      "css": ".ds-panel { border:1px solid var(--border, #DCE5EE); border-radius:4px; background:var(--card, #FFFFFF); color:var(--card-foreground, #0A1C2E); } .ds-panel-head { display:flex; justify-content:space-between; gap:12px; padding:8px 14px; } .ds-label { margin:0; font:500 11px/16px 'JetBrains Mono Variable', ui-monospace, Menlo, monospace; letter-spacing:0.12em; text-transform:uppercase; color:var(--label, #1F63A8); } .ds-label-muted { color:var(--muted-foreground, #56697D); } .ds-row { display:flex; align-items:center; gap:10px; padding:10px 14px; border-top:1px solid var(--border, #DCE5EE); } .ds-dot { width:8px; height:8px; border-radius:50%; border:1.5px solid var(--muted-foreground, #56697D); box-sizing:border-box; } .ds-row-title { margin:0; font:600 15px/1.375 'Chakra Petch', ui-sans-serif, system-ui, sans-serif; } .ds-row-value { margin-left:auto; font:500 13px 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif; color:var(--muted-foreground, #56697D); } .ds-row-value time { font:700 16px 'JetBrains Mono Variable', ui-monospace, Menlo, monospace; font-variant-numeric:tabular-nums; color:var(--foreground, #0A1C2E); }"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Mục nav Chakra Petch in hoa giãn 0.16em; đang chọn là chữ Amber Ink và gạch 1px dưới mục, không đổi nền.",
+      "html": "<nav class=\"ds-nav\"><p class=\"ds-nav-group\">Personal</p><a class=\"ds-nav-item is-active\" href=\"#\">Today</a><a class=\"ds-nav-item\" href=\"#\">Reports</a></nav>",
+      "css": ".ds-nav { display:flex; flex-direction:column; gap:2px; width:240px; padding:8px; background:var(--sidebar, #FFFFFF); } .ds-nav-group { margin:0 0 4px; padding:0 8px; font:500 11px/16px 'JetBrains Mono Variable', ui-monospace, Menlo, monospace; letter-spacing:0.12em; text-transform:uppercase; color:var(--label, #1F63A8); } .ds-nav-item { position:relative; display:flex; align-items:center; height:40px; padding:0 8px; border-radius:4px; font:500 13px 'Chakra Petch', ui-sans-serif, system-ui, sans-serif; letter-spacing:0.16em; text-transform:uppercase; text-decoration:none; color:var(--sidebar-foreground, #3F566E); transition:color 150ms ease-out, background-color 150ms ease-out; } .ds-nav-item:hover { background:var(--sidebar-accent, #E6F4FB); } .ds-nav-item:focus-visible { outline:2px solid var(--ring, #8A5A00); outline-offset:2px; } .ds-nav-item.is-active { font-weight:600; color:var(--primary-ink, #8A5A00); } .ds-nav-item.is-active::after { content:''; position:absolute; left:8px; right:8px; bottom:2px; height:1px; background:var(--primary-ink, #8A5A00); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Event Display",
+    "overview": "Mỗi lượt bấm mốc là một event được detector ghi nhận: có mã, có giờ, có trạng thái, và hiện lên đúng chỗ của nó trên vòng đo. App đọc như màn hình điều phối của phòng thí nghiệm: panel viền mảnh, nhãn in hoa giãn chữ kiểu thiết bị đo, số liệu căn cột. Ở theme tối là nền navy gần đen của ảnh; ở theme sáng (mặc định) là nền trắng ngả xanh trời. Không khí chính xác và yên tĩnh; màu chỉ bật lên khi có tín hiệu.\n\nMật độ ở mức công cụ: bảng và báo cáo dày thông tin như bảng event, còn trang Hôm nay của Member thoáng và chỉ có một việc. Brand không nằm ở trang trí mà ở chi tiết: nhãn mono in hoa, đường dẫn mảnh nối nhãn với dữ liệu, và vòng ngày.",
+    "keyCharacteristics": [
+      "Theme sáng là mặc định và phải tươi tắn (yêu cầu của HR): nền trắng ngả xanh trời, panel trắng tinh, màu nhấn rực. Theme tối là bản chuẩn của thế giới: nền navy gần đen như ảnh.",
+      "Panel phẳng, viền 1px, góc gần vuông; chiều sâu bằng lớp tông màu, không bóng đổ, không glow.",
+      "Ba giọng chữ: display vuông vức cho tiêu đề và nav, chữ nội dung dễ đọc tên tiếng Việt, mono in hoa cho nhãn và mono tabular cho mọi con số giờ.",
+      "Một màu hành động (Signal Amber); cyan, đỏ, cam, xanh lục chỉ mang trạng thái.",
+      "Vòng ngày là chữ ký duy nhất mượn hình detector, và mượn đủ lớp: thang giờ, cung module, calorimeter, track."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Signal Amber là màu duy nhất mời bấm. Không dùng amber cho trạng thái, cảnh báo hay trang trí.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hairline Is Not a Boundary Rule",
+        "body": "Hairline (khoảng 1.3:1) chỉ để chia vùng. Mọi control tương tác (ô nhập, select, checkbox, nút viền) phải có viền Instrument Edge trở lên.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Ground Rule",
+        "body": "Chữ Alarm Red chỉ đặt trên Void Navy hoặc Instrument Panel, không đặt trên Raised Panel (4.2:1, không đạt).",
+        "section": "colors"
+      },
+      {
+        "name": "The Light Fill Rule",
+        "body": "Ở theme sáng, nút đặc Bright Amber luôn có viền Amber Edge (nền amber chỉ 1.6:1 với nền trang). Chữ amber trên nền sáng luôn dùng Amber Ink, không dùng Bright Amber.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fresh Light Rule",
+        "body": "Theme sáng phải trông tươi tắn: nền Sky White và panel trắng tinh, không dùng xám đục hay be; màu nhấn và trạng thái ở độ đậm sắc cao nhất còn đạt AA; badge và Alert trạng thái dùng nền pastel cùng sắc với chữ (chữ trên nền pastel ≥4.5:1). Không phủ mảng màu lớn: sự tươi đến từ nền trong và màu nhấn rực, không từ nhiều màu hơn.",
+        "section": "colors"
+      },
+      {
+        "name": "The Selective Caps Rule",
+        "body": "In hoa giãn chữ chỉ dành cho Nav và Label: mục điều hướng, nhãn mục, tiêu đề cột, mã trạng thái. Nút, tiêu đề trang, nội dung và tên người luôn sentence case. Tên tiếng Việt không bao giờ in hoa.",
+        "section": "typography"
+      },
+      {
+        "name": "The Instrument Numerals Rule",
+        "body": "Giờ đang chạy và giờ trong bảng dùng JetBrains Mono để căn cột và không nhảy chữ khi đổi số. Chakra Petch chỉ cho con số tĩnh cỡ display.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Instrument Rule",
+        "body": "Một panel nổi lên bằng tông và viền, không bằng bóng. Overlay (dialog, sheet) dùng Raised Panel trên lớp phủ tối, không dùng bóng.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do để nút chấm công là nút đặc Signal Amber, lớn, tràn ngang trên điện thoại, nằm trong tầm ngón cái. Nút viền in hoa của ảnh không dùng cho hành động chính.",
+      "Do ghi trạng thái bằng chữ (badge, nhãn mono, callout); màu chỉ làm rõ thêm.",
+      "Do vẽ vòng focus luôn thấy: Signal Amber ở theme tối, Amber Ink ở theme sáng.",
+      "Do giữ tương phản ≥ AA ở cả hai theme; viền control ≥3:1.",
+      "Do tắt mọi chuyển động (điểm mốc sáng lên, nhịp của mốc đang mở) khi `prefers-reduced-motion`; chuyển động chỉ để xác nhận thao tác.",
+      "Do viết copy giao diện bằng tiếng Anh; tên người và dữ liệu giữ nguyên tiếng Việt."
+    ],
+    "donts": [
+      "Don't dùng hình detector, quỹ đạo hạt hay vòng đồng tâm làm nền hoặc trang trí bên ngoài vòng ngày. Bên trong vòng ngày, các lớp đồng tâm (thang giờ, cung ca, calorimeter, track) được dùng khi mỗi lớp mang dữ liệu hoặc thang giờ.",
+      "Don't in hoa nút, tiêu đề trang, nội dung hay tên người.",
+      "Don't dùng Signal Amber cho trạng thái hoặc cảnh báo.",
+      "Don't dùng Hairline làm viền duy nhất của control, hay đặt chữ Alarm Red trên Raised Panel.",
+      "Don't thêm bóng đổ, glow, gradient hay hiệu ứng neon.",
+      "Don't mang tiêu đề hero khổng lồ (\"SEE COLLISIONS. FIND ANSWERS.\") vào app; ở đây không có trang marketing."
+    ]
+  }
+}
