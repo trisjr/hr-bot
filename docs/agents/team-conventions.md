@@ -10,6 +10,7 @@ Mọi agent trong `.claude/agents/` đọc file này trước khi bắt đầu v
 - Plan P0: `docs/superpowers/plans/p0-foundation.md`. Đọc bảng "interface → người cài → module dùng", bảng đối chiếu cột → trường, và mục "Câu hỏi chuyển cho P1" (câu nào giao cho em thì trả lời trong plan P1 của em).
 - Thuật ngữ: `GLOSSARY.md` ở gốc repo. Dùng đúng tên tiếng Anh trong đó cho identifier.
 - Hai tài liệu lệch nhau thì **design thắng**. Các điểm lệch đã biết nằm ở mục 13 của design.
+- ADR trong `docs/adr/` và `GLOSSARY.md` thắng design: chúng ghi quyết định sau design (phản hồi HR 03/12). Phần design trái với một ADR chỉ còn là lịch sử.
 - Chỗ cả hai tài liệu đều không nói rõ: ghi lại chỗ mơ hồ, đề xuất một cách hiểu, rồi hỏi lead. Mọi giả định đều phải ghi trong báo cáo.
 
 ## Ranh giới thư mục
