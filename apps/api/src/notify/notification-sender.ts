@@ -8,7 +8,7 @@ export interface NotificationSenderDeps {
   notifications: NotificationRepo;
   /** Không có `/` ở cuối. */
   baseUrl: string;
-  /** ID group chat của Nhóm Admin (`NOTIFY_ADMIN_CHAT_ID`); `null` thì không gửi được tới `adminGroup`. */
+  /** ID group chat của Nhóm Admin (`NOTIFY_ADMIN_CHAT_ID`); `null` thì không gửi được tới `adminChat`. */
   adminChatId: string | null;
   /** Báo dispatcher gửi ngay, gọi sau khi `enqueue` xong. */
   kick?: () => void;
@@ -26,7 +26,7 @@ export class NotificationSender implements CardSender {
     await this.deps.notifications.enqueue({
       key: cardKey(target, intent),
       recipient,
-      target: target.kind === 'adminGroup' ? 'group' : 'user',
+      target: target.kind === 'adminChat' ? 'group' : 'user',
       kind: intent.kind,
       workDate: intent.workDate,
       card: notificationCard(intent, this.deps.baseUrl),
@@ -42,7 +42,7 @@ export class NotificationSender implements CardSender {
 
   private async recipientOf(target: CardTarget): Promise<string> {
     if (target.kind === 'email') return target.email;
-    if (target.kind === 'adminGroup') {
+    if (target.kind === 'adminChat') {
       if (this.deps.adminChatId === null) throw new Error('Chưa cấu hình NOTIFY_ADMIN_CHAT_ID (group chat Nhóm Admin)');
       return this.deps.adminChatId;
     }

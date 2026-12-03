@@ -3,8 +3,8 @@ import type { LocalDate } from '../time.js';
 import type { DailyLogwork } from './logwork.js';
 import type { ReportAudience } from './reports.js';
 
-/** `email` cho người không có trong `HR_Employees` (owner). `adminGroup`: Nhóm Admin (group chat của các Admin và bot). */
-export type CardTarget = { kind: 'person'; personnelId: string } | { kind: 'email'; email: string } | { kind: 'adminGroup' };
+/** `email` cho người không có trong `HR_Employees` (owner). `adminChat`: Nhóm Admin (group chat của các Admin và bot). */
+export type CardTarget = { kind: 'person'; personnelId: string } | { kind: 'email'; email: string } | { kind: 'adminChat' };
 
 /** Kết quả hiện trên thẻ đơn trong Nhóm Admin sau mỗi lần xử lý hoặc mở lại: "Accepted by Ngọc at 09:12". */
 export interface ApprovalOutcome {
@@ -50,9 +50,19 @@ function discriminator(intent: CardIntent): string[] {
   }
 }
 
+/** Mã người nhận trong khóa thẻ, log và cảnh báo: PersonnelID, email viết thường, hoặc `ADMIN_CHAT` (Nhóm Admin). */
+export function targetLabel(target: CardTarget): string {
+  switch (target.kind) {
+    case 'person':
+      return target.personnelId;
+    case 'email':
+      return target.email.toLowerCase();
+    case 'adminChat':
+      return 'ADMIN_CHAT';
+  }
+}
+
 /** Khóa chống gửi trùng: `CARD-<workDate>-<kind>[-<phân biệt>]-<người nhận>`; email viết thường. */
 export function cardKey(target: CardTarget, intent: CardIntent): string {
-  const recipient =
-    target.kind === 'person' ? target.personnelId : target.kind === 'email' ? target.email.toLowerCase() : 'ADMIN_GROUP';
-  return ['CARD', intent.workDate, intent.kind, ...discriminator(intent), recipient].join('-');
+  return ['CARD', intent.workDate, intent.kind, ...discriminator(intent), targetLabel(target)].join('-');
 }

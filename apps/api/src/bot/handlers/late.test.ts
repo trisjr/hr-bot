@@ -96,7 +96,7 @@ describe('handleLateReason', () => {
       shift: 'Sáng',
     });
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
-      [{ kind: 'adminGroup' }, 'APPROVAL'],
+      [{ kind: 'adminChat' }, 'APPROVAL'],
     ]);
     expect(v.state).toEqual({
       kind: 'done',

@@ -178,7 +178,7 @@ async function applyEffects(deps: BotDeps, request: HrRequest, employees: Employ
 async function updateGroupCard(deps: BotDeps, request: HrRequest, status: ApprovalOutcome['status'], actor: Employee, now: Date) {
   try {
     await deps.cards.update(
-      { kind: 'adminGroup' },
+      { kind: 'adminChat' },
       { kind: 'APPROVAL', workDate: request.workDate, requestId: request.requestId, outcome: { status, by: actor.fullName, at: now } },
     );
   } catch (e) {

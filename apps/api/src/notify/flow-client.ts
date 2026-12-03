@@ -1,5 +1,6 @@
 // Gọi một bản flow Power Automate (trigger HTTP) để gửi một thông báo vào Teams (spec mục 6).
 import { systemClock } from '../shared/clock.js';
+import type { NotificationTarget } from '../shared/model/notification.js';
 import type { Clock } from '../shared/ports/clock.js';
 
 /** `throttled` chỉ `true` khi flow trả 429: dispatcher cho bản đó nghỉ, không tính lần thử. */
@@ -7,16 +8,13 @@ export type FlowResult =
   | { ok: true }
   | { ok: false; retryable: boolean; throttled: boolean; retryAfterMs: number | null; error: string };
 
-/** `user`: chat 1-1 giữa Flow bot và `recipient` (UPN). `group`: group chat có ID `recipient` (Nhóm Admin). */
-export type FlowTarget = 'user' | 'group';
-
 /** Flow trả `messageId` của tin Teams khi gửi vào group chat; tin 1-1 không có thì `null`. */
 export type FlowPostResult = { ok: true; messageId: string | null } | FlowFailure;
 
 type FlowFailure = Extract<FlowResult, { ok: false }>;
 
 export interface FlowClient {
-  post(n: { key: string; recipient: string; kind: string; target: FlowTarget; card: unknown }): Promise<FlowPostResult>;
+  post(n: { key: string; recipient: string; kind: string; target: NotificationTarget; card: unknown }): Promise<FlowPostResult>;
   /** Thay nội dung thẻ `messageId` đã gửi vào group chat `recipient`. */
   update(n: { key: string; recipient: string; kind: string; messageId: string; card: unknown }): Promise<FlowResult>;
 }

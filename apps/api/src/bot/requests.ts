@@ -33,12 +33,12 @@ export async function submitRequest(
   });
   if (!created) return { request, created };
 
+  // Không còn Admin nào khác người nộp thì không ai quyết được đơn: báo, nhưng thẻ vẫn vào Nhóm Admin.
   if (approver === null) {
     await alertAdmin(deps, `NO-APPROVER-${requestId}`, `No approver found for request ${requestId}.`, now);
-    return { request, created };
   }
   try {
-    await deps.cards.send({ kind: 'adminGroup' }, { kind: 'APPROVAL', workDate: request.workDate, requestId, outcome: null });
+    await deps.cards.send({ kind: 'adminChat' }, { kind: 'APPROVAL', workDate: request.workDate, requestId, outcome: null });
   } catch (e) {
     deps.logger.error('Không gửi được thẻ duyệt vào Nhóm Admin', { requestId, error: String(e) });
     await alertAdmin(

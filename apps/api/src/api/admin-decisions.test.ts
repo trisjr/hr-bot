@@ -202,7 +202,7 @@ describe('Nhóm Admin', () => {
   test('đơn ân hạn: đúng một thẻ vào Nhóm Admin, không gửi 1-1 cho Admin nào', async () => {
     const { h, lateGrace } = setup();
     const id = await lateGrace(MEMBER, 'TNM001');
-    expect(approvalCards(h, id).map((s) => s.target)).toEqual([{ kind: 'adminGroup' }]);
+    expect(approvalCards(h, id).map((s) => s.target)).toEqual([{ kind: 'adminChat' }]);
     expect(approvalCards(h, id)[0]!.intent).toMatchObject({ outcome: null });
   });
 
@@ -212,7 +212,7 @@ describe('Nhóm Admin', () => {
     h.clock.set(vn(DAY, '09:12'));
     await decide(ADMIN_1, id, 'approve');
     expect(updatesOf(h, id)).toEqual([
-      { target: { kind: 'adminGroup' }, outcome: { status: 'Accepted', by: 'Hoàng Admin 1', at: vn(DAY, '09:12') } },
+      { target: { kind: 'adminChat' }, outcome: { status: 'Accepted', by: 'Hoàng Admin 1', at: vn(DAY, '09:12') } },
     ]);
   });
 

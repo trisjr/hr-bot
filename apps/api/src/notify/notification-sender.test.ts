@@ -79,20 +79,20 @@ describe('NotificationSender', () => {
 
   test('gửi tới Nhóm Admin: recipient là ID group chat đã cấu hình, target group', async () => {
     const { sender, items } = setup();
-    await sender.send({ kind: 'adminGroup' }, APPROVAL);
+    await sender.send({ kind: 'adminChat' }, APPROVAL);
     expect(await items()).toEqual([expect.objectContaining({ recipient: CHAT, target: 'group', kind: 'APPROVAL' })]);
   });
 
   test('chưa cấu hình ID group chat: gửi tới Nhóm Admin bị reject, không có item', async () => {
     const t = makeTestDeps(vn('2026-12-07', '08:00'));
     const sender = new NotificationSender({ employees: t.repos.employees, notifications: t.repos.notifications, baseUrl: BASE, adminChatId: null });
-    await expect(sender.send({ kind: 'adminGroup' }, APPROVAL)).rejects.toThrow('NOTIFY_ADMIN_CHAT_ID');
+    await expect(sender.send({ kind: 'adminChat' }, APPROVAL)).rejects.toThrow('NOTIFY_ADMIN_CHAT_ID');
     expect(await t.repos.notifications.listInRange(D, D)).toEqual([]);
   });
 
   test('update: thay thẻ của item cùng cardKey bằng thẻ mới, đưa về Chờ gửi và kick', async () => {
     const { sender, items, kicks } = setup();
-    const target = { kind: 'adminGroup' } as const;
+    const target = { kind: 'adminChat' } as const;
     await sender.send(target, APPROVAL);
     const decided: CardIntent = { ...APPROVAL, outcome: { status: 'Accepted', by: 'Ngọc', at: vn('2026-12-07', '09:12') } };
     await sender.update(target, decided);
@@ -105,7 +105,7 @@ describe('NotificationSender', () => {
 
   test('update khi chưa từng gửi thẻ đó: không tạo item', async () => {
     const { sender, items } = setup();
-    await sender.update({ kind: 'adminGroup' }, APPROVAL);
+    await sender.update({ kind: 'adminChat' }, APPROVAL);
     expect(await items()).toEqual([]);
   });
 

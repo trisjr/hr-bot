@@ -1,9 +1,8 @@
 // Chỉ test dùng. `RecordingCardSender.failFor` không gỡ được lỗi và `src/shared/` không sửa, nên lỗi gửi
 // bật/tắt được nằm ở lớp bọc này.
-import type { CardIntent, CardSender, CardTarget } from '../../shared/ports/card-sender.js';
+import { targetLabel, type CardIntent, type CardSender, type CardTarget } from '../../shared/ports/card-sender.js';
 
-const keyOf = (t: CardTarget) =>
-  t.kind === 'person' ? `person:${t.personnelId}` : t.kind === 'email' ? `email:${t.email.toLowerCase()}` : 'admin-group';
+const keyOf = (t: CardTarget) => `${t.kind}:${targetLabel(t)}`;
 
 /** Bọc một `CardSender`: gửi tới người nhận đang bị đặt lỗi thì reject, còn lại chuyển cho `inner`. */
 export class FaultyCardSender implements CardSender {

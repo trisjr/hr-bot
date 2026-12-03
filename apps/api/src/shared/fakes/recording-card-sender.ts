@@ -1,8 +1,7 @@
-import type { CardIntent, CardSender, CardTarget } from '../ports/card-sender.js';
+import { targetLabel, type CardIntent, type CardSender, type CardTarget } from '../ports/card-sender.js';
 import type { Clock } from '../ports/clock.js';
 
-const targetKey = (t: CardTarget) =>
-  t.kind === 'person' ? `person:${t.personnelId}` : t.kind === 'email' ? `email:${t.email.toLowerCase()}` : 'admin-group';
+const targetKey = (t: CardTarget) => `${t.kind}:${targetLabel(t)}`;
 
 /** Ghi lại mọi thẻ đã gửi và mọi lần cập nhật thẻ: gửi cho ai, thẻ gì, lúc nào. */
 export class RecordingCardSender implements CardSender {

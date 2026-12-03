@@ -44,8 +44,8 @@ describe('cardKey', () => {
   test('thẻ Nhóm Admin: kết quả xử lý không đổi khóa, nên bản cập nhật trỏ đúng thẻ đã gửi', () => {
     const open = { kind: 'APPROVAL', workDate, requestId: 'REQ-1', outcome: null } as const;
     const decided = { ...open, outcome: { status: 'Accepted', by: 'Ngọc', at: new Date('2026-12-07T02:12:00Z') } } as const;
-    expect(cardKey({ kind: 'adminGroup' }, open)).toBe('CARD-2026-12-07-APPROVAL-REQ-1-ADMIN_GROUP');
-    expect(cardKey({ kind: 'adminGroup' }, decided)).toBe(cardKey({ kind: 'adminGroup' }, open));
+    expect(cardKey({ kind: 'adminChat' }, open)).toBe('CARD-2026-12-07-APPROVAL-REQ-1-ADMIN_CHAT');
+    expect(cardKey({ kind: 'adminChat' }, decided)).toBe(cardKey({ kind: 'adminChat' }, open));
   });
 
   test('người nhận là email thì viết thường, không phân biệt hoa thường', () => {

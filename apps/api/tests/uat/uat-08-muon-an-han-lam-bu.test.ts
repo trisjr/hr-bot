@@ -53,7 +53,7 @@ describe('UAT #8: muộn dưới 30 phút, có lý do, Admin duyệt ân hạn, 
       reason: 'Kẹt xe trên cầu Sài Gòn',
     });
     const approvals = h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL');
-    expect(approvals.map((s) => s.target)).toEqual([{ kind: 'adminGroup' }]);
+    expect(approvals.map((s) => s.target)).toEqual([{ kind: 'adminChat' }]);
   });
 
   it('Admin duyệt lúc 14:00, Out chiều 17:50 (làm bù 20 phút sau 17:30): X, muộn 20, thiếu hụt 0, IsCompensated = Yes', async () => {

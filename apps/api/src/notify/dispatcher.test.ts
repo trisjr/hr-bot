@@ -317,6 +317,16 @@ describe('createDispatcher', () => {
     expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
   });
 
+  test('post vào group mà flow không trả messageId: vẫn Đã gửi nhưng ghi lỗi', async () => {
+    const flow: FlowClient = { post: () => Promise.resolve({ ok: true, messageId: null }), update: () => Promise.resolve({ ok: true }) };
+    const { dispatcher, repo, row, errors } = await setup([flow]);
+    await repo.enqueue({ key: 'G1', recipient: 'chat', kind: 'APPROVAL', target: 'group', workDate: parseLocalDate('2026-12-07'), card });
+    await repo.enqueue({ key: 'U1', recipient: 'a@x.com', kind: 'CHECK_IN', target: 'user', workDate: parseLocalDate('2026-12-07'), card });
+    await dispatcher.drain();
+    expect(await row('G1')).toMatchObject({ status: 'Đã gửi' });
+    expect(errors).toEqual([expect.objectContaining({ meta: { key: 'G1' } })]);
+  });
+
   test('update bị 429: dòng giữ Chờ gửi, không tính lần thử, gửi lại sau Retry-After', async () => {
     let n = 0;
     const f = fakeFlow(() => (++n === 2 ? tooMany(10_000) : { ok: true }));
