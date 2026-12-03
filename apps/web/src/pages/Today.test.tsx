@@ -145,6 +145,11 @@ const headMe: MeDto = {
   employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Head', unit: 'Kỹ thuật' },
 };
 
+const adminMe: MeDto = {
+  ...memberMe,
+  employee: { personnelId: 'P1', fullName: 'Nguyễn Văn A', role: 'Admin', unit: null },
+};
+
 const PENDING: ApprovalListItemDto[] = [
   { requestId: 'R1', requesterName: 'Lê Thị B', type: 'LATE_GRACE', date: '2026-11-30', shift: 'Sáng' },
   { requestId: 'R/2', requesterName: 'Trần Văn C', type: 'NO_LOGWORK', date: '2026-12-01', shift: null },
@@ -163,7 +168,7 @@ test('Needs action trống hiện Nothing to handle', async () => {
 });
 
 test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp, loại đơn, ngày, ca và link tới đơn', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }), headMe);
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }), adminMe);
   renderRoute('/');
   const block = await needsAction();
   const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
@@ -179,7 +184,7 @@ test('Needs action chỉ có đơn chờ duyệt: mỗi dòng ghi người nộp
 });
 
 test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tới Approvals', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: manyPending(7) }), headMe);
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: manyPending(7) }), adminMe);
   renderRoute('/');
   const block = await needsAction();
   const links = linksIn(within(block).getByRole('list', { name: 'Waiting for your approval' }));
@@ -187,8 +192,11 @@ test('hơn 5 đơn chờ: hiện 5 đơn chờ lâu nhất và View all (n) tớ
   expect(within(block).getByRole('link', { name: 'View all (7)' })).toHaveAttribute('href', '/duyet');
 });
 
-test('Member không bao giờ thấy nhóm đơn chờ duyệt', async () => {
-  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }));
+test.each([
+  ['Member', memberMe],
+  ['Head', headMe],
+])('%s không bao giờ thấy nhóm đơn chờ duyệt', async (_, me) => {
+  setup(today({ punches: [checkIn('Sáng', { kind: 'open' })], pending: PENDING }), me);
   renderRoute('/');
   const block = await needsAction();
   expect(within(block).queryByRole('list', { name: 'Waiting for your approval' })).not.toBeInTheDocument();

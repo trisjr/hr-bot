@@ -1,5 +1,6 @@
 import type { ShiftName, ShiftStatus } from '../shared/model/attendance.js';
 import type { LeaveType } from '../shared/model/leave.js';
+import { isOpenRequest } from '../shared/model/request.js';
 import type {
   DayDetail,
   DayInput,
@@ -85,7 +86,7 @@ export function punchesOf(input: DayInput, shift: ShiftName): { punchIn: Date | 
 function graceOf(input: DayInput, shift: ShiftName): ShiftEval['grace'] {
   const r = input.requests.find((q) => q.type === 'LATE_GRACE' && q.shift === shift);
   if (r?.status === 'Đã duyệt') return 'approved';
-  if (r?.status === 'Chờ duyệt') return 'pending';
+  if (r !== undefined && isOpenRequest(r.status)) return 'pending';
   return 'none';
 }
 

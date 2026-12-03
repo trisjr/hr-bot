@@ -14,7 +14,7 @@ export type ShiftName = 'Sáng' | 'Chiều';
 /** Loại nghỉ phép, như `LeaveType` của domain. */
 export type LeaveType = 'P' | 'Ô' | 'KL';
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK';
-export type RequestStatus = 'Chờ duyệt' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn';
+export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn';
 
 export interface MeDto {
   upn: string;
@@ -37,6 +37,8 @@ export interface HrRequestDto {
   decidedAt: IsoDateTime | null;
   submitDeadline: IsoDateTime | null;
   createdAt: IsoDateTime;
+  /** Gửi kèm khi quyết hoặc mở lại đơn; lệch với server thì lượt đó bị từ chối. */
+  version: number;
 }
 
 /** Bản JSON của `DailyLogwork` (`shared/ports/logwork.ts`); `time` là `HH:MM`. */
@@ -87,8 +89,15 @@ export interface ApprovalViewDto {
   requester: { personnelId: string; fullName: string; unit: string | null };
   punches: ApprovalPunchesDto | null;
   state:
-    | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null }
-    | { kind: 'decided'; status: RequestStatus; decidedByName: string; decidedAt: IsoDateTime; retry?: boolean }
+    | { kind: 'pending'; approveBlocked: 'WEEK_USED' | null; heldBy: { name: string; at: IsoDateTime } | null }
+    | {
+        kind: 'decided';
+        status: RequestStatus;
+        decidedByName: string;
+        decidedAt: IsoDateTime;
+        retry?: boolean;
+        canReopen: boolean;
+      }
     | { kind: 'forbidden' };
 }
 

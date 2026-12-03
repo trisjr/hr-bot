@@ -325,7 +325,7 @@ describe('POST /api/actions: duyệt đơn', () => {
       status: 'Đã duyệt', approver: 'TNM020', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00'),
       submitDeadline: null,
     });
-    const res = await as(MEMBER_C)({ verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '' });
+    const res = await as(MEMBER_C)({ verb: 'decide', requestId: decided.requestId, decision: 'approve', from: 'approval', note: '', version: '0' });
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).toContain('You do not have permission to decide on this request.');
@@ -344,7 +344,7 @@ describe('POST /api/actions: duyệt đơn', () => {
       });
     await make('2026-12-08', 'Đã duyệt');
     const pending = await make(DAY, 'Chờ duyệt');
-    const res = await as(ADMIN)({ verb: 'decide', requestId: pending.requestId, decision: 'approve', from: 'approval', note: '' });
+    const res = await as(ADMIN)({ verb: 'decide', requestId: pending.requestId, decision: 'approve', from: 'approval', note: '', version: '0' });
     // Từ chối bằng cách trả lại view còn chờ, nút Duyệt bị khóa; FE dựng cảnh báo từ `approveBlocked`.
     expect(viewOf(await res.json() as ActionResultDto)).toMatchObject({
       kind: 'approval',

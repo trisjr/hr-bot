@@ -18,10 +18,13 @@ export type ActionData =
   | {
       verb: 'decide';
       requestId: string;
-      decision: 'approve' | 'reject';
+      decision: 'approve' | 'pending' | 'reject';
       note: string;
       from: 'approval' | 'report';
+      /** Phiên bản đơn người bấm đã thấy (`HrRequest.version`). */
+      version: number;
     }
+  | { verb: 'reopen'; requestId: string; reason: string; version: number }
   | {
       verb: 'proxy';
       mode: 'one' | 'all';
@@ -59,6 +62,7 @@ const shift = z.enum(['Sáng', 'Chiều']);
 const id = z.string().min(1);
 /** Ô nhập bỏ trống thì form trên site có thể không gửi khóa đó. */
 const input = z.string().default('');
+const version = z.string().regex(/^\d+$/).transform(Number);
 const optionalId = z.preprocess((v) => (v === '' || v === undefined ? null : v), id.nullable());
 
 const schema = z.discriminatedUnion('verb', [
@@ -75,10 +79,12 @@ const schema = z.discriminatedUnion('verb', [
   z.object({
     verb: z.literal('decide'),
     requestId: id,
-    decision: z.enum(['approve', 'reject']),
+    decision: z.enum(['approve', 'pending', 'reject']),
     note: input,
     from: z.enum(['approval', 'report']),
+    version,
   }),
+  z.object({ verb: z.literal('reopen'), requestId: id, reason: input, version }),
   z.object({
     verb: z.literal('proxy'),
     mode: z.enum(['one', 'all']),

@@ -5,10 +5,10 @@ import { bodyOf, callsTo, json, mainButtons, mockApi, renderRoute } from '@/test
 
 afterEach(() => vi.unstubAllGlobals());
 
-const headMe: MeDto = {
-  upn: 'h@x.vn',
+const adminMe: MeDto = {
+  upn: 'a@x.vn',
   isOwner: false,
-  employee: { personnelId: 'H1', fullName: 'Trần Thị Head', role: 'Head', unit: 'Dev' },
+  employee: { personnelId: 'A1', fullName: 'Trần Thị Admin', role: 'Admin', unit: null },
 };
 
 const PATH = '/duyet/R1';
@@ -24,16 +24,17 @@ const request = (over: Partial<HrRequestDto> = {}): HrRequestDto => ({
   reason: 'Kẹt xe',
   note: null,
   status: 'Chờ duyệt',
-  approver: 'H1',
+  approver: 'A1',
   decidedBy: null,
   decidedAt: null,
   submitDeadline: null,
   createdAt: '2026-11-30T01:00:00.000Z',
+  version: 3,
   ...over,
 });
 
 const approval = (
-  state: ApprovalViewDto['state'] = { kind: 'pending', approveBlocked: null },
+  state: ApprovalViewDto['state'] = { kind: 'pending', approveBlocked: null, heldBy: null },
   over: Partial<ApprovalViewDto> = {},
   req: Partial<HrRequestDto> = {},
 ): ViewDto => ({
@@ -53,14 +54,14 @@ const approval = (
 });
 
 const setup = (view: ViewDto, extra: Parameters<typeof mockApi>[0] = {}) =>
-  mockApi({ 'GET /api/me': () => json(headMe), [GET]: () => json(view), ...extra });
+  mockApi({ 'GET /api/me': () => json(adminMe), [GET]: () => json(view), ...extra });
 
 const result = (view: ViewDto): ActionResultDto => ({ kind: 'view', view });
 const decided = (status: 'Đã duyệt' | 'Từ chối', over: Partial<Extract<ApprovalViewDto['state'], { kind: 'decided' }>> = {}) =>
-  approval({ kind: 'decided', status, decidedByName: 'Trần Thị Head', decidedAt: '2026-11-30T03:30:00.000Z', ...over });
+  approval({ kind: 'decided', status, decidedByName: 'Trần Thị Admin', decidedAt: '2026-11-30T03:30:00.000Z', canReopen: false, ...over });
 
 test('hiện tóm tắt đơn', async () => {
-  setup(approval({ kind: 'pending', approveBlocked: null }, {}, { shift: 'Sáng' }));
+  setup(approval(undefined, {}, { shift: 'Sáng' }));
   renderRoute(PATH);
   expect(await screen.findByText('Late grace request')).toBeInTheDocument();
   const main = within(screen.getByRole('main'));
@@ -99,17 +100,18 @@ test('chưa có bản ghi chấm công', async () => {
   expect(main.getByText('Note').nextElementSibling).toHaveTextContent('—');
 });
 
-test('Approve gọi POST /api/actions đúng body và hiện trạng thái đã duyệt, không còn nút', async () => {
+test('Accept gọi POST /api/actions đúng body và hiện trạng thái đã duyệt, không còn nút', async () => {
   const mock = setup(approval(), { 'POST /api/actions': () => json(result(decided('Đã duyệt'))) });
   renderRoute(PATH);
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-  expect(await screen.findByText('Approved by Trần Thị Head at 10:30')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+  expect(await screen.findByText('Accepted by Trần Thị Admin at 10:30')).toBeInTheDocument();
   expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
     verb: 'decide',
     requestId: 'R1',
     decision: 'approve',
     note: '',
     from: 'approval',
+    version: '3',
   });
   expect(mainButtons()).toHaveLength(0);
 });
@@ -123,13 +125,14 @@ test('từ chối gửi decision=reject kèm note', async () => {
   expect(note).toHaveAttribute('maxlength', '500');
   fireEvent.change(note, { target: { value: 'Thiếu minh chứng' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm rejection' }));
-  expect(await screen.findByText('Rejected by Trần Thị Head at 10:30')).toBeInTheDocument();
+  expect(await screen.findByText('Rejected by Trần Thị Admin at 10:30')).toBeInTheDocument();
   expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
     verb: 'decide',
     requestId: 'R1',
     decision: 'reject',
     note: 'Thiếu minh chứng',
     from: 'approval',
+    version: '3',
   });
   expect(mainButtons()).toHaveLength(0);
 });
@@ -139,7 +142,7 @@ test('từ chối không ghi chú vẫn gửi được (ghi chú không bắt bu
   renderRoute(PATH);
   fireEvent.click(await screen.findByRole('button', { name: 'Reject' }));
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm rejection' }));
-  await screen.findByText('Rejected by Trần Thị Head at 10:30');
+  await screen.findByText('Rejected by Trần Thị Admin at 10:30');
   expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toMatchObject({ decision: 'reject', note: '' });
 });
 
@@ -150,21 +153,22 @@ test('hủy hộp từ chối thì không gửi gì', async () => {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(callsTo(mock, 'POST /api/actions')).toHaveLength(0);
-  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
 });
 
-test('WEEK_USED khóa nút Approve, hiện cảnh báo, Reject vẫn bấm được', async () => {
-  setup(approval({ kind: 'pending', approveBlocked: 'WEEK_USED' }));
+test('WEEK_USED khóa nút Accept, hiện cảnh báo, Pending và Reject vẫn bấm được', async () => {
+  setup(approval({ kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: null }));
   renderRoute(PATH);
-  expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled();
-  expect(screen.getByText('Grace has already been used this week, so this cannot be approved. You can still reject it.')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Accept' })).toBeDisabled();
+  expect(screen.getByText('Grace has already been used this week, so this cannot be accepted. You can still reject it.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pending' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
 });
 
 test('đơn decided hiện trạng thái, không còn nút', async () => {
   setup(decided('Đã duyệt'));
   renderRoute(PATH);
-  expect(await screen.findByText('Approved by Trần Thị Head at 10:30')).toBeInTheDocument();
+  expect(await screen.findByText('Accepted by Trần Thị Admin at 10:30')).toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
 
@@ -173,10 +177,10 @@ test('đơn do người khác duyệt lúc mở trang: kết quả POST hiện t
     'POST /api/actions': () => json(result(decided('Từ chối', { decidedByName: 'Phạm Văn Khác' }))),
   });
   renderRoute(PATH);
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
   // Chính người bấm Approve, nhưng đơn đã bị người khác từ chối trước đó.
   expect(await screen.findByText('Rejected by Phạm Văn Khác at 10:30')).toBeInTheDocument();
-  expect(screen.queryByText(/Approved by/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Accepted by/)).not.toBeInTheDocument();
   expect(mainButtons()).toHaveLength(0);
 });
 
@@ -188,9 +192,9 @@ test('retry hiện nút thử lại và gửi lại decision=approve', async () 
     })(),
   });
   renderRoute(PATH);
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
   expect(await screen.findByText('Failed to update attendance record; click again to retry.')).toBeInTheDocument();
-  expect(screen.getByText('Approved by Trần Thị Head at 10:30')).toBeInTheDocument();
+  expect(screen.getByText('Accepted by Trần Thị Admin at 10:30')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Retry update' }));
   await waitFor(() => expect(screen.queryByText('Failed to update attendance record; click again to retry.')).not.toBeInTheDocument());
   expect(callsTo(mock, 'POST /api/actions')).toHaveLength(2);
@@ -200,6 +204,7 @@ test('retry hiện nút thử lại và gửi lại decision=approve', async () 
     decision: 'approve',
     note: '',
     from: 'approval',
+    version: '3',
   });
   expect(mainButtons()).toHaveLength(0);
 });
@@ -212,7 +217,7 @@ test('forbidden không có nút', async () => {
 });
 
 test('404 vào trang không tìm thấy', async () => {
-  mockApi({ 'GET /api/me': () => json(headMe), [GET]: () => json({ error: 'Not found.' }, 404) });
+  mockApi({ 'GET /api/me': () => json(adminMe), [GET]: () => json({ error: 'Not found.' }, 404) });
   renderRoute(PATH);
   expect(await screen.findByText('Page not found.')).toBeInTheDocument();
 });
@@ -220,22 +225,22 @@ test('404 vào trang không tìm thấy', async () => {
 test('lỗi tải khác hiện Retry', async () => {
   let n = 0;
   mockApi({
-    'GET /api/me': () => json(headMe),
+    'GET /api/me': () => json(adminMe),
     [GET]: () => (++n === 1 ? json({ error: 'Bot error.' }, 500) : json(approval())),
   });
   renderRoute(PATH);
   expect(await screen.findByRole('alert')).toHaveTextContent('Bot error.');
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
 });
 
 test('mã đơn được encode trong đường dẫn API', async () => {
   const mock = mockApi({
-    'GET /api/me': () => json(headMe),
+    'GET /api/me': () => json(adminMe),
     'GET /api/approvals/R%2F2': () => json(approval(undefined, {}, { requestId: 'R/2' })),
   });
   renderRoute('/duyet/R%2F2');
-  await screen.findByRole('button', { name: 'Approve' });
+  await screen.findByRole('button', { name: 'Accept' });
   expect(callsTo(mock, 'GET /api/approvals/R%2F2')).toHaveLength(1);
 });
 
@@ -253,8 +258,8 @@ test('kết quả message hiện ngay và tải lại đơn (đơn có thể đ�
     'POST /api/actions': () => json({ kind: 'message', text: 'You do not have permission to decide on this request.' } satisfies ActionResultDto),
   });
   renderRoute(PATH);
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-  expect(await screen.findByText('Approved by Phạm Văn Khác at 10:30')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+  expect(await screen.findByText('Accepted by Phạm Văn Khác at 10:30')).toBeInTheDocument();
   expect(within(screen.getByRole('main')).getByText('You do not have permission to decide on this request.')).toBeInTheDocument();
   expect(callsTo(mock, GET)).toHaveLength(2);
 });
@@ -266,8 +271,8 @@ test('lỗi khi gửi vẫn tải lại đơn (server có thể đã ghi) và gi
     'POST /api/actions': () => json({ error: 'Bot encountered an error processing your action. Please try again in a few minutes.' }, 500),
   });
   renderRoute(PATH);
-  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-  expect(await screen.findByText('Approved by Trần Thị Head at 10:30')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+  expect(await screen.findByText('Accepted by Trần Thị Admin at 10:30')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Bot encountered an error processing your action');
   expect(callsTo(mock, GET)).toHaveLength(2);
   expect(mainButtons()).toHaveLength(0);
@@ -276,11 +281,69 @@ test('lỗi khi gửi vẫn tải lại đơn (server có thể đã ghi) và gi
 test('mốc hoặc giờ quyết null/sai không hiện Invalid Date', async () => {
   setup(
     approval(
-      { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Trần Thị Head', decidedAt: 'không phải ngày' },
+      { kind: 'decided', status: 'Đã duyệt', decidedByName: 'Trần Thị Admin', decidedAt: 'không phải ngày', canReopen: false },
       { punches: { inMorning: null, outMorning: 'hỏng', inAfternoon: null, outAfternoon: null } },
     ),
   );
   renderRoute(PATH);
-  expect(await screen.findByText('Approved by Trần Thị Head at —')).toBeInTheDocument();
+  expect(await screen.findByText('Accepted by Trần Thị Admin at —')).toBeInTheDocument();
   expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument();
+});
+
+test('Pending gửi decision=pending và đơn vẫn mở, hiện người để Pending', async () => {
+  const held = approval({ kind: 'pending', approveBlocked: null, heldBy: { name: 'Trần Thị Admin', at: '2026-11-30T03:30:00.000Z' } }, {}, { status: 'Tạm hoãn', version: 4 });
+  const mock = setup(approval(), { 'POST /api/actions': () => json(result(held)) });
+  renderRoute(PATH);
+  fireEvent.click(await screen.findByRole('button', { name: 'Pending' }));
+  expect(await screen.findByText('Pending by Trần Thị Admin at 10:30')).toBeInTheDocument();
+  expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
+    verb: 'decide',
+    requestId: 'R1',
+    decision: 'pending',
+    note: '',
+    from: 'approval',
+    version: '3',
+  });
+  // Đơn Pending vẫn quyết được tiếp, gửi kèm phiên bản mới.
+  expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+});
+
+test('Admin kia đã quyết: hiện "Already decided by …" và tải lại đơn', async () => {
+  let n = 0;
+  setup(approval(), {
+    [GET]: () => json(++n === 1 ? approval() : decided('Đã duyệt', { decidedByName: 'Phạm Admin Khác' })),
+    'POST /api/actions': () => json({ kind: 'message', text: 'Already decided by Phạm Admin Khác at 10:30 (Accepted).' } satisfies ActionResultDto),
+  });
+  renderRoute(PATH);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm rejection' }));
+  expect(await screen.findByText('Accepted by Phạm Admin Khác at 10:30')).toBeInTheDocument();
+  expect(within(screen.getByRole('main')).getByText('Already decided by Phạm Admin Khác at 10:30 (Accepted).')).toBeInTheDocument();
+});
+
+test('mở lại: bắt buộc lý do, gửi verb reopen kèm phiên bản, đơn về mở', async () => {
+  const mock = setup(decided('Đã duyệt', { canReopen: true }), { 'POST /api/actions': () => json(result(approval(undefined, {}, { version: 4 }))) });
+  renderRoute(PATH);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reopen' }));
+  const dialog = await screen.findByRole('dialog');
+  const confirm = within(dialog).getByRole('button', { name: 'Confirm reopen' });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: '   ' } });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Nhân viên gửi thêm bằng chứng' } });
+  fireEvent.click(confirm);
+  expect(await screen.findByRole('button', { name: 'Accept' })).toBeEnabled();
+  expect(bodyOf(callsTo(mock, 'POST /api/actions')[0]!)).toEqual({
+    verb: 'reopen',
+    requestId: 'R1',
+    reason: 'Nhân viên gửi thêm bằng chứng',
+    version: '3',
+  });
+});
+
+test('đơn đã quyết mà người xem không mở lại được: không có nút Reopen', async () => {
+  setup(decided('Từ chối', { canReopen: false }));
+  renderRoute(PATH);
+  await screen.findByText('Rejected by Trần Thị Admin at 10:30');
+  expect(screen.queryByRole('button', { name: 'Reopen' })).not.toBeInTheDocument();
 });

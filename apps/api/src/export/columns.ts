@@ -7,6 +7,8 @@ import { formatDate, formatDateTime } from '../reports/format.js';
 
 const SOURCE_LABELS: Record<AdjustmentSource, string> = {
   ADMIN_PROXY: 'Admin proxy',
+  'Admin xử lý': 'Admin decision',
+  'Mở lại': 'Reopened',
 };
 
 /**

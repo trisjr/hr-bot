@@ -127,14 +127,11 @@ describe('GET /api/today', () => {
   const pendingOf = async (get: ReturnType<typeof setup>['get'], upn?: string) =>
     ((await (await get('/api/today', upn)).json()) as TodayDto).pending;
 
-  test('Head: pending chỉ có đơn Unit mình, kèm tên người nộp; Member rỗng', async () => {
+  test('Head, CEO và Member: pending luôn rỗng, kể cả đơn cũ còn giao cho họ', async () => {
     const { get, newRequest } = setup();
-    const request = await newRequest();
-    await newRequest({ personnelId: 'TNM003', approver: 'TNM011' });
-    expect(await pendingOf(get, HEAD)).toEqual([
-      { requestId: request.requestId, requesterName: 'Nguyễn Văn A', type: 'MISSING_PUNCH', date: DAY, shift: 'Sáng' },
-    ]);
-    expect(await pendingOf(get)).toEqual([]);
+    await newRequest();
+    await newRequest({ personnelId: 'TNM020', type: 'NO_LOGWORK', shift: null, approver: 'TNM030' });
+    for (const upn of [HEAD, CEO, MEMBER]) expect(await pendingOf(get, upn)).toEqual([]);
   });
 
   test('pending xếp đơn chờ lâu nhất trước', async () => {
@@ -144,21 +141,13 @@ describe('GET /api/today', () => {
     const later = await newRequest({ workDate: parseLocalDate('2026-12-04') });
     h.clock.set(vn(DAY, '09:00'));
     const earlier = await newRequest();
-    expect((await pendingOf(get, HEAD)).map((p) => p.requestId)).toEqual([earlier.requestId, later.requestId]);
-  });
-
-  test('CEO: pending có đơn giao cho CEO', async () => {
-    const { get, newRequest } = setup();
-    const request = await newRequest({ personnelId: 'TNM020', type: 'NO_LOGWORK', shift: null, approver: 'TNM030' });
-    expect(await pendingOf(get, CEO)).toEqual([
-      { requestId: request.requestId, requesterName: 'Hoàng Admin 1', type: 'NO_LOGWORK', date: DAY, shift: null },
-    ]);
+    expect((await pendingOf(get, ADMIN)).map((p) => p.requestId)).toEqual([earlier.requestId, later.requestId]);
   });
 
   test('pending: người nộp không có trong danh sách nhân viên thì tên là mã nhân viên', async () => {
     const { get, newRequest } = setup();
     const request = await newRequest({ personnelId: 'TNM999' });
-    expect(await pendingOf(get, HEAD)).toEqual([
+    expect(await pendingOf(get, ADMIN)).toEqual([
       { requestId: request.requestId, requesterName: 'TNM999', type: 'MISSING_PUNCH', date: DAY, shift: 'Sáng' },
     ]);
   });
@@ -324,14 +313,17 @@ describe('GET /api/today', () => {
     expect(today.shiftsOnLeave).toEqual([]);
   });
 
-  test('Admin: pending có đơn chờ Admin và đơn của Head, không có đơn giao cho CEO', async () => {
-    const { get, newRequest } = setup();
+  test('Admin: pending có mọi đơn còn mở (cả Tạm hoãn) của người khác, kể cả Admin kia; không có đơn của chính mình', async () => {
+    const { h, get, newRequest } = setup();
     const grace = await newRequest({ type: 'LATE_GRACE', approver: 'TNM020' });
     const head = await newRequest({ personnelId: 'TNM010', approver: 'TNM021' });
-    await newRequest({ personnelId: 'TNM021', approver: 'TNM030' });
+    const otherAdmin = await newRequest({ personnelId: 'TNM021', approver: 'TNM030' });
+    await newRequest({ personnelId: 'TNM020', type: 'NO_LOGWORK', shift: null });
+    await h.repos.requests.mutate(head.requestId, (r) => ({ ...r, status: 'Tạm hoãn', decidedBy: 'TNM021', decidedAt: vn(DAY, '09:00') }));
     expect((await pendingOf(get, ADMIN)).map((p) => [p.requestId, p.requesterName])).toEqual([
       [grace.requestId, 'Nguyễn Văn A'],
       [head.requestId, 'Phạm Head Ocean'],
+      [otherAdmin.requestId, 'Bùi Admin 2'],
     ]);
   });
 });
@@ -346,10 +338,10 @@ describe('GET /api/explanations: đã gỡ', () => {
 });
 
 describe('GET /api/approvals', () => {
-  test('Head thấy đơn Unit mình, đúng các trường hợp đồng, không lộ email', async () => {
+  test('Admin thấy đơn, đúng các trường hợp đồng, không lộ email', async () => {
     const { get, newRequest } = setup();
     const request = await newRequest();
-    const res = await get('/api/approvals', HEAD);
+    const res = await get('/api/approvals', ADMIN);
     expect(res.status).toBe(200);
     const body = (await res.json()) as ApprovalListDto;
     expect(body).toEqual({
@@ -360,12 +352,11 @@ describe('GET /api/approvals', () => {
     expect(JSON.stringify(body)).not.toContain('@');
   });
 
-  test('Head không thấy đơn Unit khác; Admin thấy cả; Member rỗng', async () => {
+  test('Admin thấy mọi đơn; Head, CEO và Member rỗng', async () => {
     const { get, newRequest } = setup();
     await newRequest();
     await newRequest({ personnelId: 'TNM003', approver: 'TNM011' });
-    const heads = (await (await get('/api/approvals', HEAD)).json()) as ApprovalListDto;
-    expect(heads.items.map((i) => i.requesterName)).toEqual(['Nguyễn Văn A']);
+    for (const upn of [HEAD, CEO]) expect(await (await get('/api/approvals', upn)).json()).toEqual({ items: [] });
     const admin = (await (await get('/api/approvals', ADMIN)).json()) as ApprovalListDto;
     expect(admin.items.map((i) => i.requesterName).sort()).toEqual(['Lê Văn C', 'Nguyễn Văn A']);
     expect(await (await get('/api/approvals')).json()).toEqual({ items: [] });
@@ -376,19 +367,18 @@ describe('GET /api/approvals', () => {
     expect(await (await get('/api/approvals', STRANGER)).json()).toEqual({ items: [] });
   });
 
-  test('Admin không thấy đơn giao cho CEO hay đơn của chính mình', async () => {
+  test('Admin không thấy đơn của chính mình', async () => {
     const { get, newRequest } = setup();
-    await newRequest({ personnelId: 'TNM021', approver: 'TNM030' });
-    await newRequest({ personnelId: 'TNM020', approver: 'TNM020' });
+    await newRequest({ personnelId: 'TNM020', approver: 'TNM021' });
     expect(await (await get('/api/approvals', ADMIN)).json()).toEqual({ items: [] });
   });
 });
 
 describe('GET /api/approvals/:id', () => {
-  test('Head duyệt được: view approval pending, requester chỉ 3 trường', async () => {
+  test('Admin quyết được: view approval pending, requester chỉ 3 trường', async () => {
     const { get, newRequest } = setup();
     const request = await newRequest();
-    const res = await get(`/api/approvals/${encodeURIComponent(request.requestId)}`, HEAD);
+    const res = await get(`/api/approvals/${encodeURIComponent(request.requestId)}`, ADMIN);
     expect(res.status).toBe(200);
     const dto = (await res.json()) as ViewDto;
     expect(dto.kind).toBe('approval');
@@ -408,25 +398,26 @@ describe('GET /api/approvals/:id', () => {
 
   test('id không tồn tại: 404 JSON', async () => {
     const { get } = setup();
-    const res = await get('/api/approvals/khong-co', HEAD);
+    const res = await get('/api/approvals/khong-co', ADMIN);
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: expect.any(String) as string });
   });
 
-  test('người không phải người duyệt lẫn người nộp, hoặc không nhận ra: 404', async () => {
+  test('người không phải Admin lẫn người nộp, hoặc không nhận ra: 404 (kể cả Head của Unit và CEO)', async () => {
     const { get, newRequest } = setup();
     const request = await newRequest();
     const path = `/api/approvals/${encodeURIComponent(request.requestId)}`;
     expect((await get(path, MEMBER_C)).status).toBe(404);
     expect((await get(path, STRANGER)).status).toBe(404);
-    expect((await get(path, 'tnm011@tenomad.test')).status).toBe(404); // Head của Unit khác
+    expect((await get(path, HEAD)).status).toBe(404);
+    expect((await get(path, CEO)).status).toBe(404);
   });
 
   test('GET không ghi dữ liệu: đơn vẫn Chờ duyệt', async () => {
     const { h, get, newRequest } = setup();
     const request = await newRequest();
     const before = await stored(h);
-    expect((await get(`/api/approvals/${encodeURIComponent(request.requestId)}`, HEAD)).status).toBe(200);
+    expect((await get(`/api/approvals/${encodeURIComponent(request.requestId)}`, ADMIN)).status).toBe(200);
     expect(await stored(h)).toEqual(before);
     expect((await h.repos.requests.get(request.requestId))?.status).toBe('Chờ duyệt');
   });
@@ -436,7 +427,7 @@ describe('GET /api/approvals/:id', () => {
     await newRequest({ type: 'LATE_GRACE', approver: 'TNM020', workDate: parseLocalDate('2026-12-08'), status: 'Đã duyệt', decidedBy: 'TNM020', decidedAt: vn(DAY, '09:00') });
     const pending = await newRequest({ type: 'LATE_GRACE', approver: 'TNM020' });
     const dto = (await (await get(`/api/approvals/${encodeURIComponent(pending.requestId)}`, ADMIN)).json()) as ViewDto;
-    expect(dto.kind === 'approval' && dto.view.state).toEqual({ kind: 'pending', approveBlocked: 'WEEK_USED' });
+    expect(dto.kind === 'approval' && dto.view.state).toEqual({ kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: null });
   });
 });
 

@@ -16,6 +16,7 @@ import { formatDate, initialsOf } from '@/lib/format';
 import { REQUEST_TITLE, SHIFT_LABELS } from '@/lib/labels';
 import { useApi } from '@/lib/use-api';
 import { useMe } from '@/session';
+import { ADMIN_ONLY, Forbidden } from './Forbidden';
 
 const NO_PENDING = 'No requests pending your approval.';
 
@@ -184,9 +185,10 @@ function ApprovalList() {
   }
 }
 
-/** `/duyet`: đơn `Chờ duyệt` của người xem; server đã lọc theo thẩm quyền, FE hiện đúng danh sách nhận được. */
+/** `/duyet`: đơn còn mở chờ Admin quyết, trừ đơn của chính người xem (server lọc). Chỉ Admin vào được. */
 export function ApprovalsPage() {
   const me = useMe();
+  if (me.employee !== null && me.employee.role !== 'Admin') return <Forbidden message={ADMIN_ONLY} />;
   return (
     <section>
       <PageHeader

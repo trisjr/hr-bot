@@ -1,4 +1,5 @@
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
+import { isOpenRequest } from '../../shared/model/request.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import { buildFacts, isEligible, type PersonRef } from '../facts.js';
@@ -79,7 +80,7 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
     missing,
     audit: {
       sent: explanations.length,
-      pending: explanations.filter((r) => r.status === 'Chờ duyệt').length,
+      pending: explanations.filter((r) => isOpenRequest(r.status)).length,
       approved: explanations.filter((r) => r.status === 'Đã duyệt').length,
       rejected: explanations.filter((r) => r.status === 'Từ chối').length,
     },

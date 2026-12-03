@@ -17,8 +17,8 @@ export const LEAVE_TYPES = ['P', 'Ô', 'KL'] as const;
 export const LEAVE_HALVES = ['Cả ngày', 'Sáng', 'Chiều'] as const;
 export const SHIFTS = ['Sáng', 'Chiều'] as const;
 export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK'] as const;
-export const REQUEST_STATUSES = ['Chờ duyệt', 'Đã duyệt', 'Từ chối', 'Quá hạn'] as const;
-export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY'] as const;
+export const REQUEST_STATUSES = ['Chờ duyệt', 'Tạm hoãn', 'Đã duyệt', 'Từ chối', 'Quá hạn'] as const;
+export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Admin xử lý', 'Mở lại'] as const;
 export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
 export const CARD_KINDS = [
   'CHECK_IN',

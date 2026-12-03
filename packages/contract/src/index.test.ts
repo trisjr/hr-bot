@@ -94,15 +94,16 @@ describe('contract DTO types', () => {
       decidedAt: null,
       submitDeadline: null,
       createdAt: ISO,
+      version: 0,
     } as const;
     const requester = { personnelId: 'E1', fullName: 'A', unit: null } as const;
     const punches = { inMorning: ISO, outMorning: null, inAfternoon: null, outAfternoon: null } as const;
     const views: ViewDto[] = [
-      { kind: 'approval', view: { request, requester, punches: null, state: { kind: 'pending', approveBlocked: null } } },
-      { kind: 'approval', view: { request, requester, punches, state: { kind: 'pending', approveBlocked: 'WEEK_USED' } } },
+      { kind: 'approval', view: { request, requester, punches: null, state: { kind: 'pending', approveBlocked: null, heldBy: null } } },
+      { kind: 'approval', view: { request, requester, punches, state: { kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: { name: 'B', at: ISO } } } },
       {
         kind: 'approval',
-        view: { request, requester, punches, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: ISO, retry: true } },
+        view: { request, requester, punches, state: { kind: 'decided', status: 'Đã duyệt', decidedByName: 'B', decidedAt: ISO, retry: true, canReopen: true } },
       },
       { kind: 'approval', view: { request, requester, punches, state: { kind: 'forbidden' } } },
     ];

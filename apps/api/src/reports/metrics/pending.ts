@@ -1,5 +1,5 @@
 import type { Role } from '../../shared/model/employee.js';
-import type { HrRequest, RequestType } from '../../shared/model/request.js';
+import { isOpenRequest, type HrRequest, type RequestType } from '../../shared/model/request.js';
 import type { ReportAudience, ReportDataset } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 
@@ -28,11 +28,11 @@ export function createdOnDate(request: HrRequest): LocalDate {
   return localDateOf(request.createdAt);
 }
 
-/** Đơn `Chờ duyệt`, cũ trước. Đơn có `workDate` ngày trước vẫn có mặt. */
+/** Đơn còn mở (`Chờ duyệt` hoặc `Tạm hoãn`), cũ trước. Đơn có `workDate` ngày trước vẫn có mặt. */
 export function pendingApprovals(dataset: ReportDataset): PendingItem[] {
   const byId = new Map(dataset.employees.map((e) => [e.personnelId, e]));
   return dataset.requests
-    .filter((r) => r.status === 'Chờ duyệt')
+    .filter((r) => isOpenRequest(r.status))
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .map((request) => {
       const requester = byId.get(request.personnelId);

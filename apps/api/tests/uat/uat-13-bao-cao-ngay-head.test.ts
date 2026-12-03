@@ -8,7 +8,8 @@
  * Design Power Automate mục 5.4, 7 (đổi so với design gốc): Head không nhận thông báo báo cáo, họ mở trang báo cáo vai
  * Head trên site; jobs chỉ gửi link báo cáo cho Admin và owner. Nên ở đây nội dung báo cáo Head dựng như trang báo cáo
  * (`loadReport`), còn "không gửi link" là khẳng định riêng.
- * Spec khác design: đơn đi muộn do Admin duyệt nên không có trong báo cáo Head (design 13 #9). Dữ liệu: report-day.ts.
+ * Spec khác design: đơn đi muộn do Admin duyệt nên không có trong báo cáo Head (design 13 #9). Từ issue #34 mọi đơn do Admin
+ * quyết, Head không duyệt gì: báo cáo Head không còn đơn chờ và Head bấm Duyệt 1 chạm thì bị từ chối. Dữ liệu: report-day.ts.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
@@ -46,10 +47,9 @@ describe('UAT #13: báo cáo ngày vai Head', () => {
     for (const outsider of ['Lê Văn C', 'Võ Head Pixel 1', 'Đỗ Head Pixel 2', 'Trần Thị B']) expect(text).not.toContain(outsider);
   });
 
-  it('đơn chờ Head: không có đơn LATE_GRACE (chờ Admin) dù cùng người; không còn đơn giải trình nào', () => {
+  it('Head không có đơn chờ: mọi đơn của Unit về Admin', () => {
     expect(listOf(ocean, 'Pending Your Approval')).toEqual([]);
-    expect(textOf(ocean)).not.toContain('Late grace');
-    // Pixel có 2 Head nên đơn của Pixel về Admin: báo cáo Pixel (cả hai Head cùng thấy) không có đơn chờ.
     expect(listOf(pixel, 'Pending Your Approval')).toEqual([]);
+    expect(textOf(ocean)).not.toContain('Late grace');
   });
 });

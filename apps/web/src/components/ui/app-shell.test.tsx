@@ -29,20 +29,20 @@ test('Member chỉ thấy Today', async () => {
   expect(await renderShell(employee('Member'))).toEqual(['Today']);
 });
 
-test('Head có Unit thấy Approvals và Reports, không thấy trang Admin', async () => {
-  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Overview', 'Approvals', 'Reports']);
+test('Head có Unit thấy Reports, không thấy Approvals hay trang Admin', async () => {
+  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Overview', 'Reports']);
 });
 
 test('Head không có Unit không có Reports (khớp quyền của API)', async () => {
-  expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Approvals']);
+  expect(await renderShell(employee('Head', null))).toEqual(['Today']);
 });
 
 test('Admin thấy đủ bảy mục', async () => {
   expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Overview', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Reports']);
 });
 
-test('CEO không có Unit thấy Approvals và Reports, không thấy trang Admin', async () => {
-  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Overview', 'Approvals', 'Reports']);
+test('CEO không có Unit thấy Reports, không thấy Approvals hay trang Admin', async () => {
+  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Overview', 'Reports']);
 });
 
 test('owner không có employee vẫn thấy Employees và Reports, hiện UPN thay tên', async () => {

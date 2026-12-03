@@ -30,8 +30,9 @@ export const SHIFT_LABELS: Record<ShiftName, string> = {
 };
 
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
-  'Chờ duyệt': 'Pending',
-  'Đã duyệt': 'Approved',
+  'Chờ duyệt': 'Open',
+  'Tạm hoãn': 'Pending',
+  'Đã duyệt': 'Accepted',
   'Từ chối': 'Rejected',
   'Quá hạn': 'Expired',
 };
