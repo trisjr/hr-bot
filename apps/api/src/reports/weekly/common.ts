@@ -3,10 +3,12 @@ import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import { isOpenRequest, type HrRequest } from '../../shared/model/request.js';
 import { addDays, localDateOf, type IsoWeek, type LocalDate } from '../../shared/time.js';
 import { buildFacts, type DayFact } from '../facts.js';
-import type { ReportInput } from '../input.js';
+import type { ReportInput, WeeklyInput } from '../input.js';
 import { LABELS } from '../labels.js';
+import type { Period } from '../metrics/charts.js';
 import { EXPLANATION_TYPES } from '../metrics/pending.js';
-import { isoWeekDates } from '../weeks.js';
+import { scopeFacts } from '../scope.js';
+import { isoWeekDates, previousWeek } from '../weeks.js';
 
 /** Thứ 2 đến thứ 6 của tuần, tới hết ngày VN của `now` (không báo cáo ngày chưa tới). */
 export function reportDates(week: IsoWeek, now: Date): LocalDate[] {
@@ -18,6 +20,18 @@ export function reportDates(week: IsoWeek, now: Date): LocalDate[] {
 export function weekFacts(input: ReportInput, week: IsoWeek): DayFact[] {
   const { dataset, ctx, rules, shifts } = input;
   return buildFacts({ dataset, dates: reportDates(week, ctx.now), ctx, rules, shifts });
+}
+
+/**
+ * Fact còn trong hạn của 3 tuần (cũ trước, tuần đang báo cáo ở cuối), đã lọc theo phạm vi người nhận.
+ * Dataset đã phủ 2 tuần trước (`window.ts`).
+ */
+export function weekPeriods(input: WeeklyInput, week: IsoWeek): Period<IsoWeek>[] {
+  const weekBefore = previousWeek(week);
+  return [previousWeek(weekBefore), weekBefore, week].map((at) => ({
+    at,
+    facts: scopeFacts(input.audience, weekFacts(input, at)).filter((f) => f.eligible),
+  }));
 }
 
 /** Số ngày nghỉ theo loại: số ca nhân 0.5. */

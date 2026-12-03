@@ -173,7 +173,7 @@ describe('contract DTO types', () => {
       ],
     };
     const err: ApiError = { error: 'boom' };
-    expectTypeOf<ReportDto['sections'][number]['kind']>().toEqualTypeOf<'metrics' | 'list' | 'table'>();
+    expectTypeOf<ReportDto['sections'][number]['kind']>().toEqualTypeOf<'metrics' | 'list' | 'table' | 'breakdown' | 'ranking' | 'matrix'>();
     expectTypeOf(report.title).toEqualTypeOf<string>();
     expectTypeOf(err.error).toEqualTypeOf<string>();
   });

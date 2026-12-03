@@ -19,7 +19,7 @@ import { HARNESS_OWNER_EMAIL, type Harness } from '../../src/jobs/testing/harnes
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportAudience, ReportDocument } from '../../src/shared/ports/reports.js';
 import { FRIDAY, reportWeek } from './report-week.js';
-import { d, listOf, metricsOf, reportsSent, sectionOf, textOf } from './support.js';
+import { d, listOf, metricsOf, rankingOf, reportsSent, sectionOf, textOf } from './support.js';
 
 let h: Harness;
 const weekly = (role: 'Admin' | 'Head' | 'CEO') => reportsSent(h, 'Tuần', role);
@@ -58,7 +58,9 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
       'Missing-data shifts': '0',
     });
     expect(metricsOf(doc, 'Punctuality Compliance')).toEqual({ 'Late arrivals': '2', 'Early departures': '0', 'Shortfall minutes': '45' });
-    expect(listOf(doc, 'Follow-up Next Week')).toEqual(['Nguyễn Văn A: 2 violations this week']);
+    expect(rankingOf(doc, 'Follow-up Next Week').map((r) => [r.label, r.value, r.display])).toEqual([
+      ['Nguyễn Văn A', 2, '2 violations'],
+    ]);
   });
 
   it('Head Ocean: kỷ luật Unit, đi muộn từng thành viên, vi phạm lặp lại, sản lượng ClickUp', async () => {
@@ -66,12 +68,13 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
     expect(metricsOf(doc, 'Headcount')).toEqual({ Members: '2' });
     expect(metricsOf(doc, 'Attendance')['Attendance Rate']).toMatch(/^100/);
     expect(metricsOf(doc, 'Attendance')['On-time Rate']).toMatch(/^90/);
-    const table = sectionOf(doc, 'Member Compliance');
-    expect(table.kind === 'table' && table.rows).toEqual([
-      ['Nguyễn Văn A', '2', '0'],
-      ['Phạm Head Ocean', '0', '0'],
+    expect(rankingOf(doc, 'Member Compliance').map((r) => [r.label, r.display])).toEqual([
+      ['Nguyễn Văn A', '2 late, 0 early'],
+      ['Phạm Head Ocean', '0 late, 0 early'],
     ]);
-    expect(listOf(doc, 'Repeat Violations')).toEqual(['Nguyễn Văn A: 2 violations this week']);
+    expect(rankingOf(doc, 'Repeat Violations').map((r) => [r.label, r.display])).toEqual([
+      ['Nguyễn Văn A', '2 violations'],
+    ]);
     expect(metricsOf(doc, 'ClickUp Output')).toEqual({ 'Tasks Completed': '3', 'Tasks In Progress': '1' });
     expect(textOf(doc)).not.toContain('Lê Văn C');
   });

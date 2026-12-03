@@ -1,12 +1,26 @@
 import type { LeaveType } from '../../shared/model/leave.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
-import type { IsoWeek } from '../../shared/time.js';
+import type { IsoWeek, LocalDate } from '../../shared/time.js';
 import { isEligible } from '../facts.js';
 import { formatDate } from '../../shared/format.js';
-import { formatNumber, formatWeek } from '../format.js';
+import { formatNumber, formatPercent, formatWeek } from '../format.js';
 import type { WeeklyInput } from '../input.js';
 import { LABELS } from '../labels.js';
-import { scheduledShifts } from '../metrics/rates.js';
+import {
+  alertFigure,
+  attendanceGrid,
+  gridSection,
+  dayLabel,
+  rateFigure,
+  ratePeriods,
+  shiftBreakdown,
+  shiftMix,
+  violatorRanking,
+  type AttendanceGrid,
+  type RatePeriod,
+  type ShiftMix,
+} from '../metrics/charts.js';
+import { attendanceRate, onTimeRate, scheduledShifts, type RateValue } from '../metrics/rates.js';
 import { pendingApprovals, pendingFor, type PendingItem } from '../metrics/pending.js';
 import { personnelChanges, type PersonnelChange } from '../metrics/personnel.js';
 import {
@@ -15,13 +29,20 @@ import {
   type RepeatViolator,
   type RoShiftItem,
 } from '../metrics/violations.js';
-import { auditCounts, leaveDays, proxyLogsOf, reportDates, shiftWord, weekFacts, type AuditCounts } from './common.js';
+import { auditCounts, leaveDays, proxyLogsOf, reportDates, weekPeriods, type AuditCounts } from './common.js';
 
 const L = LABELS.adminWeekly;
 
 export interface AdminWeeklyData {
   week: IsoWeek;
   activeCount: number;
+  attendance: RateValue & { openShifts: number };
+  onTime: RateValue;
+  /** 3 tuần, cũ trước, tuần đang báo cáo ở cuối. */
+  attendanceTrend: RatePeriod<IsoWeek>[];
+  onTimeTrend: RatePeriod<IsoWeek>[];
+  byDay: { date: LocalDate; mix: ShiftMix }[];
+  grid: AttendanceGrid;
   changes: PersonnelChange;
   checkIns: number;
   checkOuts: number;
@@ -41,7 +62,8 @@ export interface AdminWeeklyData {
 export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
   const { dataset, ctx, week } = input;
   const dates = reportDates(week, ctx.now);
-  const facts = weekFacts(input, week).filter((f) => f.eligible);
+  const periods = weekPeriods(input, week);
+  const facts = periods[periods.length - 1]!.facts;
   const shifts = scheduledShifts(facts);
   const lastDate = dates[dates.length - 1];
 
@@ -60,6 +82,12 @@ export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
   return {
     week,
     activeCount: lastDate === undefined ? 0 : dataset.employees.filter((e) => isEligible(e, lastDate)).length,
+    attendance: attendanceRate(facts),
+    onTime: onTimeRate(facts),
+    attendanceTrend: ratePeriods(periods, attendanceRate),
+    onTimeTrend: ratePeriods(periods, onTimeRate),
+    byDay: dates.map((date) => ({ date, mix: shiftMix(facts.filter((f) => f.date === date)) })),
+    grid: attendanceGrid(facts, dates),
     changes: personnelChanges(facts, dataset.employees, dates),
     checkIns: shifts.filter((s) => s.hasIn).length,
     checkOuts: shifts.filter((s) => s.hasOut).length,
@@ -82,7 +110,6 @@ export function adminWeeklyData(input: WeeklyInput): AdminWeeklyData {
   };
 }
 
-const item = (text: string) => ({ text, approvalRequestId: null });
 const metric = (label: string, value: number | string) => ({ label, value: String(value) });
 
 export function renderAdminWeekly(data: AdminWeeklyData): ReportDocument {
@@ -104,12 +131,32 @@ export function renderAdminWeekly(data: AdminWeeklyData): ReportDocument {
       },
       {
         kind: 'metrics',
+        heading: H.rates,
+        items: [
+          {
+            label: M.attendanceRate,
+            value: LABELS.common.attendanceDetail(
+              formatPercent(data.attendance.value),
+              data.attendance,
+              data.attendance.openShifts,
+            ),
+            figure: rateFigure(data.attendanceTrend, formatWeek, LABELS.charts.prevWeek),
+          },
+          {
+            label: M.onTimeRate,
+            value: LABELS.common.rateDetail(data.onTime, formatPercent(data.onTime.value)),
+            figure: rateFigure(data.onTimeTrend, formatWeek, LABELS.charts.prevWeek),
+          },
+        ],
+      },
+      {
+        kind: 'metrics',
         heading: H.attendance,
         items: [
           metric(M.checkIns, data.checkIns),
           metric(M.checkOuts, data.checkOuts),
           metric(M.fullDays, data.fullDays),
-          metric(M.missingShifts, data.missingShifts),
+          { ...metric(M.missingShifts, data.missingShifts), ...alertFigure(data.missingShifts) },
         ],
       },
       {
@@ -122,11 +169,20 @@ export function renderAdminWeekly(data: AdminWeeklyData): ReportDocument {
         heading: H.leaves,
         items: (['P', 'KL', 'Ô'] as const).map((t) => metric(T[t], formatNumber(data.leaves[t]))),
       },
+      shiftBreakdown(
+        H.byDay,
+        data.byDay.map((d) => ({ label: dayLabel(d.date), mix: d.mix })),
+      ),
+      violatorRanking(H.repeat, data.repeatViolators, L.emptyText.repeat),
+      gridSection(H.grid, data.grid, L.emptyText.noAttendance),
       {
         kind: 'list',
-        heading: H.missing,
-        emptyText: L.emptyText.missing,
-        items: data.missing.map((v) => item(L.missingLine(v.fullName, formatDate(v.date), shiftWord(v.shift)))),
+        heading: H.backlog,
+        emptyText: L.emptyText.backlog,
+        items: data.backlog.map((p) => ({
+          text: L.backlogLine(p.requesterName, LABELS.common.requestType[p.request.type], formatDate(p.request.workDate)),
+          approvalRequestId: p.request.requestId,
+        })),
       },
       {
         kind: 'metrics',
@@ -140,21 +196,6 @@ export function renderAdminWeekly(data: AdminWeeklyData): ReportDocument {
           metric(M.cases, data.adjustments.cases),
           ...Object.entries(data.adjustments.byActor).map(([actor, n]) => metric(actor, n)),
         ],
-      },
-      {
-        kind: 'list',
-        heading: H.backlog,
-        emptyText: L.emptyText.backlog,
-        items: data.backlog.map((p) => ({
-          text: L.backlogLine(p.requesterName, LABELS.common.requestType[p.request.type], formatDate(p.request.workDate)),
-          approvalRequestId: p.request.requestId,
-        })),
-      },
-      {
-        kind: 'list',
-        heading: H.repeat,
-        emptyText: L.emptyText.repeat,
-        items: data.repeatViolators.map((v) => item(L.repeatLine(v.fullName, v.count))),
       },
     ],
   };

@@ -148,8 +148,25 @@ export interface TodayDto {
   now: IsoDateTime;
 }
 
+/** Nghĩa trạng thái do server quyết; web đổi sang màu, luôn kèm chữ. */
+export type ReportTone = 'neutral' | 'good' | 'warning' | 'critical';
+
+/** Phần số của một ô chỉ số để vẽ meter và sparkline; chữ hiển thị vẫn là `value` của ô. */
+export interface ReportFigureDto {
+  /** Số thô; tỷ lệ là 0..1. `null` khi chưa có (mẫu số 0). */
+  value: number | null;
+  /** Có thì vẽ meter trên thang 0..max (tỷ lệ: 1). */
+  max?: number;
+  /** Có thì số và meter mang màu trạng thái. */
+  tone?: ReportTone;
+  /** Vạch so sánh trên meter, vd kỳ trước. */
+  compare?: { label: string; value: number; display: string };
+  /** Sparkline, cũ trước; điểm cuối là kỳ đang xem. */
+  trend?: { label: string; value: number | null; display: string }[];
+}
+
 export type ReportSectionDto =
-  | { kind: 'metrics'; heading: string; items: { label: string; value: string }[] }
+  | { kind: 'metrics'; heading: string; items: { label: string; value: string; figure?: ReportFigureDto }[] }
   | {
       kind: 'list';
       heading: string;
@@ -157,7 +174,43 @@ export type ReportSectionDto =
       /** Khác null thì mục có nút duyệt 1 chạm cho đơn đó. */
       items: { text: string; approvalRequestId: string | null }[];
     }
-  | { kind: 'table'; heading: string; columns: string[]; rows: string[][] };
+  | { kind: 'table'; heading: string; columns: string[]; rows: string[][] }
+  /** Tổng chia phần: một hàng là một thanh xếp chồng (vd cơ cấu ca), nhiều hàng là theo ngày. */
+  | {
+      kind: 'breakdown';
+      heading: string;
+      /** Câu tóm tắt, hiện dưới chart và cho trình đọc màn hình. */
+      summary: string;
+      /** Hiện khi `rows` rỗng. */
+      emptyText: string;
+      /** Các phần theo thứ tự vẽ; `values` của mỗi hàng theo đúng thứ tự này. */
+      parts: { label: string; tone: ReportTone }[];
+      /** Nhãn phần chưa có kết quả (vd ca đang mở), vẽ thành rãnh trống. */
+      openLabel: string;
+      rows: { label: string; values: number[]; open: number }[];
+    }
+  /** Thanh ngang xếp hạng; server sắp sẵn thứ tự. */
+  | {
+      kind: 'ranking';
+      heading: string;
+      summary: string;
+      emptyText: string;
+      /** Thang chung của các thanh; không có thì lấy giá trị lớn nhất. */
+      max?: number;
+      rows: { label: string; value: number; display: string; note?: string; tone?: ReportTone }[];
+    }
+  /** Lưới hàng × cột có mã chữ trong ô (vd người × ngày, ca). */
+  | {
+      kind: 'matrix';
+      heading: string;
+      summary: string;
+      emptyText: string;
+      /** `group` gom các cột liền nhau dưới một đầu chung (vd ngày); `label` là đầu cột (vd AM). */
+      columns: { group: string; label: string }[];
+      /** Ô `null`: chưa tới hoặc không tính công. `title` là nghĩa đầy đủ của ô. */
+      rows: { label: string; cells: ({ code: string; tone: ReportTone; title: string } | null)[] }[];
+      legend: { code: string; label: string; tone: ReportTone }[];
+    };
 
 /** Bản JSON của `ReportDocument` (`shared/ports/reports.ts`). */
 export interface ReportDto {

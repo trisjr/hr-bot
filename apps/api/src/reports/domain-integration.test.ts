@@ -8,7 +8,7 @@ import type { DayInput } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
 import { addDays, localDateOf, parseLocalDate as d, type LocalDate } from '../shared/time.js';
 import { ceoDailyData } from './daily/ceo.js';
-import { adminDailyData } from './daily/admin.js';
+import { adminDailyData, renderAdminDaily } from './daily/admin.js';
 import { buildFacts } from './facts.js';
 import type { ReportInput } from './input.js';
 import { LABELS } from './labels.js';
@@ -375,6 +375,24 @@ describe('attendanceRules thật', () => {
       expect(data.actionItems).toContain(
         LABELS.adminDaily.actionMissing(yen.fullName, data.missing[0]!.missingPunches),
       );
+    });
+
+    test('Admin 18:00: cơ cấu ca, tỷ lệ 5 ngày làm việc và vạch so sánh với domain thật', () => {
+      const data = adminDailyData(input('Admin', '2026-12-08T11:00:00Z'), d(day));
+      // 14 ca: Bích Muộn, Thảo nghỉ P, Yến Ro, Khánh ca chiều đang mở, còn lại đúng giờ.
+      expect(data.shiftMix).toEqual({ onTime: 10, late: 1, leave: 1, holiday: 0, missing: 1, open: 1 });
+      const section = renderAdminDaily(data).sections.find((s) => s.heading === LABELS.adminDaily.headings.shiftStatus);
+      if (section?.kind !== 'breakdown') throw new Error('Thiếu mục Shift Status');
+      expect(section.rows).toEqual([{ label: '08/12/2026', values: [10, 1, 1, 1], open: 1 }]);
+
+      const rates = renderAdminDaily(data).sections.find((s) => s.heading === LABELS.adminDaily.headings.rates);
+      if (rates?.kind !== 'metrics') throw new Error('Thiếu mục Rates');
+      const attendance = rates.items.find((i) => i.label === LABELS.adminDaily.metric.attendance)!.figure!;
+      // Trước GoLiveDate (07/12) chưa có tỷ lệ; 07/12 không ai chấm công nên mọi ca đã đóng là Ro (0%, vẫn là dữ liệu để so sánh).
+      expect(attendance.trend?.map((t) => t.value)).toEqual([null, null, null, 0, 11 / 12]);
+      expect(attendance.compare).toEqual({ label: LABELS.charts.prevDay, value: 0, display: '0.0%' });
+      const onTime = rates.items.find((i) => i.label === LABELS.adminDaily.metric.onTime)!.figure!;
+      expect(onTime.compare).toBeUndefined();
     });
 
     test('Admin 24:00: ca chiều đã đóng nên Khánh chuyển từ chưa check-out sang thiếu dữ liệu', () => {

@@ -22,6 +22,19 @@ import {
   waitsForAdmin,
   type PendingItem,
 } from '../metrics/pending.js';
+import {
+  alertFigure,
+  countFigure,
+  lateRanking,
+  periodsByDate,
+  rateFigure,
+  ratePeriods,
+  recentWorkdays,
+  shiftBreakdown,
+  shiftMix,
+  type RatePeriod,
+  type ShiftMix,
+} from '../metrics/charts.js';
 import { attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
 import { lateItems, type LateItem } from '../metrics/violations.js';
 
@@ -33,7 +46,12 @@ export interface AdminDailyData {
   checkIn: { done: number; notYet: PersonRef[] };
   checkOut: { done: number; notYet: PersonRef[] };
   openShifts: number;
+  attendance: RateValue & { openShifts: number };
   onTime: RateValue;
+  /** 5 ngày làm việc kết thúc ở `date`, cũ trước. */
+  attendanceTrend: RatePeriod<LocalDate>[];
+  onTimeTrend: RatePeriod<LocalDate>[];
+  shiftMix: ShiftMix;
   late: LateItem[];
   leaves: { person: PersonRef; type: LeaveType; half: LeaveHalf }[];
   missing: { person: PersonRef; missingPunches: string[] }[];
@@ -49,8 +67,10 @@ const countDistinct = (ids: string[]) => new Set(ids).size;
 
 export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyData {
   const { dataset, ctx, rules, shifts } = input;
-  const facts = buildFacts({ dataset, dates: [date], ctx, rules, shifts });
-  const eligible = facts.filter((f) => f.eligible);
+  const dates = recentWorkdays(date);
+  const periods = periodsByDate(buildFacts({ dataset, dates, ctx, rules, shifts }).filter((f) => f.eligible), dates);
+  const eligible = periods[periods.length - 1]!.facts;
+  const attendance = attendanceRate(eligible);
 
   const explanations = dataset.requests.filter(
     (r) => EXPLANATION_TYPES.includes(r.type) && createdOnDate(r) === date,
@@ -73,8 +93,12 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
     activeCount: dataset.employees.filter((e) => isEligible(e, date)).length,
     checkIn: checkInStatus(eligible),
     checkOut: checkOutStatus(eligible),
-    openShifts: attendanceRate(eligible).openShifts,
+    openShifts: attendance.openShifts,
+    attendance,
     onTime: onTimeRate(eligible),
+    attendanceTrend: ratePeriods(periods, attendanceRate),
+    onTimeTrend: ratePeriods(periods, onTimeRate),
+    shiftMix: shiftMix(eligible),
     late: lateItems(eligible),
     leaves: leaveEntries(eligible),
     missing,
@@ -114,40 +138,74 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         ],
       },
       {
-        kind: 'list',
-        heading: H.checkIn,
-        emptyText: LABELS.common.noData,
-        items: [
-          item(L.checkedIn(data.checkIn.done, checkInTotal)),
-          ...data.checkIn.notYet.map((p) => item(L.notCheckedIn(p.fullName))),
-        ],
-      },
-      {
-        kind: 'list',
-        heading: H.checkOut,
-        emptyText: LABELS.common.noData,
-        items: [
-          item(L.checkedOut(data.checkOut.done, checkOutTotal)),
-          ...data.checkOut.notYet.map((p) => item(L.notCheckedOut(p.fullName))),
-        ],
-      },
-      {
         kind: 'metrics',
-        heading: H.onTime,
+        heading: H.checkInOut,
         items: [
           {
-            label: M.onTime,
-            value: `${data.onTime.numerator}/${data.onTime.denominator} (${formatPercent(data.onTime.value)})`,
+            label: M.checkedIn,
+            value: L.checkCount(data.checkIn.done, checkInTotal),
+            figure: countFigure(data.checkIn.done, checkInTotal),
+          },
+          {
+            label: M.checkedOut,
+            value: L.checkCount(data.checkOut.done, checkOutTotal),
+            figure: countFigure(data.checkOut.done, checkOutTotal),
           },
         ],
       },
       {
+        kind: 'metrics',
+        heading: H.rates,
+        items: [
+          {
+            label: M.onTime,
+            value: LABELS.common.rateDetail(data.onTime, formatPercent(data.onTime.value)),
+            figure: rateFigure(data.onTimeTrend, formatDate, LABELS.charts.prevDay),
+          },
+          {
+            label: M.attendance,
+            value: LABELS.common.attendanceDetail(
+              formatPercent(data.attendance.value),
+              data.attendance,
+              data.attendance.openShifts,
+            ),
+            figure: rateFigure(data.attendanceTrend, formatDate, LABELS.charts.prevDay),
+          },
+        ],
+      },
+      shiftBreakdown(H.shiftStatus, [{ label: formatDate(data.date), mix: data.shiftMix }]),
+      lateRanking(H.late, data.late, L.emptyText.late),
+      {
         kind: 'list',
-        heading: H.late,
-        emptyText: L.emptyText.late,
-        items: data.late.map((l) =>
-          item(L.lateLine(l.fullName, l.lateMinutes, l.shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon, l.graced)),
-        ),
+        heading: H.actions,
+        emptyText: L.emptyText.actions,
+        items: data.actionItems.map(item),
+      },
+      {
+        kind: 'list',
+        heading: H.pending,
+        emptyText: L.emptyText.pending,
+        items: data.pending.map((p) => ({
+          text: L.pendingLine(
+            p.requesterName,
+            LABELS.common.requestType[p.request.type],
+            formatDate(p.request.workDate),
+            p.request.reason,
+          ),
+          approvalRequestId: p.request.requestId,
+        })),
+      },
+      {
+        kind: 'list',
+        heading: H.notCheckedIn,
+        emptyText: L.emptyText.notCheckedIn,
+        items: data.checkIn.notYet.map((p) => item(p.fullName)),
+      },
+      {
+        kind: 'list',
+        heading: H.notCheckedOut,
+        emptyText: L.emptyText.notCheckedOut,
+        items: data.checkOut.notYet.map((p) => item(p.fullName)),
       },
       {
         kind: 'list',
@@ -178,28 +236,8 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         heading: H.exceptions,
         items: [
           { label: M.proxy, value: String(data.exceptions.proxyCases) },
-          { label: M.dataErrors, value: String(data.exceptions.dataErrors) },
+          { label: M.dataErrors, value: String(data.exceptions.dataErrors), ...alertFigure(data.exceptions.dataErrors) },
         ],
-      },
-      {
-        kind: 'list',
-        heading: H.actions,
-        emptyText: L.emptyText.actions,
-        items: data.actionItems.map(item),
-      },
-      {
-        kind: 'list',
-        heading: H.pending,
-        emptyText: L.emptyText.pending,
-        items: data.pending.map((p) => ({
-          text: L.pendingLine(
-            p.requesterName,
-            LABELS.common.requestType[p.request.type],
-            formatDate(p.request.workDate),
-            p.request.reason,
-          ),
-          approvalRequestId: p.request.requestId,
-        })),
       },
       {
         kind: 'list',

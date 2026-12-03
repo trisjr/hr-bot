@@ -78,9 +78,13 @@ export function renderCeoDaily(data: CeoDailyData): ReportDocument {
           { label: M.personnel, value: String(data.personnel) },
           {
             label: M.attendance,
-            value: L.attendanceDetail(formatPercent(data.attendance.value), data.attendance, data.attendance.openShifts),
+            value: LABELS.common.attendanceDetail(
+              formatPercent(data.attendance.value),
+              data.attendance,
+              data.attendance.openShifts,
+            ),
           },
-          { label: M.onTime, value: L.rateDetail(data.onTime, formatPercent(data.onTime.value)) },
+          { label: M.onTime, value: LABELS.common.rateDetail(data.onTime, formatPercent(data.onTime.value)) },
           { label: M.absence, value: L.absenceDetail(data.absence.shifts, data.absence.people) },
           { label: M.exceptions, value: String(data.exceptions) },
         ],

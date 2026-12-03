@@ -18,7 +18,7 @@ import { HARNESS_OWNER_EMAIL } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, GRACE_REQUEST, reportDay, UNREACHED_NAME } from './report-day.js';
-import { d, listOf, metricsOf, reportsSent, sectionOf } from './support.js';
+import { d, listOf, metricsOf, rankingOf, reportsSent, sectionOf } from './support.js';
 
 let sent: ReturnType<typeof reportsSent>;
 let doc: ReportDocument;
@@ -45,23 +45,25 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
   });
 
   it('2. Check-in: 6 trên 8 người phải làm (người nghỉ cả ngày không tính), chưa check-in: Đỗ Head Pixel 2, Đặng Văn E', () => {
-    expect(listOf(doc, 'Check-in')).toEqual(['Checked in: 6/8', 'Not checked in: Đỗ Head Pixel 2', `Not checked in: ${UNREACHED_NAME}`]);
+    expect(metricsOf(doc, 'Check-in / Check-out')['Checked in']).toBe('6/8');
+    expect(listOf(doc, 'Not Checked In')).toEqual(['Đỗ Head Pixel 2', UNREACHED_NAME]);
   });
 
   // Đã check-out theo người (design mục 11): TNM001, TNM002, TNM020, TNM021 và TNM010 (ca có In đều có Out, không còn ca mở;
   // ca chiều thiếu In của TNM010 nằm ở Thiếu dữ liệu).
   it('3. Check-out: 5 người đã tan ca, 1 người còn ca chiều đang mở (Võ Head Pixel 1)', () => {
-    expect(listOf(doc, 'Check-out')).toEqual(['Checked out: 5/6', 'Not checked out: Võ Head Pixel 1']);
+    expect(metricsOf(doc, 'Check-in / Check-out')['Checked out']).toBe('5/6');
+    expect(listOf(doc, 'Not Checked Out')).toEqual(['Võ Head Pixel 1']);
   });
 
   it('4. Đúng giờ: 10 trên 11 lượt check-in (gồm In sáng chấm hộ 08:00)', () => {
-    expect(Object.values(metricsOf(doc, 'On-time'))[0]).toMatch(/^10\/11 /);
+    expect(metricsOf(doc, 'Rates')['On-time']).toMatch(/\(10\/11\)$/);
   });
 
   it('5. Đi muộn: Nguyễn Văn A muộn 20 phút ca sáng', () => {
-    const late = listOf(doc, 'Late');
-    expect(late).toHaveLength(1);
-    expect(late[0]).toMatch(/^Nguyễn Văn A: 20 min late for morning shift/);
+    expect(rankingOf(doc, 'Late')).toMatchObject([
+      { label: 'Nguyễn Văn A', value: 20, display: '20 min', note: 'morning shift', tone: 'warning' },
+    ]);
   });
 
   it('6. Nghỉ phép: Lê Văn C nghỉ P cả ngày', () => {
