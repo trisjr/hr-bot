@@ -2,6 +2,8 @@
 
 Mọi agent trong `.claude/agents/` đọc file này trước khi bắt đầu việc.
 
+Làm theo issue (`/implement`, một agent): chỉ áp dụng các mục Nguồn sự thật, Contract, Thời gian, Bí mật. Các mục Ranh giới thư mục, Bắt đầu việc và Kết thúc việc chỉ dành cho teammate chạy theo plan P1.
+
 ## Nguồn sự thật
 
 - Design: `docs/superpowers/specs/2026-11-25-hr-bot-design.md` (gọi tắt "design").
