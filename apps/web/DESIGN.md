@@ -1,59 +1,252 @@
-<!-- SEED: established with the user before implementation; re-run /impeccable document once there's code to capture the actual tokens and components. -->
 ---
 name: HR Bot
 description: Site chấm công và vận hành nhân sự nội bộ của Tenomad, đọc như màn hình sự kiện của một detector.
+colors:
+  # Theme tối (bản chuẩn của thế giới, theme của ảnh tham chiếu)
+  signal-amber: "#D7B340"
+  signal-amber-hover: "#E4C35E"
+  void-navy: "#010B14"
+  instrument-panel: "#061624"
+  raised-panel: "#0B2033"
+  sidebar-navy: "#03101B"
+  hairline: "#1D2D3C"
+  instrument-edge: "#587390"
+  readout-white: "#C8D2DA"
+  secondary-gray: "#8D99A6"
+  muted-gray: "#7A8794"
+  steel-blue: "#3F72A3"
+  label-blue: "#5B90BC"
+  module-steel: "#28567C"
+  track-cyan: "#06C0EA"
+  nominal-green: "#2FBF80"
+  alarm-red: "#E5484D"
+  signal-orange: "#F0883E"
+  # Theme sáng (mặc định của :root)
+  bright-amber: "#F5C431"
+  bright-amber-hover: "#E9B51C"
+  amber-edge: "#A87C00"
+  amber-ink: "#8A5A00"
+  amber-pastel: "#FFF4D1"
+  amber-deep: "#6B4600"
+  sky-white: "#F5F9FC"
+  panel-white: "#FFFFFF"
+  sky-tint: "#E6F4FB"
+  mist: "#EAF2F8"
+  haze: "#EEF4F9"
+  hairline-light: "#DCE5EE"
+  instrument-edge-light: "#7A8EA2"
+  ink: "#0A1C2E"
+  secondary-gray-light: "#3F566E"
+  muted-gray-light: "#56697D"
+  steel-blue-light: "#1F63A8"
+  module-steel-light: "#B4CADF"
+  track-cyan-light: "#00788A"
+  track-cyan-pastel: "#DFF5F8"
+  track-cyan-deep: "#005F6E"
+  nominal-green-light: "#0A7C4D"
+  nominal-green-pastel: "#E2F6EC"
+  nominal-green-deep: "#075C39"
+  alarm-red-light: "#C8202B"
+  alarm-red-pastel: "#FDECEC"
+  alarm-red-deep: "#A3161F"
+  signal-orange-light: "#C2410C"
+  signal-orange-pastel: "#FFEDDF"
+  signal-orange-deep: "#9A3412"
+typography:
+  headline:
+    fontFamily: "Chakra Petch, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    letterSpacing: "-0.01em"
+  title:
+    fontFamily: "Chakra Petch, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 600
+    lineHeight: 1.375
+  nav:
+    fontFamily: "Chakra Petch, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 500
+    letterSpacing: "0.16em"
+  punch:
+    fontFamily: "Chakra Petch, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 600
+    letterSpacing: "0.025em"
+  body:
+    fontFamily: "Be Vietnam Pro, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 400
+    lineHeight: 1.55
+  label:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "0.6875rem"
+    fontWeight: 500
+    lineHeight: "1rem"
+    letterSpacing: "0.12em"
+  data:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "1rem"
+    fontWeight: 700
+    fontFeature: "tnum"
+rounded:
+  sm: "2px"
+  md: "4px"
+  lg: "6px"
+spacing:
+  half: "2px"
+  unit: "4px"
+  row-y: "10px"
+  gap: "12px"
+  panel-x: "14px"
+  gap-sm: "16px"
+  section: "24px"
+  gap-lg: "32px"
+components:
+  button-primary:
+    backgroundColor: "{colors.bright-amber}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "8px 16px"
+    height: "36px"
+  button-primary-hover:
+    backgroundColor: "{colors.bright-amber-hover}"
+  button-punch:
+    backgroundColor: "{colors.bright-amber}"
+    textColor: "{colors.ink}"
+    typography: "{typography.punch}"
+    rounded: "{rounded.md}"
+    padding: "0 24px"
+    height: "64px"
+    width: "100%"
+  button-secondary:
+    textColor: "{colors.steel-blue-light}"
+    rounded: "{rounded.md}"
+    padding: "8px 16px"
+    height: "36px"
+  button-outline:
+    backgroundColor: "{colors.panel-white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "8px 16px"
+    height: "36px"
+  input:
+    backgroundColor: "{colors.panel-white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "4px 12px"
+    height: "44px"
+  panel:
+    backgroundColor: "{colors.panel-white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "10px 14px"
+  panel-label:
+    textColor: "{colors.steel-blue-light}"
+    typography: "{typography.label}"
+  badge-info:
+    backgroundColor: "{colors.track-cyan-pastel}"
+    textColor: "{colors.track-cyan-deep}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  badge-warning:
+    backgroundColor: "{colors.signal-orange-pastel}"
+    textColor: "{colors.signal-orange-deep}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  badge-destructive:
+    backgroundColor: "{colors.alarm-red-pastel}"
+    textColor: "{colors.alarm-red-deep}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  badge-success:
+    backgroundColor: "{colors.nominal-green-pastel}"
+    textColor: "{colors.nominal-green-deep}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  nav-item-active:
+    textColor: "{colors.amber-ink}"
+    typography: "{typography.nav}"
+    height: "40px"
+  table-head:
+    textColor: "{colors.muted-gray-light}"
+    typography: "{typography.label}"
+    height: "40px"
 ---
 
 # Design System: HR Bot
 
 **Reference image:** `.impeccable/reference/scientific-notation-particle-detector-event-display-hero.webp` (tính từ gốc repo). Đây là hình duy nhất của thế giới này và là neo cho mọi lần build: màu, nhãn, khung panel và vòng detector lấy từ đây. Ảnh là một hero dashboard trên desktop; mọi thứ dưới đây là bản dịch của nó sang app thao tác hằng ngày, ưu tiên điện thoại.
 
+Mọi đường dẫn code trong tài liệu này tính từ `apps/web/`. Tài liệu ghi theo code đã ship ở màn Hôm nay (`src/pages/Today.tsx`). Token gốc nằm ở `src/styles/tokens.css`; component nền ở `src/components/ui/`. Khi tài liệu và code lệch nhau, sửa một trong hai trong cùng PR, đừng để lệch tiếp.
+
 ## Overview
 
 **Creative North Star: "The Event Display"**
 
-Mỗi lượt bấm mốc là một event được detector ghi nhận: có mã, có giờ, có trạng thái, và hiện lên đúng chỗ của nó trên vòng đo. App đọc như màn hình điều phối của phòng thí nghiệm: nền navy gần đen, panel viền mảnh, nhãn in hoa giãn chữ kiểu thiết bị đo, số liệu căn cột. Không khí chính xác và yên tĩnh; màu chỉ bật lên khi có tín hiệu.
+Mỗi lượt bấm mốc là một event được detector ghi nhận: có mã, có giờ, có trạng thái, và hiện lên đúng chỗ của nó trên vòng đo. App đọc như màn hình điều phối của phòng thí nghiệm: panel viền mảnh, nhãn in hoa giãn chữ kiểu thiết bị đo, số liệu căn cột. Ở theme tối là nền navy gần đen của ảnh; ở theme sáng (mặc định) là nền trắng ngả xanh trời. Không khí chính xác và yên tĩnh; màu chỉ bật lên khi có tín hiệu.
 
 Mật độ ở mức công cụ: bảng và báo cáo dày thông tin như bảng event, còn trang Hôm nay của Member thoáng và chỉ có một việc. Brand không nằm ở trang trí mà ở chi tiết: nhãn mono in hoa, đường dẫn mảnh nối nhãn với dữ liệu, và vòng ngày.
 
-**Chữ ký tái sử dụng: Vòng ngày (Day Ring).** Dựng như các lớp detector trong ảnh, từ trong ra: lõi đồng hồ (giờ server, mono); vòng thang giờ chia module 15 phút, phần từ đầu ngày làm việc tới giờ hiện tại sáng hơn; cung ca sáng và ca chiều bằng module Module Steel, cách nhau khoảng trống nghỉ trưa, module đã làm sáng Track Cyan; khối calorimeter ngoài cung; vỏ mảnh ngoài cùng. Bốn mốc là bốn điểm track. Mốc đã ghi có track thẳng Track Cyan từ mép lõi ra điểm track, nối tiếp bằng đường dẫn mảnh ra callout ở góc (kiểu "MUON CHAMBERS · 2 TRACKS" của ảnh: nhãn Label Blue, giá trị chữ chính, ví dụ `MORNING IN` / `08:04`). Mốc đang mở là Signal Amber. Khối calorimeter mang dữ liệu: đi muộn là khối Signal Orange phủ từ đầu ca tới giờ vào, 1–3 lớp theo số phút (dưới 15, dưới 30, từ 30); mốc hết hạn là 3 lớp Alarm Red trên module của mốc, luôn kèm chữ. Mọi lớp của vòng phải mang dữ liệu hoặc thang giờ; không có quỹ đạo hạt cong, không vòng amber trang trí. Vòng ngày chỉ dùng nơi có dữ liệu một ngày của một người; không làm hình nền.
+**Chữ ký tái sử dụng: Vòng ngày (Day Ring).** Một mặt đồng hồ 12 giờ (12 giờ ở đỉnh, ca sáng là cung bên trái, ca chiều là cung bên phải), dựng như các lớp detector trong ảnh, từ trong ra: lõi đồng hồ (giờ server `HH:MM:SS` mono và `GMT+7`); vòng thang giờ chia module 15 phút, phần từ đầu ngày làm việc tới giờ hiện tại sáng hơn; cung ca sáng và ca chiều bằng module Module Steel, module đã làm (từ giờ vào tới giờ ra hoặc tới giờ hiện tại) sáng Track Cyan; khối calorimeter ngoài cung; vỏ mảnh ngoài cùng. Kim là giờ hiện tại. Bốn mốc là bốn điểm track. Mốc đã ghi có track thẳng Track Cyan từ mép lõi ra điểm track, nối tiếp bằng đường dẫn mảnh ra callout hai dòng ở một góc cố định (kiểu "MUON CHAMBERS · 2 TRACKS" của ảnh: nhãn Label Blue, giá trị chữ chính, ví dụ `MORNING IN` / `08:04`); ca sáng ở hai góc trái, ca chiều ở hai góc phải. Mốc đang mở là Signal Amber, có quầng và nhịp pulse chậm. Khối calorimeter chỉ xuất hiện khi có dữ liệu: đi muộn là khối Signal Orange phủ từ đầu ca tới giờ vào, 1–3 lớp theo số phút (dưới 15, dưới 30, từ 30); mốc hết hạn là 3 lớp Alarm Red trên module của mốc, luôn kèm chữ. Mọi lớp của vòng phải mang dữ liệu hoặc thang giờ; không có quỹ đạo hạt cong, không vòng amber trang trí. Vòng ngày chỉ dùng nơi có dữ liệu một ngày của một người; không làm hình nền. Code: `src/components/DayRing.tsx`.
 
 **Key Characteristics:**
-- Nền navy gần đen ở theme tối (theme chuẩn). Theme sáng phải tươi tắn (yêu cầu của HR): nền trắng ngả xanh trời, panel trắng tinh, màu nhấn rực.
+- Theme sáng là mặc định và phải tươi tắn (yêu cầu của HR): nền trắng ngả xanh trời, panel trắng tinh, màu nhấn rực. Theme tối là bản chuẩn của thế giới: nền navy gần đen như ảnh.
 - Panel phẳng, viền 1px, góc gần vuông; chiều sâu bằng lớp tông màu, không bóng đổ, không glow.
-- Ba giọng chữ: display vuông vức, nội dung dễ đọc tên tiếng Việt, mono in hoa cho nhãn và số.
-- Một màu hành động (Signal Amber); cyan, đỏ, xanh lục chỉ mang trạng thái.
+- Ba giọng chữ: display vuông vức cho tiêu đề và nav, chữ nội dung dễ đọc tên tiếng Việt, mono in hoa cho nhãn và mono tabular cho mọi con số giờ.
+- Một màu hành động (Signal Amber); cyan, đỏ, cam, xanh lục chỉ mang trạng thái.
 - Vòng ngày là chữ ký duy nhất mượn hình detector, và mượn đủ lớp: thang giờ, cung module, calorimeter, track.
 
 ## Colors
 
-Hạn chế (Restrained): neutral ngả navy cùng một màu hành động là amber; các màu trạng thái lấy từ màu track, calorimeter và đèn "NOMINAL" của ảnh. Màu lấy mẫu từ ảnh tham chiếu rồi chỉnh cho đạt tương phản. Theme theo `prefers-color-scheme`; theme tối là bản chuẩn. Theme sáng là bản dịch tươi tắn của nó: cùng vai trò màu, nhưng nền sáng và trong, màu nhấn đậm sắc hơn, trạng thái có nền pastel.
+Hạn chế (Restrained): neutral ngả navy cùng một màu hành động là amber; các màu trạng thái lấy từ màu track, calorimeter và đèn "NOMINAL" của ảnh. Màu lấy mẫu từ ảnh tham chiếu rồi chỉnh cho đạt tương phản.
+
+Theme sáng là giá trị của `:root`. Theme tối bật khi hệ điều hành ở chế độ tối, hoặc khi người dùng chọn Dark trong menu tài khoản (System / Light / Dark, lưu ở `localStorage`, áp qua `<meta name="color-scheme">`; xem `src/lib/theme.ts`). Theme sáng là bản dịch tươi tắn của theme tối: cùng vai trò màu, nhưng nền sáng và trong, màu nhấn đậm sắc hơn, trạng thái có nền pastel. Trong code luôn gọi màu qua token (`bg-primary`, `text-info`, `border-input`...), không viết hex.
 
 ### Primary
-- **Signal Amber** (tối #D7B340, lấy mẫu từ nút "EXPLORE LIVE EVENT" của ảnh / sáng Bright Amber #F5C431): màu của mục nav đang chọn, nút hành động chính (gồm nút chấm công), mốc đang mở, vòng focus. Nút đặc amber dùng chữ navy ở cả hai theme (tối 9.8:1 với Void Navy, sáng 10.5:1 với Ink #0A1C2E).
-- **Amber Edge** (sáng #A87C00): viền 1px của nút đặc Bright Amber trên nền sáng (3.58:1 trên nền).
-- **Amber Ink** (sáng #8A5A00): chữ và icon amber trên nền sáng (mục nav đang chọn, link hành động), vòng focus theme sáng (5.6:1).
+- **Signal Amber** (`--primary`; tối #D7B340, lấy mẫu từ nút "EXPLORE LIVE EVENT" của ảnh / sáng Bright Amber #F5C431; hover `--primary-hover` tối #E4C35E / sáng #E9B51C): nền nút hành động chính (gồm nút chấm công), checkbox đã chọn, vùng chọn chữ. Nút đặc amber dùng chữ navy ở cả hai theme (`--primary-foreground`: tối #010B14, 9.8:1 / sáng Ink #0A1C2E, 10.5:1).
+- **Amber Edge** (`--primary-edge`; sáng #A87C00, tối trùng Signal Amber): viền 1px của nút đặc amber, viền panel của ca đang mở, viền lựa chọn đang chọn (3.58:1 trên nền sáng).
+- **Amber Ink** (`--primary-ink`, `--ring`, `--sidebar-primary`; sáng #8A5A00, tối trùng Signal Amber): chữ và icon amber trên nền (mục nav đang chọn, link), chấm và điểm track của mốc đang mở, vòng focus, con trỏ nhập (5.6:1 trên nền sáng).
+- **Amber mềm** (`--primary-soft` / `--primary-border` / `--primary-soft-foreground`; sáng #FFF4D1 / #A87C00 / #6B4600, tối #1F1906 / #5E4C17 / #ECD27F): nền amber nhạt cho badge `primary`. Chỉ dùng cho thứ đang mời bấm (xem The One Signal Rule).
 
 ### Secondary
-- **Steel Blue** (tối #3F72A3 / sáng #1F63A8): viền nút phụ, chữ display cỡ lớn khi cần nhấn một chữ. Ở theme tối chỉ dùng cho chữ lớn và viền (khoảng 3.6:1 trên panel).
-- **Label Blue** (tối #5B90BC / sáng dùng Steel Blue #1F63A8): nhãn mục in hoa (`LATEST EVENT`, `RUN SNAPSHOT` trong ảnh), nhãn callout của vòng ngày, chữ nút phụ (tối 5.4:1 trên panel, 4.9:1 trên Raised Panel).
-- **Module Steel** (tối #28567C / sáng #B4CADF): module chưa sáng của vòng ngày (cung ca, vòng thang giờ). Chỉ dùng trong vòng ngày, không dùng cho chữ.
+- **Steel Blue** (`--steel`; tối #3F72A3 / sáng #1F63A8): viền nút phụ, nét dấu nhận diện (BrandMark), chữ display cỡ lớn khi cần nhấn một chữ. Ở theme tối chỉ dùng cho chữ lớn và viền (khoảng 3.6:1 trên panel).
+- **Label Blue** (`--label`; tối #5B90BC / sáng trùng Steel Blue #1F63A8): nhãn mục in hoa (`LATEST EVENT`, `RUN SNAPSHOT` trong ảnh; `MORNING SHIFT`, `SHIFT CLOCK` trong app), nhãn nhóm nav, nhãn callout của vòng ngày, chữ nút phụ (tối 5.4:1 trên panel, 4.9:1 trên Raised Panel).
+- **Module Steel** (`--module`; tối #28567C / sáng #B4CADF): module chưa sáng của vòng ngày (cung ca, vòng thang giờ; phần thang giờ chưa tới vẽ ở độ mờ 45%). Chỉ dùng trong vòng ngày, không dùng cho chữ.
 
 ### Tertiary (trạng thái)
-- **Track Cyan** (tối #06C0EA, lấy mẫu từ track muon của ảnh / sáng #00788A, nền pastel #DFF5F8): mốc đã ghi, thông tin, dữ liệu đã nhận (tối 8.5:1 trên panel).
-- **Nominal Green** (tối #2FBF80 / sáng #0A7C4D, nền pastel #E2F6EC): đã duyệt, đủ công, hệ thống bình thường.
-- **Alarm Red** (tối #E5484D / sáng #C8202B, nền pastel #FDECEC): hết hạn, thiếu mốc, từ chối, lỗi, thao tác phá hủy.
-- **Signal Orange** (tối #F0883E / sáng #C2410C, nền pastel tối #2A1608 / sáng #FFEDDF): cảnh báo (đi muộn, chờ xử lý). Khác hẳn Signal Amber để "đi muộn" không trông giống nút hành động, và luôn đi kèm chữ.
+- **Track Cyan** (`--info`; tối #06C0EA, lấy mẫu từ track muon của ảnh / sáng #00788A): mốc đã ghi, giờ vừa ghi, thông tin, dữ liệu đã nhận (tối 8.5:1 trên panel).
+- **Nominal Green** (`--success`; tối #2FBF80 / sáng #0A7C4D): đã duyệt, đủ công, hệ thống bình thường (chấm xanh ở khối trạng thái của sidebar).
+- **Alarm Red** (`--destructive`; tối #E5484D / sáng #C8202B; hover `--destructive-hover` tối #EC6A6E / sáng #A91A24): hết hạn, thiếu mốc, từ chối, lỗi, thao tác phá hủy.
+- **Signal Orange** (`--warning`; tối #F0883E / sáng #C2410C): cảnh báo (đi muộn, cần xử lý). Khác hẳn Signal Amber để "đi muộn" không trông giống nút hành động, và luôn đi kèm chữ.
+
+Mỗi màu trạng thái có một họ "mềm" cho badge, Alert và các khối trạng thái: nền `--*-soft`, viền `--*-border`, chữ `--*-soft-foreground`. Nền đặc dùng chữ `--*-foreground` (sáng #FFFFFF, tối #010B14).
+
+| Trạng thái | Token | Sáng: nền / viền / chữ | Tối: nền / viền / chữ |
+|---|---|---|---|
+| Track Cyan | `info-*` | #DFF5F8 / #9FDDE6 / #005F6E | #062228 / #0F5670 / #8FDCF2 |
+| Nominal Green | `success-*` | #E2F6EC / #A6E3C5 / #075C39 | #06231A / #145C40 / #7EDDB2 |
+| Signal Orange | `warning-*` | #FFEDDF / #FDC59B / #9A3412 | #2A1608 / #6E3B14 / #F6B07C |
+| Alarm Red | `destructive-*` | #FDECEC / #F5B9BC / #A3161F | #24090D / #6B1E24 / #F59A9C |
 
 ### Neutral
-- **Void Navy** (tối #010B14 / sáng Sky White #F5F9FC): nền trang.
-- **Instrument Panel** (tối #061624 / sáng #FFFFFF): card, bảng, sidebar.
-- **Raised Panel** (tối #0B2033 / sáng #FFFFFF, tách khỏi panel bằng viền Hairline; hàng đang hover dùng Sky Tint #E6F4FB): popover, menu, hàng đang hover.
-- **Hairline** (tối #1D2D3C / sáng #DCE5EE): đường chia, viền panel trang trí.
-- **Instrument Edge** (tối #587390 / sáng #7A8EA2): viền ô nhập, checkbox, control (≥3.7:1 tối, ≥3.0:1 sáng).
-- **Readout White** (tối #C8D2DA / sáng Ink #0A1C2E): chữ chính.
-- **Secondary Gray** (tối #8D99A6 / sáng #3F566E): chữ phụ, giá trị trong bảng.
-- **Muted Gray** (tối #7A8794 / sáng #56697D): chú thích, placeholder, nhãn cột (≥4.5:1 trên nền, panel và raised).
+- **Void Navy** (`--background`; tối #010B14 / sáng Sky White #F5F9FC): nền trang, nền thanh trên cùng.
+- **Instrument Panel** (`--card`; tối #061624 / sáng #FFFFFF): panel, card, bảng, thanh nav đáy.
+- **Sidebar Navy** (`--sidebar`; tối #03101B / sáng #FFFFFF): nền sidebar, tối hơn panel một chút để cột nav lùi lại như cột nav của ảnh.
+- **Raised Panel** (`--popover`; tối #0B2033 / sáng #FFFFFF, tách khỏi panel bằng viền Hairline): popover, menu, select. Ở theme tối, `--secondary`, `--muted` và `--accent` cũng là #0B2033, nên mọi nền `bg-muted`, `bg-secondary` và hàng hover `bg-accent` đều là Raised Panel.
+- **Sky Tint** (`--accent`, `--sidebar-accent`; sáng #E6F4FB / tối #0B2033): hàng và mục nav đang hover.
+- **Mist / Haze** (`--secondary` sáng #EAF2F8, `--muted` sáng #EEF4F9; tối đều #0B2033): nền badge `secondary`, ô icon của trạng thái trống, khối phụ trong panel, nền skeleton.
+- **Hairline** (`--border`; tối #1D2D3C / sáng #DCE5EE): đường chia, viền panel. Là màu viền mặc định của mọi phần tử (`src/styles/base.css`).
+- **Instrument Edge** (`--input`; tối #587390 / sáng #7A8EA2): viền ô nhập, select, checkbox, nút viền (≥3.7:1 tối, ≥3.0:1 sáng).
+- **Readout White** (`--foreground`; tối #C8D2DA / sáng Ink #0A1C2E): chữ chính.
+- **Secondary Gray** (`--subtle-foreground`; tối #8D99A6 / sáng #3F566E): chữ phụ, giá trị trong bảng.
+- **Muted Gray** (`--muted-foreground`; tối #7A8794 / sáng #56697D): chú thích, placeholder, nhãn cột, giờ ca trong nhãn panel (≥4.5:1 trên nền, panel và raised).
+- **Scrim** (`--scrim`; sáng `rgb(10 28 46 / 0.45)` / tối `rgb(1 6 12 / 0.75)`): lớp phủ dưới dialog và sheet.
+- **Scrollbar** (`--scrollbar-track` / `--scrollbar-thumb`; sáng #EEF4F9 / #A9B8C6, tối #061624 / #2A3F52).
 
 ### Named Rules
 **The One Signal Rule.** Signal Amber là màu duy nhất mời bấm. Không dùng amber cho trạng thái, cảnh báo hay trang trí.
@@ -68,24 +261,22 @@ Hạn chế (Restrained): neutral ngả navy cùng một màu hành động là 
 
 ## Typography
 
-**Display Font:** Chakra Petch (fallback `ui-sans-serif, system-ui`)
-**Body Font:** Be Vietnam Pro (fallback `ui-sans-serif, system-ui`)
-**Label/Mono Font:** JetBrains Mono (fallback `ui-monospace, SFMono-Regular, Menlo`)
+**Display Font:** Chakra Petch 500/600/700 (fallback `ui-sans-serif, system-ui, sans-serif`; token `font-display`)
+**Body Font:** Be Vietnam Pro 400/500/600/700 (fallback `ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif`; token `font-sans`)
+**Label/Mono Font:** JetBrains Mono Variable (fallback `ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace`; token `font-mono`)
 
-Cả ba có glyph tiếng Việt và tự host qua fontsource; tên nhân viên luôn có dấu.
+Cả ba có glyph tiếng Việt và tự host qua fontsource (`src/styles/index.css`); tên nhân viên luôn có dấu.
 
-**Character:** Chakra Petch vuông vức như chữ "SEE COLLISIONS" của ảnh, dành cho tiêu đề, con số giờ lớn và nav. Be Vietnam Pro đọc êm ở cỡ nhỏ trên điện thoại. JetBrains Mono là giọng của thiết bị đo: nhãn, mã, cột số, đồng hồ.
+**Character:** Chakra Petch vuông vức như chữ "SEE COLLISIONS" của ảnh, dành cho tiêu đề, nav và nút chấm công. Be Vietnam Pro đọc êm ở cỡ nhỏ trên điện thoại. JetBrains Mono là giọng của thiết bị đo: nhãn, mã, cột số, đồng hồ, và mọi con số giờ.
 
 ### Hierarchy
-- **Display** (Chakra Petch 700, cỡ lớn, line-height chặt): con số giờ trên thẻ chấm công, số liệu chính của báo cáo. Sentence case nếu là chữ.
-- **Headline** (Chakra Petch 700): tiêu đề trang, sentence case.
-- **Nav** (Chakra Petch 500, 13px, in hoa, letter-spacing khoảng 0.16em): mục điều hướng và tên sản phẩm, như cột nav của ảnh.
-- **Title** (Be Vietnam Pro 600): tiêu đề card, tên người.
-- **Body** (Be Vietnam Pro 400, 15–16px, dòng tối đa khoảng 70ch): nội dung, mô tả, lý do đi muộn.
-- **Label** (JetBrains Mono 500, 11–12px, in hoa, letter-spacing khoảng 0.12em): nhãn nhóm, nhãn mục, tiêu đề cột bảng, mã trạng thái.
-- **Data** (JetBrains Mono 400–500, `tabular-nums`): giờ trong bảng, đồng hồ đang chạy, phút, tỷ lệ.
-
-Cỡ và scale cụ thể: [to be resolved during implementation].
+- **Headline** (Chakra Petch 700, 24px, 30px từ `lg`, letter-spacing -0.01em): tiêu đề trang (h1 của PageHeader), sentence case. Mọi h1–h4 mặc định là Chakra Petch 600 (`src/styles/base.css`).
+- **Title** (Chakra Petch 600, 15px, line-height 1.375): tiêu đề mốc trong panel ca và tiêu đề card (h2), ví dụ "Morning Check-in". Tiêu đề trạng thái trống và lỗi dùng Chakra Petch 600, 18px.
+- **Nav** (Chakra Petch 500, 13px, in hoa, letter-spacing 0.16em; mục đang chọn 600): mục điều hướng sidebar, như cột nav của ảnh. Tên sản phẩm "HR PORTAL" là Chakra Petch 700, 14px, letter-spacing 0.3em.
+- **Punch** (Chakra Petch 600, 18px, letter-spacing 0.025em): chữ trên nút chấm công, sentence case.
+- **Body** (Be Vietnam Pro 400, 15px, line-height 1.55, dòng tối đa khoảng 70ch): nội dung, mô tả, lý do đi muộn. Chữ phụ và dòng trong panel 14px; dòng giờ ca nhỏ 13px. Tên người là Be Vietnam Pro 500.
+- **Label** (JetBrains Mono 500, 11px, line-height 16px, in hoa, letter-spacing 0.12em; utility `label-caps`): nhãn nhóm nav, nhãn mục và nhãn panel, tiêu đề cột bảng, chữ badge, mã trạng thái, callout vòng ngày.
+- **Data** (JetBrains Mono, `tabular-nums`): mọi `<time>` tự nhận font này qua `src/styles/base.css`. Giờ trong dòng mốc 16px bold; giờ lớn trên thẻ chấm công đầy đủ 24px, 30px từ `sm`, bold; đồng hồ lõi vòng ngày 15px (điện thoại) / 30px (desktop) semibold; giá trị callout 13–14px semibold.
 
 ### Named Rules
 **The Selective Caps Rule.** In hoa giãn chữ chỉ dành cho Nav và Label: mục điều hướng, nhãn mục, tiêu đề cột, mã trạng thái. Nút, tiêu đề trang, nội dung và tên người luôn sentence case. Tên tiếng Việt không bao giờ in hoa.
@@ -94,21 +285,86 @@ Cỡ và scale cụ thể: [to be resolved during implementation].
 
 ## Layout
 
-Điện thoại là chuẩn, như PRODUCT.md quy định. Một cột; thao tác chính (bấm mốc, duyệt) nằm trong tầm ngón cái, vùng chạm ≥44px. Trang Hôm nay của Member chỉ có một việc chính trên màn hình đầu tiên.
+Điện thoại là chuẩn, như PRODUCT.md quy định (khung kiểm tra 390×844, desktop 1440×900). Một cột; thao tác chính (bấm mốc, duyệt) nằm trong tầm ngón cái, vùng chạm ≥44px. Trang Hôm nay của Member chỉ có một việc chính trên màn hình đầu tiên. Một DOM cho mọi breakpoint; bố cục đổi bằng CSS, không dựng hai bản.
 
-Desktop (`lg`) chỉ mở rộng: sidebar trái cố định như cột nav của ảnh (dấu vòng detector nét steel làm logo, nav Chakra Petch in hoa giãn chữ, mục đang chọn có icon và gạch chân amber, khối trạng thái nhỏ ở đáy, đồng hồ GMT+7 ở góc dưới). Form và thẻ chấm công giới hạn bề rộng vừa đọc; bảng và báo cáo dùng hết bề rộng, có thể chia lưới panel như hàng "RUN SNAPSHOT" và "ACTIVE ALERTS" của ảnh.
+**Khung app** (`src/components/ui/app-shell.tsx`), đổi ở `md` (768px):
+- Dưới 768px: thanh trên cùng cao 56px, dính khi cuộn (nút mở drawer nav rộng 18rem, breadcrumb, avatar, nút Sign out); thanh nav đáy cố định, mỗi mục cao ≥56px gồm icon 20px và nhãn ngắn 11px, mục đang chọn có chữ Amber Ink và gạch Amber Ink dày 2px rộng 32px ở mép trên. Nội dung chừa đáy `5.5rem` cộng safe area cho thanh nav đáy.
+- Từ 768px: sidebar trái rộng 16rem, thu về thanh icon 3rem, như cột nav của ảnh. Đầu sidebar cao 56px có BrandMark (vòng detector đứt đoạn nét steel) với "HR PORTAL" và nhãn `ATTENDANCE MANAGEMENT`. Nav chia nhóm (Personal, Management, HR Admin, Analytics), nhãn nhóm là Label in Label Blue, mục cao 40px. Đáy sidebar là khối trạng thái nhỏ viền Hairline: chấm Nominal Green, nhãn `VIETNAM TIME (GMT+7)`, vai trò và Unit. Thanh trên cùng giữ breadcrumb, menu tài khoản (kèm chọn theme) và Sign out.
+- Vùng nội dung: rộng tối đa 72rem (`max-w-6xl`), căn giữa, lề ngang 16px, 32px từ `lg` (1024px); lề trên 24px, 28px từ `lg`.
 
-Nhịp khoảng cách theo bội số 4px; panel cách nhau đều, nhãn mục đặt ngay trên panel nó gọi tên. Giá trị cụ thể: [to be resolved during implementation].
+**Bố cục trang** (mẫu: `src/pages/Today.tsx`): PageHeader, rồi lưới nội dung. Trang Hôm nay một cột trên điện thoại; từ `lg` chia hai cột: cột trái 24rem (28rem từ `xl`, 1280px) chứa vòng ngày dính khi cuộn (cách đỉnh 80px), cột phải co giãn. Cột phải là container: hai panel ca đứng cạnh nhau khi cột rộng từ 42rem (`@2xl`), theo bề rộng cột chứ không theo màn hình. Form và thẻ chấm công giới hạn bề rộng vừa đọc; bảng và báo cáo dùng hết bề rộng, có thể chia lưới panel như hàng "RUN SNAPSHOT" và "ACTIVE ALERTS" của ảnh.
+
+**Nhịp khoảng cách:** bội số 4px, cho phép nửa bước 2px trong panel. Giá trị đang dùng: lề ngang panel 14px, dòng trong panel cao 10px trên dưới (14px cho mốc đang mở), khoảng cách giữa panel 12px trên điện thoại và 16px từ `sm`, giữa hai cột 32px, PageHeader cách nội dung 24px. Nhãn mục đặt ngay trên panel nó gọi tên, hoặc làm dòng đầu của panel.
 
 ## Elevation & Depth
 
-Phẳng. Chiều sâu bằng lớp tông: Void Navy, rồi Instrument Panel, rồi Raised Panel, mỗi lớp sáng hơn một bậc, cộng viền 1px. Không bóng đổ, không blur, không glow quanh viền hay điểm sáng.
+Phẳng. Chiều sâu bằng lớp tông: Void Navy, rồi Instrument Panel, rồi Raised Panel, mỗi lớp sáng hơn một bậc, cộng viền 1px. Không bóng đổ, không blur, không glow quanh viền hay điểm sáng. Ở theme sáng, nền Sky White và panel trắng tách nhau bằng viền Hairline. Panel cần nổi bật vì trạng thái (ca đang mở) đổi màu viền, không thêm bóng.
 
 **The Flat Instrument Rule.** Một panel nổi lên bằng tông và viền, không bằng bóng. Overlay (dialog, sheet) dùng Raised Panel trên lớp phủ tối, không dùng bóng.
 
 ## Shapes
 
-Góc gần vuông (2–4px) cho panel, nút, ô nhập, như khung panel của ảnh. Hình tròn chỉ dành cho vòng ngày, điểm track và chấm trạng thái. Đường dẫn callout là nét thẳng mảnh 1px, gấp khúc vuông góc, kết thúc bằng một chấm nhỏ. Viền nhấn của mục đang chọn là một gạch ngang amber dưới nhãn, không phải pill.
+Góc gần vuông, ba bậc từ `--radius` (4px): `rounded-sm` 2px cho badge và checkbox; `rounded-md` 4px cho panel, nút, ô nhập, Alert, dòng chọn; `rounded-lg` 6px (`rounded-xl` cũng là 6px) cho card, trạng thái trống và lỗi, dialog. Panel của thế giới mới dùng 4px, như khung panel của ảnh. Hình tròn chỉ dành cho vòng ngày, điểm track, chấm trạng thái và avatar. Đường dẫn callout là nét thẳng mảnh 1px, gấp khúc vuông góc, kết thúc bằng một chấm nhỏ. Viền nhấn của mục đang chọn là một gạch ngang Amber Ink dưới nhãn (sidebar) hoặc trên icon (nav đáy), không phải pill. Panel ca nghỉ phép dùng viền đứt; trạng thái trống dùng viền đứt Instrument Edge.
+
+## Components
+
+Phần này là chuẩn cho các màn sắp redesign (Approvals, ApprovalDetail, Report, Employees, AdminProxy, AdminExport, Forbidden, NotFound). Mỗi mục có dòng **Mẫu:** trỏ tới file làm chuẩn; component nào còn lệch thế giới thì ghi ở dòng **Lệch đã biết**, và PR redesign màn dùng nó sửa luôn chỗ lệch đó.
+
+### Page header
+Tiêu đề trang Chakra Petch 700 (24px, 30px từ `lg`), một badge tùy chọn cạnh tiêu đề, dòng mô tả 14px Muted Gray bên dưới, nhóm nút căn phải từ `sm`. Viền Hairline dưới, cách nội dung 24px. Component tự đặt `<title>` của tab thành `<title> - HR`.
+- **Mẫu:** `src/components/ui/page-header.tsx`; bản điện thoại gọn ở `TodayHeader` trong `src/pages/Today.tsx` (dưới `sm` ẩn h1 cho trình đọc màn hình vì thanh trên đã ghi tên trang, bỏ viền dưới, để thao tác chính lên cao).
+- Badge cạnh tiêu đề là badge trạng thái hoặc số đếm, theo mục Badge trạng thái bên dưới.
+
+### Panel và nhãn mono in hoa
+Khối dựng chính của thế giới: panel nền Instrument Panel, viền Hairline 1px, góc 4px, không bóng. Dòng đầu panel là nhãn Label (`label-caps`) màu Label Blue, có thể kèm giá trị phụ Muted Gray sau dấu ` · ` (ví dụ `MORNING SHIFT · 08:00–12:00`) và một mã trạng thái Label căn phải. Thân panel là các dòng ngăn bằng Hairline (`divide-y border-t`), lề ngang 14px. Dòng là link thì cao ≥48px, hover Sky Tint, có chevron. Panel đang chứa thao tác mời bấm thì viền Amber Edge. Panel ở trạng thái nghỉ (nghỉ phép) dùng viền đứt và nền `muted` mờ.
+- **Mẫu:** `ShiftPanel`, `NeedsActionPanel` và `LeavePanel` trong `src/pages/Today.tsx`; utility `label-caps` trong `src/styles/tokens.css`.
+- Nhãn mục đặt riêng phía trên một vùng (không khung): như dòng `SHIFT CLOCK` · `n/4 RECORDED` trên vòng ngày ở desktop, nhãn trái Label Blue, số đọc phải Muted Gray, viền Hairline dưới.
+- Mã trạng thái màu theo nghĩa: Alarm Red cho hết hạn, Track Cyan cho xong, Muted Gray cho chưa tới, chữ chính cho đang mở; cảnh báo cần xử lý dùng Signal Orange kèm icon.
+- **Lệch đã biết:** `src/components/ui/card.tsx` (Card) góc 6px, lề 20px; panel mới dùng khung của Today, không dùng Card.
+
+### Trạng thái loading, error, empty
+- **Loading:** `LoadingState` dựng skeleton theo đúng bố cục màn (`role="status"`, chữ "Loading" cho trình đọc màn hình), khối skeleton nền `accent` nhấp nháy. Skeleton phải có cùng khung với màn thật để trang không nhảy khi dữ liệu về.
+- **Error:** `ErrorState` (`role="alert"`), nền `destructive-soft`, viền `destructive-border`, ô icon 44px, tiêu đề mặc định "Unable to load data", nút viền "Retry" khi có `onRetry`. Lỗi của một thao tác trong panel dùng `Alert variant="destructive"` ngay dưới dòng đó (xem `src/components/ViewCard.tsx`).
+- **Empty:** `EmptyState`, panel viền đứt Instrument Edge, ô icon 44px nền `muted`, tiêu đề Chakra Petch 600 18px, một câu hướng dẫn, nút tiếp theo tùy chọn. Khi trống vì lý do đã biết (ngày lễ, cuối tuần, nghỉ phép), tiêu đề ghi lý do (`emptyTitle` trong `src/pages/Today.tsx`). Trong panel, "không có gì" là một dòng chữ Muted Gray ("Nothing to handle"), không dùng EmptyState.
+- **Mẫu:** `src/components/ui/states.tsx`; cách dùng đủ ba trạng thái ở `PersonalToday` trong `src/pages/Today.tsx`.
+- **Lệch đã biết:** chỉ biến thể `today` của LoadingState khớp bố cục đã redesign. Các biến thể `table`, `detail`, `form`, `report` còn khung cũ (góc 6px, `rounded-full`); PR của từng màn sửa biến thể của màn đó.
+
+### Bảng dày kiểu bảng event
+Đích của bảng là bảng event của ảnh (khối "LATEST EVENT"): panel phẳng góc 4px, tiêu đề cột Label (mono in hoa 11px, Muted Gray), dòng ngăn bằng Hairline, mọi số và giờ `tabular-nums` căn phải, hàng hover Sky Tint. Bảng là vùng cuộn được bằng bàn phím (`role="region"`, `tabIndex=0`), có caption ẩn; tiêu đề cột dính khi cuộn; ô đầu dòng có thể là tiêu đề dòng dính bên trái. Khi container hẹp dưới 36rem và bật `stack`, mỗi dòng thành một panel dọc, nhãn cột hiện bằng Label bên trái mỗi giá trị, cột thao tác xuống đáy panel.
+- **Mẫu:** `src/components/ui/data-table.tsx` cùng bố cục xếp chồng `.enterprise-table-stack` trong `src/styles/base.css`; `TableHead` trong `src/components/ui/table.tsx` đã dùng `label-caps`. Chưa có bảng nào ship theo thế giới mới; màn Approvals là màn đầu tiên nên làm chuẩn này.
+- **Lệch đã biết:** DataTable còn góc `rounded-xl` (6px), `shadow-2xs`, đầu bảng `bg-muted/70` với `backdrop-blur-xs`, tiêu đề cột ghi đè cỡ chữ và giãn chữ của `label-caps` (12px, semibold, `tracking-wide`), hàng hover `muted/40` thay vì `accent`, viền dòng bán trong suốt (`border/70`, `border/60`).
+
+### Form field
+Nhãn ở trên ô (Be Vietnam Pro 500, 14px, sentence case), bộ đếm ký tự tùy chọn căn phải cùng dòng nhãn, gợi ý 12px Muted Gray dưới ô, lỗi 12px Alarm Red (`role="alert"`). Trường bắt buộc có dấu `*` đỏ sau nhãn. `FormField` tự nối `id`, `aria-describedby` và `aria-invalid`. Ô nhập, textarea và select trigger: nền `card`, viền Instrument Edge, góc 4px; ô nhập và select cao 44px trên điện thoại và 36px từ `md`, textarea tự giãn theo nội dung từ 64px; chữ 16px trên điện thoại (không zoom trên iOS) và 14px từ `md`; focus đổi viền sang `--ring` và thêm vành 3px `--ring` ở 30%; lỗi đổi viền sang Alarm Red. Lựa chọn radio/checkbox dạng thẻ (`ChoiceRow`) cao ≥44px, đang chọn thì viền Amber Edge và nền amber mềm. Form nằm trong một khối nền `muted` nhạt khi nó là phần phụ của một panel.
+- **Mẫu:** `FormField` và `ChoiceRow` trong `src/components/FormField.tsx`; control ở `src/components/ui/input.tsx`, `src/components/ui/textarea.tsx`, `src/components/ui/select.tsx`, `src/components/ui/checkbox.tsx`; ví dụ đang chạy: `LateReasonForm` trong `src/components/view-cards/PunchCards.tsx`.
+- **Lệch đã biết:** `ChoiceRow` góc 6px.
+
+### Badge trạng thái
+Badge là mã trạng thái: chữ Label (mono in hoa 11px, 0.12em), góc 2px, viền 1px, đệm 2px × 8px, icon 12px tùy chọn. Biến thể theo nghĩa, dùng họ "mềm" của màu trạng thái: `info` (đã ghi, thông tin), `success` (đã duyệt, đủ), `warning` (đi muộn, cần xử lý), `destructive` (hết hạn, thiếu, từ chối), `secondary` và `outline` (trung tính, số đếm, mã nhân viên). `primary` (amber mềm) chỉ cho thứ đang mời bấm. Trạng thái luôn có chữ; màu chỉ làm rõ thêm.
+- Trong dòng mốc, trạng thái là một chấm 8px trước tiêu đề: Track Cyan đã ghi, Amber Ink đang mở, vòng rỗng Muted Gray chưa tới, Alarm Red hết hạn (`DOT`, `PunchHead` trong `src/components/view-cards/PunchCards.tsx`); chấm luôn đi cùng chữ hoặc giờ.
+- **Mẫu:** `src/components/ui/badge.tsx`; badge Recorded / Expired trong `src/components/view-cards/PunchCards.tsx`; màu theo loại đơn ở `requestTypeBadgeVariant` trong `src/components/view-cards/shared.tsx`; badge số đếm `warning` ở `NeedsActionPanel` trong `src/pages/Today.tsx`.
+- **Lệch đã biết:** `requestTypeBadgeVariant` trả `primary` (amber) cho ABSENT_SHIFT; badge `primary` cạnh tiêu đề trang ở `src/pages/AdminExport.tsx`, `src/pages/Employees.tsx`, `src/pages/AdminProxy.tsx`; avatar chữ tắt trong menu tài khoản nền amber mềm. Ba chỗ này là trạng thái hoặc trang trí, trái The One Signal Rule. Badge "Open" của thẻ chấm công đầy đủ dùng `primary`; ở ranh giới vì nó đi cùng nút mời bấm, nhưng trong panel ca trạng thái đang mở đã được chấm Amber Ink và viền panel nói thay.
+
+### Buttons
+- **Shape:** góc 4px, chữ Be Vietnam Pro 500 14px, sentence case, icon 16px.
+- **Primary** (`default`): nền Signal Amber, chữ navy, viền Amber Edge; hover `--primary-hover`. Cao 36px (`default`), 44px (`lg`), 48px (`xl`).
+- **Punch** (`size="punch"`): nút chấm công, cao 64px, tràn ngang, Chakra Petch 600 18px, icon 24px. Chỉ dùng cho thao tác chấm công, mỗi màn tối đa một nút.
+- **Secondary:** nền trong, viền Steel Blue, chữ Label Blue; hover Sky Tint.
+- **Outline:** nền `card`, viền Instrument Edge, chữ chính; hover Sky Tint. Dùng cho thao tác phụ (Retry, Recheck, Sign out).
+- **Ghost / Link:** ghost chỉ hover Sky Tint; link chữ Amber Ink, gạch chân khi hover.
+- **Destructive:** nền Alarm Red, chữ `--destructive-foreground`.
+- **Hover / Focus / Active:** đổi màu 150ms ease-out; focus vành 2px `--ring` cách 2px; nhấn lún 1px; `loading` khóa nút và hiện vòng quay mà không đổi bề rộng; disabled mờ 50%.
+- **Mẫu:** `src/components/ui/button.tsx`; nút punch trong `src/components/view-cards/PunchCards.tsx`.
+- **Lệch đã biết:** cỡ `default` (36px), `sm` (32px) và `xs` (28px) thấp hơn vùng chạm 44px của Layout; trên điện thoại dùng `lg` trở lên cho thao tác chính. Nút Sign out và nút menu tài khoản ở thanh trên cao 36px cả trên điện thoại.
+
+### Navigation
+Sidebar desktop và nav đáy điện thoại như mô tả ở Layout. Mục sidebar: Chakra Petch 500 13px in hoa giãn 0.16em, icon 16px, cao 40px, chữ `sidebar-foreground` (Secondary Gray); hover nền Sky Tint; đang chọn chữ Amber Ink 600 và gạch Amber Ink 1px dưới mục, không đổi nền. Nhãn nhóm là Label in Label Blue. Breadcrumb ở thanh trên: trang hiện tại chữ chính 500, cấp trên Muted Gray.
+- **Mẫu:** `SidebarNav` và `MobileBottomNav` trong `src/components/ui/app-shell.tsx`.
+
+### Vòng ngày (signature)
+Mô tả ở Overview. Hai cỡ: `compact` (356×166, trên điện thoại, trong một panel, thấp để nút chấm công vẫn trong tầm ngón cái) và `roomy` (448×448, từ `lg`, đứng trần trên nền không khung). Chữ trong vòng là JetBrains Mono in hoa; nhãn callout giãn 0.12em. Điểm track: Track Cyan đã ghi, Amber Ink đang mở (có quầng 40% và nhịp pulse), rỗng viền Muted Gray chưa tới, Alarm Red hết hạn. Callout của mốc hết hạn đỏ cả hai dòng; mốc đi muộn thêm chữ ` late` màu Signal Orange. Vòng có `role="img"` và `aria-label` đọc đủ bốn mốc.
+- **Chuyển động:** điểm đang mở pulse 2.4s lặp; mốc vừa ghi (trong 90 giây) lan một vòng Track Cyan 700ms; cả hai `cubic-bezier(0.16, 1, 0.3, 1)` và chỉ chạy khi `motion-safe`.
+- **Mẫu:** `src/components/DayRing.tsx`; keyframes `track-pulse`, `track-hit` trong `src/styles/tokens.css`.
 
 ## Do's and Don'ts
 
