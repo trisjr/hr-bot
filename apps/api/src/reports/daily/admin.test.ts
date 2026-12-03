@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { notificationEntry } from '../../shared/fakes/notifications.js';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { parseLocalDate as d } from '../../shared/time.js';
@@ -260,12 +261,13 @@ test('adminDaily: đơn chờ Head có approvalRequestId và đơn chờ CEO kh�
 
 test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và Chờ gửi quá 15 phút, không còn mục Chưa cài bot', () => {
   const dataset = matrixDataset();
-  const base = { workDate: MATRIX_DATE, card: {}, updatedAt: MATRIX_CTX.now, target: 'user' as const };
+  const at = (patch: Parameters<typeof notificationEntry>[0]) =>
+    notificationEntry({ workDate: MATRIX_DATE, updatedAt: MATRIX_CTX.now, ...patch });
   dataset.notifications.push(
-    { ...base, key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'Lỗi', error: 'Teams 502', createdAt: MATRIX_CTX.now },
-    { ...base, key: 'k2', recipient: 'binh@example.test', kind: 'APPROVAL', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:45:00Z') },
-    { ...base, key: 'k3', recipient: 'chi@example.test', kind: 'CHECK_OUT', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:46:00Z') },
-    { ...base, key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'Đã gửi', error: null, createdAt: new Date('2026-12-08T01:00:00Z') },
+    at({ key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'Lỗi', error: 'Teams 502', createdAt: MATRIX_CTX.now }),
+    at({ key: 'k2', recipient: 'binh@example.test', kind: 'APPROVAL', createdAt: new Date('2026-12-08T10:45:00Z') }),
+    at({ key: 'k3', recipient: 'chi@example.test', kind: 'CHECK_OUT', createdAt: new Date('2026-12-08T10:46:00Z') }),
+    at({ key: 'k4', recipient: 'dung@example.test', kind: 'CHECK_OUT', status: 'Đã gửi', createdAt: new Date('2026-12-08T01:00:00Z') }),
   );
   const doc = renderAdminDaily(adminDailyData(matrixInput({ dataset }), MATRIX_DATE));
   const section = doc.sections.find((s) => s.heading === 'Failed Notifications');

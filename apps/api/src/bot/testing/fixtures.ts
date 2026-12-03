@@ -4,6 +4,7 @@ import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import { RecordingMonthlyExporter } from '../../shared/fakes/recording-monthly-exporter.js';
+import type { Config } from '../../shared/config.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
@@ -31,6 +32,23 @@ export const SHIFTS: ShiftConfig = {
 
 /** Email owner trong test; owner không có trong `FIXTURE_EMPLOYEES`. */
 export const OWNER_EMAIL = 'owner@tenomad.test';
+
+/** `Config` development cho test dựng service; `patch` ghi đè từng nhóm (ghi đè cả nhóm, không trộn sâu). */
+export function testConfig(patch: Partial<Config> = {}): Config {
+  return {
+    appEnv: 'development',
+    port: 3978,
+    goLiveDate: parseLocalDate('2026-12-01'),
+    shifts: SHIFTS,
+    site: { baseUrl: 'https://hr.example.com', sessionSecret: 'test-session-secret-0123456789abcdef' },
+    ownerEmail: OWNER_EMAIL,
+    data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
+    notify: { flowUrls: [], flowSecret: null, adminChatId: null },
+    clickup: { apiToken: 'unused', teamId: 'unused' },
+    devClockStart: null,
+    ...patch,
+  };
+}
 
 function person(personnelId: string, fullName: string, role: Role, unit: string | null, patch: Partial<Employee> = {}) {
   return {

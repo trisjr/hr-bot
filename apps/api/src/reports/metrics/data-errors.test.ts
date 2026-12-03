@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { notificationEntry } from '../../shared/fakes/notifications.js';
 import type { NotificationEntry } from '../../shared/model/notification.js';
 import { instantAt, parseLocalDate as d, parseLocalTime } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
@@ -102,19 +103,8 @@ test('dataErrors: hai dòng nghỉ trùng ca', () => {
 
 describe('notificationFailures (ngày D, now = D 18:00)', () => {
   const now = instantAt(DAY, parseLocalTime('18:00'));
-  const entry = (patch: Partial<NotificationEntry>): NotificationEntry => ({
-    key: 'k',
-    recipient: 'an@example.test',
-    target: 'user',
-    kind: 'CHECK_IN',
-    workDate: DAY,
-    card: {},
-    status: 'Chờ gửi',
-    error: null,
-    createdAt: now,
-    updatedAt: now,
-    ...patch,
-  });
+  const entry = (patch: Partial<NotificationEntry>): NotificationEntry =>
+    notificationEntry({ key: 'k', recipient: 'an@example.test', workDate: DAY, createdAt: now, updatedAt: now, ...patch });
   const failures = (...notifications: NotificationEntry[]) => notificationFailures(makeDataset({ notifications }), DAY, now);
   const createdAt = (time: string) => instantAt(DAY, parseLocalTime(time));
 

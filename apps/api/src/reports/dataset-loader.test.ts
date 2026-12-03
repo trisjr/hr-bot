@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { recordIdOf } from '../shared/model/attendance.js';
 import { FakeClock } from '../shared/fakes/fake-clock.js';
 import { createInMemoryRepos, type InMemoryRepos } from '../shared/fakes/in-memory-repos.js';
+import { newNotification } from '../shared/fakes/notifications.js';
 import { addDays, parseLocalDate as d } from '../shared/time.js';
 import { createReportDatasetLoader } from './dataset-loader.js';
 import { makeEmployee, makeRecord } from './testing/fixtures.js';
@@ -34,7 +35,7 @@ async function seedAllLists(repos: InMemoryRepos): Promise<void> {
       decidedAt: null,
       submitDeadline: null,
     });
-    await repos.notifications.enqueue({ key: `CARD-${date}`, recipient: 'a@example.test', kind: 'CHECK_IN', target: 'user', workDate: date, card: {} });
+    await repos.notifications.enqueue(newNotification({ key: `CARD-${date}`, recipient: 'a@example.test', workDate: date }));
   }
   // Log lọc theo ngày VN của `at`: thử đúng hai bên ranh giới 17:00Z (nửa đêm giờ VN).
   const log = (at: string, recordId: string) => ({
