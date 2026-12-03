@@ -1,11 +1,11 @@
 import { punchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
-import { isScheduled, leaveOn } from '../jobs/recipients.js';
+import { isScheduled, leaveFor } from '../jobs/recipients.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
-import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
+import type { HrRequest } from '../shared/model/request.js';
 import { localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
@@ -19,22 +19,6 @@ export interface TodaySources {
 export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
 
 const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
-
-/**
- * Loại nghỉ của ca `shift` từ ca vắng Admin đã quyết P hoặc KL (issue #36): ca vắng của chính ca đó, hoặc ca sáng
- * quyết "Full day". Vắng không phép không phải nghỉ, nên người đó vẫn có khối chấm công (mốc In luôn thắng).
- */
-function absenceLeaveOn(requests: HrRequest[], personnelId: string, shift: ShiftName): LeaveType | undefined {
-  const r = requests.find(
-    (q) =>
-      q.type === 'ABSENT_SHIFT' &&
-      q.personnelId === personnelId &&
-      q.status === 'Đã duyệt' &&
-      (q.shift === shift || (shift === 'Chiều' && isFullDayAbsence(q))),
-  );
-  const code = r?.absence?.code;
-  return code === 'P' || code === 'KL' ? code : undefined;
-}
 
 /**
  * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, nguồn mốc hôm nay và đơn chờ
@@ -67,11 +51,10 @@ export async function todayPage(
   const scheduled = isScheduled(employee, today, goLiveDate);
   const workingDay = deps.rules.isWorkingDay(today, holidayDates);
   const holiday = holidays.find((h) => h.date === today);
-  /** Nghỉ của ca: dòng nghỉ phép trước, rồi quyết định ca vắng. */
-  const leaveTypeOn = (shift: ShiftName) => leaveOn(leaves, pid, today, shift)?.type ?? absenceLeaveOn(requests, pid, shift);
-  const fullDayType =
-    leaves.find((l) => l.personnelId === pid && l.date === today && l.half === 'Cả ngày')?.type ??
-    (requests.some((r) => r.personnelId === pid && isFullDayAbsence(r)) ? absenceLeaveOn(requests, pid, 'Sáng') : undefined);
+  // Vắng không phép không phải nghỉ, nên người đó vẫn có khối chấm công (mốc In luôn thắng).
+  const leaveTypeOn = (shift: ShiftName) => leaveFor(leaves, requests, pid, today, shift)?.type;
+  const morning = leaveFor(leaves, requests, pid, today, 'Sáng');
+  const fullDayType = morning?.half === 'Cả ngày' ? morning.type : undefined;
   const dayOff: DayOff = !scheduled
     ? null
     : holiday !== undefined

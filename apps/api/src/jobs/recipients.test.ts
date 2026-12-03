@@ -44,7 +44,7 @@ describe('punchCardRecipients', () => {
   const required = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 
   test('không ai nghỉ: mọi người phải chấm công, không có CEO (AttendanceRequired = Không)', () => {
-    expect(ids(punchCardRecipients(people, [], D, 'Sáng', GO_LIVE))).toEqual(required);
+    expect(ids(punchCardRecipients(people, [], [], D, 'Sáng', GO_LIVE))).toEqual(required);
   });
 
   test('nghỉ cả ngày (P, Ô, KL) không nhận thẻ ca nào; nghỉ sáng không nhận ca sáng; nghỉ chiều không nhận ca chiều', () => {
@@ -55,10 +55,10 @@ describe('punchCardRecipients', () => {
       // Nghỉ của ngày khác không ảnh hưởng.
       leave('TNM010', 'Cả ngày', 'P', d('2026-12-09')),
     ];
-    expect(ids(punchCardRecipients(people, leaves, D, 'Sáng', GO_LIVE))).toEqual(
+    expect(ids(punchCardRecipients(people, leaves, [], D, 'Sáng', GO_LIVE))).toEqual(
       required.filter((p) => !['TNM001', 'TNM002'].includes(p)),
     );
-    expect(ids(punchCardRecipients(people, leaves, D, 'Chiều', GO_LIVE))).toEqual(
+    expect(ids(punchCardRecipients(people, leaves, [], D, 'Chiều', GO_LIVE))).toEqual(
       required.filter((p) => !['TNM001', 'TNM003'].includes(p)),
     );
   });
