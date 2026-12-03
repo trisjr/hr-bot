@@ -16,9 +16,9 @@ export const ROLES = ['Member', 'Head', 'Admin', 'CEO'] as const;
 export const LEAVE_TYPES = ['P', 'Ô', 'KL'] as const;
 export const LEAVE_HALVES = ['Cả ngày', 'Sáng', 'Chiều'] as const;
 export const SHIFTS = ['Sáng', 'Chiều'] as const;
-export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK'] as const;
-export const REQUEST_STATUSES = ['Chờ duyệt', 'Tạm hoãn', 'Đã duyệt', 'Từ chối', 'Quá hạn'] as const;
-export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Admin xử lý', 'Mở lại'] as const;
+export const REQUEST_TYPES = ['LATE_GRACE', 'MISSING_PUNCH', 'NO_LOGWORK', 'ABSENT_SHIFT'] as const;
+export const REQUEST_STATUSES = ['Chờ duyệt', 'Tạm hoãn', 'Đã duyệt', 'Từ chối', 'Quá hạn', 'Đã hủy'] as const;
+export const ADJUSTMENT_SOURCES = ['ADMIN_PROXY', 'Admin xử lý', 'Mở lại', 'Hủy ca vắng'] as const;
 export const BOT_STATE_KINDS = ['CONVERSATION', 'CARD'] as const;
 export const CARD_KINDS = [
   'CHECK_IN',
@@ -27,6 +27,8 @@ export const CARD_KINDS = [
   'REPORT',
   'EXPORT_READY',
   'ADMIN_ALERT',
+  'ABSENT_SHIFT',
+  'ABSENT_DIGEST',
 ] as const;
 /** Nhãn hiển thị của từng `CARD_KINDS`, để báo cáo không lộ mã. */
 export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
@@ -36,6 +38,8 @@ export const CARD_KIND_LABELS: Record<(typeof CARD_KINDS)[number], string> = {
   REPORT: 'Report',
   EXPORT_READY: 'Timesheet',
   ADMIN_ALERT: 'Alert',
+  ABSENT_SHIFT: 'Absent shift',
+  ABSENT_DIGEST: 'Absent shifts',
 };
 export const CARD_STATUSES = ['Đang gửi', 'Đã gửi', 'Lỗi'] as const;
 export const NOTIFICATION_STATUSES = ['Chờ gửi', 'Đã gửi', 'Lỗi'] as const;

@@ -1,0 +1,175 @@
+// Admin quyết một ca vắng (issue #36): P, KL, Vắng không phép (Ro) hoặc Pending; ca sáng có phạm vi "Full day".
+import type { ShiftName } from '../../shared/model/attendance.js';
+import { isOpenRequest, requestIdOf, type AbsenceDecision, type HrRequest, type RequestStatus } from '../../shared/model/request.js';
+import type { LocalDate } from '../../shared/time.js';
+import type { Employee } from '../../shared/model/employee.js';
+import type { ActionData } from '../action-data.js';
+import { refuseDecision, statusLogEntry } from '../admin-item.js';
+import { canDecide } from '../approver.js';
+import { alertAdmin, writeDay } from '../day-write.js';
+import { notice, type BotDeps } from '../deps.js';
+import { emptyRecord } from '../punches.js';
+import { viewResult, type ActionResult } from '../view.js';
+import {
+  absentCardIntent,
+  appendStatusLog,
+  approvalStateOf,
+  approvalView,
+  asItem,
+  NO_PERMISSION,
+  RefusedError,
+  staleMessage,
+  updateGroupCard,
+} from './approval.js';
+
+type Decide = Extract<ActionData, { verb: 'decideAbsence' }>;
+
+const CODE_LABELS: Record<AbsenceDecision['code'], string> = {
+  P: 'Leave (P)',
+  KL: 'Unpaid leave (KL)',
+  Ro: 'Absent without leave (Ro)',
+};
+
+/** Nhãn quyết định trên thẻ và trang: "Leave (P), full day, time-rule breach". */
+export function absenceLabel(absence: AbsenceDecision | null): string {
+  if (absence === null) return 'Pending';
+  return [CODE_LABELS[absence.code], absence.fullDay ? 'full day' : null, absence.ruleBreach ? 'time-rule breach' : null]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Giá trị trạng thái ghi vào log điều chỉnh: trạng thái đơn kèm mã, ví dụ `Đã duyệt (P, Cả ngày)`. */
+export function absenceLogValue(status: RequestStatus, absence: AbsenceDecision | null): string {
+  if (absence === null) return status;
+  const parts = [absence.code, absence.fullDay ? 'Cả ngày' : null, absence.ruleBreach ? 'Vi phạm nội quy' : null];
+  return `${status} (${parts.filter(Boolean).join(', ')})`;
+}
+
+/** Tính lại công ngày của ca vắng (tạo bản ghi nếu chưa có); lỗi thì báo Admin, quyết định vẫn giữ. */
+export async function recomputeAbsentDay(deps: BotDeps, request: HrRequest, person: Employee, actor: string, now: Date): Promise<void> {
+  try {
+    await writeDay(deps, {
+      employee: person,
+      workDate: request.workDate,
+      now,
+      actor,
+      reason: null,
+      apply: (current) => ({ record: current ?? emptyRecord(person, request.workDate), changes: [] }),
+    });
+  } catch (e) {
+    deps.logger.error('Không cập nhật được bản ghi sau khi quyết ca vắng', { requestId: request.requestId, error: String(e) });
+    await alertAdmin(
+      deps,
+      `DECISION-WRITE-${request.requestId}-${now.getTime()}`,
+      `Absent shift ${request.requestId} was decided, but updating the attendance record failed: ${String(e)}`,
+      now,
+    );
+  }
+}
+
+/** Quyết một ca vắng còn mở. Ai ghi trước thắng; không ai quyết ca vắng của chính mình. */
+export async function handleAbsenceDecision(deps: BotDeps, actor: Employee, a: Decide): Promise<ActionResult> {
+  const now = deps.clock.now();
+  const [request, employees] = await Promise.all([deps.requests.get(a.requestId), deps.employees.list()]);
+  if (request === null || request.type !== 'ABSENT_SHIFT') return notice('Absent shift not found.');
+  if (!canDecide(actor, request)) return notice(NO_PERMISSION);
+  if (!isOpenRequest(request.status) || refuseDecision(asItem(request), actor, a.version) === 'STALE') {
+    return { kind: 'message', text: staleMessage(request, employees) };
+  }
+
+  const absence: AbsenceDecision | null =
+    a.decision === 'pending'
+      ? null
+      : {
+          code: a.decision,
+          fullDay: a.fullDay && request.shift === 'Sáng',
+          ruleBreach: a.ruleBreach && a.decision !== 'Ro',
+        };
+  let previous: RequestStatus = request.status;
+  let decided: HrRequest;
+  try {
+    decided = await deps.requests.mutate(request.requestId, (current) => {
+      const refusal = refuseDecision(asItem(current), actor, a.version);
+      if (refusal !== null) throw new RefusedError(refusal);
+      previous = current.status;
+      return {
+        ...current,
+        status: absence === null ? 'Tạm hoãn' : 'Đã duyệt',
+        absence,
+        decidedBy: actor.personnelId,
+        decidedAt: now,
+        version: current.version + 1,
+      };
+    });
+  } catch (e) {
+    if (!(e instanceof RefusedError)) throw e;
+    if (e.refusal === 'FORBIDDEN') return notice(NO_PERMISSION);
+    return { kind: 'message', text: staleMessage((await deps.requests.get(request.requestId)) ?? request, employees) };
+  }
+
+  await appendStatusLog(
+    deps,
+    statusLogEntry({
+      at: now,
+      actor: actor.personnelId,
+      subject: decided.personnelId,
+      itemId: decided.requestId,
+      source: 'Admin xử lý',
+      from: previous,
+      to: absenceLogValue(decided.status, decided.absence),
+      reason: null,
+    }),
+  );
+  const person = employees.find((e) => e.personnelId === decided.personnelId);
+  if (person) await recomputeAbsentDay(deps, decided, person, actor.personnelId, now);
+  const status = absenceLabel(decided.absence);
+  await updateGroupCard(
+    deps,
+    decided,
+    absentCardIntent(decided, employees, { status, by: actor.fullName, at: now }),
+    status,
+    now,
+  );
+  return viewResult(await approvalView(deps, decided, employees, await approvalStateOf(deps, decided, employees, true)));
+}
+
+/**
+ * Người đó có mốc In của ca `shift` (tự bấm hoặc chấm hộ): ca vắng của ca đó thôi là ca vắng. Quyết định trước đó bị
+ * hủy kèm một dòng log điều chỉnh, thẻ trong Nhóm Admin thành "Checked in at hh:mm". Lỗi thì báo Admin, mốc vẫn giữ.
+ */
+export async function voidAbsentShift(
+  deps: BotDeps,
+  i: { person: Employee; workDate: LocalDate; shift: ShiftName; inAt: Date; actor: string; now: Date },
+): Promise<void> {
+  const requestId = requestIdOf('ABSENT_SHIFT', i.workDate, i.person.personnelId, i.shift);
+  try {
+    const request = await deps.requests.get(requestId);
+    if (request === null || request.status === 'Đã hủy') return;
+    let previous = absenceLogValue(request.status, request.absence);
+    const voided = await deps.requests.mutate(requestId, (current) => {
+      previous = absenceLogValue(current.status, current.absence);
+      return { ...current, status: 'Đã hủy', absence: null, decidedBy: i.person.personnelId, decidedAt: i.inAt, version: current.version + 1 };
+    });
+    await appendStatusLog(deps, {
+      at: i.now,
+      actor: i.actor,
+      subject: i.person.personnelId,
+      source: 'Hủy ca vắng',
+      recordId: requestId,
+      field: 'Status',
+      oldValue: previous,
+      newValue: voided.status,
+      reason: null,
+    });
+    const employees = await deps.employees.list();
+    await updateGroupCard(deps, voided, absentCardIntent(voided, employees, { status: 'Checked in', by: null, at: i.inAt }), 'checked in', i.now);
+  } catch (e) {
+    deps.logger.error('Không hủy được ca vắng sau mốc In', { requestId, error: String(e) });
+    await alertAdmin(
+      deps,
+      `ABSENT-VOID-${requestId}-${i.now.getTime()}`,
+      `${i.person.fullName} checked in, but closing absent shift ${requestId} failed: ${String(e)}`,
+      i.now,
+    );
+  }
+}

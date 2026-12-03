@@ -3,6 +3,7 @@ import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { CardIntent, CardTarget } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
+import { coveredByFullDay } from './absent.js';
 import { punchCardRecipients } from './recipients.js';
 import { loadDays } from './refresh.js';
 import { sendAdminAlert, shortHash, type SendItem, type SendRun } from './send.js';
@@ -19,8 +20,16 @@ export async function punchCardItems(
   card: 'CHECK_IN' | 'CHECK_OUT',
   shift: ShiftName,
 ): Promise<SendItem[]> {
-  const [employees, leaves] = await Promise.all([ctx.employees.list(), ctx.leaves.listInRange(date, date)]);
-  return punchCardRecipients(employees, leaves, date, shift, ctx.config.goLiveDate).map((e): SendItem => {
+  const [employees, leaves, requests] = await Promise.all([
+    ctx.employees.list(),
+    ctx.leaves.listInRange(date, date),
+    ctx.requests.listInRange(date, date),
+  ]);
+  // Ca vắng quyết "Full day" từ sáng là nghỉ cả ca chiều, như một dòng nghỉ phép (issue #36).
+  const recipients = punchCardRecipients(employees, leaves, date, shift, ctx.config.goLiveDate).filter(
+    (e) => shift === 'Sáng' || !coveredByFullDay(requests, e.personnelId),
+  );
+  return recipients.map((e): SendItem => {
     const target = person(e.personnelId);
     if (card === 'CHECK_IN') return { target, intent: { kind: 'CHECK_IN', workDate: date, shift } };
     const intent: CardIntent = { kind: 'CHECK_OUT', workDate: date, shift, logwork: null };

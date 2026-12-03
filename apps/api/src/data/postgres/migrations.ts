@@ -168,6 +168,10 @@ export const MIGRATIONS: readonly string[] = [
     ADD COLUMN message_id text,
     ADD COLUMN revision integer NOT NULL DEFAULT 0;
   `,
+  // Ca vắng: quyết định của Admin (mã P/KL/Ro, Full day, vi phạm nội quy) (issue #36).
+  `
+  ALTER TABLE requests ADD COLUMN absence jsonb;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

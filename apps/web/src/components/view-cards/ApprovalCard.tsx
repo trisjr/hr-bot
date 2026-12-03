@@ -12,8 +12,9 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 
-import { FormField } from '@/components/FormField';
+import { ChoiceRow, FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +31,9 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate, formatTime, initialsOf } from '@/lib/format';
-import { REQUEST_STATUS_LABELS, REQUEST_TITLE, SHIFT_LABELS, SLOT_LABELS } from '@/lib/labels';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { absenceLabel, REQUEST_STATUS_LABELS, REQUEST_TITLE, SHIFT_LABELS, SLOT_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { busyProps, REQUEST_SHORT_LABEL, requestTypeBadgeVariant, type Act } from './shared';
 
@@ -145,6 +148,75 @@ function ReopenDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type AbsenceCode = 'P' | 'KL' | 'Ro';
+
+const ABSENCE_OPTIONS: { value: AbsenceCode; label: string; description: string }[] = [
+  { value: 'P', label: 'Leave (P)', description: 'Paid leave.' },
+  { value: 'KL', label: 'Unpaid leave (KL)', description: 'No pay for this shift.' },
+  { value: 'Ro', label: 'Absent without leave (Ro)', description: 'No credit and one violation.' },
+];
+
+/** Quyết định một ca vắng còn mở: P, KL, Vắng không phép, kèm phạm vi (ca sáng) và ô vi phạm nội quy; Chấm hộ; Pending. */
+function AbsentDecision({ request: r, act, version }: { request: ApprovalViewDto['request']; act: Act; version: string }) {
+  const [code, setCode] = useState<AbsenceCode>('P');
+  const [fullDay, setFullDay] = useState(false);
+  const [ruleBreach, setRuleBreach] = useState(false);
+  const morning = r.shift === 'Sáng';
+  const slot = morning ? 'inMorning' : 'inAfternoon';
+  const proxyHref = `/admin/cham-ho?${new URLSearchParams({ personnelId: r.personnelId, workDate: r.workDate, slot }).toString()}`;
+  const decide = (decision: AbsenceCode | 'pending') =>
+    act.run(decision === 'pending' ? 'pending' : 'decide', {
+      verb: 'decideAbsence',
+      requestId: r.requestId,
+      decision,
+      fullDay: String(morning && fullDay),
+      ruleBreach: String(code !== 'Ro' && ruleBreach),
+      version,
+    });
+
+  return (
+    <div className="flex flex-col gap-4">
+      <RadioGroup value={code} onValueChange={(v) => setCode(v as AbsenceCode)} aria-label="Decision" className="gap-2">
+        {ABSENCE_OPTIONS.map((o) => (
+          <ChoiceRow key={o.value} label={o.label} description={o.description} selected={code === o.value} className="p-3">
+            <RadioGroupItem value={o.value} />
+          </ChoiceRow>
+        ))}
+      </RadioGroup>
+      {morning && (
+        <RadioGroup value={fullDay ? 'day' : 'shift'} onValueChange={(v) => setFullDay(v === 'day')} aria-label="Scope" className="grid grid-cols-2 gap-2">
+          <ChoiceRow label="Morning only" selected={!fullDay} className="p-3">
+            <RadioGroupItem value="shift" />
+          </ChoiceRow>
+          <ChoiceRow label="Full day" selected={fullDay} className="p-3">
+            <RadioGroupItem value="day" />
+          </ChoiceRow>
+        </RadioGroup>
+      )}
+      <label className={cn('flex items-center gap-2 text-sm', code === 'Ro' && 'opacity-50')}>
+        <Checkbox checked={code !== 'Ro' && ruleBreach} disabled={code === 'Ro'} onCheckedChange={(v) => setRuleBreach(v === true)} />
+        Time-rule breach (adds one violation)
+      </label>
+      <div className="flex flex-col gap-2.5">
+        <Button size="lg" className="w-full" onClick={() => decide(code)} {...busyProps(act, 'decide')}>
+          <CheckIcon aria-hidden="true" />
+          Confirm
+        </Button>
+        <Button variant="outline" size="lg" className="w-full" asChild>
+          <Link to={proxyHref}>
+            <ClockIcon aria-hidden="true" />
+            Proxy punch
+          </Link>
+        </Button>
+        <Button variant="outline" size="lg" className="w-full" onClick={() => decide('pending')} {...busyProps(act, 'pending')}>
+          <PauseCircleIcon aria-hidden="true" />
+          Pending
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -270,7 +342,8 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                   )}
                   <AlertDescription>
                     <p className="font-semibold">
-                      {decidedVerb(s.status)} by {s.decidedByName} at {formatTime(s.decidedAt)}
+                      {r.absence !== null ? absenceLabel(r.absence) : decidedVerb(s.status)} by {s.decidedByName} at{' '}
+                      {formatTime(s.decidedAt)}
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -327,48 +400,54 @@ export function ApprovalCard({ view: v, act }: { view: ApprovalViewDto; act: Act
                     </AlertDescription>
                   </Alert>
                 )}
-                {s.approveBlocked === 'WEEK_USED' && (
-                  <Alert variant="warning" role="status">
-                    <AlertTriangleIcon aria-hidden="true" />
-                    <AlertDescription>
-                      <p>Grace has already been used this week, so this cannot be accepted. You can still reject it.</p>
-                    </AlertDescription>
-                  </Alert>
+                {r.type === 'ABSENT_SHIFT' ? (
+                  <AbsentDecision request={r} act={act} version={version} />
+                ) : (
+                  <>
+                  {s.approveBlocked === 'WEEK_USED' && (
+                    <Alert variant="warning" role="status">
+                      <AlertTriangleIcon aria-hidden="true" />
+                      <AlertDescription>
+                        <p>Grace has already been used this week, so this cannot be accepted. You can still reject it.</p>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  <div className="flex flex-col gap-2.5">
+                    <Button
+                      size="lg"
+                      className="w-full"
+                      onClick={() => decide('approve')}
+                      loading={act.busy === 'approve'}
+                      disabled={act.busy !== null || s.approveBlocked === 'WEEK_USED'}
+                    >
+                      <CheckIcon aria-hidden="true" />
+                      Accept
+                    </Button>
+                    <Button variant="outline" size="lg" className="w-full" onClick={() => decide('pending')} {...busyProps(act, 'pending')}>
+                      <PauseCircleIcon aria-hidden="true" />
+                      Pending
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="w-full border-destructive-border text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
+                      onClick={() => setRejecting(true)}
+                      {...busyProps(act, 'reject')}
+                    >
+                      <XIcon aria-hidden="true" />
+                      Reject
+                    </Button>
+                  </div>
+                  <RejectDialog
+                    open={rejecting}
+                    onOpenChange={setRejecting}
+                    onConfirm={(note) => {
+                      setRejecting(false);
+                      decide('reject', note);
+                    }}
+                  />
+                  </>
                 )}
-                <div className="flex flex-col gap-2.5">
-                  <Button
-                    size="lg"
-                    className="w-full"
-                    onClick={() => decide('approve')}
-                    loading={act.busy === 'approve'}
-                    disabled={act.busy !== null || s.approveBlocked === 'WEEK_USED'}
-                  >
-                    <CheckIcon aria-hidden="true" />
-                    Accept
-                  </Button>
-                  <Button variant="outline" size="lg" className="w-full" onClick={() => decide('pending')} {...busyProps(act, 'pending')}>
-                    <PauseCircleIcon aria-hidden="true" />
-                    Pending
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="w-full border-destructive-border text-destructive hover:bg-destructive-soft hover:text-destructive-soft-foreground"
-                    onClick={() => setRejecting(true)}
-                    {...busyProps(act, 'reject')}
-                  >
-                    <XIcon aria-hidden="true" />
-                    Reject
-                  </Button>
-                </div>
-                <RejectDialog
-                  open={rejecting}
-                  onOpenChange={setRejecting}
-                  onConfirm={(note) => {
-                    setRejecting(false);
-                    decide('reject', note);
-                  }}
-                />
               </>
             )}
           </CardContent>

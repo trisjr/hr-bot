@@ -14,6 +14,13 @@ export interface ApprovalOutcome {
   at: Date;
 }
 
+/** Kết quả trên thẻ ca vắng: "Leave (P), full day by Ngọc at 09:12", hoặc "Checked in at 08:40" (`by = null`). */
+export interface AbsentOutcome {
+  status: string;
+  by: string | null;
+  at: Date;
+}
+
 type WithDate<T> = T & { workDate: LocalDate };
 
 /** Ý định thông báo: nơi gọi nói gửi gì, `NotificationSender` quyết dựng thẻ thế nào. */
@@ -23,7 +30,17 @@ export type CardIntent =
   | WithDate<{ kind: 'APPROVAL'; requestId: string; outcome: ApprovalOutcome | null }>
   | WithDate<{ kind: 'REPORT'; period: 'Ngày' | 'Tuần'; audience: ReportAudience }>
   | WithDate<{ kind: 'EXPORT_READY'; month: string; url: string }>
-  | WithDate<{ kind: 'ADMIN_ALERT'; alertId: string; message: string }>;
+  | WithDate<{ kind: 'ADMIN_ALERT'; alertId: string; message: string }>
+  | WithDate<{
+      kind: 'ABSENT_SHIFT';
+      requestId: string;
+      personnelId: string;
+      name: string;
+      shift: ShiftName;
+      outcome: AbsentOutcome | null;
+    }>
+  /** Tin gộp gửi Head: ca vắng của Unit mình ở một lần kiểm (08:30 hoặc 14:00). */
+  | WithDate<{ kind: 'ABSENT_DIGEST'; shift: ShiftName; unit: string; names: string[] }>;
 
 export interface CardSender {
   /** Ném lỗi khi không gửi được, kể cả khi không tìm được email của người nhận. */
@@ -38,7 +55,10 @@ function discriminator(intent: CardIntent): string[] {
     case 'CHECK_OUT':
       return [intent.shift];
     case 'APPROVAL':
+    case 'ABSENT_SHIFT':
       return [intent.requestId];
+    case 'ABSENT_DIGEST':
+      return [intent.shift];
     case 'REPORT':
       return intent.audience.role === 'Head'
         ? [intent.period, intent.audience.role, intent.audience.unit]

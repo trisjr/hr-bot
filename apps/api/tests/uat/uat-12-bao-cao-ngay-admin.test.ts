@@ -83,7 +83,8 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
   });
 
   it('10. Cần xử lý ngay: 3 người thiếu dữ liệu kèm gợi ý chấm hộ, 1 đơn chờ Admin, 3 lỗi dữ liệu', () => {
-    const actions = listOf(doc, 'Immediate Actions');
+    // Ca vắng còn mở (issue #36) cũng là việc chờ Admin; nội dung báo cáo cho ca vắng thuộc issue #40.
+    const actions = listOf(doc, 'Immediate Actions').filter((a) => !a.includes('Absent shift'));
     expect(actions).toHaveLength(7);
     expect(actions[0]).toBe('Phạm Head Ocean: missing afternoon Check-in, add by proxy punch if there is a valid reason');
     expect(actions).toContain('Nguyễn Văn A: Late grace request pending Admin approval');
@@ -110,6 +111,7 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
   it('Đơn chờ duyệt: đơn LATE_GRACE chờ Admin có nút duyệt 1 chạm', () => {
     const s = sectionOf(doc, 'Pending Approvals');
     if (s.kind !== 'list') throw new Error('cần danh sách');
-    expect(s.items.map((i) => i.approvalRequestId)).toEqual([GRACE_REQUEST]);
+    const notAbsent = s.items.filter((i) => !i.approvalRequestId?.includes('-ABSENT_SHIFT-'));
+    expect(notAbsent.map((i) => i.approvalRequestId)).toEqual([GRACE_REQUEST]);
   });
 });

@@ -19,7 +19,10 @@ export function linkFor(intent: CardIntent, baseUrl: string): string {
     case 'CHECK_OUT':
       return `${baseUrl}/`;
     case 'APPROVAL':
+    case 'ABSENT_SHIFT':
       return `${baseUrl}/duyet/${encodeURIComponent(intent.requestId)}`;
+    case 'ABSENT_DIGEST':
+      return `${baseUrl}/bao-cao/ngay/${intent.workDate}`;
     case 'REPORT':
       return `${baseUrl}/bao-cao/${intent.period === 'Ngày' ? 'ngay' : 'tuan'}/${intent.workDate}`;
     case 'EXPORT_READY':
@@ -70,6 +73,23 @@ function copyOf(intent: CardIntent): Copy {
       return { title: `Timesheet ${intent.month}`, lines: ['The timesheet export file is ready.'], button: 'Open file' };
     case 'ADMIN_ALERT':
       return { title: 'Alert', lines: [intent.message], button: "Open today's report" };
+    case 'ABSENT_SHIFT': {
+      const o = intent.outcome;
+      return {
+        title: `Absent shift: ${intent.name}`,
+        lines: [
+          `${intent.name} has not checked in for the ${shiftWord(intent.shift)} shift on ${date}.`,
+          o === null ? 'Waiting for an Admin decision.' : `${o.status}${o.by === null ? '' : ` by ${o.by}`} at ${formatTime(o.at)}`,
+        ],
+        button: 'Open absent shift',
+      };
+    }
+    case 'ABSENT_DIGEST':
+      return {
+        title: `Absent ${shiftWord(intent.shift)} shift, ${intent.unit}`,
+        lines: [`Not checked in for the ${shiftWord(intent.shift)} shift on ${date}:`, ...intent.names.map((n) => `- ${n}`)],
+        button: "Open today's report",
+      };
   }
 }
 

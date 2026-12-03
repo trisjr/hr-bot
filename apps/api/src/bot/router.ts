@@ -2,6 +2,7 @@ import type { Employee } from '../shared/model/employee.js';
 import { parseActionData, REMOVED_VERB_MESSAGE, REMOVED_VERBS } from './action-data.js';
 import { submitProxy } from './commands/proxy.js';
 import { notice, type BotDeps } from './deps.js';
+import { handleAbsenceDecision } from './handlers/absence.js';
 import { handleDecision, handleReopen } from './handlers/approval.js';
 import { handleLateReason } from './handlers/late.js';
 import { handleRecheckLogwork } from './handlers/logwork.js';
@@ -37,6 +38,8 @@ export async function routeAction(
       return handleRecheckLogwork(deps, actor, a);
     case 'decide':
       return handleDecision(deps, actor, a);
+    case 'decideAbsence':
+      return handleAbsenceDecision(deps, actor, a);
     case 'reopen':
       return handleReopen(deps, actor, a);
     case 'proxy':

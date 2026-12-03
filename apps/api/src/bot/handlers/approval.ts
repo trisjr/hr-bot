@@ -3,7 +3,7 @@ import { recordIdOf } from '../../shared/model/attendance.js';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { isOpenRequest, type HrRequest, type RequestStatus } from '../../shared/model/request.js';
-import type { ApprovalOutcome } from '../../shared/ports/card-sender.js';
+import type { AbsentOutcome, ApprovalOutcome, CardIntent } from '../../shared/ports/card-sender.js';
 import type { ActionData } from '../action-data.js';
 import { refuseDecision, refuseReopen, statusLogEntry, type AdminItem, type Refusal } from '../admin-item.js';
 import { canDecide } from '../approver.js';
@@ -16,20 +16,25 @@ import { weekRequestsOf } from './late.js';
 
 export { canDecide };
 
-const NO_PERMISSION = 'You do not have permission to decide on this request.';
+export const NO_PERMISSION = 'You do not have permission to decide on this request.';
 
 /** Lượt xử lý hoặc mở lại bị `admin-item` từ chối khi kiểm tra trên bản mới nhất trong `mutate`. */
-class RefusedError extends Error {
+export class RefusedError extends Error {
   constructor(readonly refusal: Refusal) {
     super(refusal);
     this.name = 'RefusedError';
   }
 }
 
-const asItem = (r: HrRequest): AdminItem => ({ subject: r.personnelId, open: isOpenRequest(r.status), version: r.version });
+export const asItem = (r: HrRequest): AdminItem => ({ subject: r.personnelId, open: isOpenRequest(r.status), version: r.version });
 
-/** Chỉ đơn ân hạn đã có kết quả cuối mới mở lại được; đơn giải trình đã ghi mốc khi duyệt nên không mở lại. */
-const reopenable = (r: HrRequest) => r.type === 'LATE_GRACE' && (r.status === 'Đã duyệt' || r.status === 'Từ chối');
+/**
+ * Chỉ đơn ân hạn và ca vắng đã có kết quả cuối mới mở lại được; đơn giải trình đã ghi mốc khi duyệt nên không mở
+ * lại, ca vắng đã hủy vì người đó bấm In thì không còn gì để quyết.
+ */
+const reopenable = (r: HrRequest) =>
+  (r.type === 'LATE_GRACE' && (r.status === 'Đã duyệt' || r.status === 'Từ chối')) ||
+  (r.type === 'ABSENT_SHIFT' && r.status === 'Đã duyệt');
 
 const nameOf = (employees: Employee[], personnelId: string | null) =>
   employees.find((e) => e.personnelId === personnelId)?.fullName ?? personnelId ?? '—';
@@ -101,7 +106,10 @@ export async function approvalStateOf(
 }
 
 /** Báo cho người bấm trễ: đơn đã đổi từ lúc người đó mở trang. */
-function staleMessage(r: HrRequest, employees: Employee[]): string {
+export function staleMessage(r: HrRequest, employees: Employee[]): string {
+  if (r.status === 'Đã hủy' && r.decidedAt !== null) {
+    return `${nameOf(employees, r.personnelId)} checked in at ${formatTime(r.decidedAt)}; this absent shift is closed.`;
+  }
   if (r.decidedBy !== null && r.decidedAt !== null) {
     return `Already decided by ${nameOf(employees, r.decidedBy)} at ${formatTime(r.decidedAt)} (${REQUEST_STATUS_LABELS[r.status]}).`;
   }
@@ -109,7 +117,7 @@ function staleMessage(r: HrRequest, employees: Employee[]): string {
 }
 
 /** Ghi log đổi trạng thái; lỗi thì chỉ báo Admin, lượt xử lý vẫn giữ (như G3 của `writeDay`). */
-async function appendStatusLog(deps: BotDeps, entry: Omit<AdjustmentLog, 'id'>): Promise<void> {
+export async function appendStatusLog(deps: BotDeps, entry: Omit<AdjustmentLog, 'id'>): Promise<void> {
   try {
     await deps.logs.append([entry]);
   } catch (e) {
@@ -174,13 +182,29 @@ async function applyEffects(deps: BotDeps, request: HrRequest, employees: Employ
   }
 }
 
+/** Thẻ của việc trong Nhóm Admin, cùng `cardKey` với thẻ đã gửi. */
+export function absentCardIntent(request: HrRequest, employees: Employee[], outcome: AbsentOutcome | null): CardIntent {
+  return {
+    kind: 'ABSENT_SHIFT',
+    workDate: request.workDate,
+    requestId: request.requestId,
+    personnelId: request.personnelId,
+    name: nameOf(employees, request.personnelId),
+    shift: request.shift ?? 'Sáng',
+    outcome,
+  };
+}
+
+/** Thẻ của việc trong Nhóm Admin sau một lần xử lý hoặc mở lại. */
+export function groupCardIntent(request: HrRequest, employees: Employee[], outcome: ApprovalOutcome): CardIntent {
+  if (request.type === 'ABSENT_SHIFT') return absentCardIntent(request, employees, outcome);
+  return { kind: 'APPROVAL', workDate: request.workDate, requestId: request.requestId, outcome };
+}
+
 /** Cập nhật thẻ của đơn trong Nhóm Admin; lỗi thì chỉ báo Admin, lượt xử lý vẫn giữ. */
-async function updateGroupCard(deps: BotDeps, request: HrRequest, status: ApprovalOutcome['status'], actor: Employee, now: Date) {
+export async function updateGroupCard(deps: BotDeps, request: HrRequest, intent: CardIntent, status: string, now: Date) {
   try {
-    await deps.cards.update(
-      { kind: 'adminChat' },
-      { kind: 'APPROVAL', workDate: request.workDate, requestId: request.requestId, outcome: { status, by: actor.fullName, at: now } },
-    );
+    await deps.cards.update({ kind: 'adminChat' }, intent);
   } catch (e) {
     deps.logger.error('Không cập nhật được thẻ trong Nhóm Admin', { requestId: request.requestId, error: String(e) });
     await alertAdmin(
@@ -215,6 +239,7 @@ export async function handleDecision(
   if (request === null) return notice('Request not found.');
   // 1. Chỉ Admin, không phải đơn của chính mình. Người khác không thấy chi tiết đơn, kể cả người nộp.
   if (!canDecide(actor, request)) return notice(NO_PERMISSION);
+  if (request.type === 'ABSENT_SHIFT') return notice('Absent shifts are decided with the absent shift options.');
 
   const fromReport = a.from === 'report';
   const title = `${REQUEST_TITLE[request.type]} by ${nameOf(employees, request.personnelId)}`;
@@ -283,7 +308,8 @@ export async function handleDecision(
     }),
   );
   const ok = await applyEffects(deps, decided, employees, actor, now);
-  await updateGroupCard(deps, decided, DECISION_OUTCOME[a.decision], actor, now);
+  const outcome = { status: DECISION_OUTCOME[a.decision], by: actor.fullName, at: now };
+  await updateGroupCard(deps, decided, groupCardIntent(decided, employees, outcome), outcome.status, now);
   return respond(decided, decidedMessage(decided), !ok);
 }
 
@@ -297,7 +323,9 @@ export async function handleReopen(
   const [request, employees] = await Promise.all([deps.requests.get(a.requestId), deps.employees.list()]);
   if (request === null) return notice('Request not found.');
   if (!canDecide(actor, request)) return notice(NO_PERMISSION);
-  if (request.type !== 'LATE_GRACE') return notice('Only late grace requests can be reopened.');
+  if (request.type !== 'LATE_GRACE' && request.type !== 'ABSENT_SHIFT') {
+    return notice('Only late grace requests and absent shifts can be reopened.');
+  }
 
   let previous: RequestStatus = request.status;
   let reopened: HrRequest;
@@ -306,7 +334,7 @@ export async function handleReopen(
       const refusal = refuseReopen(asItem(current), actor, a.version, a.reason);
       if (refusal !== null) throw new RefusedError(refusal);
       previous = current.status;
-      return { ...current, status: 'Chờ duyệt', decidedBy: null, decidedAt: null, version: current.version + 1 };
+      return { ...current, status: 'Chờ duyệt', decidedBy: null, decidedAt: null, absence: null, version: current.version + 1 };
     });
   } catch (e) {
     if (!(e instanceof RefusedError)) throw e;
@@ -336,6 +364,7 @@ export async function handleReopen(
     }),
   );
   await applyEffects(deps, reopened, employees, actor, now);
-  await updateGroupCard(deps, reopened, 'Reopened', actor, now);
+  const outcome = { status: 'Reopened' as const, by: actor.fullName, at: now };
+  await updateGroupCard(deps, reopened, groupCardIntent(reopened, employees, outcome), outcome.status, now);
   return viewResult(await approvalView(deps, reopened, employees, await approvalStateOf(deps, reopened, employees, true)));
 }

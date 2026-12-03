@@ -250,11 +250,14 @@ export const LABELS = {
       LATE_GRACE: 'Late grace request',
       MISSING_PUNCH: 'Missing punch explanation',
       NO_LOGWORK: 'Missing logwork explanation',
+      ABSENT_SHIFT: 'Absent shift',
     },
     violation: {
       LATE_NOT_GRACED: 'late without grace',
       EARLY_LEAVE: 'early departure',
       NO_LOGWORK: 'missing logwork',
+      ABSENT_UNEXCUSED: 'absent without leave',
+      TIME_RULE_BREACH: 'time-rule breach',
     },
   },
 } as const;

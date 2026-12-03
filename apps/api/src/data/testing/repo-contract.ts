@@ -250,6 +250,15 @@ export function describeRepoContract(
       expect((await requests.get(created.requestId))!.reason).toBe('');
     });
 
+    test('quyết định ca vắng ghi rồi đọc lại đúng; đơn mới chưa có quyết định', async () => {
+      const { requests } = await make();
+      const created = await requests.create(request({ type: 'ABSENT_SHIFT', shift: 'Sáng' }));
+      expect(created.absence).toBeNull();
+      const absence = { code: 'KL' as const, fullDay: true, ruleBreach: true };
+      await requests.mutate(created.requestId, (r) => ({ ...r, status: 'Đã duyệt', absence }));
+      expect((await requests.get(created.requestId))!.absence).toEqual(absence);
+    });
+
     test('mutate đơn không tồn tại thì reject', async () => {
       const { requests } = await make();
       await expect(requests.mutate('REQ-x', (r) => r)).rejects.toThrow();

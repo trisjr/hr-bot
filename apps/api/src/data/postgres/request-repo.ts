@@ -2,6 +2,7 @@ import { KeyedQueue } from '../../shared/keyed-queue.js';
 import type { ShiftName } from '../../shared/model/attendance.js';
 import {
   requestIdOf,
+  type AbsenceDecision,
   type HrRequest,
   type NewHrRequest,
   type RequestStatus,
@@ -27,11 +28,12 @@ interface Row {
   submit_deadline: Date | null;
   created_at: Date;
   version: number;
+  absence: AbsenceDecision | null;
 }
 
 const UPSERT = upsertSql('requests', 'request_id', [
   'request_id', 'type', 'personnel_id', 'work_date', 'shift', 'reason', 'note', 'status',
-  'approver', 'decided_by', 'decided_at', 'submit_deadline', 'created_at', 'version',
+  'approver', 'decided_by', 'decided_at', 'submit_deadline', 'created_at', 'version', 'absence',
 ]);
 
 function toRequest(r: Row): HrRequest {
@@ -50,6 +52,7 @@ function toRequest(r: Row): HrRequest {
     submitDeadline: r.submit_deadline,
     createdAt: r.created_at,
     version: r.version,
+    absence: r.absence,
   };
 }
 
@@ -74,6 +77,7 @@ async function write(q: Queryable, r: HrRequest): Promise<void> {
     r.submitDeadline,
     r.createdAt,
     r.version,
+    r.absence === null ? null : JSON.stringify(r.absence),
   ]);
 }
 
@@ -91,7 +95,7 @@ export class PgRequestRepo implements RequestRepo {
       this.db.transaction(async (tx) => {
         const existing = await read(tx, requestId, ' FOR UPDATE');
         if (!existing) {
-          await write(tx, { ...req, requestId, createdAt: this.clock.now(), version: 0 });
+          await write(tx, { ...req, absence: req.absence ?? null, requestId, createdAt: this.clock.now(), version: 0 });
         } else {
           return existing;
         }

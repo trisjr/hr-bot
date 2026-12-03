@@ -13,8 +13,15 @@ export type Role = 'Member' | 'Head' | 'Admin' | 'CEO';
 export type ShiftName = 'Sáng' | 'Chiều';
 /** Loại nghỉ phép, như `LeaveType` của domain. */
 export type LeaveType = 'P' | 'Ô' | 'KL';
-export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK';
-export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn';
+export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSENT_SHIFT';
+export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn' | 'Đã hủy';
+
+/** Bản JSON của `AbsenceDecision`: quyết định của Admin cho một ca vắng. */
+export interface AbsenceDecisionDto {
+  code: 'P' | 'KL' | 'Ro';
+  fullDay: boolean;
+  ruleBreach: boolean;
+}
 
 export interface MeDto {
   upn: string;
@@ -39,6 +46,7 @@ export interface HrRequestDto {
   createdAt: IsoDateTime;
   /** Gửi kèm khi quyết hoặc mở lại đơn; lệch với server thì lượt đó bị từ chối. */
   version: number;
+  absence: AbsenceDecisionDto | null;
 }
 
 /** Bản JSON của `DailyLogwork` (`shared/ports/logwork.ts`); `time` là `HH:MM`. */

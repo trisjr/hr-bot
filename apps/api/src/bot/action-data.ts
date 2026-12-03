@@ -24,6 +24,17 @@ export type ActionData =
       /** Phiên bản đơn người bấm đã thấy (`HrRequest.version`). */
       version: number;
     }
+  | {
+      verb: 'decideAbsence';
+      requestId: string;
+      /** `Ro`: vắng không phép. `pending`: giữ ca vắng mở. */
+      decision: 'P' | 'KL' | 'Ro' | 'pending';
+      /** Chỉ ca sáng: quyết định phủ cả ca chiều. */
+      fullDay: boolean;
+      /** Ô "Vi phạm nội quy về thời gian", chỉ áp cho P và KL. */
+      ruleBreach: boolean;
+      version: number;
+    }
   | { verb: 'reopen'; requestId: string; reason: string; version: number }
   | {
       verb: 'proxy';
@@ -63,6 +74,7 @@ const id = z.string().min(1);
 /** Ô nhập bỏ trống thì form trên site có thể không gửi khóa đó. */
 const input = z.string().default('');
 const version = z.string().regex(/^\d+$/).transform(Number);
+const flag = z.enum(['true', 'false']).default('false').transform((s) => s === 'true');
 const optionalId = z.preprocess((v) => (v === '' || v === undefined ? null : v), id.nullable());
 
 const schema = z.discriminatedUnion('verb', [
@@ -82,6 +94,14 @@ const schema = z.discriminatedUnion('verb', [
     decision: z.enum(['approve', 'pending', 'reject']),
     note: input,
     from: z.enum(['approval', 'report']),
+    version,
+  }),
+  z.object({
+    verb: z.literal('decideAbsence'),
+    requestId: id,
+    decision: z.enum(['P', 'KL', 'Ro', 'pending']),
+    fullDay: flag,
+    ruleBreach: flag,
     version,
   }),
   z.object({ verb: z.literal('reopen'), requestId: id, reason: input, version }),

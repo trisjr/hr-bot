@@ -8,6 +8,9 @@ export type CalendarRules = Pick<AttendanceRules, 'isWorkingDay'>;
 /** Hằng số giờ của design mục 8, 11, 12. Giờ ca lấy từ `config.shifts`. */
 export const CHAIN_1800_AT = parseLocalTime('18:00');
 const CHAIN_1815_AT = parseLocalTime('18:15');
+/** Giờ kiểm ca vắng (issue #36). */
+const ABSENT_AM_AT = parseLocalTime('08:30');
+const ABSENT_PM_AT = parseLocalTime('14:00');
 /** Domain đóng Out chiều lúc này (`src/domain/shift.ts`). */
 export const END_OF_DAY_AT = parseLocalTime('23:59');
 const MONTH_CLOSE_AT = parseLocalTime('10:30');
@@ -66,8 +69,10 @@ export function daySlots(i: DayScheduleInput): Slot[] {
   const d = i.date;
   return [
     slotOf('CHECK_IN_AM', d, at(morning.start), at(morning.end)),
+    slotOf('ABSENT_AM', d, at(ABSENT_AM_AT), at(morning.end)),
     slotOf('CHECK_OUT_AM', d, at(morning.end), at(afternoon.start)),
     slotOf('CHECK_IN_PM', d, at(afternoon.start), at(afternoon.end)),
+    slotOf('ABSENT_PM', d, at(ABSENT_PM_AT), at(afternoon.end)),
     slotOf('CHECK_OUT_PM', d, at(afternoon.end), eod),
     slotOf('CHAIN_1800', d, at(CHAIN_1800_AT), eod),
     slotOf('CHAIN_1815', d, at(CHAIN_1815_AT), eod),

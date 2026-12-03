@@ -3,6 +3,7 @@ import { formatDate } from '../../shared/format.js';
 import { addDays, instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { writeDay } from '../day-write.js';
+import { voidAbsentShift } from '../handlers/absence.js';
 import type { BotDeps } from '../deps.js';
 import { SLOT_LABELS } from '../labels.js';
 import { applyPunch, shiftOf } from '../punches.js';
@@ -16,9 +17,10 @@ const refuse = (text: string): ActionResult => ({ kind: 'message', text });
 const inScope = (e: Employee, date: LocalDate) =>
   e.active && e.attendanceRequired && e.startDate <= date && (e.endDate === null || e.endDate >= date);
 
-function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee, now: Date, overwrite: boolean) {
+/** Ghi một mốc chấm hộ; mốc In thì ca vắng của ca đó thôi là ca vắng. */
+async function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee, now: Date, overwrite: boolean) {
   const at = instantAt(a.workDate, a.time);
-  return writeDay(deps, {
+  const written = await writeDay(deps, {
     employee,
     workDate: a.workDate,
     now,
@@ -35,6 +37,11 @@ function proxyWrite(deps: BotDeps, actor: Employee, a: Proxy, employee: Employee
         overwrite,
       }),
   });
+  if (written.changes.length > 0 && (a.slot === 'inMorning' || a.slot === 'inAfternoon')) {
+    const shift = shiftOf(a.slot);
+    await voidAbsentShift(deps, { person: employee, workDate: a.workDate, shift, inAt: at, actor: actor.personnelId, now });
+  }
+  return written;
 }
 
 /** Chấm hộ, trang `/admin/cham-ho` (design mục 9, C13). */

@@ -1,4 +1,4 @@
-import type { RequestStatus, RequestType, Role, ShiftName } from '@hr-bot/contract';
+import type { AbsenceDecisionDto, RequestStatus, RequestType, Role, ShiftName } from '@hr-bot/contract';
 
 /** Display labels matching `apps/api/src/bot/labels.ts`. */
 
@@ -8,6 +8,7 @@ export const REQUEST_TITLE: Record<RequestType, string> = {
   LATE_GRACE: 'Late grace request',
   MISSING_PUNCH: 'Missing punch explanation',
   NO_LOGWORK: 'Missing logwork explanation',
+  ABSENT_SHIFT: 'Absent shift',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -35,4 +36,11 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   'Đã duyệt': 'Accepted',
   'Từ chối': 'Rejected',
   'Quá hạn': 'Expired',
+  'Đã hủy': 'Checked in',
 };
+
+/** Ca vắng đã quyết: "Leave (P), full day, time-rule breach", như `absenceLabel` của API. */
+export function absenceLabel(a: AbsenceDecisionDto): string {
+  const code = { P: 'Leave (P)', KL: 'Unpaid leave (KL)', Ro: 'Absent without leave (Ro)' }[a.code];
+  return [code, a.fullDay ? 'full day' : null, a.ruleBreach ? 'time-rule breach' : null].filter(Boolean).join(', ');
+}

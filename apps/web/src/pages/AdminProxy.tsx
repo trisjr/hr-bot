@@ -10,6 +10,7 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
@@ -172,11 +173,18 @@ function EmployeeCombobox({
   );
 }
 
+/** Mốc hợp lệ từ query `slot` (nút Chấm hộ của ca vắng mở trang này kèm người, ngày và mốc). */
+const isSlot = (s: string | null): s is SlotKey => s !== null && s in SLOT_LABELS;
+
 function ProxyForm({ people }: { people: AdminEmployeeOptionDto[] }) {
+  const [params] = useSearchParams();
   const [mode, setMode] = useState<Mode>('one');
-  const [personnelId, setPersonnelId] = useState('');
-  const [slot, setSlot] = useState<SlotKey>('inMorning');
-  const [workDate, setWorkDate] = useState(todayVn);
+  const [personnelId, setPersonnelId] = useState(() => params.get('personnelId') ?? '');
+  const [slot, setSlot] = useState<SlotKey>(() => {
+    const s = params.get('slot');
+    return isSlot(s) ? s : 'inMorning';
+  });
+  const [workDate, setWorkDate] = useState(() => params.get('workDate') ?? todayVn());
   const [time, setTime] = useState(() => formatTime(new Date().toISOString()));
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Errors>({});

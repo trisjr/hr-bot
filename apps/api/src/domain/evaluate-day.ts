@@ -1,6 +1,6 @@
 import type { ShiftName, ShiftStatus } from '../shared/model/attendance.js';
 import type { LeaveType } from '../shared/model/leave.js';
-import { isOpenRequest } from '../shared/model/request.js';
+import { isFullDayAbsence, isOpenRequest, type HrRequest } from '../shared/model/request.js';
 import type {
   DayDetail,
   DayInput,
@@ -26,6 +26,10 @@ export interface ShiftEval {
   grace: 'none' | 'pending' | 'approved';
   /** Out sớm hơn In: số phút muộn và sớm đo từ hai mốc mâu thuẫn. */
   reversed: boolean;
+  /** Ca đã đóng mà không có công vì ca vắng còn chờ Admin quyết (ô `Chờ`). */
+  absencePending: boolean;
+  /** Vi phạm từ quyết định ca vắng (`ABSENT_UNEXCUSED`, `TIME_RULE_BREACH`), chỉ ở ca của chính đơn. */
+  absenceViolations: Violation[];
 }
 
 export interface DayEval {
@@ -53,6 +57,8 @@ function shiftEval(kind: ShiftEval['kind'], fields: Partial<ShiftEval> = {}): Sh
     earlyMinutes: 0,
     grace: 'none',
     reversed: false,
+    absencePending: false,
+    absenceViolations: [],
     ...fields,
   };
 }
@@ -109,13 +115,46 @@ function evalWorkShift(input: DayInput, shift: ShiftName): ShiftEval {
   return shiftEval('work', { ...base, status: 'Vắng (Ro)', half: 'Ro' });
 }
 
+/**
+ * Ca vắng phủ ca `shift`: ca vắng của chính ca đó, hoặc ca sáng đã quyết "Full day". Ca vắng đã hủy (người đó bấm In)
+ * không tính.
+ */
+function absenceFor(input: DayInput, shift: ShiftName): HrRequest | null {
+  const absences = input.requests.filter((r) => r.type === 'ABSENT_SHIFT' && (isOpenRequest(r.status) || r.status === 'Đã duyệt'));
+  return (
+    absences.find((r) => r.shift === shift) ??
+    absences.find((r) => shift === 'Chiều' && isFullDayAbsence(r)) ??
+    null
+  );
+}
+
+/**
+ * Ca không có mốc In mà có ca vắng (mốc In luôn thắng): P, KL theo quyết định; Vắng không phép là `Ro` kèm một vi phạm;
+ * ô vi phạm nội quy thêm một vi phạm. Vi phạm chỉ ghi ở ca của đơn, nên "Full day" vẫn là một vi phạm. Ca vắng chưa
+ * quyết hoặc Pending: không có công, ca đã đóng thì ô là `Chờ`. `null`: không có ca vắng, tính như ca làm.
+ */
+function evalAbsentShift(input: DayInput, shift: ShiftName): ShiftEval | null {
+  const absence = absenceFor(input, shift);
+  if (absence === null || punchesOf(input, shift).punchIn !== null) return null;
+  const decision = absence.absence;
+  if (absence.status !== 'Đã duyệt' || decision === null) {
+    const work = evalWorkShift(input, shift);
+    return work.status === 'Vắng (Ro)' ? { ...work, absencePending: true } : work;
+  }
+  const violations: Violation[] = [];
+  if (absence.shift === shift && decision.code === 'Ro') violations.push('ABSENT_UNEXCUSED');
+  if (absence.shift === shift && decision.ruleBreach) violations.push('TIME_RULE_BREACH');
+  if (decision.code === 'Ro') return shiftEval('work', { status: 'Vắng (Ro)', half: 'Ro', absenceViolations: violations });
+  return shiftEval('leave', { status: LEAVE_STATUS[decision.code], half: decision.code, absenceViolations: violations });
+}
+
 function evalShift(input: DayInput, shift: ShiftName): ShiftEval {
   if (!isInScope(input)) return shiftEval('out-of-scope');
   if (input.holidays.includes(input.workDate)) return shiftEval('holiday', { status: 'Nghỉ lễ (L)', half: 'L' });
   if (dayOfWeek(input.workDate) >= 6) return shiftEval('none');
   const leave = leaveTypeFor(input, shift);
   if (leave !== null) return shiftEval('leave', { status: LEAVE_STATUS[leave], half: leave });
-  return evalWorkShift(input, shift);
+  return evalAbsentShift(input, shift) ?? evalWorkShift(input, shift);
 }
 
 /**
@@ -184,6 +223,7 @@ function cellOf(s: ShiftEval): ShiftCell {
       return s.half;
     case 'work':
       if (s.valid) return s.grace === 'pending' ? 'Chờ' : 'X';
+      if (s.absencePending) return 'Chờ';
       if (s.status === 'Vắng (Ro)') return 'Ro';
       return null;
   }
@@ -193,7 +233,7 @@ function shiftViolations(s: ShiftEval): Violation[] {
   const violations: Violation[] = [];
   if (s.valid && s.lateMinutes > 0 && s.grace === 'none') violations.push('LATE_NOT_GRACED');
   if (s.valid && s.earlyMinutes > 0) violations.push('EARLY_LEAVE');
-  return violations;
+  return [...violations, ...s.absenceViolations];
 }
 
 function shiftDetail(s: ShiftEval): ShiftDetail {
