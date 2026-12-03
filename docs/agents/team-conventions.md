@@ -21,9 +21,12 @@ Mỗi teammate chỉ sửa thư mục mình sở hữu. Cần thay đổi ở th
 | :--- | :--- |
 | `apps/api/src/shared/` (kiểu dữ liệu, interface, config) | lead |
 | `apps/api/src/jobs/` (lịch chạy, chuỗi việc theo giờ, gửi bù, chốt công tháng) | lead |
+| `apps/api/src/notify/` (outbox thông báo, dispatcher, flow Power Automate) | lead |
+| `apps/api/src/api/`, `apps/api/src/site/`, `apps/api/src/service.ts`, `apps/api/src/main.ts` | lead |
+| `apps/web/`, `packages/contract/` | lead |
 | `apps/api/src/domain/` | `attendance-rules` |
 | `apps/api/src/data/`, `apps/api/scripts/provision/` | `sharepoint-store` |
-| `apps/api/src/bot/`, `apps/api/src/cards/` | `teams-bot` |
+| `apps/api/src/bot/` | `teams-bot` |
 | `apps/api/src/integrations/clickup/` | `clickup-logwork` |
 | `apps/api/src/reports/`, `apps/api/src/export/` | `reports-export` |
 | `apps/api/tests/uat/`, `apps/api/scripts/stress/` | `uat-qa` |
