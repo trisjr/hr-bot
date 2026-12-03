@@ -1,5 +1,5 @@
 // Ca vắng lúc 08:30 và 14:00 (issue #36): thẻ vào Nhóm Admin, tin gộp cho Head, quyết định của Admin.
-import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
+import type { ActionResultDto, TodayDto, ViewDto } from '@hr-bot/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { createApi } from '../api/app.js';
@@ -190,5 +190,29 @@ describe('HTTP: tự quyết', () => {
     expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
     expect(await decideAbsence(ADMIN_2, id, 'P')).toMatchObject({ kind: 'view' });
     expect((await h.repos.requests.get(id))?.status).toBe('Đã duyệt');
+  });
+});
+
+describe('Today sau khi Admin quyết ca vắng', () => {
+  test('P "Full day" là nghỉ cả ngày, KL ca sáng là nghỉ ca sáng; Vắng không phép vẫn có khối chấm công', async () => {
+    const { h, app, headers, absentId, decideAbsence } = setup();
+    await runClock(h, vn(DAY, '09:00'));
+    await decideAbsence(ADMIN_1, await absentId('TNM001', 'Sáng'), 'P', { fullDay: true });
+    await decideAbsence(ADMIN_1, await absentId('TNM003', 'Sáng'), 'KL');
+    await decideAbsence(ADMIN_1, await absentId('TNM011', 'Sáng'), 'Ro');
+    const today = async (personnelId: string) =>
+      (await (await app.request('/api/today', { headers: await headers(`${personnelId.toLowerCase()}@tenomad.test`) })).json()) as TodayDto;
+    const shiftsOf = (t: TodayDto) => t.punches.map((p) => (p.view.kind === 'checkIn' || p.view.kind === 'checkOut' ? `${p.view.kind} ${p.view.view.shift}` : p.view.kind));
+
+    const fullDay = await today('TNM001');
+    expect(fullDay).toMatchObject({ dayOff: { kind: 'leave', type: 'P' }, shiftsOnLeave: [], punches: [] });
+
+    const morningKl = await today('TNM003');
+    expect(morningKl).toMatchObject({ dayOff: null, shiftsOnLeave: [{ shift: 'Sáng', type: 'KL' }] });
+    expect(shiftsOf(morningKl)).toEqual(['checkIn Chiều', 'checkOut Chiều']);
+
+    const ro = await today('TNM011');
+    expect(ro).toMatchObject({ dayOff: null, shiftsOnLeave: [] });
+    expect(shiftsOf(ro)).toEqual(['checkIn Sáng', 'checkOut Sáng', 'checkIn Chiều', 'checkOut Chiều']);
   });
 });

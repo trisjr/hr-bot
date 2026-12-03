@@ -1,11 +1,11 @@
 import { punchWindow } from '../bot/windows.js';
 import type { View } from '../bot/view.js';
 import { viewOfIntent } from '../bot/views.js';
-import { isOnLeave, isScheduled, leaveOn } from '../jobs/recipients.js';
+import { isScheduled, leaveOn } from '../jobs/recipients.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { LeaveType } from '../shared/model/leave.js';
-import type { HrRequest } from '../shared/model/request.js';
+import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import { localDateOf } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { pendingForViewer } from '../site/pending.js';
@@ -19,6 +19,22 @@ export interface TodaySources {
 export type DayOff = { kind: 'holiday'; name: string } | { kind: 'weekend' } | { kind: 'leave'; type: LeaveType } | null;
 
 const SHIFTS: ShiftName[] = ['Sáng', 'Chiều'];
+
+/**
+ * Loại nghỉ của ca `shift` từ ca vắng Admin đã quyết P hoặc KL (issue #36): ca vắng của chính ca đó, hoặc ca sáng
+ * quyết "Full day". Vắng không phép không phải nghỉ, nên người đó vẫn có khối chấm công (mốc In luôn thắng).
+ */
+function absenceLeaveOn(requests: HrRequest[], personnelId: string, shift: ShiftName): LeaveType | undefined {
+  const r = requests.find(
+    (q) =>
+      q.type === 'ABSENT_SHIFT' &&
+      q.personnelId === personnelId &&
+      q.status === 'Đã duyệt' &&
+      (q.shift === shift || (shift === 'Chiều' && isFullDayAbsence(q))),
+  );
+  const code = r?.absence?.code;
+  return code === 'P' || code === 'KL' ? code : undefined;
+}
 
 /**
  * Các khối chấm công hôm nay, lý do ngày hoặc ca không có khối, nguồn mốc hôm nay và đơn chờ
@@ -37,9 +53,10 @@ export async function todayPage(
 }> {
   const today = localDateOf(now);
   const { goLiveDate } = deps.config;
-  const [holidays, leaves, own, pending] = await Promise.all([
+  const [holidays, leaves, requests, own, pending] = await Promise.all([
     deps.holidays.listInRange(today, today),
     deps.leaves.listInRange(today, today),
+    deps.requests.listInRange(today, today),
     deps.attendance.get(recordIdOf(today, employee.personnelId)),
     pendingForViewer(deps, employee, today),
   ]);
@@ -50,29 +67,33 @@ export async function todayPage(
   const scheduled = isScheduled(employee, today, goLiveDate);
   const workingDay = deps.rules.isWorkingDay(today, holidayDates);
   const holiday = holidays.find((h) => h.date === today);
-  const fullDayLeave = leaves.find((l) => l.personnelId === pid && l.date === today && l.half === 'Cả ngày');
+  /** Nghỉ của ca: dòng nghỉ phép trước, rồi quyết định ca vắng. */
+  const leaveTypeOn = (shift: ShiftName) => leaveOn(leaves, pid, today, shift)?.type ?? absenceLeaveOn(requests, pid, shift);
+  const fullDayType =
+    leaves.find((l) => l.personnelId === pid && l.date === today && l.half === 'Cả ngày')?.type ??
+    (requests.some((r) => r.personnelId === pid && isFullDayAbsence(r)) ? absenceLeaveOn(requests, pid, 'Sáng') : undefined);
   const dayOff: DayOff = !scheduled
     ? null
     : holiday !== undefined
       ? { kind: 'holiday', name: holiday.name }
       : !workingDay
         ? { kind: 'weekend' }
-        : fullDayLeave !== undefined
-          ? { kind: 'leave', type: fullDayLeave.type }
+        : fullDayType !== undefined
+          ? { kind: 'leave', type: fullDayType }
           : null;
   // Không còn nghỉ cả ngày nên đơn nghỉ phủ ca nào cũng là đơn nửa ngày của đúng ca đó.
   const shiftsOnLeave =
     scheduled && dayOff === null
       ? SHIFTS.flatMap((shift) => {
-          const leave = leaveOn(leaves, pid, today, shift);
-          return leave === undefined ? [] : [{ shift, type: leave.type }];
+          const type = leaveTypeOn(shift);
+          return type === undefined ? [] : [{ shift, type }];
         })
       : [];
 
   const punches: View[] = [];
   if (scheduled && workingDay) {
     for (const shift of SHIFTS) {
-      if (isOnLeave(leaves, pid, today, shift)) continue;
+      if (leaveTypeOn(shift) !== undefined) continue;
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_IN', workDate: today, shift }, now));
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_OUT', workDate: today, shift, logwork: null }, now));
     }
