@@ -42,7 +42,7 @@ export async function reportDay() {
   h.faults.failFor({ kind: 'person', personnelId: UNREACHED }, `Không gửi được thông báo cho ${UNREACHED}`);
   // Thông báo của TNM040 trong `HR_Notifications` (harness gửi qua `LoggingCardSender`, không qua `NotificationSender`):
   // một cái flow ghi Lỗi, một cái còn Chờ gửi từ đầu tuần.
-  const note = { recipient: 'tnm040@tenomad.test', workDate: d(DAY2), card: {} };
+  const note = { recipient: 'tnm040@tenomad.test', target: 'user' as const, workDate: d(DAY2), card: {} };
   await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-IN`, kind: 'CHECK_IN' });
   h.repos.notifications.markFailed(`NOTI-${DAY2}-IN`, 'Teams 502');
   await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-OUT`, kind: 'CHECK_OUT' });

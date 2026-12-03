@@ -10,7 +10,7 @@ export type RequestDraft = Pick<
 >;
 
 /**
- * Tạo đơn `Chờ duyệt` và gửi thẻ duyệt cho người duyệt (design mục 9).
+ * Tạo đơn `Chờ duyệt` và gửi thẻ duyệt vào Nhóm Admin (design mục 9, issue #35).
  * Đơn trùng mã thì dùng lại, không gửi thẻ lần nữa.
  */
 export async function submitRequest(
@@ -38,16 +38,13 @@ export async function submitRequest(
     return { request, created };
   }
   try {
-    await deps.cards.send(
-      { kind: 'person', personnelId: approver.personnelId },
-      { kind: 'APPROVAL', workDate: request.workDate, requestId },
-    );
+    await deps.cards.send({ kind: 'adminGroup' }, { kind: 'APPROVAL', workDate: request.workDate, requestId, outcome: null });
   } catch (e) {
-    deps.logger.error('Không gửi được thẻ duyệt', { requestId, approver: approver.personnelId, error: String(e) });
+    deps.logger.error('Không gửi được thẻ duyệt vào Nhóm Admin', { requestId, error: String(e) });
     await alertAdmin(
       deps,
       `APPROVAL-FAILED-${requestId}`,
-      `Failed to send approval card for request ${requestId} to ${approver.fullName}: ${String(e)}`,
+      `Failed to send approval card for request ${requestId} to the Admin group chat: ${String(e)}`,
       now,
     );
   }

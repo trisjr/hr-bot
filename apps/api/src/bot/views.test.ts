@@ -23,7 +23,7 @@ describe('viewOfIntent', () => {
         { kind: 'checkOut', view: { shift: 'Chiều', logwork: { status: 'Không' }, state: { kind: 'open' } } },
       ],
       [
-        { kind: 'APPROVAL', workDate: D, requestId: mp.requestId },
+        { kind: 'APPROVAL', workDate: D, requestId: mp.requestId, outcome: null },
         'TNM010',
         at('18:30'),
         {
@@ -92,7 +92,7 @@ describe('viewOfIntent', () => {
     const req = await t.repos.requests.create(
       newRequest({ type: 'MISSING_PUNCH', personnelId: 'TNM001', shift: 'Chiều', status: 'Đã duyệt', approver: 'TNM010', decidedBy: 'TNM021', decidedAt: at('18:50') }),
     );
-    const v = await viewOfIntent(t.deps, 'TNM010', { kind: 'APPROVAL', workDate: D, requestId: req.requestId }, at('19:00'));
+    const v = await viewOfIntent(t.deps, 'TNM010', { kind: 'APPROVAL', workDate: D, requestId: req.requestId, outcome: null }, at('19:00'));
     expect(expectView(v, 'approval').view.state).toMatchObject({
       kind: 'decided',
       status: 'Đã duyệt',

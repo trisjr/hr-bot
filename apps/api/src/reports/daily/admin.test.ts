@@ -260,7 +260,7 @@ test('adminDaily: đơn chờ Head có approvalRequestId và đơn chờ CEO kh�
 
 test('adminDaily: mục Thông báo gửi lỗi liệt kê thông báo Lỗi và Chờ gửi quá 15 phút, không còn mục Chưa cài bot', () => {
   const dataset = matrixDataset();
-  const base = { workDate: MATRIX_DATE, card: {}, updatedAt: MATRIX_CTX.now };
+  const base = { workDate: MATRIX_DATE, card: {}, updatedAt: MATRIX_CTX.now, target: 'user' as const };
   dataset.notifications.push(
     { ...base, key: 'k1', recipient: 'an@example.test', kind: 'CHECK_IN', status: 'Lỗi', error: 'Teams 502', createdAt: MATRIX_CTX.now },
     { ...base, key: 'k2', recipient: 'binh@example.test', kind: 'APPROVAL', status: 'Chờ gửi', error: null, createdAt: new Date('2026-12-08T10:45:00Z') },

@@ -1,7 +1,7 @@
 // Thẻ thông báo tĩnh cho Power Automate: tiêu đề, 1-3 dòng và đúng một nút mở trang trên site (design Power
 // Automate mục 5.2, 5.4). Không có ô nhập, không có nút ghi dữ liệu.
 import type { CardIntent } from '../shared/ports/card-sender.js';
-import { formatDate } from '../shared/format.js';
+import { formatDate, formatTime } from '../shared/format.js';
 import { isoWeekOf } from '../shared/time.js';
 
 export interface NotificationCard {
@@ -50,8 +50,14 @@ function copyOf(intent: CardIntent): Copy {
         button: 'Open attendance page',
       };
     }
-    case 'APPROVAL':
-      return { title: 'Approval needed', lines: ['A new request is waiting for your approval.'], button: 'View request' };
+    case 'APPROVAL': {
+      const o = intent.outcome;
+      return {
+        title: 'Approval request',
+        lines: [o === null ? 'A new request is waiting for an Admin decision.' : `${o.status} by ${o.by} at ${formatTime(o.at)}`],
+        button: 'View request',
+      };
+    }
     case 'REPORT': {
       const week = String(isoWeekOf(intent.workDate).week).padStart(2, '0');
       return {
@@ -67,6 +73,9 @@ function copyOf(intent: CardIntent): Copy {
   }
 }
 
+/** Tiêu đề chung của mọi thẻ: tin đến từ "Workflows", nên dòng này cho người nhận biết là của HR bot. */
+const HEADING = { type: 'TextBlock', text: '[HR BOT - TENOMAD]', weight: 'Bolder', size: 'Medium', wrap: true };
+
 /** Thẻ gửi link đăng nhập (spec mục 7). */
 export function loginLinkCard(url: string): NotificationCard {
   return {
@@ -74,7 +83,8 @@ export function loginLinkCard(url: string): NotificationCard {
     $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
     version: '1.4',
     body: [
-      { type: 'TextBlock', text: 'Sign in to HR Bot', weight: 'Bolder', size: 'Medium', wrap: true },
+      HEADING,
+      { type: 'TextBlock', text: 'Sign in to HR Bot', weight: 'Bolder', wrap: true },
       {
         type: 'TextBlock',
         text: 'Click the button below to sign in. This link can be used once and expires in 10 minutes.',
@@ -92,7 +102,8 @@ export function notificationCard(intent: CardIntent, baseUrl: string): Notificat
     $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
     version: '1.4',
     body: [
-      { type: 'TextBlock', text: `HR Bot: ${title}`, weight: 'Bolder', size: 'Medium', wrap: true },
+      HEADING,
+      { type: 'TextBlock', text: title, weight: 'Bolder', wrap: true },
       ...lines.map((line) => ({ type: 'TextBlock', text: line, wrap: true })),
     ],
     actions: [{ type: 'Action.OpenUrl', title: button, url: linkFor(intent, baseUrl) }],

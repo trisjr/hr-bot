@@ -209,6 +209,12 @@ export class InMemoryNotificationRepo implements NotificationRepo {
     return Promise.resolve();
   }
 
+  replaceCard(key: string, card: unknown): Promise<boolean> {
+    const current = this.items.get(key);
+    if (current) this.items.set(key, { ...current, card: copy(card), status: 'Chờ gửi', error: null, updatedAt: this.clock.now() });
+    return Promise.resolve(current !== undefined);
+  }
+
   listInRange(from: LocalDate, to: LocalDate): Promise<NotificationEntry[]> {
     return Promise.resolve([...this.items.values()].filter((n) => inRange(n.workDate, from, to)).map(copy));
   }

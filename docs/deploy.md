@@ -43,6 +43,7 @@ DATABASE_URL=postgres://hrbot:<mật khẩu>@127.0.0.1:5432/hr_bot
 DATA_DIR=/var/lib/hr-bot
 NOTIFY_FLOW_URLS=<URL bản 1>,<URL bản 2>,...
 NOTIFY_FLOW_SECRET=<secret của flow>
+NOTIFY_ADMIN_CHAT_ID=<ID group chat Nhóm Admin>
 CLICKUP_API_TOKEN=...
 CLICKUP_TEAM_ID=...
 ```
@@ -50,7 +51,7 @@ CLICKUP_TEAM_ID=...
 Các biến còn lại (giờ ca, `PORT`, `WEB_DIST_DIR`) có mặc định, xem README. `WEB_DIST_DIR` bỏ trống thì API dùng `apps/web/dist` trong repo.
 
 - `SITE_BASE_URL` phải trùng đúng origin người dùng gõ vào trình duyệt: mọi `POST` phải có `Origin` khớp nó, và link trong thông báo, link đăng nhập trỏ về đó.
-- `NOTIFY_FLOW_URLS`, `NOTIFY_FLOW_SECRET`: cách dựng flow và lấy URL ở [power-automate-flow.md](power-automate-flow.md). URL flow là bí mật như secret.
+- `NOTIFY_FLOW_URLS`, `NOTIFY_FLOW_SECRET`, `NOTIFY_ADMIN_CHAT_ID`: cách dựng flow, lấy URL và ID group chat Nhóm Admin ở [power-automate-flow.md](power-automate-flow.md). URL flow là bí mật như secret.
 - `DATABASE_URL` dạng `postgres://user:pass@host:5432/db` (hoặc `postgresql://`). Mật khẩu có ký tự đặc biệt thì mã hóa URL (`@` thành `%40`).
 - **`DATA_DIR` dùng đường dẫn tuyệt đối, nằm trên đĩa bền** (không phải `/tmp`, không phải ổ tạm của nhà cung cấp). Mặc định `./data` tính từ thư mục chạy, mà `pnpm --filter @hr-bot/api ...` chạy trong `apps/api`, nên sẽ thành `/opt/hr-bot/apps/api/data`, lẫn với code. Thư mục chứa `exports/` (file xuất công).
 - Chỉ user `hrbot` đọc ghi được `DATA_DIR` (file xuất công có dữ liệu chấm công):

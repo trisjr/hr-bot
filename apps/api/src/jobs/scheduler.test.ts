@@ -96,6 +96,7 @@ describe('scheduler', () => {
         }
         return h.jobDeps.cards.send(target, intent);
       },
+      update: (target, intent) => h.jobDeps.cards.update(target, intent),
     };
     const jobs = createScheduler({ ...h.jobDeps, cards });
 

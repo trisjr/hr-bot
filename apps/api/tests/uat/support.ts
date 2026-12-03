@@ -173,16 +173,12 @@ export class SiteSim {
     return this.pressPunch(personnelId, sent);
   }
 
-  /** Màn duyệt (`APPROVAL`) bot đã gửi cho `approver`, dựng lại như người duyệt đang thấy. */
+  /** Màn duyệt (`APPROVAL`) bot đã gửi vào Nhóm Admin, dựng lại như Admin `approver` thấy khi mở thẻ. */
   async approvalViewFor(approver: string, requestId: string): Promise<View> {
     const sent = this.h.recorder.sent.find(
-      (s) =>
-        s.target.kind === 'person' &&
-        s.target.personnelId === approver &&
-        s.intent.kind === 'APPROVAL' &&
-        s.intent.requestId === requestId,
+      (s) => s.target.kind === 'adminGroup' && s.intent.kind === 'APPROVAL' && s.intent.requestId === requestId,
     );
-    if (!sent || !hasView(sent.intent)) throw new Error(`Chưa gửi thông báo duyệt ${requestId} cho ${approver}`);
+    if (!sent || !hasView(sent.intent)) throw new Error(`Chưa gửi thông báo duyệt ${requestId} vào Nhóm Admin`);
     return this.viewFor(approver, sent.intent);
   }
 }
@@ -217,7 +213,7 @@ export function reportsSent(h: Harness, period: 'Ngày' | 'Tuần', role: 'Admin
           {
             at: s.at,
             workDate: s.intent.workDate,
-            to: s.target.kind === 'person' ? s.target.personnelId : s.target.email,
+            to: s.target.kind === 'person' ? s.target.personnelId : s.target.kind === 'email' ? s.target.email : 'ADMIN_GROUP',
             audience: s.intent.audience,
           },
         ]

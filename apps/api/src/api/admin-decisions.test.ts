@@ -191,6 +191,60 @@ describe('mở lại đơn đã quyết', () => {
   });
 });
 
+describe('Nhóm Admin', () => {
+  const approvalCards = (h: ReturnType<typeof setup>['h'], requestId: string) =>
+    h.recorder.sent.filter((s) => s.intent.kind === 'APPROVAL' && s.intent.requestId === requestId);
+  const updatesOf = (h: ReturnType<typeof setup>['h'], requestId: string) =>
+    h.recorder.updates.flatMap((u) =>
+      u.intent.kind === 'APPROVAL' && u.intent.requestId === requestId ? [{ target: u.target, outcome: u.intent.outcome }] : [],
+    );
+
+  test('đơn ân hạn: đúng một thẻ vào Nhóm Admin, không gửi 1-1 cho Admin nào', async () => {
+    const { h, lateGrace } = setup();
+    const id = await lateGrace(MEMBER, 'TNM001');
+    expect(approvalCards(h, id).map((s) => s.target)).toEqual([{ kind: 'adminGroup' }]);
+    expect(approvalCards(h, id)[0]!.intent).toMatchObject({ outcome: null });
+  });
+
+  test('sau Accept, thẻ được cập nhật với tên người xử lý và giờ', async () => {
+    const { h, lateGrace, decide } = setup();
+    const id = await lateGrace(MEMBER, 'TNM001');
+    h.clock.set(vn(DAY, '09:12'));
+    await decide(ADMIN_1, id, 'approve');
+    expect(updatesOf(h, id)).toEqual([
+      { target: { kind: 'adminGroup' }, outcome: { status: 'Accepted', by: 'Hoàng Admin 1', at: vn(DAY, '09:12') } },
+    ]);
+  });
+
+  test('lượt quyết bị từ chối (đã có người quyết) không cập nhật thẻ', async () => {
+    const { h, lateGrace, decide, versionSeenBy } = setup();
+    const id = await lateGrace(MEMBER, 'TNM001');
+    const stale = await versionSeenBy(id, ADMIN_2);
+    await decide(ADMIN_1, id, 'reject');
+    await decide(ADMIN_2, id, 'approve', stale);
+    expect(updatesOf(h, id).map((u) => u.outcome?.status)).toEqual(['Rejected']);
+  });
+
+  test('Pending, mở lại rồi quyết lại: mỗi lần là một bản cập nhật mới', async () => {
+    const { h, lateGrace, decide, reopen } = setup();
+    const id = await lateGrace(MEMBER, 'TNM001');
+    h.clock.set(vn(DAY, '09:00'));
+    await decide(ADMIN_1, id, 'pending');
+    h.clock.set(vn(DAY, '09:05'));
+    await decide(ADMIN_2, id, 'approve');
+    h.clock.set(vn(DAY, '10:00'));
+    await reopen(ADMIN_2, id, 'Nhân viên gửi thêm bằng chứng');
+    h.clock.set(vn(DAY, '10:30'));
+    await decide(ADMIN_1, id, 'reject');
+    expect(updatesOf(h, id).map((u) => u.outcome)).toEqual([
+      { status: 'Pending', by: 'Hoàng Admin 1', at: vn(DAY, '09:00') },
+      { status: 'Accepted', by: 'Bùi Admin 2', at: vn(DAY, '09:05') },
+      { status: 'Reopened', by: 'Bùi Admin 2', at: vn(DAY, '10:00') },
+      { status: 'Rejected', by: 'Hoàng Admin 1', at: vn(DAY, '10:30') },
+    ]);
+  });
+});
+
 describe('xuất công', () => {
   test('sheet log điều chỉnh có dòng quyết định và dòng mở lại', async () => {
     const { h, app, headers, lateGrace, decide, reopen } = setup();

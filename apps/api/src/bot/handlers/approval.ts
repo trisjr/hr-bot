@@ -3,6 +3,7 @@ import { recordIdOf } from '../../shared/model/attendance.js';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import type { Employee } from '../../shared/model/employee.js';
 import { isOpenRequest, type HrRequest, type RequestStatus } from '../../shared/model/request.js';
+import type { ApprovalOutcome } from '../../shared/ports/card-sender.js';
 import type { ActionData } from '../action-data.js';
 import { refuseDecision, refuseReopen, statusLogEntry, type AdminItem, type Refusal } from '../admin-item.js';
 import { canDecide } from '../approver.js';
@@ -173,6 +174,30 @@ async function applyEffects(deps: BotDeps, request: HrRequest, employees: Employ
   }
 }
 
+/** Cập nhật thẻ của đơn trong Nhóm Admin; lỗi thì chỉ báo Admin, lượt xử lý vẫn giữ. */
+async function updateGroupCard(deps: BotDeps, request: HrRequest, status: ApprovalOutcome['status'], actor: Employee, now: Date) {
+  try {
+    await deps.cards.update(
+      { kind: 'adminGroup' },
+      { kind: 'APPROVAL', workDate: request.workDate, requestId: request.requestId, outcome: { status, by: actor.fullName, at: now } },
+    );
+  } catch (e) {
+    deps.logger.error('Không cập nhật được thẻ trong Nhóm Admin', { requestId: request.requestId, error: String(e) });
+    await alertAdmin(
+      deps,
+      `CARD-UPDATE-${request.requestId}-${now.getTime()}`,
+      `Request ${request.requestId} is ${status.toLowerCase()}, but updating its card in the Admin group chat failed: ${String(e)}`,
+      now,
+    );
+  }
+}
+
+const DECISION_OUTCOME: Record<Extract<ActionData, { verb: 'decide' }>['decision'], ApprovalOutcome['status']> = {
+  approve: 'Accepted',
+  pending: 'Pending',
+  reject: 'Rejected',
+};
+
 const DECISION_STATUS: Record<Extract<ActionData, { verb: 'decide' }>['decision'], RequestStatus> = {
   approve: 'Đã duyệt',
   pending: 'Tạm hoãn',
@@ -258,6 +283,7 @@ export async function handleDecision(
     }),
   );
   const ok = await applyEffects(deps, decided, employees, actor, now);
+  await updateGroupCard(deps, decided, DECISION_OUTCOME[a.decision], actor, now);
   return respond(decided, decidedMessage(decided), !ok);
 }
 
@@ -310,5 +336,6 @@ export async function handleReopen(
     }),
   );
   await applyEffects(deps, reopened, employees, actor, now);
+  await updateGroupCard(deps, reopened, 'Reopened', actor, now);
   return viewResult(await approvalView(deps, reopened, employees, await approvalStateOf(deps, reopened, employees, true)));
 }

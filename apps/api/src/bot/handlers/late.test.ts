@@ -87,7 +87,7 @@ describe('handleLateReason', () => {
     return t;
   }
 
-  test('gửi lý do: tạo LATE_GRACE, gửi thẻ duyệt cho Admin', async () => {
+  test('gửi lý do: tạo LATE_GRACE, gửi thẻ duyệt vào Nhóm Admin', async () => {
     const t = await checkedIn('08:25');
     const v = expectView(await handleLateReason(t.deps, t.employee('TNM001'), reasonAction('kẹt xe')), 'checkIn').view;
     expect(await t.repos.requests.get(GRACE_ID)).toMatchObject({
@@ -96,7 +96,7 @@ describe('handleLateReason', () => {
       shift: 'Sáng',
     });
     expect(t.cards.sent.map((s) => [s.target, s.intent.kind])).toEqual([
-      [{ kind: 'person', personnelId: 'TNM020' }, 'APPROVAL'],
+      [{ kind: 'adminGroup' }, 'APPROVAL'],
     ]);
     expect(v.state).toEqual({
       kind: 'done',

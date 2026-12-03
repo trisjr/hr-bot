@@ -45,7 +45,7 @@ export async function punch(
   return handlePunch(h.botDeps, actor, { verb: 'punch', personnelId, workDate, card, shift, choice: 'confirm' });
 }
 
-export const recipient = (t: CardTarget) => (t.kind === 'person' ? t.personnelId : t.email);
+export const recipient = (t: CardTarget) => (t.kind === 'person' ? t.personnelId : t.kind === 'email' ? t.email : 'ADMIN_GROUP');
 
 /** Loại thẻ kèm phần phân biệt, ví dụ `CHECK_IN Sáng`, `REPORT Tuần Head`. */
 export function cardLabel(i: CardIntent): string {

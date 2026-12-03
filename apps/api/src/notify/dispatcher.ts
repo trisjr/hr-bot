@@ -54,12 +54,21 @@ export function createDispatcher(d: {
 
   async function sendOne(n: PendingNotification, slot: Slot, now: Date): Promise<Outcome> {
     if (n.kind === 'LOGIN_LINK' && now.getTime() - n.createdAt.getTime() > LOGIN_LINK_TTL_MS) {
-      await d.outbox.markAttemptFailed(n.key, 'Hết hạn', null);
+      await d.outbox.markAttemptFailed(n.key, n.revision, 'Hết hạn', null);
       return 'failed';
     }
-    const result: FlowResult = await slot.client.post({ key: n.key, recipient: n.recipient, kind: n.kind, card: n.card });
+    // Đã có tin Teams thì cập nhật tin đó (thẻ Nhóm Admin sau khi quyết), chưa có thì gửi tin mới.
+    let result: FlowResult;
+    let messageId: string | null = null;
+    if (n.messageId === null) {
+      const posted = await slot.client.post({ key: n.key, recipient: n.recipient, kind: n.kind, target: n.target, card: n.card });
+      if (posted.ok) messageId = posted.messageId;
+      result = posted;
+    } else {
+      result = await slot.client.update({ key: n.key, recipient: n.recipient, kind: n.kind, messageId: n.messageId, card: n.card });
+    }
     if (result.ok) {
-      await d.outbox.markSent(n.key);
+      await d.outbox.markSent(n.key, n.revision, messageId);
       return 'sent';
     }
     if (result.throttled) {
@@ -70,7 +79,7 @@ export function createDispatcher(d: {
     const attempts = n.attempts + 1;
     const retryAt =
       result.retryable && attempts < MAX_ATTEMPTS ? new Date(now.getTime() + retryDelayMs(attempts)) : null;
-    await d.outbox.markAttemptFailed(n.key, result.error, retryAt);
+    await d.outbox.markAttemptFailed(n.key, n.revision, result.error, retryAt);
     return 'failed';
   }
 

@@ -346,6 +346,7 @@ export function describeRepoContract(
       key: `CARD-${day}-CHECK_IN-Sáng-TNM001`,
       recipient: 'a@tenomad.com',
       kind: 'CHECK_IN' as const,
+      target: 'user' as const,
       workDate: d(day),
       card,
     });
@@ -377,6 +378,18 @@ export function describeRepoContract(
       const got = await h.notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
       expect(got).toHaveLength(1);
       expect(got[0]).toMatchObject({ card, status: 'Đã gửi', updatedAt: new Date('2026-12-07T01:00:00Z') });
+    });
+
+    test('replaceCard thay thẻ và đưa item đã gửi về Chờ gửi; key chưa có thì false', async () => {
+      const h = await make();
+      const item = notification('2026-12-07');
+      const otherCard = { ...card, body: [] };
+      await h.notifications.enqueue(item);
+      await h.markNotificationSent(item.key);
+      expect(await h.notifications.replaceCard(item.key, otherCard)).toBe(true);
+      expect(await h.notifications.replaceCard('CARD-khong-co', otherCard)).toBe(false);
+      const got = await h.notifications.listInRange(d('2026-12-07'), d('2026-12-07'));
+      expect(got).toEqual([expect.objectContaining({ key: item.key, card: otherCard, status: 'Chờ gửi', error: null })]);
     });
 
     test('listInRange lấy cả hai đầu', async () => {

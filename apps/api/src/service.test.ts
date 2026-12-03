@@ -31,7 +31,7 @@ const config: Config = {
   site: { baseUrl: BASE_URL, sessionSecret: 'service-test-session-secret-0123456789' },
   ownerEmail: OWNER,
   data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
-  notify: { flowUrls: [], flowSecret: null },
+  notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
   clickup: { apiToken: 'unused', teamId: 'unused' },
   devClockStart: null,
 };
@@ -51,6 +51,11 @@ function heldFlow() {
   const gate = new Promise<void>((resolve) => (open = resolve));
   const client: FlowClient = {
     async post(n) {
+      calls.push(n.key);
+      await gate;
+      return { ok: true, messageId: null };
+    },
+    async update(n) {
       calls.push(n.key);
       await gate;
       return { ok: true };

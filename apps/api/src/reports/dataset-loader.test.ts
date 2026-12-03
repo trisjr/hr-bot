@@ -34,7 +34,7 @@ async function seedAllLists(repos: InMemoryRepos): Promise<void> {
       decidedAt: null,
       submitDeadline: null,
     });
-    await repos.notifications.enqueue({ key: `CARD-${date}`, recipient: 'a@example.test', kind: 'CHECK_IN', workDate: date, card: {} });
+    await repos.notifications.enqueue({ key: `CARD-${date}`, recipient: 'a@example.test', kind: 'CHECK_IN', target: 'user', workDate: date, card: {} });
   }
   // Log lọc theo ngày VN của `at`: thử đúng hai bên ranh giới 17:00Z (nửa đêm giờ VN).
   const log = (at: string, recordId: string) => ({

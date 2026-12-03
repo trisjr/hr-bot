@@ -105,6 +105,7 @@ describe('notificationFailures (ngày D, now = D 18:00)', () => {
   const entry = (patch: Partial<NotificationEntry>): NotificationEntry => ({
     key: 'k',
     recipient: 'an@example.test',
+    target: 'user',
     kind: 'CHECK_IN',
     workDate: DAY,
     card: {},

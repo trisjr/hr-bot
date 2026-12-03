@@ -43,7 +43,7 @@ const config: Config = {
   site: { baseUrl: BASE, sessionSecret: 'uat-17-session-secret-0123456789abcdef' },
   ownerEmail: 'owner@tenomad.test',
   data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
-  notify: { flowUrls: [], flowSecret: SECRET },
+  notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
   clickup: { apiToken: 'unused', teamId: 'unused' },
   devClockStart: null,
 };
@@ -265,6 +265,7 @@ describe('UAT #17: flow chết và khởi động lại', () => {
     await first.pg.repos.notifications.enqueue({
       key: 'NOTI-UAT17-RESTART',
       recipient: ADMIN,
+      target: 'user',
       workDate: D,
       kind: 'ADMIN_ALERT',
       card: {},

@@ -161,6 +161,13 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE requests ADD COLUMN version integer NOT NULL DEFAULT 0;
   `,
+  // Nhóm Admin: thẻ gửi vào group chat, lưu ID tin Teams để cập nhật thẻ sau khi quyết (issue #35).
+  `
+  ALTER TABLE notifications
+    ADD COLUMN target text NOT NULL DEFAULT 'user',
+    ADD COLUMN message_id text,
+    ADD COLUMN revision integer NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

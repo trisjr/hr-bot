@@ -22,7 +22,7 @@ async function harness(db: Database): Promise<ContractHarness> {
         return undefined;
       }
     },
-    markNotificationSent: (key) => outbox.markSent(key),
+    markNotificationSent: (key) => outbox.markSent(key, 0, null),
     seedEmployees: async (items) => {
       for (const e of items) await writer.upsertEmployee(e);
     },

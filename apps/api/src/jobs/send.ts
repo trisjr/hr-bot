@@ -42,7 +42,8 @@ export interface SendResult {
   deferred: string[];
 }
 
-export const recipientOf = (t: CardTarget): string => (t.kind === 'person' ? t.personnelId : t.email);
+export const recipientOf = (t: CardTarget): string =>
+  t.kind === 'person' ? t.personnelId : t.kind === 'email' ? t.email : 'Nhóm Admin';
 
 /** Băm ngắn, ổn định theo nội dung, để khóa cảnh báo đổi khi danh sách đổi (Q8). */
 export function shortHash(parts: string[]): string {

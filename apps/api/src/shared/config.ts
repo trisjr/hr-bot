@@ -13,8 +13,11 @@ export interface Config {
   ownerEmail: string;
   /** `dir` chứa `exports/`; `databaseUrl` là chuỗi kết nối Postgres. */
   data: { dir: string; databaseUrl: string };
-  /** `flowUrls` rỗng và `flowSecret = null` chỉ được ở development. */
-  notify: { flowUrls: string[]; flowSecret: string | null };
+  /**
+   * `flowUrls` rỗng và `flowSecret = null` chỉ được ở development. `adminChatId`: ID group chat Nhóm Admin,
+   * `null` chỉ được ở development.
+   */
+  notify: { flowUrls: string[]; flowSecret: string | null; adminChatId: string | null };
   clickup: { apiToken: string; teamId: string };
   /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
   devClockStart: Date | null;
@@ -117,6 +120,7 @@ const schema = z
     }, 'phải là URL postgres://user:pass@host:5432/db'),
     NOTIFY_FLOW_URLS: flowUrls.optional(),
     NOTIFY_FLOW_SECRET: required.optional(),
+    NOTIFY_ADMIN_CHAT_ID: required.optional(),
     CLICKUP_API_TOKEN: required,
     CLICKUP_TEAM_ID: required,
     DEV_CLOCK_START: parsed(
@@ -163,6 +167,9 @@ const schema = z
       if (v.NOTIFY_FLOW_SECRET === undefined) {
         ctx.addIssue({ code: 'custom', path: ['NOTIFY_FLOW_SECRET'], message: 'bắt buộc khi APP_ENV=production' });
       }
+      if (v.NOTIFY_ADMIN_CHAT_ID === undefined) {
+        ctx.addIssue({ code: 'custom', path: ['NOTIFY_ADMIN_CHAT_ID'], message: 'bắt buộc khi APP_ENV=production' });
+      }
     }
     if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
       ctx.addIssue({
@@ -208,7 +215,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     ownerEmail: v.OWNER_EMAIL,
     data: { dir: v.DATA_DIR, databaseUrl: v.DATABASE_URL },
-    notify: { flowUrls: v.NOTIFY_FLOW_URLS ?? [], flowSecret: v.NOTIFY_FLOW_SECRET ?? null },
+    notify: {
+      flowUrls: v.NOTIFY_FLOW_URLS ?? [],
+      flowSecret: v.NOTIFY_FLOW_SECRET ?? null,
+      adminChatId: v.NOTIFY_ADMIN_CHAT_ID ?? null,
+    },
     clickup: { apiToken: v.CLICKUP_API_TOKEN, teamId: v.CLICKUP_TEAM_ID },
     devClockStart: v.DEV_CLOCK_START ?? null,
   };
