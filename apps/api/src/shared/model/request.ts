@@ -1,10 +1,11 @@
 import type { LocalDate } from '../time.js';
 import type { ShiftName } from './attendance.js';
+import type { REQUEST_STATUSES } from './enums.js';
 
 export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK';
 
 /** `Chờ duyệt`: đang mở, chưa ai xử lý. `Tạm hoãn`: Admin chọn Pending, đơn vẫn mở. */
-export type RequestStatus = 'Chờ duyệt' | 'Tạm hoãn' | 'Đã duyệt' | 'Từ chối' | 'Quá hạn';
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 /** Đơn còn mở: chưa có kết quả cuối, Admin còn quyết được. */
 export const isOpenRequest = (status: RequestStatus): boolean => status === 'Chờ duyệt' || status === 'Tạm hoãn';

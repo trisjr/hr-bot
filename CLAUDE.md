@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues of `trisjr/hr-bot`, managed via `gh`. See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues of `trisjr/hr-portal`, managed via `gh`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

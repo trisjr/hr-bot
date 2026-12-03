@@ -1,8 +1,8 @@
-import type { ViewDto } from '@hr-bot/contract';
-import { expect, test } from 'vitest';
+import type { RequestStatus as RequestStatusDto, ViewDto } from '@hr-bot/contract';
+import { expect, expectTypeOf, test } from 'vitest';
 import type { ActionResult, View } from '../bot/view.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { HrRequest } from '../shared/model/request.js';
+import type { HrRequest, RequestStatus } from '../shared/model/request.js';
 import { parseLocalDate, parseLocalTime } from '../shared/time.js';
 import { toActionDto, toDto } from './serialize.js';
 
@@ -170,4 +170,8 @@ test('toActionDto: view và message', () => {
       view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logwork: null, state: { kind: 'done', outAt: AT } } },
     }),
   ).toMatchObject({ view: { view: { state: { outAt: AT_ISO } } } });
+});
+
+test('contract và model cùng tập trạng thái đơn', () => {
+  expectTypeOf<RequestStatusDto>().toEqualTypeOf<RequestStatus>();
 });

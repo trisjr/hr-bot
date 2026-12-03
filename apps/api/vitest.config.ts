@@ -4,5 +4,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'tests/**/*.test.ts'],
     globalSetup: ['src/data/testing/pglite-setup.ts'],
+    // Test chạy PGlite (UAT, stress, db) vượt 5 giây mặc định khi cả bộ chạy song song.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });

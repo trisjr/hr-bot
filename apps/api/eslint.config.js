@@ -13,6 +13,11 @@ const realTimeBan = [
   },
 ];
 
+const openStatusBan = {
+  selector: "BinaryExpression[operator=/^[!=]==$/] > Literal[value='Chờ duyệt']",
+  message: "Đơn còn mở gồm cả 'Tạm hoãn': dùng isOpenRequest thay vì so với 'Chờ duyệt'.",
+};
+
 export default tseslint.config(
   { ignores: ['node_modules', 'dist', '.spike'] },
   js.configs.recommended,
@@ -28,7 +33,11 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/shared/clock.ts'],
+    ignores: ['src/shared/clock.ts', 'src/shared/model/request.ts'],
+    rules: { 'no-restricted-syntax': [...realTimeBan, openStatusBan] },
+  },
+  {
+    files: ['src/shared/model/request.ts'],
     rules: { 'no-restricted-syntax': realTimeBan },
   },
 );
