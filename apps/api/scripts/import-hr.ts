@@ -1,7 +1,7 @@
 /**
  * Nạp nhân viên, nghỉ phép, ngày lễ từ CSV vào DB; xóa nghỉ phép, ngày lễ theo CSV.
  * Không có `--apply` thì chỉ kiểm file và in tóm tắt, không mở DB.
- * Có `--apply` thì kết nối `DATABASE_URL` và chạy migration (tạo schema nếu chưa có): đây là nơi duy nhất tạo schema ở production.
+ * Có `--apply` thì kết nối `DATABASE_URL` và chạy migration (tạo schema nếu chưa có).
  *
  *   pnpm --filter @hr-bot/api import:hr --employees nv.csv --leaves nghi.csv --holidays le.csv --apply
  */

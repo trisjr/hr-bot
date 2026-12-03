@@ -29,13 +29,11 @@ const exportsDir = path.join(config.data.dir, 'exports');
 const db = connectPostgres(config.data.databaseUrl);
 let pg: PgRepos;
 try {
-  // Production không tự tạo schema: chỉ `import:hr --apply` tạo.
   pg = await createPgRepos({
     db,
     exportsDir,
     baseUrl: config.site.baseUrl,
     clock,
-    create: config.appEnv === 'development',
   });
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));

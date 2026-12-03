@@ -45,7 +45,7 @@ Cùng Project → **Create Service → Database → PostgreSQL**, đặt tên `h
 
 ## 4. Deploy lần đầu và nạp dữ liệu
 
-Production không tự tạo schema. Bấm **Deploy**: build xong, container khởi động lại liên tục với log `Cơ sở dữ liệu chưa có schema`. Đúng như mong đợi. SSH vào VPS và nạp dữ liệu bằng chính image và biến môi trường của service:
+Bấm **Deploy**. Database trống thì service tự tạo schema khi khởi động, log trong Dokploy (tab **Logs**) có `Service đã khởi động`. Lúc này chưa có nhân viên nào, chỉ `OWNER_EMAIL` đăng nhập được. SSH vào VPS và nạp dữ liệu bằng chính image và biến môi trường của service:
 
 ```bash
 SVC=$(docker service ls --format '{{.Name}}' | grep hr-bot)     # tên service Dokploy đặt, ví dụ hr-bot-abc123
@@ -62,10 +62,10 @@ Chép các file CSV (định dạng ở [deploy.md mục 4.1](deploy.md#41-nạp
 
 ```bash
 hrbot import:hr --employees /import/nhan-vien.csv --leaves /import/nghi-phep.csv --holidays /import/ngay-le.csv          # chạy thử
-hrbot import:hr --employees /import/nhan-vien.csv --leaves /import/nghi-phep.csv --holidays /import/ngay-le.csv --apply  # tạo schema
+hrbot import:hr --employees /import/nhan-vien.csv --leaves /import/nghi-phep.csv --holidays /import/ngay-le.csv --apply  # ghi
 ```
 
-`--network dokploy-network` để container tạm tới được host nội bộ của `hr-bot-db`. Trong vòng vài giây Swarm khởi động lại container, lần này có schema. Log trong Dokploy (tab **Logs**) có `Service đã khởi động`. Xong thì `rm /root/hr-bot.env` (file có secret); lần sau cần thì tạo lại bằng lệnh trên.
+`--network dokploy-network` để container tạm tới được host nội bộ của `hr-bot-db`. Xong thì `rm /root/hr-bot.env` (file có secret); lần sau cần thì tạo lại bằng lệnh trên.
 
 Kiểm tra:
 
