@@ -75,3 +75,32 @@ describe('ca vắng chưa quyết', () => {
     expect(cells(describeDay(input))).toEqual(['Ro', 'X']);
   });
 });
+
+describe('ca vắng phủ ca (absenceCovered)', () => {
+  const covered = (d: ReturnType<typeof describeDay>) => [d.morning.absenceCovered, d.afternoon.absenceCovered];
+
+  it('ca sáng quyết Ro "Full day", không có mốc: phủ cả hai ca', () => {
+    const d = describeDay(dayInput({ record: null, requests: [decided('Ro', { fullDay: true })] }));
+    expect(covered(d)).toEqual([true, true]);
+  });
+
+  it('chưa quyết hoặc Pending: chỉ phủ ca của đơn', () => {
+    for (const status of ['Chờ duyệt', 'Tạm hoãn'] as const) {
+      const d = describeDay(dayInput({ record: afternoonOnly, requests: [absent(status, null)] }));
+      expect(covered(d)).toEqual([true, false]);
+    }
+  });
+
+  it('đã quyết P hoặc KL, chưa có mốc In: vẫn phủ ca của đơn', () => {
+    for (const code of ['P', 'KL'] as const) {
+      const d = describeDay(dayInput({ record: afternoonOnly, requests: [decided(code)] }));
+      expect(covered(d)).toEqual([true, false]);
+    }
+  });
+
+  it('ca có mốc In thì không còn ca vắng; ngày không có ca vắng thì không phủ', () => {
+    const lateIn = record({ in1: '08:40', in2: '13:30', out2: '17:30' });
+    expect(covered(describeDay(dayInput({ record: lateIn, requests: [decided('Ro')] })))).toEqual([false, false]);
+    expect(covered(describeDay(dayInput({ record: afternoonOnly, requests: [] })))).toEqual([false, false]);
+  });
+});

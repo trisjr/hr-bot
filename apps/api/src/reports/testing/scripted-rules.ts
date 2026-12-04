@@ -22,6 +22,8 @@ export interface ShiftScript {
   earlyMinutes?: number;
   graced?: boolean;
   violations?: Violation[];
+  /** Ca vắng còn hiệu lực phủ ca này (`ShiftDetail.absenceCovered`). */
+  absenceCovered?: boolean;
 }
 
 export interface ScriptedDay {
@@ -72,6 +74,7 @@ function detailOf(s: ShiftScript): ShiftDetail {
     earlyMinutes: s.earlyMinutes ?? 0,
     graced: s.graced ?? false,
     violations: s.violations ?? [],
+    absenceCovered: s.absenceCovered ?? false,
   };
 }
 
