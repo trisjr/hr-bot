@@ -328,6 +328,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     expect(messageIn(await sim.pressEditLogwork('TNM001', edited, lineId, { ...LINE, category: 'Meeting' }))).toBe(
       'Choose a category from the list.',
     );
+    expect(messageIn(await sim.pressEditLogwork('TNM001', edited, '999', LINE))).toBe('This logwork line no longer exists.');
     expect(entriesOf(await sim.viewFor('TNM001', CHECK_OUT_PM(DAY)))).toEqual([
       { category: 'HR Bot', content: 'Xong API', status: 'Done' },
     ]);

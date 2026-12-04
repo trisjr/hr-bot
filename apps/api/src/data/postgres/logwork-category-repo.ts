@@ -9,6 +9,8 @@ interface Row {
   active: boolean;
 }
 
+const UNIQUE_VIOLATION = '23505';
+
 const toCategory = (r: Row): LogworkCategory => ({ id: String(r.id), name: r.name, active: r.active });
 
 export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
@@ -46,6 +48,10 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
         [key, patch.name ?? null, patch.active ?? null],
       );
       return toCategory(rows[0]!);
+    }).catch((e: unknown) => {
+      // Lượt khác vừa lấy cùng tên sau bước kiểm tra: index unique chặn lại.
+      if ((e as { code?: unknown }).code === UNIQUE_VIOLATION) return 'duplicate' as const;
+      throw e;
     });
   }
 

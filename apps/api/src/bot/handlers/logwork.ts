@@ -96,7 +96,8 @@ async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite):
   if (active.includes(a.category)) return true;
   if (a.verb !== 'editLogwork') return false;
   const current = (await deps.logworkEntries.listDay(actor.personnelId, a.workDate)).find((e) => e.lineId === a.lineId);
-  return current?.category === a.category;
+  // Dòng không còn thì để `writeEntry` báo dòng không còn, không báo sai hạng mục.
+  return current === undefined || current.category === a.category;
 }
 
 /**

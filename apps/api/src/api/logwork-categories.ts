@@ -8,6 +8,7 @@ const NAME_TOO_LONG = `Category name must be at most ${MAX_CATEGORY_NAME} charac
 const BAD_ACTIVE = 'Active must be true or false.';
 const NOTHING_TO_CHANGE = 'Nothing to change.';
 const BAD_ORDER = 'The category list has changed. Reload the page and try again.';
+const BAD_IDS = 'ids must be a list of category IDs.';
 const duplicate = (name: string) => `Category "${name}" already exists.`;
 
 export type CategoryWrite<T> = { kind: 'ok'; value: T } | { kind: 'invalid'; error: string } | { kind: 'not-found' };
@@ -67,7 +68,7 @@ export async function reorderCategories(
 ): Promise<CategoryWrite<LogworkCategoryDto[]>> {
   const ids = body.ids;
   if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === 'string')) {
-    return { kind: 'invalid', error: BAD_ORDER };
+    return { kind: 'invalid', error: BAD_IDS };
   }
   if (!(await deps.logworkCategories.reorder(ids))) return { kind: 'invalid', error: BAD_ORDER };
   return { kind: 'ok', value: await categoryList(deps) };
