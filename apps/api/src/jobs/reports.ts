@@ -1,18 +1,18 @@
-// Thông báo báo cáo ngày và tuần (design Power Automate mục 5.4, 7). Báo cáo dựng lại mỗi lần mở trang trên site
-// nên ở đây chỉ chọn người nhận; thông báo luôn ở vai Admin.
+// Thông báo báo cáo ngày và tuần lúc 18:00 (issue #39). Báo cáo dựng lại mỗi lần mở trang trên site nên ở đây chỉ
+// chọn người nhận và vai xem báo cáo.
 import type { LocalDate } from '../shared/time.js';
-import { adminTargets } from './recipients.js';
+import { reportTargets } from './recipients.js';
 import type { SendItem } from './send.js';
 import type { JobContext } from './types.js';
 
-/** Thông báo báo cáo của ngày `date`, mỗi kỳ trong `periods` gửi tới mọi Admin `Active` và owner. */
+/** Thông báo báo cáo của ngày `date`, mỗi kỳ trong `periods`, tới mọi người của `reportTargets`. */
 export async function reportItems(ctx: JobContext, date: LocalDate, periods: ('Ngày' | 'Tuần')[]): Promise<SendItem[]> {
   if (periods.length === 0) return [];
-  const targets = adminTargets(await ctx.employees.list(), ctx.config.ownerEmail);
+  const recipients = reportTargets(await ctx.employees.list(), ctx.config.ownerEmail);
   return periods.flatMap((period) =>
-    targets.map((target): SendItem => ({
+    recipients.map(({ target, audience }): SendItem => ({
       target,
-      intent: { kind: 'REPORT', workDate: date, period, audience: { role: 'Admin' } },
+      intent: { kind: 'REPORT', workDate: date, period, audience },
     })),
   );
 }

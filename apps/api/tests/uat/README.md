@@ -30,9 +30,9 @@ Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 | 10 | Nghỉ phép (`HR_Leaves`, như cũ): không nhận thông báo, mục Nghỉ phép | `uat-10-nghi-phep.test.ts` | Xanh (6 test) |
 | 11 | Trang chấm hộ và `HR_Adjustment_Logs` | `uat-11-cham-cong-ho.test.ts` | Xanh (4 test) |
 | 12 | 18:00 trang báo cáo ngày vai Admin; link đến Admin và owner | `uat-12-bao-cao-ngay-admin.test.ts` | Xanh (14 test) |
-| 13 | 18:00 trang báo cáo ngày vai Head kèm link duyệt đơn chờ; không gửi link | `uat-13-bao-cao-ngay-head.test.ts` | Xanh (4 test) |
-| 14 | 18:15 trang báo cáo ngày vai CEO; không gửi link | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test) |
-| 15 | Thứ 6: 3 trang báo cáo tuần; link vai Admin đến Admin và owner | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
+| 13 | 18:00 trang báo cáo ngày vai Head kèm link duyệt đơn chờ; link đến mỗi Head | `uat-13-bao-cao-ngay-head.test.ts` | Xanh (4 test) |
+| 14 | 18:00 trang báo cáo ngày vai CEO (chỉ tỷ lệ); link đến CEO | `uat-14-bao-cao-ngay-ceo.test.ts` | Xanh (3 test) |
+| 15 | Thứ 6: 3 trang báo cáo tuần; link 18:00 đến Admin, owner, Head và CEO | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
 | 16 | Trang xuất công | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 1 skip cần E5 |
 | 17 | Magic link đầu cuối: xin link, flow nhận thẻ `LOGIN_LINK`, đăng nhập, link dùng một lần; flow chết thì thử 5 lần rồi `Lỗi` và lên báo cáo ngày Admin; khởi động lại vẫn gửi tiếp `Chờ gửi` | `uat-17-magic-link.test.ts` (`buildService` trên Postgres (PGlite), `createFlowClient` tới máy chủ HTTP giả) | Xanh (5 test) |
 | 18 | Thêm, sửa, xóa dòng logwork trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus`, `ClickUpTasks`; `Lỗi đọc` đã lưu giữ nguyên qua job cả ngày (cả job cuối ngày) khi không có lần ghi mới | `uat-18-logwork-check-out-chieu.test.ts` | Xanh (14 test) |

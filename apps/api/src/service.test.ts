@@ -184,15 +184,15 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   // Đọc lại thẳng từ repo Postgres, không qua cache của service.
   const fresh = pg.repos;
 
-  // Mỗi thông báo là một dòng `notifications` gửi tới email của người nhận; CEO và Head không nhận báo cáo.
+  // Mỗi thông báo là một dòng `notifications` gửi tới email của người nhận; Head và CEO cũng nhận báo cáo.
   const items = await fresh.notifications.listInRange(D, D);
   const byRecipient = (email: string) => items.filter((i) => i.recipient === email).length;
   expect(byRecipient('tnm001@tenomad.test')).toBe(4);
   // TNM002 quên check-out chiều: ca chiều thành Ro lúc 23:59, không có thông báo giải trình (ADR 0001).
   expect(byRecipient('tnm002@tenomad.test')).toBe(4);
-  expect(byRecipient('tnm010@tenomad.test')).toBe(4);
+  expect(byRecipient('tnm010@tenomad.test')).toBe(5);
   expect(byRecipient('tnm020@tenomad.test')).toBe(5);
-  expect(byRecipient('tnm030@tenomad.test')).toBe(0);
+  expect(byRecipient('tnm030@tenomad.test')).toBe(1);
   expect(byRecipient(OWNER)).toBe(1);
   expect(items.every((i) => i.status === 'Chờ gửi')).toBe(true);
   const ownerReport = items.find((i) => i.recipient === OWNER);
@@ -215,6 +215,8 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
       ]),
       '18:00 TNM020 REPORT Ngày Admin',
       `18:00 ${OWNER} REPORT Ngày Admin`,
+      '18:00 TNM010 REPORT Ngày Head',
+      '18:00 TNM030 REPORT Ngày CEO',
     ].sort(),
   );
 

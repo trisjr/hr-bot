@@ -1,80 +1,43 @@
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import type { IsoWeek } from '../../shared/time.js';
-import { isEligible } from '../facts.js';
 import { formatNumber, formatPercent, formatWeek } from '../format.js';
 import type { WeeklyInput } from '../input.js';
 import { LABELS } from '../labels.js';
-import { findHotspots, type Hotspot } from '../metrics/hotspots.js';
 import { logworkLinesByPerson } from '../metrics/logwork.js';
-import { pendingApprovals, pendingOverHours, waitsForAdmin } from '../metrics/pending.js';
-import { personnelChanges } from '../metrics/personnel.js';
 import { absenceRate, attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
 import { rankUnits, type UnitRank } from '../metrics/ranking.js';
 import { complianceTrend, type ComplianceTrend } from '../metrics/trend.js';
-import { repeatViolators, roShiftsOf, violationsOf } from '../metrics/violations.js';
+import { violationsOf } from '../metrics/violations.js';
 import { previousWeek } from '../weeks.js';
-import { reportDates, weekFacts } from './common.js';
+import { weekFacts } from './common.js';
 
 const L = LABELS.ceoWeekly;
 
 export interface CeoWeeklyData {
   week: IsoWeek;
-  personnel: number;
-  changes: { joined: number; left: number; transferred: number };
   attendance: RateValue;
   onTime: RateValue;
   absence: RateValue;
   exceptions: number;
   /** `null`: tuần trước chưa có dữ liệu, hiện "chưa có dữ liệu so sánh". */
   trend: ComplianceTrend | null;
-  pendingApproval: { head: number; admin: number };
   ranking: UnitRank[];
-  outstanding: string[];
-  hotspots: Hotspot[];
 }
 
-/** Số liệu tổng hợp và xu hướng, không có tên nhân viên (spec 2.3.3). */
+/** Chỉ tỷ lệ toàn công ty và xếp hạng Unit, không hotspot, không tên nhân viên (issue #39). */
 export function ceoWeeklyData(input: WeeklyInput): CeoWeeklyData {
-  const { dataset, ctx, week } = input;
-  const weekBefore = previousWeek(week);
-  const weekBeforeThat = previousWeek(weekBefore);
+  const { dataset, week } = input;
   const current = weekFacts(input, week).filter((f) => f.eligible);
-  const previous = weekFacts(input, weekBefore).filter((f) => f.eligible);
-  const older = weekFacts(input, weekBeforeThat).filter((f) => f.eligible);
-
-  const dates = reportDates(week, ctx.now);
-  const lastDate = dates[dates.length - 1];
-  const changes = personnelChanges(current, dataset.employees, dates);
-
-  const pending = pendingApprovals(dataset);
-  const overdue = pendingOverHours(pending, ctx.now, 24).length;
-  const missingShifts = roShiftsOf(current).length;
-  const repeaters = repeatViolators(current).length;
-  const outstanding: string[] = [];
-  if (repeaters > 0) outstanding.push(L.outstanding.repeatViolators(repeaters));
-  if (missingShifts > 0) outstanding.push(L.outstanding.missingShifts(missingShifts));
-  if (overdue > 0) outstanding.push(L.outstanding.pendingOver24h(overdue));
+  const previous = weekFacts(input, previousWeek(week)).filter((f) => f.eligible);
 
   return {
     week,
-    personnel: lastDate === undefined ? 0 : dataset.employees.filter((e) => isEligible(e, lastDate)).length,
-    changes: {
-      joined: changes.joined.length,
-      left: changes.left.length,
-      transferred: changes.transferred.length,
-    },
     attendance: attendanceRate(current),
     onTime: onTimeRate(current),
     absence: absenceRate(current),
     exceptions: violationsOf(current).length,
     trend: complianceTrend(current, previous),
-    pendingApproval: {
-      head: pending.filter((p) => p.approverRole === 'Head').length,
-      admin: pending.filter(waitsForAdmin).length,
-    },
     ranking: rankUnits(current, dataset.employees, logworkLinesByPerson(dataset.logwork, week)),
-    outstanding,
-    hotspots: findHotspots({ weeks: [older, previous, current], pending, now: ctx.now }),
   };
 }
 
@@ -89,16 +52,6 @@ export function renderCeoWeekly(data: CeoWeeklyData): ReportDocument {
     sections: [
       {
         kind: 'metrics',
-        heading: H.overview,
-        items: [
-          metric(M.personnel, data.personnel),
-          metric(M.joined, data.changes.joined),
-          metric(M.left, data.changes.left),
-          metric(M.transferred, data.changes.transferred),
-        ],
-      },
-      {
-        kind: 'metrics',
         heading: H.kpi,
         items: [
           metric(M.attendance, rateText(data.attendance)),
@@ -107,11 +60,6 @@ export function renderCeoWeekly(data: CeoWeeklyData): ReportDocument {
           metric(M.exceptions, data.exceptions),
           metric(M.compliance, data.trend ?? L.noComparison),
         ],
-      },
-      {
-        kind: 'metrics',
-        heading: H.pending,
-        items: [metric(M.pendingHead, data.pendingApproval.head), metric(M.pendingAdmin, data.pendingApproval.admin)],
       },
       {
         kind: 'table',
@@ -124,18 +72,6 @@ export function renderCeoWeekly(data: CeoWeeklyData): ReportDocument {
           formatPercent(r.onTime.value),
           formatNumber(r.logworkLines),
         ]),
-      },
-      {
-        kind: 'list',
-        heading: H.outstanding,
-        emptyText: L.emptyText.outstanding,
-        items: data.outstanding.map((text) => ({ text, approvalRequestId: null })),
-      },
-      {
-        kind: 'list',
-        heading: H.hotspots,
-        emptyText: L.emptyText.hotspots,
-        items: data.hotspots.map((h) => ({ text: L.hotspotLine(h.text, h.suggestion), approvalRequestId: null })),
       },
     ],
   };

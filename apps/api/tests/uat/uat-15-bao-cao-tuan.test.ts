@@ -1,8 +1,8 @@
 /**
  * UAT #15. Spec gốc mục III: "18:00 & 18:15 Thứ 6 gửi 3 Báo cáo Tuần → Phát hành 3 bản báo cáo tuần (Head: 18:00 kỷ luật
- * Unit; Admin & CEO: 18:15 đối soát toàn diện & chỉ đạo)." Nội dung theo spec mục 2.3. Từ design Power Automate mục 5.4,
- * 7: chỉ Admin và owner nhận link báo cáo tuần; nội dung 3 vai dựng như trang báo cáo (`loadReport`).
- * Design: mục 8 (Thứ 6 thêm báo cáo tuần: Head 18:00, Admin và CEO 18:15), mục 11 (Attendance, On-time, Absence Rate
+ * Unit; Admin & CEO: 18:15 đối soát toàn diện & chỉ đạo)." Nội dung theo spec mục 2.3. Từ issue #39: cả ba vai nhận link
+ * báo cáo tuần lúc 18:00; CEO chỉ có tỷ lệ và xếp hạng Unit. Nội dung 3 vai dựng như trang báo cáo (`loadReport`).
+ * Design: mục 8 (giờ gửi, nay issue #39 gộp về 18:00), mục 11 (Attendance, On-time, Absence Rate
  * theo ca và lượt; Repeat Violator từ 2 lần vi phạm; xếp hạng Unit theo Attendance rồi On-time, Task Done chỉ hiển thị;
  * người không có Unit không vào xếp hạng; xu hướng tuân thủ so với tuần trước), mục 2 (tuần đầu hiện "chưa có dữ liệu so
  * sánh"), mục 10 (đếm task Done, In Progress). Plan P2 Q19, Q20 (gửi vào ngày làm việc cuối của tuần ISO).
@@ -19,7 +19,7 @@ import { HARNESS_OWNER_EMAIL, type Harness } from '../../src/jobs/testing/harnes
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportAudience, ReportDocument } from '../../src/shared/ports/reports.js';
 import { FRIDAY, reportWeek } from './report-week.js';
-import { d, listOf, metricsOf, rankingOf, reportsSent, sectionOf, textOf } from './support.js';
+import { d, metricsOf, rankingOf, reportsSent, sectionOf, textOf } from './support.js';
 
 let h: Harness;
 const weekly = (role: 'Admin' | 'Head' | 'CEO') => reportsSent(h, 'Tuần', role);
@@ -35,17 +35,21 @@ beforeAll(async () => {
 }, 30_000);
 
 describe('UAT #15: Thứ 6 báo cáo tuần', () => {
-  // Design Power Automate mục 5.4, 7: chỉ Admin và owner nhận link báo cáo tuần; Head, CEO tự mở trang.
-  it('chỉ Thứ 6 có báo cáo tuần: link vai Admin lúc 18:15:00 tới mỗi Admin Active và owner, Head và CEO không nhận gì', () => {
+  it('chỉ Thứ 6 có báo cáo tuần: link lúc 18:00 tới mỗi Admin Active và owner, mỗi Head theo Unit và CEO', () => {
     const all = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT' && s.intent.period === 'Tuần');
     expect(all.every((s) => s.intent.workDate === FRIDAY)).toBe(true);
-    expect(weekly('Head')).toEqual([]);
-    expect(weekly('CEO')).toEqual([]);
+    const at = vn(FRIDAY, '18:00');
     expect(weekly('Admin').map((r) => [r.to, r.at])).toEqual([
-      ['TNM020', vn(FRIDAY, '18:15')],
-      ['TNM021', vn(FRIDAY, '18:15')],
-      [HARNESS_OWNER_EMAIL, vn(FRIDAY, '18:15')],
+      ['TNM020', at],
+      ['TNM021', at],
+      [HARNESS_OWNER_EMAIL, at],
     ]);
+    expect(weekly('Head').map((r) => [r.to, r.audience, r.at])).toEqual([
+      ['TNM010', { role: 'Head', unit: 'Ocean' }, at],
+      ['TNM011', { role: 'Head', unit: 'Pixel' }, at],
+      ['TNM012', { role: 'Head', unit: 'Pixel' }, at],
+    ]);
+    expect(weekly('CEO').map((r) => [r.to, r.at])).toEqual([['TNM030', at]]);
   });
 
   it('Admin: đối soát toàn công ty, đi muộn và phút thiếu hụt lũy kế, người cần theo dõi tuần sau', async () => {
@@ -80,8 +84,9 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
     expect(textOf(doc)).not.toContain('Lê Văn C');
   });
 
-  it('CEO: chỉ số tuần, tuần đầu hiện "no comparison data yet", xếp hạng Unit, không có tên nhân viên', async () => {
+  it('CEO: chỉ tỷ lệ và xếp hạng Unit, tuần đầu hiện "no comparison data yet", không hotspot, không tên nhân viên', async () => {
     const doc = await weeklyDoc({ role: 'CEO' });
+    expect(doc.sections.map((s) => s.heading)).toEqual(['Weekly Metrics', 'Unit Ranking']);
     const kpi = metricsOf(doc, 'Weekly Metrics');
     expect(kpi['Attendance Rate']).toContain('(80/80)');
     expect(kpi['On-time Rate']).toContain('(78/80)');
@@ -93,7 +98,6 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
       ['1', 'Pixel', '0'],
       ['2', 'Ocean', '5'],
     ]);
-    expect(listOf(doc, 'Outstanding Issues')).toEqual(['1 Repeat Violator(s) this week']);
     expect(textOf(doc)).not.toContain('Nguyễn Văn A');
   });
 });

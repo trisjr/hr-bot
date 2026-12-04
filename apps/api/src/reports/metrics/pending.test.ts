@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { makeDataset, makeRequest, PEOPLE, world } from '../testing/fixtures.js';
-import { createdOnDate, pendingApprovals, pendingFor, pendingOverHours, waitsForAdmin } from './pending.js';
+import { createdOnDate, pendingApprovals, pendingFor, waitsForAdmin } from './pending.js';
 
 const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;
 
@@ -89,26 +89,9 @@ test('đơn không có người duyệt (approver trống hoặc không tìm th�
     PEOPLE.binh.fullName,
     PEOPLE.dung.fullName,
   ]);
-  // Head không thấy đơn mồ côi; CEO thấy mọi đơn; không đơn nào bị tính là chờ Head quá hạn.
+  // Head không thấy đơn mồ côi; CEO thấy mọi đơn.
   expect(pendingFor({ role: 'Head', unit: 'Mountain' }, items)).toEqual([]);
   expect(pendingFor({ role: 'CEO' }, items)).toHaveLength(4);
-  expect(pendingOverHours(items, new Date('2027-01-01T00:00:00Z'), 24).map((i) => i.requesterName)).toEqual([
-    PEOPLE.dung.fullName,
-  ]);
-});
-
-test('pendingOverHours: đúng 24 giờ chưa tính, 24 giờ 1 phút tính', () => {
-  const now = new Date('2026-12-09T03:00:00Z');
-  const make = (createdAt: string, approver: string, type: 'MISSING_PUNCH' | 'LATE_GRACE' = 'MISSING_PUNCH') =>
-    makeRequest({ personnelId: id('an'), type, shift: 'Sáng', approver, createdAt: new Date(createdAt) });
-  const ds = dataset([
-    make('2026-12-08T03:00:01Z', id('chi')), // 23h59m59s
-    make('2026-12-08T03:00:00Z', id('em')), // đúng 24h
-    make('2026-12-08T02:59:00Z', id('chi')), // 24h01m
-    make('2026-12-07T03:00:00Z', id('giang'), 'LATE_GRACE'), // chờ Admin: không tính
-  ]);
-  const over = pendingOverHours(pendingApprovals(ds), now, 24);
-  expect(over.map((i) => i.request.createdAt.toISOString())).toEqual(['2026-12-08T02:59:00.000Z']);
 });
 
 test('createdOnDate: 2026-12-07T17:00:00Z là 2026-12-08', () => {

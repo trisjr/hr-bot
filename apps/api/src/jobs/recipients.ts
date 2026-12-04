@@ -4,6 +4,7 @@ import type { Employee } from '../shared/model/employee.js';
 import type { Leave, LeaveHalf, LeaveType } from '../shared/model/leave.js';
 import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import type { CardTarget } from '../shared/ports/card-sender.js';
+import type { ReportAudience } from '../shared/ports/reports.js';
 import type { LocalDate } from '../shared/time.js';
 
 /**
@@ -78,4 +79,25 @@ export function adminTargets(employees: Employee[], ownerEmail: string): CardTar
   const targets = admins.map((e): CardTarget => ({ kind: 'person', personnelId: e.personnelId }));
   if (!admins.some((e) => e.email.trim().toLowerCase() === owner)) targets.push({ kind: 'email', email: ownerEmail });
   return targets;
+}
+
+/**
+ * Người nhận thông báo báo cáo và vai xem báo cáo của từng người (issue #39): `adminTargets` với vai Admin, rồi mỗi Head
+ * `Active` có Unit với Unit của mình, rồi mỗi CEO `Active`, mỗi nhóm theo `personnelId` tăng dần.
+ */
+export function reportTargets(employees: Employee[], ownerEmail: string): { target: CardTarget; audience: ReportAudience }[] {
+  const others = employees
+    .filter((e) => e.active)
+    .sort((a, b) => a.personnelId.localeCompare(b.personnelId))
+    .flatMap((e): { target: CardTarget; audience: ReportAudience }[] => {
+      const target: CardTarget = { kind: 'person', personnelId: e.personnelId };
+      if (e.role === 'Head' && e.unit !== null) return [{ target, audience: { role: 'Head', unit: e.unit } }];
+      if (e.role === 'CEO') return [{ target, audience: { role: 'CEO' } }];
+      return [];
+    });
+  return [
+    ...adminTargets(employees, ownerEmail).map((target) => ({ target, audience: { role: 'Admin' } as const })),
+    ...others.filter((r) => r.audience.role === 'Head'),
+    ...others.filter((r) => r.audience.role === 'CEO'),
+  ];
 }
