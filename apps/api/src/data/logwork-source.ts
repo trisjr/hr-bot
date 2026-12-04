@@ -5,11 +5,11 @@ import type { LogworkEntryRepo } from '../shared/ports/repos.js';
 export function createLogworkSource(entries: Pick<LogworkEntryRepo, 'listDay'>): LogworkSource {
   return {
     async getDailyLogwork(employee, date): Promise<DailyLogwork> {
-      const lines = (await entries.listDay(employee.personnelId, date)).map((e) => ({
-        time: null,
-        category: e.category,
-        content: e.content,
-        status: e.status,
+      const lines = (await entries.listDay(employee.personnelId, date)).map(({ addedAt, category, content, links }) => ({
+        addedAt,
+        category,
+        content,
+        links,
       }));
       return { status: lines.length > 0 ? 'Có' : 'Không', lines };
     },

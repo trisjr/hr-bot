@@ -4,7 +4,7 @@ import { leaveFor } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
-import { activeCategoryNames, suggestionOf, type LogworkEntry } from '../shared/model/logwork.js';
+import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
 import { proxyLabel } from './admin.js';
@@ -58,35 +58,25 @@ export async function logworkMonth(deps: SiteDeps, employee: Employee, month: Mo
   const last = lastDayOf(month);
   const to = last < today ? last : today;
   const pid = employee.personnelId;
-  const [holidays, leaves, requests, entries, before, categories] = await Promise.all([
+  const [holidays, leaves, requests, entries, categories] = await Promise.all([
     deps.holidays.listInRange(from, to),
     deps.leaves.listInRange(from, to),
     deps.requests.listInRange(from, to),
     deps.logworkEntries.listRange(pid, from, to),
-    deps.logworkEntries.lastDayBefore(pid, from),
     deps.logworkCategories.list(),
   ]);
   const holidayDates = holidays.map((h) => h.date);
-  const active = activeCategoryNames(categories);
   const byDate = new Map<LocalDate, LogworkEntry[]>();
   for (const e of entries) byDate.set(e.workDate, [...(byDate.get(e.workDate) ?? []), e]);
 
   const days: LogworkDayDto[] = [];
-  // Ngày có logwork gần nhất trước `date`, như `lastDayBefore`: tính cả ngày có dòng mà không còn trong danh sách.
-  let previous = before;
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const dayEntries = byDate.get(date) ?? [];
     if (logworkDayBlock(employee, date, { today, holidays: holidayDates, config: deps.config, rules: deps.rules }) === null) {
       const onLeave =
         leaveFor(leaves, requests, pid, date, 'Sáng') !== undefined && leaveFor(leaves, requests, pid, date, 'Chiều') !== undefined;
-      days.push({
-        date,
-        onLeave,
-        entries: dayEntries.map(logworkEntryDto),
-        suggestion: suggestionOf(previous, active, dayEntries),
-      });
+      days.push({ date, onLeave, entries: dayEntries.map(logworkEntryDto) });
     }
-    if (dayEntries.length > 0) previous = dayEntries;
   }
-  return { ...base, required: true, categories: active, days: days.reverse() };
+  return { ...base, required: true, categories: activeCategoryNames(categories), days: days.reverse() };
 }

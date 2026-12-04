@@ -59,15 +59,16 @@ function checkInDto(v: CheckInView): CheckInViewDto {
 }
 
 /** Dòng logwork build tường minh: màn đã có người và ngày, không đưa `personnelId`, `workDate` của từng dòng ra JSON. */
-export const logworkEntryDto = ({ lineId, category, content, status }: LogworkEntry): LogworkEntryDto => ({
+export const logworkEntryDto = ({ lineId, addedAt, category, content, links }: LogworkEntry): LogworkEntryDto => ({
   lineId,
+  addedAt: iso(addedAt),
   category,
   content,
-  status,
+  links,
 });
 
 function logworkEditorDto(e: LogworkEditor): LogworkEditorDto {
-  return { categories: e.categories, entries: e.entries.map(logworkEntryDto), suggestion: e.suggestion };
+  return { categories: e.categories, entries: e.entries.map(logworkEntryDto) };
 }
 
 function checkOutDto(v: CheckOutView): CheckOutViewDto {

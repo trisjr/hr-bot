@@ -1,17 +1,13 @@
 import type { Employee } from '../model/employee.js';
-import type { LocalDate, LocalTime } from '../time.js';
+import type { LogworkEntry } from '../model/logwork.js';
+import type { LocalDate } from '../time.js';
 
-export interface LogworkLine {
-  /** `null`: dòng nhập trên site, không có giờ (ADR 0003). */
-  time: LocalTime | null;
-  category: string;
-  content: string;
-  status: string;
-}
+export type LogworkLine = Pick<LogworkEntry, 'addedAt' | 'category' | 'content' | 'links'>;
 
 /** `Có`: ngày đó có ít nhất một dòng logwork. `Không`: không có dòng nào. */
 export interface DailyLogwork {
   status: 'Có' | 'Không';
+  /** Theo giờ. */
   lines: LogworkLine[];
 }
 

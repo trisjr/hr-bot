@@ -14,7 +14,7 @@ import { createHarness, type Harness } from './testing/harness.js';
 const DAY = '2026-12-07';
 const D = parseLocalDate(DAY);
 const NEXT = '2026-12-08';
-const LINE = { category: 'HR Bot', content: 'Viết API logwork', status: 'Done' };
+const LINE = { category: 'HR Bot', content: 'Viết API logwork' };
 
 async function setup(employees = FIXTURE_EMPLOYEES) {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D, employees });

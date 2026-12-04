@@ -66,6 +66,38 @@ export function formatDateTime(iso: string | null | undefined): string {
   return p === null ? DASH : `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+/**
+ * Giờ của dòng logwork ngày công `workDate` (#70): `HH:MM`, hoặc `DD/MM HH:MM` khi dòng được thêm vào ngày khác (ghi bù).
+ */
+export function formatLogworkStamp(workDate: string, addedAt: string): string {
+  const p = vnParts(addedAt);
+  if (p === null) return DASH;
+  const time = `${p.hour}:${p.minute}`;
+  return `${p.year}-${p.month}-${p.day}` === workDate ? time : `${p.day}/${p.month} ${time}`;
+}
+
+/** Đường dẫn dài hơn mức này thì chỉ giữ đoạn cuối. */
+const LINK_PATH_MAX = 20;
+
+/**
+ * Nhãn ngắn của một link logwork (#70): pull request GitHub thành `PR #n`; link khác là host (bỏ `www.`) kèm đường dẫn,
+ * đường dẫn dài thì rút còn `host/…/đoạn-cuối`. Không đọc được thì giữ nguyên.
+ */
+export function linkLabel(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return url;
+  }
+  const host = u.hostname.replace(/^www\./, '');
+  const path = u.pathname.replace(/\/+$/, '');
+  const pr = host === 'github.com' ? /^\/[^/]+\/[^/]+\/pull\/(\d+)(\/|$)/.exec(path) : null;
+  if (pr !== null) return `PR #${pr[1]}`;
+  if (path.length <= LINK_PATH_MAX) return host + path;
+  return `${host}/…/${path.split('/').pop()}`;
+}
+
 /** Ngày hiện tại theo giờ VN, `YYYY-MM-DD`. */
 export function todayVn(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());

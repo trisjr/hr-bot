@@ -42,17 +42,15 @@ export interface AttendanceRepo {
 
 /** Dòng logwork nhập trên site (ADR 0003). */
 export interface LogworkEntryRepo {
-  /** Các dòng của một người một ngày, theo thứ tự thêm. */
+  /** Các dòng của một người một ngày, theo giờ. */
   listDay(personnelId: string, workDate: LocalDate): Promise<LogworkEntry[]>;
-  /** Các dòng của một người trong [`from`, `to`], theo ngày rồi thứ tự thêm. */
+  /** Các dòng của một người trong [`from`, `to`], theo ngày rồi giờ. */
   listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkEntry[]>;
-  /** Mọi dòng của ngày gần nhất trước `date` mà người đó có logwork, theo thứ tự thêm; `[]` khi chưa có ngày nào. */
-  lastDayBefore(personnelId: string, date: LocalDate): Promise<LogworkEntry[]>;
   /** Dòng của mọi người trong [`from`, `to`], cho báo cáo. Không hứa thứ tự. */
   listInRange(from: LocalDate, to: LocalDate): Promise<LogworkEntry[]>;
-  /** Thêm vào cuối ngày; `lineId` do nơi lưu cấp. */
+  /** Thêm một dòng; `lineId` do nơi lưu cấp. */
   add(entry: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry>;
-  /** Sửa dòng `key`, giữ thứ tự. `null` khi người đó không có dòng này vào ngày đó. */
+  /** Sửa dòng `key`, giữ giờ. `null` khi người đó không có dòng này vào ngày đó. */
   update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null>;
   /** `false` khi người đó không có dòng này vào ngày đó. */
   remove(key: LogworkEntryKey): Promise<boolean>;

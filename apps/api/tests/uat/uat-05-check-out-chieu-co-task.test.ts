@@ -13,14 +13,17 @@ import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const LINES = [
-  { category: 'HR Bot', content: 'Viết test UAT', status: 'Done' },
-  { category: 'HR Bot', content: 'Soát design', status: 'In Progress' },
-] as const;
+  { category: 'HR Bot', content: 'Viết test UAT', links: ['https://github.com/tenomad/hr-bot/pull/1118'] },
+  { category: 'HR Bot', content: 'Soát design', links: [] },
+];
+const ADDED = ['16:05', '17:10'];
 
 async function morningAndAfternoonIn() {
   const h = createHarness({ now: vn(DAY, '07:55') });
   const sim = new SiteSim(h);
-  for (const line of LINES) await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: d(DAY), ...line });
+  for (const [i, line] of LINES.entries()) {
+    await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: d(DAY), addedAt: vn(DAY, ADDED[i]!), ...line });
+  }
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
@@ -33,7 +36,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có logwork', () => {
     const { sent } = await morningAndAfternoonIn();
     const view = checkOutOf(sent);
     expect(view.state).toEqual({ kind: 'open' });
-    expect(view.logworkEditor?.entries.map(({ category, content, status }) => ({ category, content, status }))).toEqual(LINES);
+    expect(view.logworkEditor?.entries.map(({ category, content, links }) => ({ category, content, links }))).toEqual(LINES);
   });
 
   it('bấm xác nhận lúc 17:35: ghi Out chiều, ngày đủ 1.0 công (X), LogworkStatus Có, ClickUpTasks lưu các dòng logwork', async () => {
@@ -55,7 +58,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có logwork', () => {
       earlyMinutes: 0,
       shortfallMinutes: 0,
       logworkStatus: 'Có',
-      clickUpTasks: 'HR Bot — Viết test UAT (Status: Done)\nHR Bot — Soát design (Status: In Progress)',
+      clickUpTasks: '[16:05] HR Bot — Viết test UAT\n  https://github.com/tenomad/hr-bot/pull/1118\n[17:10] HR Bot — Soát design',
     });
   });
 });

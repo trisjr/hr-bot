@@ -67,8 +67,7 @@ describe('contract DTO types', () => {
     const base = { personnelId: 'E1', workDate: DAY, shift: 'Chiều' } as const;
     const logworkEditor: LogworkEditorDto = {
       categories: ['HR Bot'],
-      entries: [{ lineId: '1', category: 'HR Bot', content: 'x', status: 'In Progress' }],
-      suggestion: { from: DAY, lines: [{ category: 'HR Bot', content: 'y' }] },
+      entries: [{ lineId: '1', addedAt: ISO, category: 'HR Bot', content: 'x', links: ['https://example.com'] }],
     };
     const views: ViewDto[] = [
       { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'open' } } },

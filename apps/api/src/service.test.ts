@@ -142,7 +142,7 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   const { clock, pg, ports } = await pgWithPeople();
   // Người phải logwork đã làm việc đều có dòng: job cuối ngày không có ngày thiếu logwork.
   for (const personnelId of ['TNM001', 'TNM002', 'TNM010']) {
-    await pg.repos.logworkEntries.add({ personnelId, workDate: D, category: 'Dev', content: 'Ghép service', status: 'Done' });
+    await pg.repos.logworkEntries.add({ personnelId, workDate: D, addedAt: clock.now(), category: 'Dev', content: 'Ghép service', links: [] });
   }
   const errors: string[] = [];
   const service = await buildService(config, {
@@ -223,7 +223,7 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
   expect(records.get('TNM001')).toMatchObject({
     dailyCode: 'X',
     logworkStatus: 'Có',
-    clickUpTasks: 'Dev — Ghép service (Status: Done)',
+    clickUpTasks: '[07:50] Dev — Ghép service',
     shift1Status: 'Đúng giờ',
   });
   expect(records.get('TNM002')).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Vắng (Ro)' });

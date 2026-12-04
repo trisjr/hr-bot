@@ -430,28 +430,29 @@ export function describeRepoContract(
       personnelId: 'TNM001',
       workDate: day,
       category: 'HR Bot',
+      addedAt: new Date('2026-12-07T03:00:00Z'),
       content: 'Viết test',
-      status: 'In Progress',
+      links: ['https://github.com/tenomad/hr-bot/pull/1118'],
       ...patch,
     });
 
-    test('add trả dòng kèm lineId; listDay theo thứ tự thêm, chỉ của người đó ngày đó', async () => {
+    test('add trả dòng kèm lineId; listDay cùng giờ theo thứ tự thêm, chỉ của người đó ngày đó', async () => {
       const { logworkEntries } = await make();
       const first = await logworkEntries.add(line());
       expect(first).toEqual({ ...line(), lineId: expect.any(String) as string });
       await logworkEntries.add(line({ personnelId: 'TNM002', content: 'Người khác' }));
       await logworkEntries.add(line({ workDate: d('2026-12-08'), content: 'Ngày khác' }));
-      const second = await logworkEntries.add(line({ category: 'Internal', content: 'Họp', status: 'Done' }));
+      const second = await logworkEntries.add(line({ category: 'Internal', content: 'Họp', links: [] }));
       expect(second.lineId).not.toBe(first.lineId);
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([first, second]);
       expect(await logworkEntries.listDay('TNM003', day)).toEqual([]);
     });
 
-    test('update đổi các trường, giữ thứ tự', async () => {
+    test('update đổi các trường, giữ giờ và thứ tự', async () => {
       const { logworkEntries } = await make();
       const first = await logworkEntries.add(line({ content: 'Một' }));
       const second = await logworkEntries.add(line({ content: 'Hai' }));
-      const fields = { category: 'Internal', content: 'Một, đã sửa', status: 'Done' as const };
+      const fields = { category: 'Internal', content: 'Một, đã sửa', links: ['https://a.example.com', 'http://b.example.com/x'] };
       const updated = await logworkEntries.update(first, fields);
       expect(updated).toEqual({ ...first, ...fields });
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([{ ...first, ...fields }, second]);
@@ -460,7 +461,7 @@ export function describeRepoContract(
     test('update, remove với khóa của người khác, ngày khác hay lineId không có: null, false, không đổi gì', async () => {
       const { logworkEntries } = await make();
       const mine = await logworkEntries.add(line());
-      const fields = { category: 'Internal', content: 'Sửa', status: 'Done' as const };
+      const fields = { category: 'Internal', content: 'Sửa', links: [] };
       const wrongKeys = [
         { ...mine, personnelId: 'TNM002' },
         { ...mine, workDate: d('2026-12-08') },
@@ -509,17 +510,13 @@ export function describeRepoContract(
       expect(got).toEqual(expect.arrayContaining([mine, theirs, twin]));
     });
 
-    test('lastDayBefore: mọi dòng của ngày gần nhất trước ngày đó có logwork, theo thứ tự thêm; chưa có thì rỗng', async () => {
+    test('listDay, listRange theo giờ, không theo thứ tự thêm; cùng giờ thì theo thứ tự thêm', async () => {
       const { logworkEntries } = await make();
-      expect(await logworkEntries.lastDayBefore('TNM001', day)).toEqual([]);
-      const older = await logworkEntries.add(line({ workDate: d('2026-12-02'), content: 'Cũ hơn' }));
-      const first = await logworkEntries.add(line({ workDate: d('2026-12-04'), content: 'Một' }));
-      await logworkEntries.add(line({ personnelId: 'TNM002', workDate: d('2026-12-05'), content: 'Người khác' }));
-      await logworkEntries.add(line({ content: 'Chính ngày đó' }));
-      const second = await logworkEntries.add(line({ workDate: d('2026-12-04'), content: 'Hai' }));
-      expect(await logworkEntries.lastDayBefore('TNM001', day)).toEqual([first, second]);
-      expect(await logworkEntries.lastDayBefore('TNM001', d('2026-12-04'))).toEqual([older]);
-      expect(await logworkEntries.lastDayBefore('TNM001', d('2026-12-02'))).toEqual([]);
+      const late = await logworkEntries.add(line({ addedAt: new Date('2026-12-07T09:00:00Z'), content: 'Chiều' }));
+      const early = await logworkEntries.add(line({ addedAt: new Date('2026-12-07T02:00:00Z'), content: 'Sáng' }));
+      const twin = await logworkEntries.add(line({ addedAt: new Date('2026-12-07T09:00:00Z'), content: 'Chiều, sau' }));
+      expect(await logworkEntries.listDay('TNM001', day)).toEqual([early, late, twin]);
+      expect(await logworkEntries.listRange('TNM001', day, day)).toEqual([early, late, twin]);
     });
   });
 

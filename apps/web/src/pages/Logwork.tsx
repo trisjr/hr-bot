@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { EntryRow, LineForm } from '@/components/view-cards/LogworkEditor';
+import { EntryRow, entryKey, LineForm } from '@/components/view-cards/LogworkEditor';
 import type { Act } from '@/components/view-cards/shared';
 import { formatDate, formatDateTime, formatLongDate, todayVn } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
@@ -165,8 +165,7 @@ interface Notice {
 
 /**
  * Lượt ghi logwork của trang: một lượt một lúc, mọi nút khóa chung tới khi xong. Server trả màn Check-out của ngày đó
- * nhưng trang không dùng: xong thì tải lại cả tháng (kể cả khi lỗi, vì server có thể đã ghi), để gợi ý của các ngày sau
- * cũng đổi theo. Thông báo hay lỗi hiện ở ngày vừa ghi.
+ * nhưng trang không dùng: xong thì tải lại cả tháng (kể cả khi lỗi, vì server có thể đã ghi). Thông báo hay lỗi hiện ở ngày vừa ghi.
  */
 function useLogworkWrites(onChanged: () => void) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -228,11 +227,10 @@ function AddLine({ day, categories, base, act }: { day: LogworkDayDto; categorie
       <LineForm
         name="Add logwork"
         categories={categories}
-        initial={{ category: '', content: '', status: 'Done' }}
+        initial={{ category: '', content: '', links: '' }}
         submitLabel="Add line"
         busyKey={busyKey}
         act={act}
-        suggestion={day.suggestion}
         onSubmit={(fields) => act.run(busyKey, { verb: 'addLogwork', ...base, ...fields })}
         onCancel={() => setOpen(false)}
       />
@@ -276,7 +274,7 @@ function DayPanel({
           {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
           {day.entries.map((e) => (
             <EntryRow
-              key={`${e.lineId}|${e.category}|${e.status}|${e.content}`}
+              key={entryKey(e)}
               entry={e}
               categories={categories}
               base={base}

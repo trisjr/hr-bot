@@ -189,7 +189,7 @@ describe('refreshLogwork (Q17)', () => {
     await seed(h, 'TNM003', D, { logworkStatus: 'Đã giải trình' });
     // TNM010 chưa có trạng thái.
     for (const personnelId of ['TNM001', 'TNM002', 'TNM003', 'TNM010']) {
-      await h.repos.logworkEntries.add({ personnelId, workDate: D, category: 'Dev', content: 'Viết job', status: 'Done' });
+      await h.repos.logworkEntries.add({ personnelId, workDate: D, addedAt: vn(D, '17:00'), category: 'Dev', content: 'Viết job', links: [] });
     }
 
     await refreshLogwork(ctxOf(h), D, vn(D, '18:00'));
@@ -199,7 +199,7 @@ describe('refreshLogwork (Q17)', () => {
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM002')))?.clickUpTasks).toBe('cũ');
     expect(await status('TNM003')).toBe('Đã giải trình');
     expect(await status('TNM010')).toBe('Có');
-    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.clickUpTasks).toBe('Dev — Viết job (Status: Done)');
+    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.clickUpTasks).toBe('[17:00] Dev — Viết job');
   });
 
   test('không có dòng: Không; giữ Lỗi đọc đã lưu; ngày không làm việc không tạo bản ghi', async () => {

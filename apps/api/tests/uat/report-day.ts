@@ -51,7 +51,7 @@ export async function reportDay() {
     ['TNM001', DAY2],
   ];
   for (const [personnelId, day] of logged) {
-    await h.repos.logworkEntries.add({ personnelId, workDate: d(day), category: 'Dev', content: 'Làm API', status: 'Done' });
+    await h.repos.logworkEntries.add({ personnelId, workDate: d(day), addedAt: h.clock.now(), category: 'Dev', content: 'Làm API', links: [] });
   }
 
   const at = (date: string, time: string, run: () => Promise<unknown>): ClockEvent => ({ at: vn(date, time), run });

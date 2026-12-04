@@ -207,7 +207,7 @@ describe('POST /api/actions: logwork (#58)', () => {
       workDate: DAY,
       category: 'HR Bot',
       content: '  Viết API logwork  ',
-      status: 'In Progress',
+      links: 'https://github.com/tenomad/hr-bot/pull/1118',
       extra: 5,
     });
     expect(res.status).toBe(200);
@@ -219,8 +219,15 @@ describe('POST /api/actions: logwork (#58)', () => {
         shift: 'Chiều',
         logworkEditor: {
           categories: ['HR Bot', 'Internal'],
-          entries: [{ lineId: expect.any(String) as string, category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' }],
-          suggestion: null,
+          entries: [
+            {
+              lineId: expect.any(String) as string,
+              addedAt: h.clock.now().toISOString(),
+              category: 'HR Bot',
+              content: 'Viết API logwork',
+              links: ['https://github.com/tenomad/hr-bot/pull/1118'],
+            },
+          ],
         },
         state: { kind: 'open' },
       },
@@ -236,10 +243,10 @@ describe('POST /api/actions: logwork của người khác (#60)', () => {
     async (upn) => {
       const { h, post } = setup('17:40');
       await h.repos.logworkCategories.add('HR Bot');
-      await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, category: 'HR Bot', content: 'Gốc', status: 'Done' });
+      await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: h.clock.now(), category: 'HR Bot', content: 'Gốc', links: [] });
       const before = await h.repos.logworkEntries.listDay('TNM001', D);
       const line = { personnelId: 'TNM001', workDate: DAY, lineId: before[0]!.lineId };
-      const fields = { category: 'HR Bot', content: 'Ghi đè', status: 'Done' };
+      const fields = { category: 'HR Bot', content: 'Ghi đè' };
       for (const body of [
         { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, ...fields },
         { verb: 'editLogwork', ...line, ...fields },

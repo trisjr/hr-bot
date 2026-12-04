@@ -1,14 +1,8 @@
-import type {
-  CheckOutViewDto,
-  LogworkEditorDto,
-  LogworkEntryDto,
-  LogworkEntryStatus,
-  LogworkSuggestionDto,
-} from '@hr-bot/contract';
-import { AlertTriangleIcon, ClipboardListIcon, CopyPlusIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto } from '@hr-bot/contract';
+import { AlertTriangleIcon, ClipboardListIcon, LinkIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 
-import { ChoiceRow, FormField } from '@/components/FormField';
+import { FormField } from '@/components/FormField';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -23,21 +17,34 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { formatDate } from '@/lib/format';
+import { formatLogworkStamp, linkLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
-const STATUSES: LogworkEntryStatus[] = ['Done', 'In Progress'];
+/** Các ô của form một dòng. `links`: mỗi link một dòng, như lượt ghi gửi lên. */
+type LineFields = { category: string; content: string; links: string };
 
-type LineFields = Omit<LogworkEntryDto, 'lineId'>;
+/** Các dòng không trống của ô Links, đã cắt khoảng trắng. */
+const linesOf = (s: string) =>
+  s
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+
+function isHttpLink(s: string): boolean {
+  try {
+    const { protocol } = new URL(s);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 /**
- * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, hoặc chưa đổi gì
- * so với `initial`. Gửi nội dung đã cắt khoảng trắng. Có `suggestion` thì các dòng gợi ý đứng đầu form; bấm một dòng thì
- * điền sẵn hạng mục và nội dung, người nhập chọn trạng thái rồi gửi (#59).
+ * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, có link không phải
+ * `http(s)`, hoặc chưa đổi gì so với `initial`. Gửi nội dung đã cắt khoảng trắng và các link không trống, mỗi link một dòng.
  */
 export function LineForm({
   name,
@@ -48,7 +55,6 @@ export function LineForm({
   act,
   onSubmit,
   onCancel,
-  suggestion = null,
 }: {
   name: string;
   categories: string[];
@@ -58,18 +64,18 @@ export function LineForm({
   act: Act;
   onSubmit: (fields: LineFields) => void;
   onCancel?: () => void;
-  suggestion?: LogworkSuggestionDto | null;
 }) {
   const [category, setCategory] = useState(initial.category);
   const [content, setContent] = useState(initial.content);
-  const [status, setStatus] = useState(initial.status);
-  const fields = { category, content: content.trim(), status };
-  const unchanged = fields.category === initial.category && fields.content === initial.content && status === initial.status;
-  const ready = category !== '' && fields.content !== '' && !unchanged;
+  const [links, setLinks] = useState(initial.links);
+  const linkList = linesOf(links);
+  const badLink = linkList.some((l) => !isHttpLink(l));
+  const fields = { category, content: content.trim(), links: linkList.join('\n') };
+  const unchanged = fields.category === initial.category && fields.content === initial.content && fields.links === initial.links;
+  const ready = category !== '' && fields.content !== '' && !badLink && !unchanged;
   const busy = busyProps(act, busyKey);
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
   const categoryId = useId();
-  const suggestionId = useId();
   // Dòng đang sửa giữ hạng mục hiện tại dù đã ngừng dùng hay đổi tên (#67).
   const options = initial.category !== '' && !categories.includes(initial.category) ? [initial.category, ...categories] : categories;
 
@@ -80,33 +86,6 @@ export function LineForm({
 
   return (
     <form aria-label={name} onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
-      {suggestion !== null && (
-        <div className="flex flex-col gap-1.5">
-          <p id={suggestionId} className="label-caps text-label">
-            In progress on {formatDate(suggestion.from)}
-          </p>
-          <ul aria-labelledby={suggestionId} className="flex flex-col gap-1.5">
-            {suggestion.lines.map((l) => (
-              <li key={`${l.category}|${l.content}`}>
-                <Button
-                  variant="outline"
-                  className="h-auto min-h-11 w-full items-start justify-start py-2.5 text-left whitespace-normal md:min-h-9 md:py-2"
-                  disabled={busy.disabled}
-                  onClick={() => {
-                    setCategory(l.category);
-                    setContent(l.content);
-                  }}
-                >
-                  <CopyPlusIcon className="mt-0.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="line-clamp-2 min-w-0 break-words">
-                    <span className="font-semibold">{l.category}</span>: {l.content}
-                  </span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <FormField
         label="Category"
         hint={options.length === 0 ? 'No logwork categories yet. Ask Admin to add one.' : undefined}
@@ -129,23 +108,24 @@ export function LineForm({
           name="content"
           maxLength={500}
           rows={2}
-          placeholder="What did you work on?"
+          placeholder="What did you finish?"
           value={content}
           onChange={(e) => setContent(e.target.value)}
         />
       </FormField>
-      <RadioGroup
-        value={status}
-        onValueChange={(v) => setStatus(v as LogworkEntryStatus)}
-        aria-label="Status"
-        className="grid grid-cols-2 gap-2"
+      <FormField
+        label="Links"
+        hint={badLink ? undefined : 'Optional. PR, doc or ticket, one per line.'}
+        error={badLink ? 'Only http(s) links are accepted.' : undefined}
       >
-        {STATUSES.map((s) => (
-          <ChoiceRow key={s} label={s} selected={status === s} className="items-center p-2.5">
-            <RadioGroupItem value={s} />
-          </ChoiceRow>
-        ))}
-      </RadioGroup>
+        <Textarea
+          name="links"
+          rows={1}
+          placeholder="https://"
+          value={links}
+          onChange={(e) => setLinks(e.target.value)}
+        />
+      </FormField>
       <div className="flex gap-2">
         {/* Nút viền: amber trong panel này chỉ dành cho nút Check-out. */}
         <Button type="submit" variant="outline" size="lg" loading={busy.loading} disabled={busy.disabled || !ready}>
@@ -161,7 +141,13 @@ export function LineForm({
   );
 }
 
-/** Một dòng logwork: hạng mục, trạng thái, nội dung; sửa ngay tại dòng, xóa sau khi xác nhận. `readOnly`: không có nút. */
+/** Khóa React của một dòng theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */
+export const entryKey = (e: LogworkEntryDto) => [e.lineId, e.category, e.content, ...e.links].join('|');
+
+/**
+ * Một dòng logwork: giờ thêm (kèm ngày khi ghi bù), hạng mục, nội dung và link rút gọn; sửa ngay tại dòng, xóa sau khi
+ * xác nhận. `readOnly`: không có nút.
+ */
 export function EntryRow({
   entry,
   categories,
@@ -186,7 +172,7 @@ export function EntryRow({
         <LineForm
           name="Edit logwork line"
           categories={categories}
-          initial={entry}
+          initial={{ category: entry.category, content: entry.content, links: entry.links.join('\n') }}
           submitLabel="Save"
           busyKey={editKey}
           act={act}
@@ -201,10 +187,29 @@ export function EntryRow({
     <li className={cn('flex items-start gap-2 py-2 pl-3', readOnly ? 'pr-3' : 'pr-1.5')}>
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <time dateTime={entry.addedAt} className="font-mono text-xs text-muted-foreground tabular-nums">
+            {formatLogworkStamp(base.workDate, entry.addedAt)}
+          </time>
           <span className="text-xs font-semibold text-foreground">{entry.category}</span>
-          <Badge variant={entry.status === 'Done' ? 'success' : 'outline'}>{entry.status}</Badge>
         </div>
         <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
+        {entry.links.length > 0 && (
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {entry.links.map((url, i) => (
+              <a
+                key={`${i}|${url}`}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={url}
+                className="inline-flex min-w-0 items-center gap-1 text-xs break-all text-info underline-offset-2 hover:underline"
+              >
+                <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                {linkLabel(url)}
+              </a>
+            ))}
+          </div>
+        )}
       </div>
       {!readOnly && (
         <div className="flex shrink-0">
@@ -273,7 +278,7 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
           {/* Khóa theo cả nội dung: sửa thành công thì dòng dựng lại và đóng form sửa. */}
           {entries.map((e) => (
             <EntryRow
-              key={`${e.lineId}|${e.category}|${e.status}|${e.content}`}
+              key={entryKey(e)}
               entry={e}
               categories={categories}
               base={base}
@@ -287,11 +292,10 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
         key={entries.map((e) => e.lineId).join(' ')}
         name="Add logwork"
         categories={categories}
-        initial={{ category: '', content: '', status: 'Done' }}
+        initial={{ category: '', content: '', links: '' }}
         submitLabel="Add line"
         busyKey="logwork-add"
         act={act}
-        suggestion={editor.suggestion}
         onSubmit={(fields) => act.run('logwork-add', { verb: 'addLogwork', ...base, ...fields })}
       />
     </div>

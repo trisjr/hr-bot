@@ -49,25 +49,18 @@ export interface HrRequestDto {
   absence: AbsenceDecisionDto | null;
 }
 
-export type LogworkEntryStatus = 'Done' | 'In Progress';
-
-/** Bản JSON của `LogworkEntry` (`shared/model/logwork.ts`), bỏ người và ngày vì màn đã có. */
+/**
+ * Bản JSON của `LogworkEntry` (`shared/model/logwork.ts`), bỏ người và ngày vì màn đã có. Thêm, sửa gửi `links` là
+ * một chuỗi, mỗi link một dòng.
+ */
 export interface LogworkEntryDto {
   lineId: string;
+  /** Lúc bấm thêm dòng; sửa dòng không đổi. */
+  addedAt: IsoDateTime;
   category: string;
   content: string;
-  status: LogworkEntryStatus;
-}
-
-/**
- * Gợi ý của form thêm dòng logwork một ngày (#59): các dòng In Progress của ngày có logwork gần nhất trước ngày đó.
- * Bấm một dòng thì form điền sẵn hạng mục và nội dung; người nhập chọn trạng thái rồi thêm.
- */
-export interface LogworkSuggestionDto {
-  /** Ngày có logwork gần nhất trước ngày của form. */
-  from: LocalDateStr;
-  /** Theo thứ tự thêm. Hạng mục luôn là hạng mục đang dùng; không có dòng ngày đó đã có (cùng hạng mục và nội dung). */
-  lines: { category: string; content: string }[];
+  /** URL `http(s)`, theo thứ tự nhập. */
+  links: string[];
 }
 
 /**
@@ -77,10 +70,8 @@ export interface LogworkSuggestionDto {
 export interface LogworkEditorDto {
   /** Hạng mục đang dùng, theo thứ tự Admin đặt; rỗng thì form hiện thông báo và không thêm được dòng. */
   categories: string[];
-  /** Theo thứ tự thêm; rỗng thì hiện cảnh báo chưa có logwork. */
+  /** Theo giờ; rỗng thì hiện cảnh báo chưa có logwork. */
   entries: LogworkEntryDto[];
-  /** `null`: không có gợi ý. */
-  suggestion: LogworkSuggestionDto | null;
 }
 
 /** Một người trong bộ chọn người của trang Logwork (`GET /api/logwork-people`, #60). */
@@ -95,10 +86,8 @@ export interface LogworkDayDto {
   date: LocalDateStr;
   /** Nghỉ phép cả hai ca: trang ghi "On leave" thay cho "No logwork". Vẫn ghi được logwork. */
   onLeave: boolean;
-  /** Theo thứ tự thêm. */
+  /** Theo giờ. */
   entries: LogworkEntryDto[];
-  /** Gợi ý của form thêm dòng ngày này; `null`: không có gợi ý. */
-  suggestion: LogworkSuggestionDto | null;
 }
 
 /**

@@ -3,10 +3,11 @@ import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
-import { activeCategoryNames } from '../../shared/model/logwork.js';
+import { activeCategoryNames, isLogworkLink } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { LogworkLine } from '../../shared/ports/logwork.js';
+import { formatTime } from '../../shared/format.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { alertAdmin, writeDay } from '../day-write.js';
@@ -16,10 +17,16 @@ import { viewResult, type ActionResult } from '../view.js';
 import { viewOfIntent } from '../views.js';
 import { appendStatusLog, groupCardIntent, updateGroupCard } from './approval.js';
 
-/** Nội dung cột `ClickUpTasks`. */
-export function formatLogworkLines(lines: LogworkLine[]): string {
+/** Giờ của dòng logwork ngày `workDate`: `HH:MM`, hoặc `DD/MM HH:MM` khi dòng được thêm vào ngày khác (ghi bù). */
+export function logworkStamp(workDate: LocalDate, addedAt: Date): string {
+  const added = localDateOf(addedAt);
+  return added === workDate ? formatTime(addedAt) : `${added.slice(8, 10)}/${added.slice(5, 7)} ${formatTime(addedAt)}`;
+}
+
+/** Nội dung cột `ClickUpTasks` của ngày `workDate`: mỗi dòng `[giờ] Hạng mục — Nội dung`, mỗi link một dòng thụt vào. */
+export function formatLogworkLines(workDate: LocalDate, lines: LogworkLine[]): string {
   return lines
-    .map((l) => `${l.time === null ? '' : `[${l.time}] `}${l.category} — ${l.content} (Status: ${l.status})`)
+    .flatMap((l) => [`[${logworkStamp(workDate, l.addedAt)}] ${l.category} — ${l.content}`, ...l.links.map((u) => `  ${u}`)])
     .join('\n');
 }
 
@@ -63,17 +70,17 @@ export function logworkDayBlock(
 export const logworkTurns = new KeyedQueue();
 
 /** Ghi một dòng; `false` khi sửa, xóa dòng mà người đó không có vào ngày đó. */
-async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<boolean> {
+async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite, now: Date): Promise<boolean> {
   const key = { personnelId: actor.personnelId, workDate: a.workDate };
   switch (a.verb) {
     case 'addLogwork':
-      await deps.logworkEntries.add({ ...key, category: a.category, content: a.content, status: a.status });
+      await deps.logworkEntries.add({ ...key, addedAt: now, category: a.category, content: a.content, links: a.links });
       return true;
     case 'editLogwork':
       return (
         (await deps.logworkEntries.update(
           { ...key, lineId: a.lineId },
-          { category: a.category, content: a.content, status: a.status },
+          { category: a.category, content: a.content, links: a.links },
         )) !== null
       );
     case 'deleteLogwork':
@@ -155,8 +162,11 @@ export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: Logw
   const blocked = logworkDayBlock(actor, a.workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
   if (blocked !== null) return notice(DAY_BLOCKED[blocked]);
   if (now >= monthClosesAt(monthOf(a.workDate))) return notice('This month is closed. Logwork can no longer be changed.');
+  if (a.verb !== 'deleteLogwork' && !a.links.every(isLogworkLink)) {
+    return notice('Links must start with http:// or https://.');
+  }
   if (!(await categoryAllowed(deps, actor, a))) return notice('Choose a category from the list.');
-  if (!(await writeEntry(deps, actor, a))) return notice('This logwork line no longer exists.');
+  if (!(await writeEntry(deps, actor, a, now))) return notice('This logwork line no longer exists.');
 
   await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
@@ -171,7 +181,7 @@ export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: Logw
         record: {
           ...(current ?? emptyRecord(actor, a.workDate)),
           logworkStatus: deps.rules.logworkStatusOf({ employee: actor, daily, leaves: ctx.leaves, requests: ctx.requests }),
-          clickUpTasks: daily.lines.length > 0 ? formatLogworkLines(daily.lines) : null,
+          clickUpTasks: daily.lines.length > 0 ? formatLogworkLines(a.workDate, daily.lines) : null,
         },
         changes: [],
       }),

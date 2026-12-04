@@ -22,22 +22,28 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
   closed: false,
   categories: ['Dev', 'Review'],
   days: [
-    {
-      date: '2026-12-09',
-      onLeave: false,
-      entries: [],
-      suggestion: { from: '2026-12-08', lines: [{ category: 'Dev', content: 'Build the logwork page' }] },
-    },
+    { date: '2026-12-09', onLeave: false, entries: [] },
     {
       date: '2026-12-08',
       onLeave: false,
       entries: [
-        { lineId: 'L1', category: 'Dev', content: 'Build the logwork page', status: 'In Progress' },
-        { lineId: 'L2', category: 'Review', content: 'Review the export PR', status: 'Done' },
+        {
+          lineId: 'L1',
+          addedAt: '2026-12-08T02:10:00.000Z',
+          category: 'Dev',
+          content: 'Build the logwork page',
+          links: ['https://github.com/tenomad/hr-bot/pull/1118'],
+        },
+        {
+          lineId: 'L2',
+          addedAt: '2026-12-10T01:30:00.000Z',
+          category: 'Review',
+          content: 'Review the export PR',
+          links: ['https://docs.example.com/specs/logwork/v2/final-design-notes'],
+        },
       ],
-      suggestion: null,
     },
-    { date: '2026-12-07', onLeave: true, entries: [], suggestion: null },
+    { date: '2026-12-07', onLeave: true, entries: [] },
   ],
   ...over,
 });
@@ -98,6 +104,9 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
   fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
   fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Review the leave flow  ' } });
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Links' }), {
+    target: { value: ' https://github.com/tenomad/hr-bot/pull/7 \n\nhttps://docs.example.com/a\n' },
+  });
   fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
   await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
   const posts = callsTo(mock, 'POST /api/actions');
@@ -108,28 +117,45 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
     workDate: '2026-12-07',
     category: 'Review',
     content: 'Review the leave flow',
-    status: 'Done',
+    links: 'https://github.com/tenomad/hr-bot/pull/7\nhttps://docs.example.com/a',
   });
 });
 
-test('gợi ý: bấm một dòng In Progress của ngày trước thì form điền sẵn hạng mục và nội dung', async () => {
-  const mock = setup(month(), { 'POST /api/actions': () => json(saved) });
+test('mỗi dòng hiện giờ thêm (dòng ghi bù kèm ngày) và link rút gọn: PR GitHub thành PR #n (#70)', async () => {
+  setup();
+  renderRoute(`/logwork/${MONTH}`);
+  const lines = within(await screen.findByRole('list', { name: 'Logwork on 08/12/2026' })).getAllByRole('listitem');
+  const [first, second] = lines.map((l) => within(l));
+  expect(first!.getByText('09:10')).toBeInTheDocument();
+  expect(first!.getByRole('link', { name: 'PR #1118' })).toHaveAttribute('href', 'https://github.com/tenomad/hr-bot/pull/1118');
+  expect(second!.getByText('10/12 08:30')).toBeInTheDocument();
+  expect(second!.getByRole('link', { name: 'docs.example.com/…/final-design-notes' })).toHaveAttribute(
+    'href',
+    'https://docs.example.com/specs/logwork/v2/final-design-notes',
+  );
+});
+
+test('form thêm dòng không có trạng thái, không có gợi ý (#70)', async () => {
+  setup();
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
-  const form = within(day(DEC_9)).getByRole('form', { name: 'Add logwork' });
-  const suggested = within(form).getByRole('list', { name: 'In progress on 08/12/2026' });
-  fireEvent.click(within(suggested).getByRole('button', { name: 'Dev: Build the logwork page' }));
-  expect(within(form).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Dev');
-  expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('Build the logwork page');
-  fireEvent.click(within(form).getByRole('radio', { name: 'In Progress' }));
-  fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
-  await waitFor(() => expect(callsTo(mock, 'POST /api/actions')).toHaveLength(1));
-  expect(bodyOf(callsTo(mock, 'POST /api/actions')[0] as never)).toMatchObject({
-    workDate: '2026-12-09',
-    category: 'Dev',
-    content: 'Build the logwork page',
-    status: 'In Progress',
-  });
+  const form = within(within(day(DEC_9)).getByRole('form', { name: 'Add logwork' }));
+  expect(form.queryByRole('radio')).not.toBeInTheDocument();
+  expect(form.queryByRole('list')).not.toBeInTheDocument();
+  expect(within(day(DEC_8)).queryByText(/In progress|Done/)).not.toBeInTheDocument();
+});
+
+test('link không phải http(s): form báo lỗi, không gửi được (#70)', async () => {
+  setup();
+  renderRoute(`/logwork/${MONTH}`);
+  fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
+  const form = within(within(day(DEC_9)).getByRole('form', { name: 'Add logwork' }));
+  fireEvent.keyDown(form.getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
+  fireEvent.change(form.getByRole('textbox', { name: 'Content' }), { target: { value: 'Ship it' } });
+  fireEvent.change(form.getByRole('textbox', { name: 'Links' }), { target: { value: 'ftp://example.com/a' } });
+  expect(form.getByText('Only http(s) links are accepted.')).toBeInTheDocument();
+  expect(form.getByRole('button', { name: 'Add line' })).toBeDisabled();
 });
 
 test('server từ chối (tháng vừa chốt): thông báo hiện ở ngày vừa ghi, bản nháp còn nguyên', async () => {
@@ -138,7 +164,9 @@ test('server từ chối (tháng vừa chốt): thông báo hiện ở ngày v�
   renderRoute(`/logwork/${MONTH}`);
   fireEvent.click(within(await screen.findByRole('region', { name: DEC_9 })).getByRole('button', { name: 'Add line' }));
   const form = within(day(DEC_9)).getByRole('form', { name: 'Add logwork' });
-  fireEvent.click(within(form).getByRole('button', { name: 'Dev: Build the logwork page' }));
+  fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Dev' }));
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: 'Build the logwork page' } });
   fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
   expect(await within(day(DEC_9)).findByText(text)).toBeInTheDocument();
   expect(within(day(DEC_9)).getByRole('textbox', { name: 'Content' })).toHaveValue('Build the logwork page');
