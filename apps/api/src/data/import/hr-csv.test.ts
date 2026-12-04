@@ -2,13 +2,13 @@ import { describe, expect, test } from 'vitest';
 import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves } from './hr-csv.js';
 
 const EMP_HEADER =
-  'PersonnelID,FullName,Email,Unit,Role,ClickUpUserId,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory';
+  'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory';
 
 describe('parseEmployees', () => {
   test('đủ cột và chỉ có cột bắt buộc', () => {
     const full = [
       EMP_HEADER,
-      'TNM001,Nguyễn An,an@tenomad.com,Dev,Head,123,không,FALSE,có,2026-01-05,2026-12-31,"Dev, QA"',
+      'TNM001,Nguyễn An,an@tenomad.com,Dev,Head,không,FALSE,có,2026-01-05,2026-12-31,"Dev, QA"',
     ].join('\n');
     expect(parseEmployees(full)).toEqual({
       rows: [
@@ -18,7 +18,6 @@ describe('parseEmployees', () => {
           email: 'an@tenomad.com',
           unit: 'Dev',
           role: 'Head',
-          clickUpUserId: '123',
           attendanceRequired: false,
           logworkRequired: false,
           active: true,
@@ -41,7 +40,6 @@ describe('parseEmployees', () => {
           email: 'binh@tenomad.com',
           unit: null,
           role: 'Member',
-          clickUpUserId: null,
           attendanceRequired: true,
           logworkRequired: true,
           active: true,
@@ -52,6 +50,18 @@ describe('parseEmployees', () => {
       ],
       errors: [],
     });
+  });
+
+  test('file cũ còn cột ClickUpUserId: vẫn nhập, cột đó bị bỏ qua', () => {
+    const text = [
+      'PersonnelID,FullName,Email,Role,ClickUpUserId,LogworkRequired,StartDate',
+      'TNM003,Lê Chi,chi@tenomad.com,Member,123,FALSE,2026-03-01',
+    ].join('\n');
+    const r = parseEmployees(text);
+    expect(r.errors).toEqual([]);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).not.toHaveProperty('clickUpUserId');
+    expect(r.rows[0]).toMatchObject({ personnelId: 'TNM003', logworkRequired: false });
   });
 
   test('boolean nhận true/false/có/không/1/0 không phân biệt hoa thường', () => {

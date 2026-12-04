@@ -14,9 +14,9 @@ function noLogworkRequest(requests: HrRequest[]): HrRequest | undefined {
 }
 
 /**
- * Quy kết quả đọc ClickUp, nghỉ phép và đơn từ thành `LogworkStatus` (design mục 10).
- * `daily = null` mà chưa có đơn `NO_LOGWORK` đã duyệt thì là `Lỗi đọc`: bot không đọc được
- * thì không được biến thành thiếu logwork của nhân viên. Ngày thiếu logwork đã quyết thì trạng thái giữ như lúc quyết.
+ * Quy dòng logwork của ngày, nghỉ phép và đơn từ thành `LogworkStatus` (design mục 10, ADR 0003).
+ * Ngày thiếu logwork đã quyết thì trạng thái giữ như lúc quyết. Không bao giờ trả `Lỗi đọc`: giá trị đó chỉ còn ở
+ * ngày cũ đã lưu.
  */
 export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
   const { employee, daily, leaves, requests } = input;
@@ -27,7 +27,6 @@ export function logworkStatusOf(input: LogworkStatusInput): LogworkStatus {
   if (decided === 'Đã duyệt') return 'Đã giải trình';
   // Đã Reject thì giữ như lúc quyết: dòng thêm sau không xóa vi phạm (#61).
   if (decided === 'Từ chối') return 'Không';
-  if (daily === null) return 'Lỗi đọc';
   return daily.status;
 }
 

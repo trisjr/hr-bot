@@ -78,7 +78,7 @@ export async function todayPage(
     for (const shift of SHIFTS) {
       if (leaveTypeOn(shift) !== undefined) continue;
       punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_IN', workDate: today, shift }, now));
-      punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_OUT', workDate: today, shift, logwork: null }, now));
+      punches.push(await viewOfIntent(deps, pid, { kind: 'CHECK_OUT', workDate: today, shift }, now));
     }
   }
 

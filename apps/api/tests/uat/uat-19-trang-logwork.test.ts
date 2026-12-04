@@ -148,7 +148,7 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
 
   it('người không phải logwork: trang không có ngày nào', async () => {
     const { sim } = await setup('2026-12-10');
-    expect(await sim.logworkPage('TNM003', '2026-12')).toMatchObject({ required: false, days: [] });
+    expect(await sim.logworkPage('TNM020', '2026-12')).toMatchObject({ required: false, days: [] });
   });
 });
 

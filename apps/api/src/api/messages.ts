@@ -10,7 +10,6 @@ export const LOGWORK_FORBIDDEN = "You do not have permission to view this person
 export const PHASE1_VERBS = new Set([
   'punch',
   'lateReason',
-  'recheckLogwork',
   'addLogwork',
   'editLogwork',
   'deleteLogwork',

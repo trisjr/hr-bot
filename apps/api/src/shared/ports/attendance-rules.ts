@@ -73,8 +73,7 @@ export interface DayDetail {
 
 export interface LogworkStatusInput {
   employee: Employee;
-  /** `null` khi không có kết quả đọc ClickUp. */
-  daily: DailyLogwork | null;
+  daily: DailyLogwork;
   /** Chỉ của người đó, ngày đó. */
   leaves: Leave[];
   /** Chỉ của người đó, ngày đó. */

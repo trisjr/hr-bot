@@ -65,7 +65,6 @@ export const employee: Omit<Employee, 'id'> = {
   email: 'a@tenomad.com',
   unit: 'Ocean',
   role: 'Member',
-  clickUpUserId: '123',
   attendanceRequired: true,
   logworkRequired: true,
   active: true,

@@ -307,7 +307,7 @@ function DayPanel({
 
 function noDaysText({ month, cutoverDate }: LogworkMonthDto): string {
   if (cutoverDate === null) return 'Logwork is not entered on this site yet.';
-  if (month < cutoverDate.slice(0, 7)) return `Logwork before ${formatDate(cutoverDate)} is read from ClickUp.`;
+  if (month < cutoverDate.slice(0, 7)) return `No logwork was entered on this site before ${formatDate(cutoverDate)}.`;
   return 'This month has no working days to log yet.';
 }
 

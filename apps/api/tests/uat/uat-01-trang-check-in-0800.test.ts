@@ -19,8 +19,8 @@ const DAY = '2026-12-07'; // Thứ 2
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 const base = FIXTURE_EMPLOYEES[0]!;
 const EXTRA = [
-  { ...base, personnelId: 'TNM050', fullName: 'Hồ Đã Nghỉ', email: 'tnm050@tenomad.test', active: false, endDate: d('2026-12-04'), clickUpUserId: null },
-  { ...base, personnelId: 'TNM051', fullName: 'Mai Sắp Vào', email: 'tnm051@tenomad.test', startDate: d('2026-12-14'), clickUpUserId: null },
+  { ...base, personnelId: 'TNM050', fullName: 'Hồ Đã Nghỉ', email: 'tnm050@tenomad.test', active: false, endDate: d('2026-12-04') },
+  { ...base, personnelId: 'TNM051', fullName: 'Mai Sắp Vào', email: 'tnm051@tenomad.test', startDate: d('2026-12-14') },
 ];
 
 async function morning() {

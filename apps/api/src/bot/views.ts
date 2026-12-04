@@ -2,14 +2,13 @@ import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
 import { activeCategoryNames, logworkEnteredOnSite, suggestionOf } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
-import type { DailyLogwork } from '../shared/ports/logwork.js';
-import { instantAt, type LocalDate } from '../shared/time.js';
+import type { LocalDate } from '../shared/time.js';
 import type { BotDeps } from './deps.js';
 import { approvalStateOf, approvalView } from './handlers/approval.js';
 import { assessLate, checkInDoneView } from './handlers/late.js';
 import { slotOf } from './punches.js';
 import type { CheckOutView, LogworkEditor, View } from './view.js';
-import { LOGWORK_SHOWN_UNTIL, punchWindow } from './windows.js';
+import { punchWindow } from './windows.js';
 
 /** Phần `BotDeps` đủ để dựng view; không gửi thông báo, không xuất file. */
 export type ViewDeps = Omit<BotDeps, 'cards' | 'exporter' | 'rescanLeaves'>;
@@ -67,14 +66,12 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
       const pid = requirePerson(personnelId, intent.kind);
       const employee = (await deps.employees.list()).find((e) => e.personnelId === pid);
       const editor = employee === undefined ? null : await logworkEditorOf(deps, employee, intent.workDate, intent.shift);
-      // Logwork ClickUp chỉ hiện khi màn còn mở trước 18:00 (design mục 8) và không có khối nhập logwork.
-      const checkOut = (state: CheckOutView['state'], logwork: DailyLogwork | null = null): View => ({
+      const checkOut = (state: CheckOutView['state']): View => ({
         kind: 'checkOut',
         view: {
           personnelId: pid,
           workDate: intent.workDate,
           shift: intent.shift,
-          logwork: editor === null ? logwork : null,
           logworkEditor: editor,
           state,
         },
@@ -84,8 +81,7 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
       if (outAt !== null) return checkOut({ kind: 'done', outAt });
       const w = punchWindow(intent.workDate, 'CHECK_OUT', intent.shift, shifts);
       if (now >= w.end) return checkOut({ kind: 'expired', outAt: null });
-      if (now >= instantAt(intent.workDate, LOGWORK_SHOWN_UNTIL)) return checkOut({ kind: 'open' });
-      return checkOut({ kind: 'open' }, intent.logwork);
+      return checkOut({ kind: 'open' });
     }
     case 'APPROVAL': {
       const [request, employees] = await Promise.all([deps.requests.get(intent.requestId), deps.employees.list()]);

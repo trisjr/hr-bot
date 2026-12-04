@@ -15,7 +15,6 @@ export type ActionData =
       choice: 'confirm';
     }
   | { verb: 'lateReason'; personnelId: string; workDate: LocalDate; shift: ShiftName; reason: string }
-  | { verb: 'recheckLogwork'; personnelId: string; workDate: LocalDate }
   | {
       verb: 'addLogwork';
       personnelId: string;
@@ -68,7 +67,7 @@ export type ActionData =
 export type ActionVerb = ActionData['verb'];
 
 /** Verb của OT, báo trước đi muộn và giải trình, đã gỡ khỏi hệ thống: thẻ hoặc trang cũ gửi lên thì báo không hỗ trợ. */
-export const REMOVED_VERBS: ReadonlySet<string> = new Set(['otPunch', 'otRequest', 'lateNotice', 'explain']);
+export const REMOVED_VERBS: ReadonlySet<string> = new Set(['otPunch', 'otRequest', 'lateNotice', 'explain', 'recheckLogwork']);
 export const REMOVED_VERB_MESSAGE = 'This action is no longer supported.';
 
 /** Dữ liệu đặt sẵn trên nút: `verb` và các trường cố định; phần còn lại đến từ ô nhập. */
@@ -109,7 +108,6 @@ const schema = z.discriminatedUnion('verb', [
     choice: z.enum(['confirm']),
   }),
   z.object({ verb: z.literal('lateReason'), personnelId: id, workDate: localDate, shift, reason: input }),
-  z.object({ verb: z.literal('recheckLogwork'), personnelId: id, workDate: localDate }),
   z.object({
     verb: z.literal('addLogwork'),
     personnelId: id,

@@ -18,10 +18,9 @@ export interface Config {
    * `null` chỉ được ở development.
    */
   notify: { flowUrls: string[]; flowSecret: string | null; adminChatId: string | null };
-  clickup: { apiToken: string; teamId: string };
   /**
-   * Logwork nhập trên site (ADR 0003). `cutoverDate`: Thứ 2 đầu tiên đọc logwork từ dòng nhập trên site thay vì ClickUp;
-   * `null` là chưa cutover. Hạng mục do Admin quản lý trong DB (`LogworkCategoryRepo`).
+   * Logwork nhập trên site (ADR 0003). `cutoverDate`: Thứ 2 đầu tiên nhập logwork trên site; ngày trước đó giữ
+   * `LogworkStatus` đã lưu. `null` là chưa cutover. Hạng mục do Admin quản lý trong DB (`LogworkCategoryRepo`).
    */
   logwork: { cutoverDate: LocalDate | null };
   /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
@@ -126,8 +125,6 @@ const schema = z
     NOTIFY_FLOW_URLS: commaList.optional(),
     NOTIFY_FLOW_SECRET: required.optional(),
     NOTIFY_ADMIN_CHAT_ID: required.optional(),
-    CLICKUP_API_TOKEN: required,
-    CLICKUP_TEAM_ID: required,
     LOGWORK_CUTOVER_DATE: parsed((s) => {
       const date = parseLocalDate(s);
       if (dayOfWeek(date) !== 1) throw new Error('not a Monday');
@@ -230,7 +227,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       flowSecret: v.NOTIFY_FLOW_SECRET ?? null,
       adminChatId: v.NOTIFY_ADMIN_CHAT_ID ?? null,
     },
-    clickup: { apiToken: v.CLICKUP_API_TOKEN, teamId: v.CLICKUP_TEAM_ID },
     logwork: { cutoverDate: v.LOGWORK_CUTOVER_DATE ?? null },
     devClockStart: v.DEV_CLOCK_START ?? null,
   };

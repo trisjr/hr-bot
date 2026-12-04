@@ -7,8 +7,6 @@ const valid = {
   SITE_BASE_URL: 'https://hr.example.com',
   SESSION_SECRET: 's'.repeat(32),
   OWNER_EMAIL: 'owner@tenomad.com',
-  CLICKUP_API_TOKEN: 'token',
-  CLICKUP_TEAM_ID: 'team',
   DATABASE_URL: 'postgres://hr:pw@localhost:5432/hr_bot',
 };
 
@@ -92,10 +90,16 @@ describe('loadConfig', () => {
   });
 
   test('thiếu biến bắt buộc thì báo đủ tên biến', () => {
-    const e = errorOf({ ...valid, CLICKUP_API_TOKEN: undefined, GO_LIVE_DATE: undefined });
-    expect(e.variables).toEqual(expect.arrayContaining(['CLICKUP_API_TOKEN', 'GO_LIVE_DATE']));
-    expect(e.message).toContain('CLICKUP_API_TOKEN');
+    const e = errorOf({ ...valid, OWNER_EMAIL: undefined, GO_LIVE_DATE: undefined });
+    expect(e.variables).toEqual(expect.arrayContaining(['OWNER_EMAIL', 'GO_LIVE_DATE']));
+    expect(e.message).toContain('OWNER_EMAIL');
     expect(e.message).toContain('GO_LIVE_DATE');
+  });
+
+  test('không có biến CLICKUP_*: vẫn nạp được; .env cũ còn các biến đó cũng không lỗi', () => {
+    expect(() => loadConfig(valid)).not.toThrow();
+    expect(loadConfig(valid)).not.toHaveProperty('clickup');
+    expect(() => loadConfig({ ...valid, CLICKUP_API_TOKEN: 'token', CLICKUP_TEAM_ID: 'team' })).not.toThrow();
   });
 
   test('DATA_DIR mặc định ./data, DATABASE_URL giữ nguyên', () => {

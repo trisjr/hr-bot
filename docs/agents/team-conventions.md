@@ -26,7 +26,6 @@ Mỗi teammate chỉ sửa thư mục mình sở hữu. Cần thay đổi ở th
 | `apps/api/src/domain/` | `attendance-rules` |
 | `apps/api/src/data/`, `apps/api/scripts/provision/` | `sharepoint-store` |
 | `apps/api/src/bot/`, `apps/api/src/cards/` | `teams-bot` |
-| `apps/api/src/integrations/clickup/` | `clickup-logwork` |
 | `apps/api/src/reports/`, `apps/api/src/export/` | `reports-export` |
 | `apps/api/tests/uat/`, `apps/api/scripts/stress/` | `uat-qa` |
 | `docs/superpowers/plans/p1-<tên agent>.md` | teammate có tên đó |

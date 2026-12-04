@@ -32,7 +32,7 @@ const checkOut = (
   opensAt: string | null = null,
   logworkEditor: LogworkEditorDto | null = null,
 ): TodayPunchDto => ({
-  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift, logwork: null, logworkEditor, state } },
+  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift, logworkEditor, state } },
   opensAt,
 });
 
@@ -409,7 +409,7 @@ const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto
   });
 const checkOutResult = (lw: LogworkEditorDto): ActionResultDto => ({
   kind: 'view',
-  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift: 'Chiều', logwork: null, logworkEditor: lw, state: { kind: 'open' } } },
+  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift: 'Chiều', logworkEditor: lw, state: { kind: 'open' } } },
 });
 const NO_LOGWORK_YET = 'No logwork for today yet. Add at least one line.';
 const LINE = { lineId: 'L1', category: 'Dev', content: 'Build the logwork form', status: 'In Progress' } as const;
@@ -464,10 +464,11 @@ test('gợi ý trên form Check-out: bấm một dòng In Progress của ngày t
   expect(within(form).getByRole('button', { name: 'Add line' })).toBeEnabled();
 });
 
-test('logworkEditor null: không có form logwork, không cảnh báo, vẫn như cũ', async () => {
+test('logworkEditor null: không có form logwork, không cảnh báo, chỉ có nút Check-out', async () => {
   setup(afternoonCheckOut({ kind: 'open' }, null));
   renderRoute('/');
-  expect(await screen.findByRole('button', { name: 'Check logwork' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Confirm check-out' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Check logwork' })).not.toBeInTheDocument();
   expect(screen.queryByRole('form', { name: 'Add logwork' })).not.toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
 });

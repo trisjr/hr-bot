@@ -3,7 +3,7 @@ import { KeyedQueue } from '../shared/keyed-queue.js';
 import { cardKey, targetLabel } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import { absentShiftItems } from './absent.js';
-import { alertLogworkErrors, punchCardItems } from './cards.js';
+import { punchCardItems } from './cards.js';
 import { missingLogworkItems } from './missing-logwork.js';
 import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
@@ -98,7 +98,7 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
     return isLastWorkingDayOfWeek(slot.workDate, holidays, deps.rules) ? ['Tuần'] : [];
   }
 
-  /** Thẻ của slot, tính được mà không đọc ClickUp hay dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */
+  /** Thẻ của slot, tính được mà không dựng báo cáo; dùng cho cả gửi lẫn phát hiện lỡ khung. */
   async function plannedItems(slot: Slot): Promise<SendItem[]> {
     const d = slot.workDate;
     switch (slot.kind) {
@@ -153,8 +153,6 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
       case 'CHAIN_1800':
         await runRescan(false);
         await refreshDay();
-        await refreshLogwork(ctx, d, now);
-        await alertLogworkErrors(ctx, run, d);
         await send(await plannedItems(slot));
         break;
       case 'CHAIN_1815':

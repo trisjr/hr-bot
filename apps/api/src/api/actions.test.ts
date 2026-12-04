@@ -117,13 +117,14 @@ describe('POST /api/actions', () => {
     expect(await h.repos.requests.listInRange(D, D)).toEqual([]);
   });
 
-  test('verb OT, báo trước đi muộn và giải trình đã gỡ: 400 báo không hỗ trợ, không tạo đơn, không ghi', async () => {
+  test('verb OT, báo trước đi muộn, giải trình và Kiểm tra lại logwork đã gỡ: 400 báo không hỗ trợ, không tạo đơn, không ghi', async () => {
     const { h, post, recordOf } = setup();
     const bodies: unknown[] = [
       { verb: 'lateNotice', workDate: DAY, shift: 'Sáng', reason: 'Kẹt xe' },
       { verb: 'otRequest', workDate: DAY, start: '18:00', end: '20:00', reason: 'Làm thêm' },
       { verb: 'otPunch', personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' },
       { verb: 'explain', personnelId: 'TNM001', workDate: DAY, requestType: 'MISSING_PUNCH', shift: 'Sáng', reasonChoice: 'Quên bấm', note: '' },
+      { verb: 'recheckLogwork', personnelId: 'TNM001', workDate: DAY },
     ];
     for (const body of bodies) {
       const res = await post(body);
@@ -216,7 +217,6 @@ describe('POST /api/actions: logwork (#58)', () => {
         personnelId: 'TNM001',
         workDate: DAY,
         shift: 'Chiều',
-        logwork: null,
         logworkEditor: {
           categories: ['HR Bot', 'Internal'],
           entries: [{ lineId: expect.any(String) as string, category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' }],

@@ -1,4 +1,4 @@
-// Một ngày làm việc đầy đủ qua `buildService` trên Postgres (PGlite), ClickUp giả, flow giả: lộ lỗi nối dây
+// Một ngày làm việc đầy đủ qua `buildService` trên Postgres (PGlite), flow giả: lộ lỗi nối dây
 // (cache bọc sai repo, `key` unique, dispatcher) ở mức service. Đọc lại nhật ký `CARD`, `notifications` và
 // bản ghi chấm công qua repo Postgres thật.
 import { mkdtempSync } from 'node:fs';
@@ -12,11 +12,10 @@ import { openTestDatabase } from './data/testing/pglite.js';
 import type { FlowClient } from './notify/flow-client.js';
 import { buildService } from './service.js';
 import { FakeClock } from './shared/fakes/fake-clock.js';
-import { FakeLogworkSource } from './shared/fakes/fake-logwork-source.js';
 import type { Config } from './shared/config.js';
 import type { Employee } from './shared/model/employee.js';
 import { recordIdOf } from './shared/model/attendance.js';
-import { parseLocalDate, parseLocalTime } from './shared/time.js';
+import { parseLocalDate } from './shared/time.js';
 import { cardLabel, vnClock } from './jobs/testing/day.js';
 import { targetLabel } from './shared/ports/card-sender.js';
 
@@ -33,13 +32,12 @@ const config: Config = {
   ownerEmail: OWNER,
   data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
-  clickup: { apiToken: 'unused', teamId: 'unused' },
-  logwork: { cutoverDate: null },
+  logwork: { cutoverDate: parseLocalDate('2026-12-07') },
   devClockStart: null,
 };
 
 const PEOPLE: Partial<Omit<Employee, 'id'>>[] = [
-  { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', unit: 'Ocean', role: 'Member', clickUpUserId: '101' },
+  { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', unit: 'Ocean', role: 'Member' },
   { personnelId: 'TNM002', fullName: 'Trần Thị B', unit: 'Ocean', role: 'Member' },
   { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', unit: 'Ocean', role: 'Head' },
   { personnelId: 'TNM020', fullName: 'Hoàng Admin', role: 'Admin', logworkRequired: false },
@@ -81,7 +79,6 @@ async function pgWithPeople() {
       email: `${p.personnelId!.toLowerCase()}@tenomad.test`,
       unit: p.unit ?? null,
       role: p.role!,
-      clickUpUserId: p.clickUpUserId ?? null,
       attendanceRequired: p.attendanceRequired ?? true,
       logworkRequired: p.logworkRequired ?? true,
       active: true,
@@ -106,7 +103,6 @@ test('slot CHECK_IN_AM: notifications có đúng một dòng cho mỗi người 
   const { clock, pg, ports } = await pgWithPeople();
   const service = await buildService(config, {
     ...ports,
-    logwork: new FakeLogworkSource(),
     clock,
     logger: { info: () => undefined, error: () => undefined },
   });
@@ -126,7 +122,6 @@ test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dò
   const { clock, pg, flow, ports } = await pgWithPeople();
   const service = await buildService(config, {
     ...ports,
-    logwork: new FakeLogworkSource(),
     clock,
     logger: { info: () => undefined, error: () => undefined },
   });
@@ -146,16 +141,13 @@ test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dò
 
 test('buildService chạy trọn một ngày trên Postgres: thông báo đúng giờ, nhật ký CARD, notifications và bản ghi chấm công đọc lại được', async () => {
   const { clock, pg, ports } = await pgWithPeople();
-  const logwork = new FakeLogworkSource();
-  logwork.setDaily('TNM001', D, {
-    status: 'Có',
-    lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Ghép service', status: 'Done' }],
-    error: null,
-  });
+  // Người phải logwork đã làm việc đều có dòng: job cuối ngày không có ngày thiếu logwork.
+  for (const personnelId of ['TNM001', 'TNM002', 'TNM010']) {
+    await pg.repos.logworkEntries.add({ personnelId, workDate: D, category: 'Dev', content: 'Ghép service', status: 'Done' });
+  }
   const errors: string[] = [];
   const service = await buildService(config, {
     ...ports,
-    logwork,
     clock,
     logger: { info: () => undefined, error: (msg, meta) => errors.push(`${msg} ${JSON.stringify(meta)}`) },
   });
@@ -229,7 +221,12 @@ test('buildService chạy trọn một ngày trên Postgres: thông báo đúng 
 
   const records = new Map((await fresh.attendance.listInRange(D, D)).map((r) => [r.personnelId, r]));
   expect([...records.keys()].sort()).toEqual(['TNM001', 'TNM002', 'TNM010', 'TNM020']);
-  expect(records.get('TNM001')).toMatchObject({ dailyCode: 'X', logworkStatus: 'Có', shift1Status: 'Đúng giờ' });
+  expect(records.get('TNM001')).toMatchObject({
+    dailyCode: 'X',
+    logworkStatus: 'Có',
+    clickUpTasks: 'Dev — Ghép service (Status: Done)',
+    shift1Status: 'Đúng giờ',
+  });
   expect(records.get('TNM002')).toMatchObject({ shift1Status: 'Đúng giờ', shift2Status: 'Vắng (Ro)' });
   expect(records.get('TNM020')?.logworkStatus).toBe('Không áp dụng');
   expect(await fresh.attendance.get(recordIdOf(D, 'TNM030'))).toBeNull();

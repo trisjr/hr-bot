@@ -1,6 +1,6 @@
 // Chỉ dùng để dev. Không import từ `src/` production và không được nối vào `src/main.ts`.
 //
-// Dựng một server giả dữ liệu cho FE chạy thử khi chưa có `.env` thật (Entra, SharePoint, ClickUp): repo trong bộ nhớ
+// Dựng một server giả dữ liệu cho FE chạy thử khi chưa có `.env` thật (Entra, SharePoint): repo trong bộ nhớ
 // của `makeTestDeps`, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';

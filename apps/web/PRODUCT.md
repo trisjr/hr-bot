@@ -16,7 +16,7 @@ web
 
 ## Product Purpose
 
-Site HR nội bộ của Tenomad: chấm công 2 ca mỗi ngày, đối chiếu logwork ClickUp làm bằng chứng làm việc thật, duyệt đơn, báo cáo theo quyền xem và xuất bảng công tháng cho HR. Teams chỉ là nơi nhận thông báo (qua Power Automate); mọi thao tác làm trên site.
+Site HR nội bộ của Tenomad: chấm công 2 ca mỗi ngày, đối chiếu logwork nhập trên site làm bằng chứng làm việc thật, duyệt đơn, báo cáo theo quyền xem và xuất bảng công tháng cho HR. Teams chỉ là nơi nhận thông báo (qua Power Automate); mọi thao tác làm trên site.
 
 Thành công là công của mọi người được tính đúng mà không ai phải gõ báo cáo tay. Coi là thất bại dù giao diện vẫn chạy: tính sai công, phạt hai lần cho cùng số phút, có người không nhận được thông báo mà không ai biết, mất lượt bấm khi nhiều người bấm cùng lúc.
 

@@ -2,10 +2,8 @@ import type { CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-bot/con
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
-  ClipboardListIcon,
   LogInIcon,
   LogOutIcon,
-  RefreshCwIcon,
   SunriseIcon,
   SunsetIcon,
 } from 'lucide-react';
@@ -269,74 +267,6 @@ export function CheckInCard({ view: v, act, inPanel = false }: { view: CheckInVi
   );
 }
 
-/** Chỉ Check-out chiều; sau 18:00 server không gửi logwork nên khối này không hiện. */
-function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
-  const lw = v.logwork;
-  if (v.shift !== 'Chiều' || lw === null) return null;
-
-  const recheck = (
-    <Button
-      variant="outline"
-      size="lg"
-      className="w-full"
-      onClick={() => act.run('recheck', { verb: 'recheckLogwork', personnelId: v.personnelId, workDate: v.workDate })}
-      {...busyProps(act, 'recheck')}
-    >
-      <RefreshCwIcon aria-hidden="true" />
-      Recheck
-    </Button>
-  );
-
-  switch (lw.status) {
-    case 'Có':
-      return (
-        <div className="rounded-md border bg-muted/35 p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <ClipboardListIcon className="size-3.5 text-info" aria-hidden="true" />
-              Today's logwork:
-            </p>
-            <Badge variant="outline" className="text-[11px] tabular-nums">
-              {lw.lines.length} {lw.lines.length === 1 ? 'item' : 'items'}
-            </Badge>
-          </div>
-          <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-            {lw.lines.map((l, i) => (
-              <li key={i} className="leading-relaxed">
-                {`${l.time === null ? '' : `[${l.time}] `}${l.category} — ${l.content}${l.status ? ` (${l.status})` : ''}`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      );
-    case 'Không':
-      return (
-        <div className="flex flex-col gap-2.5">
-          <Alert variant="warning" role="status">
-            <AlertTriangleIcon aria-hidden="true" />
-            <AlertDescription>
-              <p>
-                [WARNING] No ClickUp logwork found for you today. Please update your task and click Recheck.
-              </p>
-            </AlertDescription>
-          </Alert>
-          {recheck}
-        </div>
-      );
-    case 'Lỗi đọc':
-      return (
-        <div className="flex flex-col gap-2.5">
-          <Alert variant="info" role="status">
-            <AlertDescription>
-              <p>Bot could not read your ClickUp logwork. This will not count as a violation.</p>
-            </AlertDescription>
-          </Alert>
-          {recheck}
-        </div>
-      );
-  }
-}
-
 /** Thẻ Check-out. `inPanel` như ở `CheckInCard`. */
 export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOutViewDto; act: Act; inPanel?: boolean }) {
   const title = punchTitle('checkOut', v.shift);
@@ -365,30 +295,11 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     <Mark size="small" label="Checked out at" iso={outAt} className={className} />
   );
 
-  // Có logworkEditor thì nhập logwork ngay trên màn, thay cho khối đọc ClickUp.
-  const logwork =
-    v.logworkEditor !== null ? (
-      <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} />
-    ) : (
-      <LogworkBlock v={v} act={act} />
-    );
+  const logwork = v.logworkEditor !== null ? <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} /> : null;
 
   const checkOut = (
     <>
-      {v.logworkEditor === null && v.shift === 'Chiều' && v.logwork === null ? (
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full"
-          onClick={() => act.run('recheck', { verb: 'recheckLogwork', personnelId: v.personnelId, workDate: v.workDate })}
-          {...busyProps(act, 'recheck')}
-        >
-          <ClipboardListIcon aria-hidden="true" />
-          Check logwork
-        </Button>
-      ) : (
-        logwork
-      )}
+      {logwork}
       <Button size="punch" onClick={() => act.run('confirm', { ...base, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
         <LogOutIcon aria-hidden="true" />
         Confirm check-out

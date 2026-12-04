@@ -2,9 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { requestIdOf } from '../../shared/model/request.js';
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
 import type { DayInput, LogworkStatusInput } from '../../shared/ports/attendance-rules.js';
-import type { DailyLogwork } from '../../shared/ports/logwork.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
-import { parseLocalDate, parseLocalTime } from '../../shared/time.js';
+import { parseLocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { D, makeTestDeps, messageOf, newRequest, recordOf, recordsOn, seedRecord, vn, type TestDeps } from '../testing/fixtures.js';
 import { expectView } from '../testing/views.js';
@@ -39,11 +38,9 @@ async function pressOut(t: TestDeps, time: Date, a: Punch) {
   return expectView(await press(t, time, a), 'checkOut').view;
 }
 
-const LOGWORK: DailyLogwork = {
-  status: 'Có',
-  lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'Làm API', status: 'Done' }],
-  error: null,
-};
+/** Một dòng logwork TNM001 nhập trên site cho ngày `D`. */
+const addLine = (t: TestDeps) =>
+  t.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, category: 'Dev', content: 'Làm API', status: 'Done' });
 
 /** Lượt `mutate` đầu dừng trước hàng đợi cho tới khi `open()`; các lượt sau chạy ngay. */
 class GatedAttendanceRepo implements AttendanceRepo {
@@ -240,7 +237,7 @@ describe('Check-out', () => {
     const v = await pressOut(t, at('12:01'), action('CHECK_OUT', 'Sáng'));
     expect((await recordOf(t, 'TNM001'))?.outMorning).toEqual(at('12:01'));
     expect(v.state).toEqual({ kind: 'done', outAt: at('12:01') });
-    expect(t.logwork.calls).toEqual([]);
+    expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
   });
 
   for (const [shift, time, opens] of [
@@ -254,7 +251,7 @@ describe('Check-out', () => {
       expect(messageOf(result)).toBe(`Check-out opens at ${opens}.`);
       const r = await recordOf(t, 'TNM001');
       expect(shift === 'Sáng' ? r?.outMorning : r?.outAfternoon).toBeNull();
-      expect(t.logwork.calls).toEqual([]);
+      expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
     });
   }
 
@@ -274,17 +271,16 @@ describe('Check-out', () => {
 
   test('Check-out chiều 17:45: Out 17:45, LogworkStatus từ logworkStatusOf, ClickUpTasks', async () => {
     const t = makeTestDeps(at('17:45'));
-    t.logwork.setDaily('TNM001', D, LOGWORK);
+    await addLine(t);
     t.rules.logworkStatus = 'Có';
-    const v = await pressOut(t, at('17:45'), action('CHECK_OUT', 'Chiều'));
+    await pressOut(t, at('17:45'), action('CHECK_OUT', 'Chiều'));
     const r = await recordOf(t, 'TNM001');
     expect(r?.outAfternoon).toEqual(at('17:45'));
     expect(r?.logworkStatus).toBe('Có');
-    expect(r?.clickUpTasks).toBe('[09:00] Dev — Làm API (Status: Done)');
+    expect(r?.clickUpTasks).toBe('Dev — Làm API (Status: Done)');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.daily).toEqual(LOGWORK);
+    expect(input.daily).toEqual({ status: 'Có', lines: [{ time: null, category: 'Dev', content: 'Làm API', status: 'Done' }] });
     expect(input.employee.personnelId).toBe('TNM001');
-    expect(v.logwork).toEqual(LOGWORK);
   });
 
   test('LogworkStatus Không: ClickUpTasks giữ trống', async () => {
@@ -294,19 +290,31 @@ describe('Check-out', () => {
     expect(await recordOf(t, 'TNM001')).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
   });
 
-  test('Check-out sau 18:00: ghi Out bằng giờ bấm, vẫn đọc lại logwork, view không mang danh sách logwork', async () => {
+  test('Check-out sau 18:00: ghi Out bằng giờ bấm, vẫn đọc dòng logwork', async () => {
     const t = makeTestDeps(at('19:00'));
-    t.logwork.setDaily('TNM001', D, LOGWORK);
+    await addLine(t);
     t.rules.logworkStatus = 'Có';
     const v = await pressOut(t, at('19:00'), action('CHECK_OUT', 'Chiều'));
     expect(await recordOf(t, 'TNM001')).toMatchObject({
       outAfternoon: at('19:00'),
       logworkStatus: 'Có',
-      clickUpTasks: '[09:00] Dev — Làm API (Status: Done)',
+      clickUpTasks: 'Dev — Làm API (Status: Done)',
     });
-    expect(t.logwork.calls).toHaveLength(1);
+    expect(t.rules.callsOf('logworkStatusOf')).toHaveLength(1);
     expect(v.state).toEqual({ kind: 'done', outAt: at('19:00') });
-    expect(v.logwork).toBeNull();
+  });
+
+  test('Check-out chiều ngày trước cutover: ghi Out, giữ LogworkStatus và ClickUpTasks đã lưu', async () => {
+    const before = parseLocalDate('2026-11-30');
+    const t = makeTestDeps(vn('2026-11-30', '17:45'));
+    await seedRecord(t, 'TNM001', { logworkStatus: 'Lỗi đọc', clickUpTasks: 'cũ' }, before);
+    await pressOut(t, vn('2026-11-30', '17:45'), action('CHECK_OUT', 'Chiều', before));
+    expect(await recordOf(t, 'TNM001', before)).toMatchObject({
+      outAfternoon: vn('2026-11-30', '17:45'),
+      logworkStatus: 'Lỗi đọc',
+      clickUpTasks: 'cũ',
+    });
+    expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
   });
 
   test('lựa chọn Quên bấm cũ (forgot) không còn: lượt bấm không hợp lệ, không ghi 17:30', async () => {
@@ -375,9 +383,8 @@ describe('Check-out', () => {
     await seedRecord(t, 'TNM001', { outAfternoon: at('17:40') });
     const v = await pressOut(t, at('17:50'), action('CHECK_OUT', 'Chiều'));
     expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('17:40'));
-    expect(t.logwork.calls).toEqual([]);
+    expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
     expect(v.state).toEqual({ kind: 'done', outAt: at('17:40') });
-    expect(v.logwork).toBeNull();
   });
 
   test('tự bấm không ghi log điều chỉnh', async () => {
@@ -387,20 +394,5 @@ describe('Check-out', () => {
     await press(t, at('13:35'), action('CHECK_IN', 'Chiều'));
     await press(t, at('17:35'), action('CHECK_OUT', 'Chiều'));
     expect(await t.repos.logs.listInRange(D, D)).toEqual([]);
-  });
-
-  test('ClickUp lỗi khi Check-out: vẫn ghi Out, daily truyền cho domain là Lỗi đọc, không gửi ADMIN_ALERT', async () => {
-    const t = makeTestDeps(at('17:45'));
-    t.deps.logwork = {
-      getDailyLogwork: () => Promise.reject(new Error('429')),
-      getWeeklyTaskCounts: () => Promise.reject(new Error('không dùng')),
-    };
-    t.rules.logworkStatus = 'Lỗi đọc';
-    const v = await pressOut(t, at('17:45'), action('CHECK_OUT', 'Chiều'));
-    expect((await recordOf(t, 'TNM001'))?.outAfternoon).toEqual(at('17:45'));
-    const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.daily?.status).toBe('Lỗi đọc');
-    expect(t.cards.sent).toEqual([]);
-    expect(v.logwork?.status).toBe('Lỗi đọc');
   });
 });

@@ -96,14 +96,4 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
     expect(listOf(doc, 'Outstanding Issues')).toEqual(['1 Repeat Violator(s) this week']);
     expect(textOf(doc)).not.toContain('Nguyễn Văn A');
   });
-
-  it('báo cáo ngày và tuần của cả 3 vai đọc logwork của bot, không gọi ClickUp', async () => {
-    const before = h.logwork.calls.length;
-    const audiences: ReportAudience[] = [{ role: 'Admin' }, { role: 'Head', unit: 'Ocean' }, { role: 'CEO' }];
-    for (const audience of audiences) {
-      await weeklyDoc(audience);
-      await loadReport(h.siteDeps, { period: 'Ngày', audience, date: d(FRIDAY) });
-    }
-    expect(h.logwork.calls.slice(before)).toEqual([]);
-  });
 });

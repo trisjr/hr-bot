@@ -1,9 +1,10 @@
 // Tạo và làm mới bản ghi chấm công theo `computeDay` (Q12, p1-decisions B6), đặt `LogworkStatus` (Q17).
 import { MAX_RECOMPUTE_PASSES } from '../bot/day-write.js';
 import { emptyRecord } from '../bot/punches.js';
-import { formatLogworkLines, readLogwork } from '../bot/handlers/logwork.js';
+import { formatLogworkLines } from '../bot/handlers/logwork.js';
 import { recordIdOf, type AttendanceRecord, type LogworkStatus } from '../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
+import { logworkEnteredOnSite } from '../shared/model/logwork.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
@@ -209,22 +210,24 @@ async function recomputeIfStale(
   }
 }
 
-/** Trạng thái đọc lại được (Q17): chưa có, `Không`, `Lỗi đọc`. Các trạng thái còn lại không bị đè. */
-const REREAD: (LogworkStatus | null)[] = [null, 'Không', 'Lỗi đọc'];
+/** Trạng thái đọc lại được (Q17): chưa có, `Không`. Các trạng thái còn lại không bị đè. */
+const REREAD: (LogworkStatus | null)[] = [null, 'Không'];
 
 /**
- * Đọc lại ClickUp và đặt `LogworkStatus` cho người phải chấm công và phải logwork ngày `date`, khi trạng thái
- * là `null`, `Không` hoặc `Lỗi đọc` (Q17, design mục 10). Chỉ cho ngày làm việc: `logworkStatusOf` không loại
- * ngày nghỉ. Đọc ClickUp lỗi thì `readLogwork` trả `Lỗi đọc`, không ném.
+ * Đọc dòng logwork và đặt `LogworkStatus` cho người phải chấm công và phải logwork ngày `date`, khi trạng thái là
+ * `null` hoặc `Không` (Q17, design mục 10): bản ghi không có Out chiều tự bấm vẫn có trạng thái trước khi job cuối ngày
+ * xét ngày thiếu logwork. Chỉ cho ngày làm việc (`logworkStatusOf` không loại ngày nghỉ) và ngày nhập logwork trên
+ * site; ngày trước cutover giữ trạng thái đã lưu (ADR 0003).
  */
 export async function refreshLogwork(ctx: JobContext, date: LocalDate, now: Date): Promise<void> {
+  if (!logworkEnteredOnSite(ctx.config.logwork.cutoverDate, date)) return;
   const data = await loadDays(ctx, date, date);
   if (!ctx.rules.isWorkingDay(date, data.holidays)) return;
   const candidates = data.employees.filter((e) => {
     if (!isScheduled(e, date, ctx.config.goLiveDate) || !logworkApplies(e)) return false;
     return REREAD.includes(data.records.get(recordIdOf(date, e.personnelId))?.logworkStatus ?? null);
   });
-  const reads = await Promise.all(candidates.map(async (e) => ({ e, daily: await readLogwork(ctx, e, date) })));
+  const reads = await Promise.all(candidates.map(async (e) => ({ e, daily: await ctx.logwork.getDailyLogwork(e, date) })));
 
   const tasks = reads.map(({ e, daily }) => () => {
     const input = dayInputOf(ctx, data, e, date, now);
@@ -234,9 +237,9 @@ export async function refreshLogwork(ctx: JobContext, date: LocalDate, now: Date
     if (before !== undefined && before.logworkStatus === status && status !== 'Có') return Promise.resolve();
     return ctx.attendance.mutate(recordIdOf(date, e.personnelId), (current) => {
       const base = current ?? { ...emptyRecord(e, date), ...ctx.rules.computeDay(input(null)) };
-      // Handler có thể đã đặt `Có`, `Đã giải trình` trong lúc đọc ClickUp: không đè.
+      // Handler có thể đã đặt `Có`, `Đã giải trình` trong lúc đọc dòng logwork: không đè.
       if (current !== null && !REREAD.includes(current.logworkStatus)) return current;
-      const clickUpTasks = status === 'Có' && daily !== null ? formatLogworkLines(daily.lines) : base.clickUpTasks;
+      const clickUpTasks = status === 'Có' ? formatLogworkLines(daily.lines) : base.clickUpTasks;
       return { ...base, logworkStatus: status, clickUpTasks };
     });
   });

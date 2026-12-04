@@ -2,6 +2,7 @@ import { formatTime } from '../../shared/format.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { AdjustmentLog } from '../../shared/model/adjustment-log.js';
 import type { Employee } from '../../shared/model/employee.js';
+import { logworkEnteredOnSite } from '../../shared/model/logwork.js';
 import { isOpenRequest, type HrRequest, type RequestStatus } from '../../shared/model/request.js';
 import type { AbsentOutcome, ApprovalOutcome, CardIntent } from '../../shared/ports/card-sender.js';
 import type { ActionData } from '../action-data.js';
@@ -144,8 +145,9 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
 
   // `LogworkStatus` theo việc (#61): Accept là `Đã giải trình`, Reject là `Không` dù ngày đã có dòng, còn mở thì theo dòng thật.
   if (request.type === 'NO_LOGWORK') {
-    // Đã quyết thì `logworkStatusOf` không xét dòng: không đọc (ngày trước cutover đọc ClickUp, có thể lỗi).
-    const daily = isOpenRequest(request.status) ? await deps.logwork.getDailyLogwork(requester, request.workDate) : null;
+    // Ngày trước cutover không có dòng trên site: việc còn mở (mở lại) giữ trạng thái đã lưu (ADR 0003).
+    if (isOpenRequest(request.status) && !logworkEnteredOnSite(deps.config.logwork.cutoverDate, request.workDate)) return;
+    const daily = await deps.logwork.getDailyLogwork(requester, request.workDate);
     await write((current, ctx) => {
       const base = current ?? emptyRecord(requester, request.workDate);
       const logworkStatus = deps.rules.logworkStatusOf({

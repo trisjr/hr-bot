@@ -22,7 +22,6 @@ import { createServer } from '../../src/server.js';
 import { buildService, type Service } from '../../src/service.js';
 import type { Config } from '../../src/shared/config.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
-import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
 import { parseLocalDate } from '../../src/shared/time.js';
 import { loadReport } from '../../src/site/reports.js';
 import { postForm, TEST_ORIGIN } from '../../src/site/testing.js';
@@ -44,7 +43,6 @@ const config: Config = {
   ownerEmail: 'owner@tenomad.test',
   data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
-  clickup: { apiToken: 'unused', teamId: 'unused' },
   logwork: { cutoverDate: null },
   devClockStart: null,
 };
@@ -113,7 +111,6 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
     for (const p of PEOPLE) {
       await pg.writer.upsertEmployee({
         ...p,
-        clickUpUserId: null,
         attendanceRequired: true,
         logworkRequired: false,
         active: true,
@@ -130,7 +127,6 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
     exportReader: pg.exportReader,
     hrWriter: pg.writer,
     flows: [createFlowClient({ url: flowUrl, secret: SECRET, clock })],
-    logwork: new FakeLogworkSource(),
     clock,
     logger: { info: () => undefined, error: () => undefined },
   });

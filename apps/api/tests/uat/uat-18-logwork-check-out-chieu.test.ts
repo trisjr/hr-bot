@@ -1,14 +1,14 @@
 /**
  * Logwork nhập trên màn Check-out chiều (issue #58, ADR 0003). Từ Thứ 2 cutover, người phải logwork thêm, sửa, xóa
  * dòng logwork của hôm nay ngay trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus` và `ClickUpTasks`.
- * Ngày trước cutover giữ nguyên giá trị đã lưu từ ClickUp.
+ * Ngày trước cutover giữ nguyên giá trị đã lưu.
  */
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
+import { punch, runClock } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
-import { parseLocalTime } from '../../src/shared/time.js';
-import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
+import { recordIdOf } from '../../src/shared/model/attendance.js';
+import { checkOutOf, d, detailOf, messageIn, readWorkbook, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2 cutover, cũng là ngày test. */
 const DAY = '2026-12-07';
@@ -18,12 +18,10 @@ const CATEGORIES = ['HR Bot', 'Internal'];
 
 const LINE = { category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' };
 
-const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'Chiều', logwork: null }) as const;
+const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'Chiều' }) as const;
 
-/** TNM002 có ClickUp nhưng `LogworkRequired = No`: chỉ thiếu điều kiện `LogworkRequired`. */
-const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) =>
-  e.personnelId === 'TNM002' ? { ...e, clickUpUserId: 'cu2', logworkRequired: false } : e,
-);
+/** TNM002 có `LogworkRequired = No`. */
+const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM002' ? { ...e, logworkRequired: false } : e));
 
 /** Hạng mục `categories` do Admin thêm sẵn trong DB (#67). */
 async function setup(date = DAY, categories = CATEGORIES) {
@@ -46,7 +44,7 @@ async function untilCheckOut(sim: SiteSim, personnelId = 'TNM001', date = DAY) {
   return sim.punchView(personnelId, date, 'CHECK_OUT', 'Chiều');
 }
 
-/** Chạy các job theo lịch tới `time` của ngày `date` (18:00 và 23:59 đọc lại logwork). */
+/** Chạy các job theo lịch tới `time` của ngày `date` (23:59 đọc lại logwork). */
 async function runJobsAt(h: Awaited<ReturnType<typeof setup>>['h'], date: string, time: string) {
   h.clock.set(vn(date, time));
   await h.jobs.tick();
@@ -64,7 +62,6 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '17:32');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
     expect(checkOutOf(added).state).toEqual({ kind: 'open' });
-    expect(checkOutOf(added).logwork).toBeNull();
     expect(entriesOf(added)).toEqual([LINE]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       logworkStatus: 'Có',
@@ -98,7 +95,6 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     sim.at(DAY, '17:45');
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
     expect(after.state).toEqual({ kind: 'done', outAt: vn(DAY, '17:45') });
-    expect(after.logwork).toBeNull();
     expect(after.logworkEditor).toEqual({ categories: CATEGORIES, entries: [], suggestion: null });
     expect(await sim.record('TNM001', DAY)).toMatchObject({ outAfternoon: vn(DAY, '17:45'), logworkStatus: 'Không' });
   });
@@ -119,7 +115,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     });
   });
 
-  it('18:40 sau check-out: màn vẫn có form, dòng thêm lúc 18:40 được lưu và tính Có; job 18:00 và 23:59 giữ Có; không đọc ClickUp', async () => {
+  it('18:40 sau check-out: màn vẫn có form, dòng thêm lúc 18:40 được lưu và tính Có; job 18:00 và 23:59 giữ Có', async () => {
     const { h, sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:45');
@@ -140,7 +136,6 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
       logworkStatus: 'Có',
       clickUpTasks: 'HR Bot — Viết API logwork (Status: In Progress)',
     });
-    expect(h.logwork.calls.filter((c) => c.method === 'getDailyLogwork')).toEqual([]);
   });
 
   // Sửa ngày đã qua (trong tháng chưa chốt) đi qua trang Logwork: UAT 19 (#59).
@@ -239,25 +234,22 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(await sim.record('TNM001', DAY)).toEqual(before);
   });
 
-  it('ngày trước cutover: giữ LogworkStatus và ClickUpTasks đã lưu từ ClickUp, không có form, thêm dòng bị từ chối', async () => {
+  it('ngày trước cutover: check-out giữ LogworkStatus và ClickUpTasks đã lưu, không có form, thêm dòng bị từ chối', async () => {
     const { h, sim } = await setup(BEFORE);
-    const clickUp: DailyLogwork = {
-      status: 'Có',
-      lines: [{ time: parseLocalTime('09:00'), category: 'HR Bot', content: 'Soát design', status: 'Done' }],
-      error: null,
-    };
-    h.logwork.setDaily('TNM001', d(BEFORE), clickUp);
     const shown = await untilCheckOut(sim, 'TNM001', BEFORE);
+    // Giá trị đã lưu từ trước cutover (thời còn đọc ClickUp).
+    const saved = { logworkStatus: 'Có', clickUpTasks: '[09:00] HR Bot — Soát design (Status: Done)' } as const;
+    await h.repos.attendance.mutate(recordIdOf(d(BEFORE), 'TNM001'), (r) => ({ ...r!, ...saved }));
     sim.at(BEFORE, '17:35');
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
-    expect(after.logwork).toEqual(clickUp);
+    expect(after.state).toEqual({ kind: 'done', outAt: vn(BEFORE, '17:35') });
     expect(after.logworkEditor).toBeNull();
     const stored = await sim.record('TNM001', BEFORE);
-    expect(stored).toMatchObject({ logworkStatus: 'Có', clickUpTasks: '[09:00] HR Bot — Soát design (Status: Done)' });
+    expect(stored).toMatchObject({ outAfternoon: vn(BEFORE, '17:35'), ...saved });
 
     sim.at(BEFORE, '17:40');
     expect(checkOutOf(await sim.viewFor('TNM001', CHECK_OUT_PM(BEFORE))).logworkEditor).toBeNull();
-    expect(messageIn(await sim.pressAddLogwork('TNM001', shown, LINE))).toBe('Logwork for this day is read from ClickUp.');
+    expect(messageIn(await sim.pressAddLogwork('TNM001', shown, LINE))).toBe('Logwork for this day was not entered on this site.');
     expect(await h.repos.logworkEntries.listDay('TNM001', d(BEFORE))).toEqual([]);
     expect(await sim.record('TNM001', BEFORE)).toEqual(stored);
 
@@ -267,18 +259,27 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(await sim.record('TNM001', BEFORE)).toEqual(stored);
   });
 
-  it('cả ngày sau cutover (check-out, thêm dòng, job 18:00 và 23:59) không đọc ClickUp', async () => {
-    const { h, sim } = await setup();
-    const shown = await untilCheckOut(sim);
-    sim.at(DAY, '17:35');
-    const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
-    sim.at(DAY, '17:40');
-    await sim.pressPunch('TNM001', added);
-    await sim.pressPunch('TNM001', added);
-    await runJobsAt(h, DAY, '18:00');
-    await runJobsAt(h, DAY, '23:59');
-    expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('Có');
-    expect(h.logwork.calls).toEqual([]);
+  it('ngày trước cutover có LogworkStatus Lỗi đọc đã lưu: job cả ngày (cả job cuối ngày) giữ Lỗi đọc, không tạo ngày thiếu logwork, xuất công có ngày đó', async () => {
+    const { h, sim } = await setup(BEFORE);
+    await h.jobs.bootstrap();
+    await runClock(h, vn(BEFORE, '17:40'), [
+      { at: vn(BEFORE, '08:00'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Sáng') },
+      { at: vn(BEFORE, '12:00'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Sáng') },
+      { at: vn(BEFORE, '13:30'), run: () => punch(h, 'TNM001', 'CHECK_IN', 'Chiều') },
+      { at: vn(BEFORE, '17:35'), run: () => punch(h, 'TNM001', 'CHECK_OUT', 'Chiều') },
+    ]);
+    // Giá trị đã lưu từ trước cutover (thời còn đọc ClickUp).
+    await h.repos.attendance.mutate(recordIdOf(d(BEFORE), 'TNM001'), (r) => ({ ...r!, logworkStatus: 'Lỗi đọc' }));
+
+    await runClock(h, vn('2026-12-05', '00:05'));
+    expect(await sim.record('TNM001', BEFORE)).toMatchObject({ dailyCode: 'X', logworkStatus: 'Lỗi đọc' });
+    expect((await h.repos.requests.listInRange(d(BEFORE), d(BEFORE))).filter((r) => r.type === 'NO_LOGWORK')).toEqual([]);
+    expect(h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT' && /logwork/i.test(s.intent.message))).toEqual([]);
+
+    expect((await sim.exportMonth('TNM020', '12/2026')).kind).toBe('view');
+    const [file] = [...h.exportStore.files.values()];
+    const cells = detailOf(await readWorkbook(file!), 'TNM001', 31);
+    expect([cells['04-S'], cells['04-C']]).toEqual(['X', 'X']);
   });
 });
 

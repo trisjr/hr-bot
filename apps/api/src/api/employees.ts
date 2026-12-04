@@ -16,7 +16,6 @@ const COLUMNS = [
   'Email',
   'Unit',
   'Role',
-  'ClickUpUserId',
   'AttendanceRequired',
   'LogworkRequired',
   'Active',
@@ -29,7 +28,6 @@ type NewEmployee = Omit<Employee, 'id'>;
 /** Cột không bắt buộc của file import và trường tương ứng: thiếu cột thì người đã có giữ giá trị cũ. */
 const OPTIONAL_FIELDS = {
   Unit: 'unit',
-  ClickUpUserId: 'clickUpUserId',
   AttendanceRequired: 'attendanceRequired',
   LogworkRequired: 'logworkRequired',
   Active: 'active',
@@ -57,7 +55,6 @@ export async function employeeList(deps: SiteDeps): Promise<EmployeeDto[]> {
     active: e.active,
     startDate: e.startDate,
     endDate: e.endDate,
-    clickUpUserId: e.clickUpUserId,
   }));
 }
 
@@ -76,7 +73,7 @@ function parseFormBody(body: Record<string, unknown>): EmployeeWrite<NewEmployee
     const v = body[key];
     return typeof v === 'string' ? v : typeof v === 'boolean' ? String(v) : '';
   };
-  const keys = ['personnelId', 'fullName', 'email', 'unit', 'role', 'clickUpUserId', 'attendanceRequired', 'logworkRequired', 'active', 'startDate', 'endDate'];
+  const keys = ['personnelId', 'fullName', 'email', 'unit', 'role', 'attendanceRequired', 'logworkRequired', 'active', 'startDate', 'endDate'];
   const parsed = parseEmployeeRows([[...COLUMNS], keys.map(cell)]);
   // Một hàng duy nhất: bỏ tiền tố số dòng ("2: ").
   if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors.map((e) => e.replace(/^\d+: /, '')) };

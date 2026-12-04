@@ -40,7 +40,7 @@ const checkIn = (state: CheckInViewDto['state'], over: Partial<CheckInViewDto> =
 
 const checkOut = (state: CheckOutViewDto['state'], over: Partial<CheckOutViewDto> = {}): ViewDto => ({
   kind: 'checkOut',
-  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'Chiều', logwork: null, logworkEditor: null, state, ...over },
+  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'Chiều', logworkEditor: null, state, ...over },
 });
 
 // 01:05Z = 08:05 giờ VN
@@ -165,82 +165,9 @@ test('xác nhận check-out gửi choice=confirm', async () => {
   });
 });
 
-test('check-out chiều hiện logwork', () => {
-  renderCard(
-    checkOut(
-      { kind: 'open' },
-      {
-        logwork: {
-          status: 'Có',
-          lines: [
-            { time: '09:00', category: 'Dev', content: 'Sửa lỗi', status: 'Done' },
-            { time: '14:30', category: 'Họp', content: 'Planning', status: '' },
-          ],
-          error: null,
-        },
-      },
-    ),
-  );
-  expect(screen.getByText("Today's logwork:")).toBeInTheDocument();
-  expect(screen.getByText('[09:00] Dev — Sửa lỗi (Done)')).toBeInTheDocument();
-  expect(screen.getByText('[14:30] Họp — Planning')).toBeInTheDocument();
-});
-
-test('dòng logwork không có giờ (nhập trên site) không hiện ngoặc giờ', () => {
-  renderCard(
-    checkOut(
-      { kind: 'done', outAt: OUT_AT },
-      { logwork: { status: 'Có', lines: [{ time: null, category: 'Dev', content: 'Sửa lỗi', status: 'Done' }], error: null } },
-    ),
-  );
-  expect(screen.getByText('Dev — Sửa lỗi (Done)')).toBeInTheDocument();
-});
-
-test('logwork ca sáng không hiện', () => {
-  renderCard(
-    checkOut(
-      { kind: 'open' },
-      { shift: 'Sáng', logwork: { status: 'Có', lines: [{ time: '09:00', category: 'Dev', content: 'x', status: '' }], error: null } },
-    ),
-  );
-  expect(screen.queryByText("Today's logwork:")).not.toBeInTheDocument();
-});
-
-test('logwork null hiện Check logwork, gửi verb=recheckLogwork', async () => {
-  const mock = stubFetch(json({ kind: 'message', text: 'Ok' }));
-  renderCard(checkOut({ kind: 'open' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Check logwork' }));
-  await screen.findByText('Ok');
-  expect(postedBody(mock)).toEqual({ verb: 'recheckLogwork', personnelId: 'P1', workDate: '2026-11-30' });
-});
-
-test('logwork không có hiện cảnh báo và Recheck', () => {
-  renderCard(checkOut({ kind: 'open' }, { logwork: { status: 'Không', lines: [], error: null } }));
-  expect(
-    screen.getByText(
-      '[WARNING] No ClickUp logwork found for you today. Please update your task and click Recheck.',
-    ),
-  ).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Recheck' })).toBeInTheDocument();
-});
-
-test('logwork lỗi đọc', () => {
-  renderCard(checkOut({ kind: 'open' }, { logwork: { status: 'Lỗi đọc', lines: [], error: 'x' } }));
-  expect(
-    screen.getByText('Bot could not read your ClickUp logwork. This will not count as a violation.'),
-  ).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Recheck' })).toBeInTheDocument();
-});
-
-test('check-out xong: giờ ra, logwork chiều vẫn hiện', () => {
-  renderCard(
-    checkOut(
-      { kind: 'done', outAt: OUT_AT },
-      { logwork: { status: 'Có', lines: [{ time: '09:00', category: 'Dev', content: 'Việc', status: '' }], error: null } },
-    ),
-  );
+test('check-out xong: giờ ra, không nút', () => {
+  renderCard(checkOut({ kind: 'done', outAt: OUT_AT }));
   expect(line('Checked out at 17:30')).toBeInTheDocument();
-  expect(screen.getByText('[09:00] Dev — Việc')).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 

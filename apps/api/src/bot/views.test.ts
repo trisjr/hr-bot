@@ -17,10 +17,10 @@ describe('viewOfIntent', () => {
         { kind: 'checkIn', view: { personnelId: 'TNM001', workDate: D, shift: 'Sáng', state: { kind: 'open' } } },
       ],
       [
-        { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: { status: 'Không', lines: [], error: null } },
+        { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều' },
         'TNM001',
         at('17:30'),
-        { kind: 'checkOut', view: { shift: 'Chiều', logwork: { status: 'Không' }, state: { kind: 'open' } } },
+        { kind: 'checkOut', view: { shift: 'Chiều', state: { kind: 'open' } } },
       ],
       [
         { kind: 'APPROVAL', workDate: D, requestId: mp.requestId, outcome: null },
@@ -45,7 +45,7 @@ describe('viewOfIntent', () => {
 
   test('viewOfIntent CHECK_OUT chiều chưa bấm: 23:58:59 còn mở, 23:59:00 hết hạn', async () => {
     const t = makeTestDeps(at('23:59'));
-    const intent: ViewIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: null };
+    const intent: ViewIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều' };
     const before = await viewOfIntent(t.deps, 'TNM001', intent, new Date(at('23:58').getTime() + 59_000));
     expect(expectView(before, 'checkOut').view.state).toEqual({ kind: 'open' });
     const after = await viewOfIntent(t.deps, 'TNM001', intent, at('23:59'));
@@ -67,24 +67,8 @@ describe('viewOfIntent', () => {
 
   test('viewOfIntent CHECK_OUT chiều sau 18:00 chưa bấm: thẻ vẫn mở, không có lựa chọn Quên bấm', async () => {
     const t = makeTestDeps(at('18:05'));
-    const v = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork: null }, at('18:05'));
+    const v = await viewOfIntent(t.deps, 'TNM001', { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều' }, at('18:05'));
     expect(expectView(v, 'checkOut').view.state).toEqual({ kind: 'open' });
-  });
-
-  test('viewOfIntent CHECK_OUT chiều: logwork chỉ hiện khi thẻ còn mở trước 18:00', async () => {
-    const t = makeTestDeps(at('17:30'));
-    const logwork = { status: 'Không' as const, lines: [], error: null };
-    const intent: ViewIntent = { kind: 'CHECK_OUT', workDate: D, shift: 'Chiều', logwork };
-    const open = expectView(await viewOfIntent(t.deps, 'TNM001', intent, at('17:30')), 'checkOut').view;
-    expect(open.state).toEqual({ kind: 'open' });
-    expect(open.logwork).toEqual(logwork);
-    const late = expectView(await viewOfIntent(t.deps, 'TNM001', intent, at('18:05')), 'checkOut').view;
-    expect(late.state).toEqual({ kind: 'open' });
-    expect(late.logwork).toBeNull();
-    await seedRecord(t, 'TNM001', { outAfternoon: at('17:40') });
-    const done = expectView(await viewOfIntent(t.deps, 'TNM001', intent, at('17:45')), 'checkOut').view;
-    expect(done.state).toEqual({ kind: 'done', outAt: at('17:40') });
-    expect(done.logwork).toBeNull();
   });
 
   test('viewOfIntent APPROVAL đã quyết: hiện người quyết', async () => {

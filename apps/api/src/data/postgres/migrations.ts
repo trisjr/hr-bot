@@ -194,6 +194,10 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE UNIQUE INDEX logwork_categories_name ON logwork_categories (lower(name));
   `,
+  // Bỏ ClickUp: `LogworkRequired` một mình quyết ai phải logwork (issue #63).
+  `
+  ALTER TABLE employees DROP COLUMN click_up_user_id;
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

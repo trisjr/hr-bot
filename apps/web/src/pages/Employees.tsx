@@ -28,8 +28,8 @@ const ROLES: Role[] = ['Member', 'Head', 'Admin', 'CEO'];
 
 /** File mẫu: cột như `import:hr`; ô true/false nhận cả có/không/1/0, ô trống là true. */
 const TEMPLATE = [
-  'PersonnelID,FullName,Email,Unit,Role,ClickUpUserId,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate',
-  'TNM001,Nguyễn Văn A,a@tenomad.vn,Ocean,Member,,true,true,true,2026-01-01,',
+  'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate',
+  'TNM001,Nguyễn Văn A,a@tenomad.vn,Ocean,Member,true,true,true,2026-01-01,',
 ].join('\r\n');
 // BOM để Excel mở đúng tiếng Việt.
 const TEMPLATE_HREF = `data:text/csv;charset=utf-8,${encodeURIComponent(String.fromCharCode(0xfeff) + TEMPLATE)}`;
@@ -73,7 +73,6 @@ const formOf = (target: EmployeeTarget | null): NewEmployeeDto =>
         email: target.employee.email,
         unit: target.employee.unit ?? '',
         role: target.employee.role,
-        clickUpUserId: target.employee.clickUpUserId ?? '',
         attendanceRequired: target.employee.attendanceRequired,
         logworkRequired: target.employee.logworkRequired,
         active: target.employee.active,
@@ -86,7 +85,6 @@ const formOf = (target: EmployeeTarget | null): NewEmployeeDto =>
         email: '',
         unit: '',
         role: 'Member',
-        clickUpUserId: '',
         attendanceRequired: true,
         logworkRequired: true,
         active: true,
@@ -202,9 +200,6 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
                 </SelectContent>
               </Select>
             </FormField>
-            <FormField label="ClickUp user ID">
-              <Input value={form.clickUpUserId} onChange={(e) => set('clickUpUserId', e.target.value)} />
-            </FormField>
             <FormField label="Start date" required error={fieldErrors.startDate}>
               <Input type="date" value={form.startDate} onChange={(e) => set('startDate', e.target.value)} className="tabular-nums" />
             </FormField>
@@ -293,7 +288,7 @@ function ImportDialog({ open, onOpenChange, onSaved }: DialogProps) {
           <Alert variant="warning" role="note">
             <AlertTitle>Existing employee IDs will be overwritten by the file</AlertTitle>
             <AlertDescription>
-              Blank cells clear optional fields (Unit, ClickUpUserId, EndDate) or default to &quot;true&quot;
+              Blank cells clear optional fields (Unit, EndDate) or default to &quot;true&quot;
               (AttendanceRequired, LogworkRequired, Active). Columns omitted from the file keep their existing values.
             </AlertDescription>
           </Alert>

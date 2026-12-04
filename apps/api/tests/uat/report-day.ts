@@ -17,7 +17,6 @@ import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import { requestIdOf } from '../../src/shared/model/request.js';
-import { parseLocalTime } from '../../src/shared/time.js';
 import { d, SiteSim } from './support.js';
 
 export const DAY1 = '2026-12-07';
@@ -35,7 +34,6 @@ export async function reportDay() {
       personnelId: UNREACHED,
       fullName: UNREACHED_NAME,
       email: 'tnm040@tenomad.test',
-      clickUpUserId: null,
       logworkRequired: false,
     },
   ]);
@@ -47,12 +45,13 @@ export async function reportDay() {
   h.repos.notifications.markFailed(`NOTI-${DAY2}-IN`, 'Teams 502');
   await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-OUT`, kind: 'CHECK_OUT' });
   h.repos.leaves.seed([{ personnelId: 'TNM003', date: d(DAY2), type: 'P', half: 'Cả ngày' }]);
-  for (const day of [DAY1, DAY2]) {
-    h.logwork.setDaily('TNM001', d(day), {
-      status: 'Có',
-      lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'Làm API', status: 'Done' }],
-      error: null,
-    });
+  // Ngày 07/12 ai phải logwork và có làm đều có dòng: job cuối ngày không tạo ngày thiếu logwork. Ngày 08/12 chỉ TNM001 có.
+  const logged: [string, string][] = [
+    ...['TNM001', 'TNM002', 'TNM010', 'TNM011', 'TNM012'].map((p): [string, string] => [p, DAY1]),
+    ['TNM001', DAY2],
+  ];
+  for (const [personnelId, day] of logged) {
+    await h.repos.logworkEntries.add({ personnelId, workDate: d(day), category: 'Dev', content: 'Làm API', status: 'Done' });
   }
 
   const at = (date: string, time: string, run: () => Promise<unknown>): ClockEvent => ({ at: vn(date, time), run });

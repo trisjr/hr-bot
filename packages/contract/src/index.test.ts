@@ -3,7 +3,6 @@ import type {
   ActionResultDto,
   ApiError,
   ApprovalListItemDto,
-  DailyLogworkDto,
   LeaveType,
   LogworkEditorDto,
   MeDto,
@@ -64,26 +63,17 @@ describe('contract DTO types', () => {
     expectTypeOf([open, expired, done, lates]).not.toBeAny();
   });
 
-  it('ViewDto checkOut: every state, logwork', () => {
+  it('ViewDto checkOut: every state, logwork editor', () => {
     const base = { personnelId: 'E1', workDate: DAY, shift: 'Chiều' } as const;
-    const logwork: DailyLogworkDto = {
-      status: 'Có',
-      lines: [{ time: '09:00', category: 'c', content: 'x', status: 's' }],
-      error: null,
-    };
     const logworkEditor: LogworkEditorDto = {
       categories: ['HR Bot'],
       entries: [{ lineId: '1', category: 'HR Bot', content: 'x', status: 'In Progress' }],
       suggestion: { from: DAY, lines: [{ category: 'HR Bot', content: 'y' }] },
     };
     const views: ViewDto[] = [
-      { kind: 'checkOut', view: { ...base, logwork: null, logworkEditor: null, state: { kind: 'open' } } },
-      { kind: 'checkOut', view: { ...base, logwork, logworkEditor: null, state: { kind: 'open' } } },
-      {
-        kind: 'checkOut',
-        view: { ...base, logwork: { status: 'Lỗi đọc', lines: [], error: 'e' }, logworkEditor: null, state: { kind: 'expired', outAt: null } },
-      },
-      { kind: 'checkOut', view: { ...base, logwork: null, logworkEditor, state: { kind: 'done', outAt: ISO } } },
+      { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'open' } } },
+      { kind: 'checkOut', view: { ...base, logworkEditor: null, state: { kind: 'expired', outAt: null } } },
+      { kind: 'checkOut', view: { ...base, logworkEditor, state: { kind: 'done', outAt: ISO } } },
     ];
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
   });
@@ -130,7 +120,7 @@ describe('contract DTO types', () => {
 
   it('dates are strings, not Date', () => {
     // @ts-expect-error Date không phải JSON: phải là chuỗi ISO 8601
-    const bad: ViewDto = { kind: 'checkOut', view: { personnelId: 'E1', workDate: DAY, shift: 'Sáng', logwork: null, state: { kind: 'done', outAt: new Date() } } };
+    const bad: ViewDto = { kind: 'checkOut', view: { personnelId: 'E1', workDate: DAY, shift: 'Sáng', logworkEditor: null, state: { kind: 'done', outAt: new Date() } } };
     expectTypeOf(bad).not.toBeAny();
     // @ts-expect-error kind lạ bị từ chối
     const unknown: ViewDto = { kind: 'other' };

@@ -13,7 +13,6 @@ const EMP: Employee = {
   email: 'a@tenomad.com',
   unit: 'Ocean',
   role: 'Member',
-  clickUpUserId: 'cu1',
   attendanceRequired: true,
   logworkRequired: true,
   active: true,

@@ -1,6 +1,5 @@
 import type { ShiftName } from '../model/attendance.js';
 import type { LocalDate } from '../time.js';
-import type { DailyLogwork } from './logwork.js';
 import type { ReportAudience } from './reports.js';
 
 /** `email` cho người không có trong `HR_Employees` (owner). `adminChat`: Nhóm Admin (group chat của các Admin và bot). */
@@ -29,7 +28,7 @@ type WithDate<T> = T & { workDate: LocalDate };
 /** Ý định thông báo: nơi gọi nói gửi gì, `NotificationSender` quyết dựng thẻ thế nào. */
 export type CardIntent =
   | WithDate<{ kind: 'CHECK_IN'; shift: ShiftName }>
-  | WithDate<{ kind: 'CHECK_OUT'; shift: ShiftName; logwork: DailyLogwork | null }>
+  | WithDate<{ kind: 'CHECK_OUT'; shift: ShiftName }>
   | WithDate<{ kind: 'APPROVAL'; requestId: string; outcome: ApprovalOutcome | null }>
   | WithDate<{ kind: 'REPORT'; period: 'Ngày' | 'Tuần'; audience: ReportAudience }>
   | WithDate<{ kind: 'EXPORT_READY'; month: string; url: string }>

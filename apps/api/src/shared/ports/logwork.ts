@@ -1,5 +1,5 @@
 import type { Employee } from '../model/employee.js';
-import type { IsoWeek, LocalDate, LocalTime } from '../time.js';
+import type { LocalDate, LocalTime } from '../time.js';
 
 export interface LogworkLine {
   /** `null`: dòng nhập trên site, không có giờ (ADR 0003). */
@@ -9,21 +9,13 @@ export interface LogworkLine {
   status: string;
 }
 
-/**
- * `Có`: có dòng logwork cho ngày đó. `Không`: có task nhưng ngày đó không có dòng nào
- * (hoặc không có task). `Lỗi đọc`: không đọc được định dạng hoặc gọi API lỗi, `error` ghi lý do.
- */
+/** `Có`: ngày đó có ít nhất một dòng logwork. `Không`: không có dòng nào. */
 export interface DailyLogwork {
-  status: 'Có' | 'Không' | 'Lỗi đọc';
+  status: 'Có' | 'Không';
   lines: LogworkLine[];
-  error: string | null;
 }
 
-export type WeeklyTaskCounts = Record<string, { done: number; inProgress: number }>;
-
-/** Nhận người là `Employee`. Nguồn logwork tự lấy mã riêng của nó (ClickUp user id...) từ đó. */
+/** Logwork một người một ngày, đọc từ các dòng nhập trên site (ADR 0003). */
 export interface LogworkSource {
   getDailyLogwork(employee: Employee, date: LocalDate): Promise<DailyLogwork>;
-  /** Khóa của kết quả là `personnelId`. Đọc nguồn lỗi thì reject, không trả số 0. */
-  getWeeklyTaskCounts(employees: Employee[], week: IsoWeek): Promise<WeeklyTaskCounts>;
 }

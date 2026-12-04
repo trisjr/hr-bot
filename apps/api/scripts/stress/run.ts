@@ -1,7 +1,7 @@
 // Stress test trên Postgres (UAT #7). Chạy: `pnpm stress [--date YYYY-MM-DD]`.
 //
 // Ghi vào một Postgres trong bộ nhớ (PGlite), không đụng `DATABASE_URL`; file xuất vào thư mục tạm, xóa khi xong. Nhân viên STRESS-01..25 và nhật ký thẻ chỉ
-// nằm trong bộ nhớ; không gửi thẻ đi đâu; không gọi ClickUp.
+// nằm trong bộ nhớ; không gửi thẻ đi đâu.
 // Định nghĩa "lượt" và thước đo: tests/uat/README.md.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

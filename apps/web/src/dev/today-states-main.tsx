@@ -3,7 +3,6 @@ import type {
   ApprovalListItemDto,
   CheckInViewDto,
   CheckOutViewDto,
-  DailyLogworkDto,
   LogworkEditorDto,
   MeDto,
   ShiftName,
@@ -31,15 +30,6 @@ if (theme === 'light' || theme === 'dark') window.localStorage.setItem('color-sc
 const DAY = todayVn();
 const at = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+07:00`).toISOString();
 const NONE = { kind: 'none' } as const;
-const LOGWORK: DailyLogworkDto = {
-  status: 'Có',
-  lines: [
-    { time: '09:10', category: 'Dev', content: 'Rebuild the Today page', status: 'In Progress' },
-    { time: '14:00', category: 'Review', content: 'Day ring states with HR', status: 'Done' },
-  ],
-  error: null,
-};
-
 const EDITOR_EMPTY: LogworkEditorDto = { categories: ['Dev', 'Review', 'Meeting', 'Support'], entries: [], suggestion: null };
 const EDITOR_SUGGESTED: LogworkEditorDto = {
   ...EDITOR_EMPTY,
@@ -67,10 +57,9 @@ const checkOut = (
   shift: ShiftName,
   s: CheckOutViewDto['state'],
   opensAt: string | null = null,
-  logwork: DailyLogworkDto | null = null,
   logworkEditor: LogworkEditorDto | null = null,
 ): TodayPunchDto => ({
-  view: { kind: 'checkOut', view: { personnelId: 'TNM001', workDate: DAY, shift, logwork, logworkEditor, state: s } },
+  view: { kind: 'checkOut', view: { personnelId: 'TNM001', workDate: DAY, shift, logworkEditor, state: s } },
   opensAt,
 });
 const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) =>
@@ -144,21 +133,17 @@ const SCENES: Record<string, Scene> = {
     now: '17:40',
     punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN)],
   },
-  logwork: {
-    now: '17:45',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, LOGWORK)],
-  },
   'logwork-editor-empty': {
     now: '17:40',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, null, EDITOR_EMPTY)],
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, EDITOR_EMPTY)],
   },
   'logwork-suggestion': {
     now: '17:40',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, null, EDITOR_SUGGESTED)],
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, EDITOR_SUGGESTED)],
   },
   'logwork-editor': {
     now: '17:45',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, null, EDITOR)],
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, EDITOR)],
   },
   'after-18': {
     now: '18:30',
@@ -166,7 +151,7 @@ const SCENES: Record<string, Scene> = {
   },
   done: {
     now: '18:05',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', doneOut('17:36'), null, LOGWORK)],
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', doneOut('17:36'))],
   },
   expired: {
     now: '23:30',
@@ -239,7 +224,7 @@ function punch(fields: Record<string, string>): ActionResultDto {
     old.view.kind === 'checkIn'
       ? checkIn(old.view.view.shift, doneIn(scene.now))
       : old.view.kind === 'checkOut'
-        ? checkOut(old.view.view.shift, doneOut(scene.now), null, old.view.view.logwork, old.view.view.logworkEditor)
+        ? checkOut(old.view.view.shift, doneOut(scene.now), null, old.view.view.logworkEditor)
         : old;
   scene.punches = scene.punches.map((p, j) => (j === i ? next : p));
   return { kind: 'view', view: next.view };

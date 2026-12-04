@@ -8,7 +8,7 @@ const workDate = parseLocalDate('2026-12-07');
 
 const intents: Record<string, CardIntent> = {
   checkIn: { kind: 'CHECK_IN', workDate, shift: 'Sáng' },
-  checkOut: { kind: 'CHECK_OUT', workDate, shift: 'Chiều', logwork: null },
+  checkOut: { kind: 'CHECK_OUT', workDate, shift: 'Chiều' },
   approval: { kind: 'APPROVAL', workDate, requestId: 'MISSING_PUNCH-2026-12-07-TNM001-Sáng', outcome: null },
   reportDay: { kind: 'REPORT', workDate, period: 'Ngày', audience: { role: 'Admin' } },
   reportWeek: { kind: 'REPORT', workDate: parseLocalDate('2026-12-11'), period: 'Tuần', audience: { role: 'Admin' } },

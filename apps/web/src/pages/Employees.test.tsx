@@ -19,7 +19,6 @@ const person = (personnelId: string, patch: Partial<EmployeeDto> = {}): Employee
   active: true,
   startDate: '2026-01-01',
   endDate: null,
-  clickUpUserId: null,
   ...patch,
 });
 
@@ -70,6 +69,7 @@ test('thêm nhân viên: thiếu trường bắt buộc thì báo cạnh ô, kh�
   renderRoute('/admin/nhan-vien');
   fireEvent.click(await screen.findByRole('button', { name: 'Add employee' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add employee' });
+  expect(within(dialog).queryByLabelText(/ClickUp/)).not.toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save employee' }));
   expect(within(dialog).getByText('Enter an employee ID.')).toBeInTheDocument();
   expect(within(dialog).getByText('Enter a full name.')).toBeInTheDocument();
@@ -108,7 +108,6 @@ test('thêm nhân viên: gửi đủ body, đóng dialog và tải lại danh s�
     email: 'moi@x.vn',
     unit: '',
     role: 'Member',
-    clickUpUserId: '',
     attendanceRequired: true,
     logworkRequired: false,
     active: true,
@@ -127,7 +126,7 @@ test('thêm nhân viên: lỗi server hiện trong dialog, dialog vẫn mở', a
 });
 
 test('sửa nhân viên: dialog điền sẵn, mã nhân viên khóa', async () => {
-  setup([person('P1'), person('P2', { unit: null, role: 'Head', clickUpUserId: 'cu2', endDate: '2026-12-31', logworkRequired: false })]);
+  setup([person('P1'), person('P2', { unit: null, role: 'Head', endDate: '2026-12-31', logworkRequired: false })]);
   renderRoute('/admin/nhan-vien');
   fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P2' }));
   const dialog = await screen.findByRole('dialog', { name: 'Edit employee' });
@@ -135,7 +134,7 @@ test('sửa nhân viên: dialog điền sẵn, mã nhân viên khóa', async () 
   expect(within(dialog).getByLabelText('Employee ID')).toBeDisabled();
   expect(within(dialog).getByLabelText('Full name')).toHaveValue('Người P2');
   expect(within(dialog).getByLabelText('Unit')).toHaveValue('');
-  expect(within(dialog).getByLabelText('ClickUp user ID')).toHaveValue('cu2');
+  expect(within(dialog).queryByLabelText(/ClickUp/)).not.toBeInTheDocument();
   expect(within(dialog).getByLabelText('End date')).toHaveValue('2026-12-31');
   expect(within(dialog).getByRole('checkbox', { name: 'Logwork required' })).not.toBeChecked();
   expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
@@ -161,7 +160,6 @@ test('sửa nhân viên: gửi PUT không kèm mã, đóng dialog và tải lạ
     email: 'p2@x.vn',
     unit: 'Ocean',
     role: 'Member',
-    clickUpUserId: '',
     attendanceRequired: true,
     logworkRequired: true,
     active: true,

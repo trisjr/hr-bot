@@ -132,7 +132,6 @@ describe('duyệt NO_LOGWORK', () => {
     await decide(t, 'TNM020', requestId);
     expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('Đã giải trình');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.daily).toBeNull();
     expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('Đã duyệt');
   });
 

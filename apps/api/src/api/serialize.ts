@@ -85,7 +85,7 @@ function checkOutDto(v: CheckOutView): CheckOutViewDto {
 
 function approvalDto(v: ApprovalView): ApprovalViewDto {
   const { state } = v;
-  // `requester` build tường minh: handler có thể đưa nguyên `Employee` vào (email, clickUpUserId...), không được lộ ra JSON.
+  // `requester` build tường minh: handler có thể đưa nguyên `Employee` vào (email...), không được lộ ra JSON.
   const { personnelId, fullName, unit } = v.requester;
   const base = {
     request: requestDto(v.request),

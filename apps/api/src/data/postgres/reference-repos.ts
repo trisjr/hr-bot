@@ -12,7 +12,6 @@ interface EmployeeRow {
   email: string;
   unit: string | null;
   role: string;
-  click_up_user_id: string | null;
   attendance_required: boolean;
   logwork_required: boolean;
   active: boolean;
@@ -43,7 +42,6 @@ function toEmployee(r: EmployeeRow): Employee {
     email: r.email,
     unit: r.unit,
     role: r.role as Role,
-    clickUpUserId: r.click_up_user_id,
     attendanceRequired: r.attendance_required,
     logworkRequired: r.logwork_required,
     active: r.active,
@@ -112,12 +110,12 @@ export class PgHrDataWriter implements HrDataWriter {
       );
       if (owner.rows[0]) throw new Error(`Email đã thuộc về ${owner.rows[0].personnel_id}`);
       const { rows } = await tx.query<EmployeeRow>(
-        `INSERT INTO employees (personnel_id, full_name, email, unit, role, click_up_user_id,
+        `INSERT INTO employees (personnel_id, full_name, email, unit, role,
            attendance_required, logwork_required, active, start_date, end_date, unit_history)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (personnel_id) DO UPDATE SET
            full_name = EXCLUDED.full_name, email = EXCLUDED.email, unit = EXCLUDED.unit,
-           role = EXCLUDED.role, click_up_user_id = EXCLUDED.click_up_user_id,
+           role = EXCLUDED.role,
            attendance_required = EXCLUDED.attendance_required,
            logwork_required = EXCLUDED.logwork_required, active = EXCLUDED.active,
            start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date,
@@ -129,7 +127,6 @@ export class PgHrDataWriter implements HrDataWriter {
           e.email,
           e.unit,
           e.role,
-          e.clickUpUserId,
           e.attendanceRequired,
           e.logworkRequired,
           e.active,
