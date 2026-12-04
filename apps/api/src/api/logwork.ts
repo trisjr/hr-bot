@@ -1,4 +1,4 @@
-import type { LogworkDayDto, LogworkMonthDto } from '@hr-bot/contract';
+import type { LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-bot/contract';
 import { logworkDayBlock } from '../bot/handlers/logwork.js';
 import { leaveFor } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
@@ -7,6 +7,7 @@ import { logworkApplies, type Employee } from '../shared/model/employee.js';
 import { activeCategoryNames, suggestionOf, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
+import { proxyLabel } from './admin.js';
 import { logworkEntryDto } from './serialize.js';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -18,6 +19,27 @@ export function parseMonth(s: string): MonthRef | null {
 }
 
 /**
+ * Người xem `viewer` đọc được logwork của `target` (#60): của chính mình; Admin và CEO đọc mọi người; Head đọc người cùng
+ * Unit. Không ai ghi logwork của người khác (router chặn).
+ */
+export function canReadLogwork(viewer: Employee, target: Employee): boolean {
+  if (viewer.personnelId === target.personnelId) return true;
+  if (viewer.role === 'Admin' || viewer.role === 'CEO') return true;
+  return viewer.role === 'Head' && viewer.unit !== null && target.unit === viewer.unit;
+}
+
+/** Bộ chọn người của trang Logwork: chính `viewer` và người `Active` phải logwork mà `viewer` đọc được, sắp theo mã. */
+export async function logworkPeople(deps: SiteDeps, viewer: Employee): Promise<LogworkPersonDto[]> {
+  return (await deps.employees.list())
+    .filter(
+      (e) =>
+        e.personnelId === viewer.personnelId || (e.active && logworkApplies(e) && canReadLogwork(viewer, e)),
+    )
+    .sort((a, b) => (a.personnelId < b.personnelId ? -1 : a.personnelId > b.personnelId ? 1 : 0))
+    .map((e) => ({ personnelId: e.personnelId, label: proxyLabel(e) }));
+}
+
+/**
  * Trang Logwork của `employee` cho tháng `month` lúc `now` (#59): các ngày nhập logwork của tháng (`logworkDayBlock`),
  * mới nhất trước, kèm dòng của từng ngày. Qua giờ chốt công của tháng thì `closed`: trang chỉ xem.
  */
@@ -25,6 +47,7 @@ export async function logworkMonth(deps: SiteDeps, employee: Employee, month: Mo
   const closesAt = monthClosesAt(month);
   const base = {
     month: `${month.year}-${pad(month.month)}`,
+    person: { personnelId: employee.personnelId, fullName: employee.fullName },
     cutoverDate: deps.config.logwork.cutoverDate,
     closesAt: closesAt.toISOString(),
     closed: now >= closesAt,

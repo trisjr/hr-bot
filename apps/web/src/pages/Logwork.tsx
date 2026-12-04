@@ -1,13 +1,14 @@
-import type { ActionResultDto, LogworkDayDto, LogworkMonthDto } from '@hr-bot/contract';
+import type { ActionResultDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-bot/contract';
 import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, PlusIcon } from 'lucide-react';
 import { useId, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { api, ApiHttpError } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { EntryRow, LineForm } from '@/components/view-cards/LogworkEditor';
 import type { Act } from '@/components/view-cards/shared';
@@ -22,6 +23,9 @@ import { NotFoundPage } from './NotFound';
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const thisMonth = () => todayVn().slice(0, 7);
+
+/** Phần `?person=` của đường dẫn khi xem logwork người khác (#60); `null` là của chính người xem. */
+const personQuery = (person: string | null) => (person === null ? '' : `?person=${encodeURIComponent(person)}`);
 
 /** Tháng cách `month` `n` tháng. */
 function shiftMonth(month: string, n: number): string {
@@ -236,18 +240,18 @@ function AddLine({ day, categories, base, act }: { day: LogworkDayDto; categorie
   );
 }
 
-/** Một ngày nhập logwork: ngày và trạng thái, các dòng, và nút thêm dòng khi tháng chưa chốt. */
+/** Một ngày nhập logwork: ngày và trạng thái, các dòng, và nút thêm dòng khi sửa được (tháng chưa chốt, logwork của mình). */
 function DayPanel({
   day,
   categories,
-  closed,
+  readOnly,
   base,
   act,
   notice,
 }: {
   day: LogworkDayDto;
   categories: string[];
-  closed: boolean;
+  readOnly: boolean;
   base: DayTarget;
   act: Act;
   notice: Notice | null;
@@ -277,12 +281,12 @@ function DayPanel({
               categories={categories}
               base={base}
               act={act}
-              readOnly={closed}
+              readOnly={readOnly}
             />
           ))}
         </ul>
       )}
-      {!closed && (
+      {!readOnly && (
         <AddLine key={day.entries.map((e) => e.lineId).join(' ')} day={day} categories={categories} base={base} act={act} />
       )}
       {notice !== null && (
@@ -307,15 +311,18 @@ function noDaysText({ month, cutoverDate }: LogworkMonthDto): string {
   return 'This month has no working days to log yet.';
 }
 
-function LogworkMonth({ data, onChanged }: { data: LogworkMonthDto; onChanged: () => void }) {
-  const me = useMe();
+function LogworkMonth({ data, own, onChanged }: { data: LogworkMonthDto; own: boolean; onChanged: () => void }) {
   const writes = useLogworkWrites(onChanged);
   const icon = <ClipboardListIcon className="size-5" aria-hidden="true" />;
 
   if (!data.required) {
-    return (
+    return own ? (
       <EmptyState title="You do not need to log work" icon={icon}>
         Logwork is not required for your account.
+      </EmptyState>
+    ) : (
+      <EmptyState title={`${data.person.fullName} does not need to log work`} icon={icon}>
+        Logwork is not required for this account.
       </EmptyState>
     );
   }
@@ -327,7 +334,6 @@ function LogworkMonth({ data, onChanged }: { data: LogworkMonthDto; onChanged: (
     );
   }
 
-  const personnelId = me.employee?.personnelId ?? '';
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       <MonthIndex data={data} />
@@ -337,8 +343,8 @@ function LogworkMonth({ data, onChanged }: { data: LogworkMonthDto; onChanged: (
             key={day.date}
             day={day}
             categories={data.categories}
-            closed={data.closed}
-            base={{ personnelId, workDate: day.date }}
+            readOnly={data.closed || !own}
+            base={{ personnelId: data.person.personnelId, workDate: day.date }}
             act={writes.actFor(day.date)}
             notice={writes.notice?.date === day.date ? writes.notice : null}
           />
@@ -349,8 +355,9 @@ function LogworkMonth({ data, onChanged }: { data: LogworkMonthDto; onChanged: (
 }
 
 /** Tháng trước, tháng sau (tới tháng hiện tại) và nút về tháng này, cùng khung với thanh chọn kỳ của báo cáo. */
-function MonthToolbar({ month }: { month: string }) {
+function MonthToolbar({ month, person }: { month: string; person: string | null }) {
   const current = thisMonth();
+  const q = personQuery(person);
   const pager = 'h-11 w-11 px-0 md:h-9 @md:w-auto @md:px-3';
   const next = (
     <>
@@ -363,7 +370,7 @@ function MonthToolbar({ month }: { month: string }) {
     <div className="@container mb-6">
       <div className="flex items-center gap-1.5">
         <Button asChild variant="outline" className={pager}>
-          <Link to={`/logwork/${shiftMonth(month, -1)}`}>
+          <Link to={`/logwork/${shiftMonth(month, -1)}${q}`}>
             <ChevronLeftIcon className="size-4" aria-hidden="true" />
             <span className="sr-only @md:not-sr-only">Previous month</span>
           </Link>
@@ -373,7 +380,7 @@ function MonthToolbar({ month }: { month: string }) {
         </p>
         {month < current ? (
           <Button asChild variant="outline" className={pager}>
-            <Link to={`/logwork/${shiftMonth(month, 1)}`}>{next}</Link>
+            <Link to={`/logwork/${shiftMonth(month, 1)}${q}`}>{next}</Link>
           </Button>
         ) : (
           <Button variant="outline" className={pager} disabled>
@@ -382,7 +389,7 @@ function MonthToolbar({ month }: { month: string }) {
         )}
         {month !== current && (
           <Button asChild variant="secondary" className="h-11 md:h-9">
-            <Link to={`/logwork/${current}`}>This month</Link>
+            <Link to={`/logwork/${current}${q}`}>This month</Link>
           </Button>
         )}
       </div>
@@ -393,7 +400,8 @@ function MonthToolbar({ month }: { month: string }) {
 const ABOUT = 'Your working days and the work you logged on each.';
 
 /** Hạn sửa của tháng; tháng không có ngày nào (kể cả người không phải logwork) thì giữ câu giới thiệu. */
-function description(data: LogworkMonthDto): string {
+function description(data: LogworkMonthDto, own: boolean): string {
+  if (!own) return `${data.person.fullName}'s logwork. You can view it but not change it.`;
   if (data.days.length === 0) return ABOUT;
   const at = formatDateTime(data.closesAt);
   return data.closed
@@ -401,33 +409,87 @@ function description(data: LogworkMonthDto): string {
     : `You can add or fix logwork for any day of this month until ${at}.`;
 }
 
-function LogworkLoader({ month }: { month: string }) {
-  const { state, retry, refresh } = useApi<LogworkMonthDto>(`/api/logwork/${month}`);
+/**
+ * Bộ chọn người của Head, Admin, CEO (#60): người xem và những người người xem đọc được. Chọn chính mình thì bỏ `?person=`.
+ */
+function PersonSwitcher({ month, people, value }: { month: string; people: LogworkPersonDto[]; value: string }) {
+  const me = useMe();
+  const navigate = useNavigate();
+  const id = useId();
+
+  return (
+    <div className="mb-4 flex items-center gap-3">
+      <label htmlFor={id} className="shrink-0 text-sm font-medium">
+        Person
+      </label>
+      <Select
+        value={value}
+        onValueChange={(p) => void navigate(`/logwork/${month}${personQuery(p === me.employee?.personnelId ? null : p)}`)}
+      >
+        <SelectTrigger id={id} className="w-full sm:w-80">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {people.map((p) => (
+            <SelectItem key={p.personnelId} value={p.personnelId}>
+              {p.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function LogworkLoader({ month, person, people }: { month: string; person: string | null; people: LogworkPersonDto[] | null }) {
+  const me = useMe();
+  const { state, retry, refresh } = useApi<LogworkMonthDto>(`/api/logwork/${month}${personQuery(person)}`);
 
   if (state.status === 'error' && state.error instanceof ApiHttpError) {
     if (state.error.status === 404) return <NotFoundPage />;
     if (state.error.status === 403) return <Forbidden message={state.error.message} />;
   }
 
+  const myId = me.employee?.personnelId ?? '';
+  const own = state.status === 'ready' && state.data.person.personnelId === myId;
+  // Link thẳng tới người không có trong bộ chọn (đã nghỉ, không phải logwork): thêm người đó để ô chọn không trống.
+  const shown = state.status === 'ready' ? state.data.person : null;
+  const options =
+    people !== null && shown !== null && !people.some((p) => p.personnelId === shown.personnelId)
+      ? [...people, { personnelId: shown.personnelId, label: `${shown.personnelId} - ${shown.fullName}` }]
+      : people;
   return (
     <section>
-      <PageHeader
-        title="Logwork"
-        description={state.status === 'ready' ? description(state.data) : ABOUT}
-      />
-      <MonthToolbar month={month} />
+      <PageHeader title="Logwork" description={state.status === 'ready' ? description(state.data, own) : ABOUT} />
+      {options !== null && <PersonSwitcher month={month} people={options} value={person ?? myId} />}
+      <MonthToolbar month={month} person={person} />
       {state.status === 'loading' && <LoadingState variant="logwork" />}
       {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
-      {state.status === 'ready' && <LogworkMonth data={state.data} onChanged={refresh} />}
+      {state.status === 'ready' && <LogworkMonth data={state.data} own={own} onChanged={refresh} />}
     </section>
   );
 }
 
-/** `/logwork/:month`: logwork của chính người xem theo tháng (#59). Đổi tháng thì bắt đầu lại từ trạng thái đang tải. */
+/** Tải bộ chọn người một lần cho cả trang; đổi tháng hay người không tải lại. Lỗi thì trang vẫn hiện, không có bộ chọn. */
+function LogworkWithPeople({ month, person }: { month: string; person: string | null }) {
+  const { state } = useApi<LogworkPersonDto[]>('/api/logwork-people');
+  const people = state.status === 'ready' ? state.data : null;
+  return <LogworkLoader key={`${month}${personQuery(person)}`} month={month} person={person} people={people} />;
+}
+
+/**
+ * `/logwork/:month`: logwork của người xem theo tháng (#59); `?person=` xem logwork người khác, chỉ xem (#60). Head,
+ * Admin, CEO có bộ chọn người; Member không có. Đổi tháng hay người thì bắt đầu lại từ trạng thái đang tải.
+ */
 export function LogworkPage() {
   const { month = '' } = useParams();
+  const [params] = useSearchParams();
+  const me = useMe();
   if (!MONTH.test(month)) return <NotFoundPage />;
-  return <LogworkLoader key={month} month={month} />;
+  const person = params.get('person');
+  const role = me.employee?.role;
+  if (role !== undefined && role !== 'Member') return <LogworkWithPeople month={month} person={person} />;
+  return <LogworkLoader key={`${month}${personQuery(person)}`} month={month} person={person} people={null} />;
 }
 
 /** `/logwork`: tháng hiện tại theo giờ VN. */
