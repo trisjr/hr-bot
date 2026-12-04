@@ -432,26 +432,17 @@ test('adminDaily: ca vắng và ngày thiếu logwork chờ Admin vẫn vào C�
   expect(data.actionItems).toContain(L.actionPending(PEOPLE.em.fullName, LABELS.common.requestType.ABSENT_SHIFT));
 });
 
-/** Ca sáng Ro chưa In của Yến trong ma trận, kèm ca vắng `status` và quyết định `absence`. */
-function withAbsence(over: Partial<Parameters<typeof makeRequest>[0]>) {
-  const dataset = matrixDataset();
-  dataset.requests.push(
-    makeRequest({ personnelId: id('em'), type: 'ABSENT_SHIFT', shift: 'Sáng', createdAt: new Date('2026-12-08T01:30:00Z'), ...over }),
+test('adminDaily: ca Ro mà domain báo có ca vắng phủ không vào Missing Data; ca Ro thiếu Out thì vào', () => {
+  // Ca sáng Ro chưa In của Yến có ca vắng phủ (chưa quyết, Pending hay đã quyết Ro đều vậy, theo domain).
+  const rules = matrixRules((input) =>
+    input.employee.personnelId === id('em') && input.workDate === MATRIX_DATE
+      ? scriptedDay({ ...SHIFT.absent, absenceCovered: true }, SHIFT.lateWaiting)
+      : undefined,
   );
-  return adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
-}
-
-test('adminDaily: ca Ro của ca vắng (chưa quyết, Pending hay đã quyết Ro) không vào Missing Data; ca Ro thiếu Out thì vào', () => {
-  for (const over of [
-    { status: 'Chờ duyệt' as const },
-    { status: 'Tạm hoãn' as const },
-    { status: 'Đã duyệt' as const, absence: { code: 'Ro' as const, fullDay: false, ruleBreach: false } },
-  ]) {
-    const data = withAbsence(over);
-    expect(data.missing.map((m) => [m.person.fullName, m.missingPunches])).toEqual([
-      [PEOPLE.chi.fullName, [LABELS.common.punch('Out', LABELS.common.morning)]],
-    ]);
-  }
+  const data = adminDailyData(matrixInput({ rules }), MATRIX_DATE);
+  expect(data.missing.map((m) => [m.person.fullName, m.missingPunches])).toEqual([
+    [PEOPLE.chi.fullName, [LABELS.common.punch('Out', LABELS.common.morning)]],
+  ]);
 });
 
 test('adminDaily: Absent Shifts liệt kê ca vắng chưa quyết và Pending, kể cả ngày trước; bỏ ca vắng đã quyết hoặc đã hủy', () => {

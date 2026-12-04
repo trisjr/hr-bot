@@ -28,6 +28,8 @@ export interface ShiftEval {
   reversed: boolean;
   /** Ca đã đóng mà không có công vì ca vắng còn chờ Admin quyết (ô `Chờ`). */
   absencePending: boolean;
+  /** Ca vắng còn hiệu lực phủ ca này (xem `ShiftDetail.absenceCovered`). */
+  absenceCovered: boolean;
   /** Vi phạm từ quyết định ca vắng (`ABSENT_UNEXCUSED`, `TIME_RULE_BREACH`), chỉ ở ca của chính đơn. */
   absenceViolations: Violation[];
 }
@@ -58,6 +60,7 @@ function shiftEval(kind: ShiftEval['kind'], fields: Partial<ShiftEval> = {}): Sh
     grace: 'none',
     reversed: false,
     absencePending: false,
+    absenceCovered: false,
     absenceViolations: [],
     ...fields,
   };
@@ -139,13 +142,20 @@ function evalAbsentShift(input: DayInput, shift: ShiftName): ShiftEval | null {
   const decision = absence.absence;
   if (absence.status !== 'Đã duyệt' || decision === null) {
     const work = evalWorkShift(input, shift);
-    return work.status === 'Vắng (Ro)' ? { ...work, absencePending: true } : work;
+    return { ...work, absencePending: work.status === 'Vắng (Ro)', absenceCovered: true };
   }
   const violations: Violation[] = [];
   if (absence.shift === shift && decision.code === 'Ro') violations.push('ABSENT_UNEXCUSED');
   if (absence.shift === shift && decision.ruleBreach) violations.push('TIME_RULE_BREACH');
-  if (decision.code === 'Ro') return shiftEval('work', { status: 'Vắng (Ro)', half: 'Ro', absenceViolations: violations });
-  return shiftEval('leave', { status: LEAVE_STATUS[decision.code], half: decision.code, absenceViolations: violations });
+  if (decision.code === 'Ro') {
+    return shiftEval('work', { status: 'Vắng (Ro)', half: 'Ro', absenceCovered: true, absenceViolations: violations });
+  }
+  return shiftEval('leave', {
+    status: LEAVE_STATUS[decision.code],
+    half: decision.code,
+    absenceCovered: true,
+    absenceViolations: violations,
+  });
 }
 
 function evalShift(input: DayInput, shift: ShiftName): ShiftEval {
@@ -243,6 +253,7 @@ function shiftDetail(s: ShiftEval): ShiftDetail {
     earlyMinutes: s.earlyMinutes,
     graced: s.grace === 'approved',
     violations: shiftViolations(s),
+    absenceCovered: s.absenceCovered,
   };
 }
 

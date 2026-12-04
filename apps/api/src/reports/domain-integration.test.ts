@@ -146,6 +146,39 @@ describe('attendanceRules thật', () => {
     expect(data.repeatViolators.map((v) => [v.personnelId, v.count])).toEqual([[lateAndLogwork.personnelId, 2]]);
   });
 
+  test('domain thật: Missing Data bỏ ca Ro của ca vắng (cả ca chiều khi quyết "Full day"), giữ ca Ro thiếu Out', () => {
+    const absent = makeEmployee({ personnelId: 'TNM851' });
+    const pending = makeEmployee({ personnelId: 'TNM852' });
+    const missingOut = makeEmployee({ personnelId: 'TNM853' });
+    const day = '2026-12-08';
+    const dataset = makeDataset({
+      employees: [absent, pending, missingOut],
+      records: [
+        fullDay(pending.personnelId, day, { inMorning: null, outMorning: null }),
+        fullDay(missingOut.personnelId, day, { outAfternoon: null }),
+      ],
+      requests: [
+        makeRequest({
+          personnelId: absent.personnelId,
+          workDate: d(day),
+          type: 'ABSENT_SHIFT',
+          shift: 'Sáng',
+          status: 'Đã duyệt',
+          absence: { code: 'Ro', fullDay: true, ruleBreach: false },
+        }),
+        makeRequest({ personnelId: pending.personnelId, workDate: d(day), type: 'ABSENT_SHIFT', shift: 'Sáng', status: 'Tạm hoãn' }),
+      ],
+    });
+    // 24:00: mọi ca đã đóng.
+    const data = adminDailyData(
+      { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T17:00:00Z'), rules, shifts: SHIFTS },
+      d(day),
+    );
+    expect(data.missing.map((m) => [m.person.personnelId, m.missingPunches])).toEqual([
+      [missingOut.personnelId, [LABELS.common.punch('Out', LABELS.common.afternoon)]],
+    ]);
+  });
+
   test('domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn', () => {
     const em = makeEmployee({ personnelId: 'TNM821' });
     const dataset = makeDataset({

@@ -62,6 +62,11 @@ export interface ShiftDetail {
   graced: boolean;
   /** `LATE_NOT_GRACED`, `EARLY_LEAVE`, và vi phạm từ quyết định ca vắng của ca này. */
   violations: Violation[];
+  /**
+   * Ca có ca vắng còn hiệu lực (chưa quyết, Pending hay đã quyết; ca chiều cũng tính khi ca sáng quyết "Full day") và
+   * chưa có mốc In. Ô `Ro` của ca này là của ca vắng, không phải thiếu mốc.
+   */
+  absenceCovered: boolean;
 }
 
 export interface DayDetail {

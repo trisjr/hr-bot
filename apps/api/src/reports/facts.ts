@@ -24,6 +24,8 @@ export interface ShiftFact {
   earlyMinutes: number;
   graced: boolean;
   violations: Violation[];
+  /** Từ `describeDay`: ca vắng còn hiệu lực phủ ca này. */
+  absenceCovered: boolean;
 }
 
 /** Một nhân viên trong một ngày: đơn vị đếm của mọi báo cáo. */
@@ -142,6 +144,7 @@ export function buildFacts(input: FactsInput): DayFact[] {
             earlyMinutes: detail.morning.earlyMinutes,
             graced: detail.morning.graced,
             violations: detail.morning.violations,
+            absenceCovered: detail.morning.absenceCovered,
           },
           {
             shift: 'Chiều',
@@ -153,6 +156,7 @@ export function buildFacts(input: FactsInput): DayFact[] {
             earlyMinutes: detail.afternoon.earlyMinutes,
             graced: detail.afternoon.graced,
             violations: detail.afternoon.violations,
+            absenceCovered: detail.afternoon.absenceCovered,
           },
         ],
         dayViolations: detail.dayViolations,

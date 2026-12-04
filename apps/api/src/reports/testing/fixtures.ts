@@ -167,6 +167,7 @@ export function makeShiftFact(shift: ShiftName, over: Partial<ShiftFact> = {}): 
     earlyMinutes: 0,
     graced: false,
     violations: [],
+    absenceCovered: false,
     ...over,
   };
 }
