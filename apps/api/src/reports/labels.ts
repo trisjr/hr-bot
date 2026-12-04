@@ -34,6 +34,8 @@ export const LABELS = {
       exceptions: 'Exceptions',
       actions: 'Immediate Actions',
       pending: 'Pending Approvals',
+      absentShifts: 'Absent Shifts Awaiting Decision',
+      missingLogwork: 'Missing Logwork Awaiting Decision',
       dataErrors: 'Data Errors',
       notifications: 'Failed Notifications',
     },
@@ -45,6 +47,8 @@ export const LABELS = {
       missing: 'No missing data',
       actions: 'No immediate actions needed',
       pending: 'No pending requests',
+      absentShifts: 'No absent shifts awaiting decision',
+      missingLogwork: 'No missing logwork awaiting decision',
       dataErrors: 'No data errors',
       notifications: 'All notifications sent',
     },
@@ -64,12 +68,18 @@ export const LABELS = {
     },
     checkCount: (done: number, total: number) => `${done}/${total}`,
     leaveLine: (name: string, type: string, half: string) => `${name}: ${type} (${half})`,
-    missingLine: (name: string, punches: string[]) => `${name}: missing ${punches.join(', ')}`,
+    missingLine: (name: string, punches: string[], workDate: string) =>
+      `${name}: missing ${punches.join(', ')} on ${workDate}`,
     actionMissing: (name: string, punches: string[]) =>
       `${name}: missing ${punches.join(', ')}, add by proxy punch if there is a valid reason`,
     actionPending: (name: string, type: string) => `${name}: ${type} pending Admin approval`,
     pendingLine: (name: string, type: string, workDate: string, reason: string) =>
       `${name}: ${type} on ${workDate}${reason === '' ? '' : ` (${reason})`}`,
+    /** Việc còn mở trong Nhóm Admin: `Chờ duyệt` là chưa ai quyết, `Tạm hoãn` là Admin chọn Pending. */
+    openStatus: { 'Chờ duyệt': 'undecided', 'Tạm hoãn': 'Pending' },
+    absentLine: (name: string, shift: string, workDate: string, status: string) =>
+      `${name}: ${shift} shift on ${workDate}, ${status}`,
+    missingLogworkLine: (name: string, workDate: string, status: string) => `${name}: ${workDate}, ${status}`,
     notificationLine: (recipient: string, kind: CardIntent['kind'], error: string | null) =>
       `${recipient}: ${CARD_KIND_LABELS[kind]} (${error ?? 'not sent after 15 minutes'})`,
   },

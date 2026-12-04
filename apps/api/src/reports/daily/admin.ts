@@ -1,5 +1,5 @@
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
-import { isOpenRequest } from '../../shared/model/request.js';
+import { isOpenRequest, type RequestType } from '../../shared/model/request.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 import { buildFacts, isEligible, type PersonRef } from '../facts.js';
@@ -13,6 +13,7 @@ import {
   checkOutStatus,
   leaveEntries,
   missingEntries,
+  type MissingEntry,
 } from '../metrics/day-status.js';
 import {
   createdOnDate,
@@ -37,8 +38,12 @@ import {
 } from '../metrics/charts.js';
 import { attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
 import { lateItems, type LateItem } from '../metrics/violations.js';
+import { shiftWord } from '../weekly/common.js';
 
 const L = LABELS.adminDaily;
+
+/** Việc trong Nhóm Admin có mục riêng trong báo cáo, không nằm ở Pending Approvals. */
+const OWN_SECTION: RequestType[] = ['ABSENT_SHIFT', 'NO_LOGWORK'];
 
 export interface AdminDailyData {
   date: LocalDate;
@@ -54,10 +59,15 @@ export interface AdminDailyData {
   shiftMix: ShiftMix;
   late: LateItem[];
   leaves: { person: PersonRef; type: LeaveType; half: LeaveHalf }[];
-  missing: { person: PersonRef; missingPunches: string[] }[];
+  missing: MissingEntry[];
   audit: { sent: number; pending: number; approved: number; rejected: number };
   exceptions: { proxyCases: number; dataErrors: number };
+  /** Đơn còn mở, trừ ca vắng và ngày thiếu logwork (hai mục riêng bên dưới). */
   pending: PendingItem[];
+  /** Ca vắng chưa quyết hoặc Pending, mọi ngày trong dataset. */
+  absentShifts: PendingItem[];
+  /** Ngày thiếu logwork chưa quyết hoặc Pending, mọi ngày trong dataset. */
+  missingLogwork: PendingItem[];
   actionItems: string[];
   dataErrors: DataError[];
   notificationFailures: NotificationFailure[];
@@ -77,12 +87,24 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
   );
   const logsOfDay = dataset.logs.filter((l) => localDateOf(l.at) === date);
   const errors = dataErrors(dataset, date, rules);
-  const pending = pendingFor({ role: 'Admin' }, pendingApprovals(dataset));
-  const missing = missingEntries(eligible);
+  const open = pendingFor({ role: 'Admin' }, pendingApprovals(dataset));
+  const ofType = (type: RequestType) =>
+    open
+      .filter((p) => p.request.type === type)
+      .sort((a, b) => a.request.workDate.localeCompare(b.request.workDate) || a.requesterName.localeCompare(b.requesterName));
+  const pending = open.filter((p) => !OWN_SECTION.includes(p.request.type));
+  // Ca chiều thành Ro lúc 23:59, sau báo cáo 18:00 của ngày đó: báo ở báo cáo của ngày làm việc kế tiếp.
+  // Ngày làm việc trước gần nhất: bỏ ngày lễ (`recentWorkdays` chỉ bỏ cuối tuần).
+  const holidays = dataset.holidays.map((h) => h.date);
+  const previous = periods.slice(0, -1).findLast((p) => rules.isWorkingDay(p.at, holidays))?.facts ?? [];
+  const missing = [
+    ...missingEntries(previous, (s) => s.shift === 'Chiều' && s.hasIn),
+    ...missingEntries(eligible),
+  ];
 
   const actionItems = [
     ...missing.map((m) => L.actionMissing(m.person.fullName, m.missingPunches)),
-    ...pending
+    ...open
       .filter(waitsForAdmin)
       .map((p) => L.actionPending(p.requesterName, LABELS.common.requestType[p.request.type])),
     ...errors.map((e) => e.text),
@@ -113,6 +135,8 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
       dataErrors: errors.length,
     },
     pending,
+    absentShifts: ofType('ABSENT_SHIFT'),
+    missingLogwork: ofType('NO_LOGWORK'),
     actionItems,
     dataErrors: errors,
     notificationFailures: notificationFailures(dataset, date, ctx.now),
@@ -120,6 +144,8 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
 }
 
 const item = (text: string) => ({ text, approvalRequestId: null });
+
+const statusOf = (p: PendingItem) => (p.request.status === 'Tạm hoãn' ? L.openStatus['Tạm hoãn'] : L.openStatus['Chờ duyệt']);
 
 export function renderAdminDaily(data: AdminDailyData): ReportDocument {
   const H = L.headings;
@@ -197,6 +223,29 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
       },
       {
         kind: 'list',
+        heading: H.absentShifts,
+        emptyText: L.emptyText.absentShifts,
+        items: data.absentShifts.map((p) => ({
+          text: L.absentLine(
+            p.requesterName,
+            shiftWord(p.request.shift ?? 'Sáng'),
+            formatDate(p.request.workDate),
+            statusOf(p),
+          ),
+          approvalRequestId: p.request.requestId,
+        })),
+      },
+      {
+        kind: 'list',
+        heading: H.missingLogwork,
+        emptyText: L.emptyText.missingLogwork,
+        items: data.missingLogwork.map((p) => ({
+          text: L.missingLogworkLine(p.requesterName, formatDate(p.request.workDate), statusOf(p)),
+          approvalRequestId: p.request.requestId,
+        })),
+      },
+      {
+        kind: 'list',
         heading: H.notCheckedIn,
         emptyText: L.emptyText.notCheckedIn,
         items: data.checkIn.notYet.map((p) => item(p.fullName)),
@@ -219,7 +268,7 @@ export function renderAdminDaily(data: AdminDailyData): ReportDocument {
         kind: 'list',
         heading: H.missing,
         emptyText: L.emptyText.missing,
-        items: data.missing.map((m) => item(L.missingLine(m.person.fullName, m.missingPunches))),
+        items: data.missing.map((m) => item(L.missingLine(m.person.fullName, m.missingPunches, formatDate(m.date)))),
       },
       {
         kind: 'metrics',
