@@ -225,7 +225,7 @@ describe('(j) /exports/:name', () => {
     const { app, deps, exportReader } = await setup();
     await exportReader.save('BangCong_2026-11.xlsx', XLSX);
     const cookie = await sessionCookie(deps, ADMIN);
-    for (const name of ['..%2fhr-bot.db', '..%2F..%2Fsecret.xlsx', 'BangCong_2026-11', 'hr-bot.db', 'Khong_co.xlsx']) {
+    for (const name of ['..%2fhr-portal.db', '..%2F..%2Fsecret.xlsx', 'BangCong_2026-11', 'hr-portal.db', 'Khong_co.xlsx']) {
       expect((await app.request(`/exports/${name}`, { headers: { Cookie: cookie } })).status, name).toBe(404);
     }
   });

@@ -1,4 +1,4 @@
-import type { MeDto, ReportDto, ReportFigureDto, ReportSectionDto, ReportTone } from '@hr-bot/contract';
+import type { MeDto, ReportDto, ReportFigureDto, ReportSectionDto, ReportTone } from '@hr-portal/contract';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';

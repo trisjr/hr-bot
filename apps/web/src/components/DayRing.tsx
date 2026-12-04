@@ -1,4 +1,4 @@
-import type { ShiftName, TodayDto, TodayPunchDto } from '@hr-bot/contract';
+import type { ShiftName, TodayDto, TodayPunchDto } from '@hr-portal/contract';
 
 import type { PunchTone } from '@/components/view-cards/shared';
 import { formatTime, formatTimeSeconds, vnMinutes } from '@/lib/format';

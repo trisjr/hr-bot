@@ -1,4 +1,4 @@
-import type { RequestType, ShiftName } from '@hr-bot/contract';
+import type { RequestType, ShiftName } from '@hr-portal/contract';
 
 import { formatDate, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';

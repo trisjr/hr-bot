@@ -1,4 +1,4 @@
-import type { LogworkCategoryDto } from '@hr-bot/contract';
+import type { LogworkCategoryDto } from '@hr-portal/contract';
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, SaveIcon, TagsIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';

@@ -211,7 +211,7 @@ export const MIGRATIONS: readonly string[] = [
 const MIGRATE_LOCK = 4_801_001;
 
 export const NO_SCHEMA_MESSAGE =
-  'Cơ sở dữ liệu chưa có schema. Tạo bằng: pnpm --filter @hr-bot/api import:hr --employees <file> --apply';
+  'Cơ sở dữ liệu chưa có schema. Tạo bằng: pnpm --filter @hr-portal/api import:hr --employees <file> --apply';
 
 /**
  * Áp các migration chưa chạy trong một giao dịch. DB mới hơn code thì ném lỗi.

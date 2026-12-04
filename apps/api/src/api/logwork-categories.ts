@@ -1,4 +1,4 @@
-import type { LogworkCategoryDto } from '@hr-bot/contract';
+import type { LogworkCategoryDto } from '@hr-portal/contract';
 import type { LogworkCategory } from '../shared/model/logwork.js';
 import type { SiteDeps } from '../site/deps.js';
 

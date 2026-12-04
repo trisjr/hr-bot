@@ -1,4 +1,4 @@
-import type { ActionResultDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-bot/contract';
+import type { ActionResultDto, LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
 import { AlertCircleIcon, ChevronLeftIcon, ChevronRightIcon, ClipboardListIcon, InfoIcon, PlusIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';

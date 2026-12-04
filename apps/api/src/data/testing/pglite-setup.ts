@@ -15,7 +15,7 @@ declare module 'vitest' {
 }
 
 export default async function setup(project: TestProject): Promise<() => void> {
-  const dir = mkdtempSync(join(tmpdir(), 'hr-bot-pglite-'));
+  const dir = mkdtempSync(join(tmpdir(), 'hr-portal-pglite-'));
   const file = join(dir, 'template.tar');
   const pg = await PGlite.create();
   await migrate(pgliteDatabase(pg));

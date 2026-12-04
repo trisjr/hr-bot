@@ -1,4 +1,4 @@
-import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role } from '@hr-bot/contract';
+import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role } from '@hr-portal/contract';
 import { DownloadIcon, FileUpIcon, PencilIcon, SaveIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';

@@ -1,4 +1,4 @@
-import type { MeDto } from '@hr-bot/contract';
+import type { MeDto } from '@hr-portal/contract';
 import { act, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';

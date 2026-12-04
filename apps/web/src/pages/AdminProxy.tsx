@@ -1,4 +1,4 @@
-import type { ActionResultDto, AdminEmployeeOptionDto } from '@hr-bot/contract';
+import type { ActionResultDto, AdminEmployeeOptionDto } from '@hr-portal/contract';
 import {
   AlertTriangleIcon,
   Building2Icon,

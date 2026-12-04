@@ -1,6 +1,6 @@
 // Ngày thiếu logwork từ job cuối ngày (issue #61): thẻ vào Nhóm Admin, dòng logwork trước khi quyết thì xong việc,
 // Reject là một vi phạm.
-import type { ActionResultDto } from '@hr-bot/contract';
+import type { ActionResultDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { createApi } from '../api/app.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
@@ -14,11 +14,11 @@ import { createHarness, type Harness } from './testing/harness.js';
 const DAY = '2026-12-07';
 const D = parseLocalDate(DAY);
 const NEXT = '2026-12-08';
-const LINE = { category: 'HR Bot', content: 'Viết API logwork' };
+const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 
 async function setup(employees = FIXTURE_EMPLOYEES) {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D, employees });
-  await h.repos.logworkCategories.add('HR Bot');
+  await h.repos.logworkCategories.add('HR Portal');
   return { h, sim: new SiteSim(h) };
 }
 

@@ -1,4 +1,4 @@
-import type { ActionResultDto, AdminEmployeeOptionDto, MeDto } from '@hr-bot/contract';
+import type { ActionResultDto, AdminEmployeeOptionDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mockApi, renderRoute } from '@/test-utils';

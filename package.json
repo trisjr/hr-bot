@@ -1,5 +1,5 @@
 {
-  "name": "hr-bot",
+  "name": "hr-portal",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,12 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @hr-bot/api --filter @hr-bot/web run dev:fake",
-    "build": "pnpm --filter @hr-bot/web build",
-    "start": "pnpm --filter @hr-bot/api start",
+    "dev": "pnpm --parallel --filter @hr-portal/api --filter @hr-portal/web run dev:fake",
+    "build": "pnpm --filter @hr-portal/web build",
+    "start": "pnpm --filter @hr-portal/api start",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
-    "dev:api": "pnpm --filter @hr-bot/api dev"
+    "dev:api": "pnpm --filter @hr-portal/api dev"
   }
 }

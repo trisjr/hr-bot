@@ -1,5 +1,5 @@
 ---
-name: HR Bot
+name: HR Portal
 description: Site chấm công và vận hành nhân sự nội bộ của Tenomad, đọc như màn hình sự kiện của một detector.
 colors:
   # Theme tối (bản chuẩn của thế giới, theme của ảnh tham chiếu)
@@ -178,7 +178,7 @@ components:
     height: "40px"
 ---
 
-# Design System: HR Bot
+# Design System: HR Portal
 
 **Reference image:** `.impeccable/reference/scientific-notation-particle-detector-event-display-hero.webp` (tính từ gốc repo). Đây là hình duy nhất của thế giới này và là neo cho mọi lần build: màu, nhãn, khung panel và vòng detector lấy từ đây. Ảnh là một hero dashboard trên desktop; mọi thứ dưới đây là bản dịch của nó sang app thao tác hằng ngày, ưu tiên điện thoại.
 

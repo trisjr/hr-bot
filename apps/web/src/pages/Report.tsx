@@ -1,4 +1,4 @@
-import type { ReportDto, ReportFigureDto, ReportSectionDto } from '@hr-bot/contract';
+import type { ReportDto, ReportFigureDto, ReportSectionDto } from '@hr-portal/contract';
 import { CalendarDaysIcon, CalendarRangeIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';

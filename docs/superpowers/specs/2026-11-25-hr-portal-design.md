@@ -1,7 +1,7 @@
 # HR Operations Bot trên MS Teams: Design
 
 - Ngày: 25/11/2026
-- Nguồn yêu cầu: [HR-Bot-Dev-Spec-M365.md](../../requirements/HR-Bot-Dev-Spec-M365.md) (gọi tắt là "spec gốc")
+- Nguồn yêu cầu: [HR-Portal-Dev-Spec-M365.md](../../requirements/HR-Portal-Dev-Spec-M365.md) (gọi tắt là "spec gốc")
 - Tài liệu này là bản làm rõ spec gốc. Chỗ nào hai tài liệu khác nhau thì **tài liệu này thắng**. Danh sách các điểm lệch nằm ở mục 13.
 - Ký hiệu: *(đề xuất)* là quyết định do người viết đưa ra và đã được trình bày; những phần còn lại đã được chốt trong buổi làm rõ.
 - **Từ 30/11/2026:** hệ thống chuyển sang Power Automate gửi thông báo và site HR để thao tác. Các mục 4, 5 (phần Teams), 8, 9 (các lệnh), 11 (nơi nhận) và 14 bị thay bởi [2026-11-30-power-automate-site-design.md](2026-11-30-power-automate-site-design.md); bảng đầy đủ ở mục 2 của tài liệu đó.
@@ -80,7 +80,7 @@ Teams (25 user)  ⇄  Bot service (Node.js/TypeScript, Microsoft Teams SDK, 1 in
   - Repo chấm công chỉ có một cách ghi: `mutate(recordId, (bản ghi hiện tại hoặc null) => bản ghi mới)`. Hàng đợi, ETag và việc thử lại khi gặp 412, lỗi trùng hay 429 đều nằm bên trong repo. Request idempotent (đọc, cập nhật kèm `If-Match`, tạo mới trên list có `Title` unique) còn được thử lại khi gặp 503; ghi `HR_Adjustment_Logs` và upload vào `HR_Exports` chỉ thử lại 429, để không sinh bản trùng. Nơi gọi chỉ viết hàm biến đổi.
   - Hàm biến đổi phải **đặt giá trị tuyệt đối** (ghi mốc = thời điểm bấm), không cộng dồn. Một lần ghi đã vào SharePoint nhưng response lỗi có thể khiến hàm chạy lại trên chính kết quả của nó.
   - **Ghi log điều chỉnh:** repo không tự ghi `HR_Adjustment_Logs`. Nơi gọi (handler, job) gọi `logs.append` ngay sau khi `mutate` xong; giá trị cũ lấy từ `current` của lần gọi `fn` cuối cùng. Process chết giữa hai lần ghi thì mất dòng log nhưng công không sai: chấp nhận rủi ro này. `append` không tự thử lại khi gặp 5xx hoặc timeout, để không sinh log trùng. `append` lỗi thì lượt bấm vẫn thành công, và Admin nhận một `ADMIN_ALERT`.
-- **Thẻ không thiếu, không trùng:** mỗi thẻ có khóa `CARD-<ngày>-<loại>[-<phân biệt>]-<người nhận>`, lưu ở `HR_Bot_State` với `Title` unique. Bot ghi `Đang gửi` trước khi gửi, sau đó ghi `Đã gửi` (kèm activity ID) hoặc `Lỗi` (và báo Admin). Sau khi server khởi động lại, bot gửi bù các thẻ của khung giờ đang mở chưa có trong nhật ký, và gửi lại các thẻ còn ở `Đang gửi`. Như vậy thẻ có thể đến 2 lần trong trường hợp hiếm, nhưng không bị mất mà không ai biết.
+- **Thẻ không thiếu, không trùng:** mỗi thẻ có khóa `CARD-<ngày>-<loại>[-<phân biệt>]-<người nhận>`, lưu ở `HR_Portal_State` với `Title` unique. Bot ghi `Đang gửi` trước khi gửi, sau đó ghi `Đã gửi` (kèm activity ID) hoặc `Lỗi` (và báo Admin). Sau khi server khởi động lại, bot gửi bù các thẻ của khung giờ đang mở chưa có trong nhật ký, và gửi lại các thẻ còn ở `Đang gửi`. Như vậy thẻ có thể đến 2 lần trong trường hợp hiếm, nhưng không bị mất mà không ai biết.
   - **Trạng thái nhật ký quyết định việc gửi:** `Đã gửi` thì bỏ qua; chưa có thì gửi; `Đang gửi` thì gửi lại khi khởi động hoặc khi đã quá 2 phút (lượt gửi dở của chính handler duyệt OT không bị tick chen vào gửi trùng); `Lỗi` thì gửi lại khi conversation của người nhận được lưu **sau** lúc lỗi (người cài app trễ vẫn nhận thẻ nếu khung còn mở), không gửi lặp khi Teams lỗi chung. Lý do: *(đã chốt 29/11/2026)* người cài app trễ không bị mất thẻ, mà không sinh hàng chục lượt ghi nhật ký cho một lỗi kéo dài.
   - **Báo Admin:** lỗi gửi thẻ được gom thành **một** `ADMIN_ALERT` cho mỗi lần chạy một khung giờ (`alertId` có băm danh sách người lỗi, nên lỗi mới ở lần sau không bị khóa trùng và khởi động lại không báo lặp). Khi khởi động, nếu một khung của hôm nay hoặc của ngày làm việc liền trước đã đóng mà nhật ký thiếu thẻ của người phải nhận, bot gửi một `ADMIN_ALERT` "đã lỡ" và **không gửi bù** (khung đã đóng). Lý do: bot chết cả buổi sáng thì không còn gì để gửi bù, nhưng không được để không ai biết.
   - **Lịch chạy:** một vòng `tick` mỗi ≤ 30 giây chạy mọi khung có `at ≤ now < until` mà process này chưa chạy xong; process vừa khởi động chưa chạy khung nào nên lần `tick` đầu chính là gửi bù. Mỗi khung có hạn 5 phút và thử lại tối đa 5 lần rồi báo Admin; `tick` và `rescanLeaves` dùng hai hàng đợi riêng: `rescanLeaves` tuần tự hóa các lượt quét nghỉ phép với nhau để bảo vệ snapshot, nhưng không bị chặn bởi các slot dài của `tick` (đảm bảo ngưỡng `/xuatcong` ≤ 15 giây, *đã chốt 30/11/2026*).
@@ -101,7 +101,7 @@ Teams (25 user)  ⇄  Bot service (Node.js/TypeScript, Microsoft Teams SDK, 1 in
 | `HR_Attendance_Records` | Bot | Mỗi người mỗi ngày 1 item (chi tiết bên dưới) |
 | `HR_Requests` | Bot (Head/Admin duyệt qua thẻ) | Đơn từ: `Type` (`LATE_GRACE`, `MISSING_PUNCH`, `NO_LOGWORK`, `OT`, `LATE_NOTICE`), `PersonnelID`, `WorkDate`, `Shift`, `Reason`, `Note`, `PreNotified` (Có/Không), `Status` (Chờ duyệt/Đã duyệt/Từ chối/Quá hạn/Đã ghi nhận), `Approver` (người được giao duyệt, gán lúc tạo đơn theo mục 9), `DecidedBy` (người thực sự bấm duyệt hoặc từ chối), `DecidedAt`, `SubmitDeadline`, `OTStart` và `OTEnd` (chỉ cho đơn `OT`). `Title` là mã đơn, bật unique, nên mỗi người chỉ có 1 đơn cùng loại cho cùng ngày và cùng ca (xem mục 9) |
 | `HR_Adjustment_Logs` | Bot | Nhật ký mọi thay đổi không đến từ việc nhân viên tự bấm: thời điểm, người thực hiện, người bị áp dụng, nguồn (`ADMIN_PROXY`/`Giải trình duyệt`/`Tự điền`), RecordID của bản ghi bị đổi, trường bị đổi, giá trị cũ, giá trị mới, lý do |
-| `HR_Bot_State` | Bot | 1 list cho 2 loại item, phân biệt bằng cột `Kind`: `CONVERSATION` (conversation reference và AAD object ID của từng người) và `CARD` (nhật ký thẻ đã gửi, mỗi thẻ một item theo khóa ở mục 5, để gửi bù và cập nhật lại thẻ). Cột `Payload` chứa JSON: conversation reference, hoặc người nhận kèm `intent` của thẻ. Riêng thẻ `REPORT` chỉ lưu `title` của báo cáo, không lưu `sections`, vì `Payload` giới hạn 60.000 ký tự và một báo cáo ngày của Admin có khoảng 140 đơn chờ tồn là vượt (mỗi đơn chờ nằm ở hai mục, khoảng 320 ký tự); khi gửi bù, jobs dựng lại báo cáo từ dữ liệu hiện tại *(đã chốt 29/11/2026)*. Trường `Date` trong JSON được đánh dấu khi ghi và khôi phục thành `Date` khi đọc |
+| `HR_Portal_State` | Bot | 1 list cho 2 loại item, phân biệt bằng cột `Kind`: `CONVERSATION` (conversation reference và AAD object ID của từng người) và `CARD` (nhật ký thẻ đã gửi, mỗi thẻ một item theo khóa ở mục 5, để gửi bù và cập nhật lại thẻ). Cột `Payload` chứa JSON: conversation reference, hoặc người nhận kèm `intent` của thẻ. Riêng thẻ `REPORT` chỉ lưu `title` của báo cáo, không lưu `sections`, vì `Payload` giới hạn 60.000 ký tự và một báo cáo ngày của Admin có khoảng 140 đơn chờ tồn là vượt (mỗi đơn chờ nằm ở hai mục, khoảng 320 ký tự); khi gửi bù, jobs dựng lại báo cáo từ dữ liệu hiện tại *(đã chốt 29/11/2026)*. Trường `Date` trong JSON được đánh dấu khi ghi và khôi phục thành `Date` khi đọc |
 | Thư viện file `HR_Exports` | Bot | Các file Excel bảng công |
 
 **Cột của `HR_Adjustment_Logs`:** `At`, `Actor`, `Subject`, `Source`, `RecordID`, `Field`, `OldValue`, `NewValue`, `Reason`. Mỗi dòng ghi đúng một mốc giờ bị đổi. Không ghi log cho các cột suy ra (`Shift*Status`, `DailyCode`, số phút), cho `SourceAudit` và `Flags`.
@@ -110,7 +110,7 @@ Teams (25 user)  ⇄  Bot service (Node.js/TypeScript, Microsoft Teams SDK, 1 in
 - Các list do bot ghi có thêm cột `CreatedAt` và `UpdatedAt`, ghi theo `Clock` của bot. Bot không dùng `Created`/`Modified` của SharePoint, để chạy đúng khi chỉnh giờ hệ thống ở môi trường dev.
 - `Unit` là cột Text ở mọi list, không phải Choice, để HR thêm Unit mà không phải sửa schema.
 - `Title` không bắt buộc ở các list do HR nhập (`HR_Employees`, `HR_Leaves`, `HR_Holidays`).
-- Bật unique cho `Title` của `HR_Attendance_Records`, `HR_Requests`, `HR_Bot_State`, và cho `PersonnelID`, `Email` của `HR_Employees`.
+- Bật unique cho `Title` của `HR_Attendance_Records`, `HR_Requests`, `HR_Portal_State`, và cho `PersonnelID`, `Email` của `HR_Employees`.
 - `SourceAudit` và `Flags` là Choice cho phép chọn nhiều. Nếu Graph không tạo được loại cột này, script provisioning dừng và hướng dẫn chủ site tạo tay một lần; các lần chạy sau chỉ kiểm tra.
   - Script chỉ ghi thử một item để kiểm cột multi-choice vừa tạo trong lần chạy đó, hoặc cột mà Graph còn trả kiểu `choice`. Cột Graph trả về không kèm kiểu (cột chủ site tạo tay) thì coi là đạt. `--check` báo cột còn kiểu `choice` là `CHƯA KIỂM`. Smoke test trên site thật xác nhận giả định này (E1b).
 - Các cột chính của 3 list do HR nhập là cột bắt buộc: `PersonnelID`, `FullName`, `Email`, `Role`, `StartDate` của `HR_Employees`; `PersonnelID`, `Date`, `Type`, `Half` của `HR_Leaves`; `Date`, `Name` của `HR_Holidays`.
@@ -147,12 +147,12 @@ Teams (25 user)  ⇄  Bot service (Node.js/TypeScript, Microsoft Teams SDK, 1 in
 - HR tự đổi các cột này trên SharePoint, không cần sửa code.
 - Trên SharePoint, ba cột Yes/No `AttendanceRequired`, `LogworkRequired` và `Active` của `HR_Employees` mặc định là `Có`, vì phần lớn nhân sự thuộc trường hợp này. Khi thêm CEO, hoặc Admin và HR không dùng ClickUp, HR tự bỏ chọn cột tương ứng.
 
-**Quy mô:** khoảng 6.500 item mỗi năm, nên vượt ngưỡng 5.000 item của SharePoint sau khoảng 9 tháng. `HR_Bot_State` có khoảng 120 thẻ mỗi ngày nên vượt sau khoảng 2 tháng. Mọi truy vấn đều lọc theo khoảng ngày trên cột đã index, và repo không bao giờ gửi header cho phép truy vấn trên cột chưa index. Index ngay từ đầu:
+**Quy mô:** khoảng 6.500 item mỗi năm, nên vượt ngưỡng 5.000 item của SharePoint sau khoảng 9 tháng. `HR_Portal_State` có khoảng 120 thẻ mỗi ngày nên vượt sau khoảng 2 tháng. Mọi truy vấn đều lọc theo khoảng ngày trên cột đã index, và repo không bao giờ gửi header cho phép truy vấn trên cột chưa index. Index ngay từ đầu:
 - `HR_Attendance_Records`: `WorkDate`, `PersonnelID`, `Title`.
 - `HR_Requests`: `WorkDate`, `PersonnelID`, `Title`.
 - `HR_Adjustment_Logs`: `At`.
 - `HR_Leaves`: `Date`, `PersonnelID`. `HR_Holidays`: `Date`.
-- `HR_Bot_State`: `Kind`, `WorkDate`, `Title`.
+- `HR_Portal_State`: `Kind`, `WorkDate`, `Title`.
 
 **Cột ngày (Date-only):** bot ghi ngày dưới dạng 00:00 giờ VN quy ra UTC, và đọc bằng cách quy ngược về ngày theo giờ VN. Site phải đặt Regional Settings là UTC+07:00, để ngày HR gõ trên giao diện khớp với ngày bot đọc.
 
@@ -317,7 +317,7 @@ Cách áp bảng trên, theo thứ tự:
   - Tên task: `<Mã project> - <Tên> - W<số tuần ISO> - Report`, ví dụ `MS - TrisJr - W48 - Report`.
   - Task nằm trong list Sprint của project và được giao cho chính người đó.
 - Phần mô tả chia theo ngày, tiêu đề mỗi ngày dạng `Thứ N (YYYY-MM-DD)`. Bên dưới là các dòng `[HH:MM] <Hạng mục> — <Nội dung> (Status: <trạng thái>)`, có thể có dòng con chứa link PR (bỏ qua dòng con).
-- **Tài khoản:** bot dùng API token của một tài khoản dịch vụ `hr-bot` chỉ có quyền xem tất cả Space.
+- **Tài khoản:** bot dùng API token của một tài khoản dịch vụ `hr-portal` chỉ có quyền xem tất cả Space.
 - **Lúc 17:30**, với mỗi người cần gửi thẻ và có `LogworkRequired = Có`:
   - Tìm các task có giao cho `ClickUpUserId` của người đó, tên khớp mẫu và số tuần đúng tuần hiện tại. Một người làm nhiều project thì gộp các task lại.
   - Lấy phần mô tả (markdown) và đọc phần có ngày trùng hôm nay.
@@ -417,7 +417,7 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
 3. Bỏ công thức `/480`; dùng bảng bậc (mục 7).
 4. Attendance Rate và On-time Rate tính theo ca hoặc lượt, nên các số ví dụ trong spec gốc sẽ ra khác.
 5. Bỏ giá trị `Nghỉ WFH`; thêm `Ô`, `KL`, `L`, `Ro`, `Chờ giải trình`. `CIM` là cờ, không phải mã ngày công.
-6. Thêm các list `HR_Employees`, `HR_Leaves`, `HR_Holidays`, `HR_Requests`, `HR_Bot_State`, và các lệnh `/baomuon`, `/dangkyot`.
+6. Thêm các list `HR_Employees`, `HR_Leaves`, `HR_Holidays`, `HR_Requests`, `HR_Portal_State`, và các lệnh `/baomuon`, `/dangkyot`.
 7. Thẻ 17:30 khi không có logwork: thay ô "nhập mã task" bằng nút `[Kiểm tra lại]`. Mã task dạng `#TNM-101` được thay bằng các dòng logwork.
 8. Ân hạn đi muộn mang nghĩa "được làm bù"; "KL" và "trừ công lũy kế" là cùng một cơ chế.
 9. Đơn đi muộn do Admin duyệt, không phải Head. Mẫu báo cáo cho Head ở mục 2.2 của spec gốc sẽ không có đơn loại này.
@@ -434,8 +434,8 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
 ## 14. Môi trường và việc cần chuẩn bị
 
 **Môi trường**
-- **Dev:** chạy trên tenant thật nhưng tách riêng: site SharePoint `HR-Bot-Dev`, và một bản Teams app tên "HR Bot (Dev)" chỉ cài cho team dev. Khi dev ở máy local thì dùng tunnel để Teams gọi được về máy.
-- **UAT và chạy thật:** dùng site HR thật và bản Teams app "HR Bot". Dữ liệu sinh ra trong UAT được xóa trước ngày go-live (mục 12).
+- **Dev:** chạy trên tenant thật nhưng tách riêng: site SharePoint `HR-Portal-Dev`, và một bản Teams app tên "HR Portal (Dev)" chỉ cài cho team dev. Khi dev ở máy local thì dùng tunnel để Teams gọi được về máy.
+- **UAT và chạy thật:** dùng site HR thật và bản Teams app "HR Portal". Dữ liệu sinh ra trong UAT được xóa trước ngày go-live (mục 12).
 - **Server:** một VPS nhỏ (1 vCPU, 1 GB RAM), dùng subdomain của công ty, Caddy tự cấp HTTPS.
 
 **Bước kiểm tra ngày đầu tiên (go/no-go)**
@@ -446,10 +446,10 @@ Nội dung và quyền xem của từng báo cáo theo mục 2.1 đến 2.3 củ
 
 | Việc | Ai | Hạn |
 | :--- | :--- | :--- |
-| Consent cho app, cấp `Sites.Selected` trên site `HR-Bot-Dev` và site HR, cho phép upload custom app. Lúc chạy provisioning cấp role `fullcontrol` (role `write` có thể không tạo được list), chạy thật thì hạ về `write`. Đặt Regional Settings của cả hai site là UTC+07:00 | IT admin | 26/11 |
-| Setup policy cài "HR Bot" cho toàn công ty | IT admin | 30/11 |
+| Consent cho app, cấp `Sites.Selected` trên site `HR-Portal-Dev` và site HR, cho phép upload custom app. Lúc chạy provisioning cấp role `fullcontrol` (role `write` có thể không tạo được list), chạy thật thì hạ về `write`. Đặt Regional Settings của cả hai site là UTC+07:00 | IT admin | 26/11 |
+| Setup policy cài "HR Portal" cho toàn công ty | IT admin | 30/11 |
 | Có VPS và subdomain | Tech | 26/11 |
-| Tạo tài khoản ClickUp `hr-bot` chỉ có quyền xem mọi Space, cấp API token | Admin ClickUp | 26/11 |
+| Tạo tài khoản ClickUp `hr-portal` chỉ có quyền xem mọi Space, cấp API token | Admin ClickUp | 26/11 |
 | Gửi 3–5 task logwork thật từ ít nhất 2 project, ở dạng JSON thô lấy qua API (không copy từ giao diện). Xác nhận công cụ sinh task đánh số tuần theo ISO-8601 (có W53) và gói ClickUp đang dùng (giới hạn request/phút) | Tech | 26/11 |
 | Gửi file bảng công HR đang dùng, để khớp tên và thứ tự cột Excel | HR | 30/11 |
 | Nhập `HR_Employees` (kèm `ClickUpUserId`, `AttendanceRequired`, `LogworkRequired`), `HR_Holidays` | HR | 01/12 |

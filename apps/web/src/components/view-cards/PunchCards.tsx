@@ -1,4 +1,4 @@
-import type { CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-bot/contract';
+import type { CheckInViewDto, CheckOutViewDto, LatePromptDto } from '@hr-portal/contract';
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,

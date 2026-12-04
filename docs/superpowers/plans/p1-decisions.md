@@ -90,7 +90,7 @@ Hệ quả em tự chốt:
 
 ## E. Việc bên ngoài cần báo
 
-- **E1b:** xin role `fullcontrol` trên `HR-Bot-Dev` cho lúc provisioning (role `write` có thể không tạo được list; chưa xác minh). Đặt Regional Settings của site là UTC+07:00 (cột Date-only).
+- **E1b:** xin role `fullcontrol` trên `HR-Portal-Dev` cho lúc provisioning (role `write` có thể không tạo được list; chưa xác minh). Đặt Regional Settings của site là UTC+07:00 (cột Date-only).
 - **E3:** xác nhận gói ClickUp (100 request/phút chỉ đúng với Free, Unlimited, Business).
 - **E4:** lấy task mẫu ở dạng JSON thô từ API, không copy từ giao diện. Hỏi Tech công cụ sinh task có đánh số tuần ISO không: 28/12/2026–03/01/2027 là **W53**, ngay sau go-live.
 - **UAT #9:** `uat-qa` cần kịch bản có lý do rồi bị từ chối (không lý do thì không có đơn để từ chối).
@@ -176,8 +176,8 @@ Kiểm tra ngày 26/11/2026 ở commit `7cdbd37` trên nhánh `claude/hr-bot-roa
 **DoD P1 (roadmap mục 5)**
 - [x] **Xong có điều kiện.** Cả 5 module đạt DoD, chỉ còn các mục treo:
   - `attendance-rules`: đạt hết.
-  - `sharepoint-store`: provisioning chạy 2 lần và smoke test trên `HR-Bot-Dev` *(cần E1b)*.
-  - `teams-bot`: chạy thật trên "HR Bot (Dev)" *(cần E1a)*. Còn thiếu 2 file icon trong `appPackage/`.
+  - `sharepoint-store`: provisioning chạy 2 lần và smoke test trên `HR-Portal-Dev` *(cần E1b)*.
+  - `teams-bot`: chạy thật trên "HR Portal (Dev)" *(cần E1a)*. Còn thiếu 2 file icon trong `appPackage/`.
   - `clickup-logwork`: parser trên task thật *(cần E4)*, smoke test token thật *(cần E3)*.
   - `reports-export`: tên và thứ tự cột Excel *(cần E5)*. Task 18 kiểm bằng domain thật đã đạt (`a6209e9`).
 - [x] **Đạt.** Lead đã ghép code của 5 module và đạt DoD chung trên toàn repo.
@@ -189,7 +189,7 @@ Kiểm tra ngày 26/11/2026 ở commit `7cdbd37` trên nhánh `claude/hr-bot-roa
 ## F. Sửa design (lead, sau khi anh chốt A)
 
 - Mục 5: B1, B3, B16, B6.
-- Mục 6: index thêm `HR_Adjustment_Logs.At`, `HR_Leaves.Date`, `HR_Holidays.Date`, `HR_Bot_State.Kind`/`WorkDate`; unique `Title` của `HR_Requests`, `HR_Bot_State`, unique `PersonnelID` và `Email`; `Unit` là Text; `Title` không bắt buộc ở list HR nhập; `CreatedAt`/`UpdatedAt`; `record.unit` là bản chụp; tên cột `HR_Adjustment_Logs`; sửa bảng bị vỡ ở dòng `HR_Exports`; `SourceAudit` multi-choice có thể phải tạo tay.
+- Mục 6: index thêm `HR_Adjustment_Logs.At`, `HR_Leaves.Date`, `HR_Holidays.Date`, `HR_Portal_State.Kind`/`WorkDate`; unique `Title` của `HR_Requests`, `HR_Portal_State`, unique `PersonnelID` và `Email`; `Unit` là Text; `Title` không bắt buộc ở list HR nhập; `CreatedAt`/`UpdatedAt`; `record.unit` là bản chụp; tên cột `HR_Adjustment_Logs`; sửa bảng bị vỡ ở dòng `HR_Exports`; `SourceAudit` multi-choice có thể phải tạo tay.
 - Mục 7: C1–C9, câu A1.
 - Mục 8: B4, C10.
 - Mục 9: câu A3, B2, B7, C11–C13.

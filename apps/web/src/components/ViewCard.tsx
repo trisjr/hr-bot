@@ -1,4 +1,4 @@
-import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
+import type { ActionResultDto, ViewDto } from '@hr-portal/contract';
 import {
   AlertCircleIcon,
   CheckCircle2Icon,

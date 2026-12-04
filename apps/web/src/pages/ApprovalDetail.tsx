@@ -1,4 +1,4 @@
-import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
+import type { ActionResultDto, ViewDto } from '@hr-portal/contract';
 import { ArrowLeftIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';

@@ -1,4 +1,4 @@
-import type { MeDto } from '@hr-bot/contract';
+import type { MeDto } from '@hr-portal/contract';
 import { expect, test } from 'vitest';
 import { makeTestDeps, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../reports/index.js';

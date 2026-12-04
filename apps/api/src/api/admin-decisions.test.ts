@@ -1,4 +1,4 @@
-import type { ActionResultDto, ApprovalListDto, TodayDto, ViewDto } from '@hr-bot/contract';
+import type { ActionResultDto, ApprovalListDto, TodayDto, ViewDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';

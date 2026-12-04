@@ -11,7 +11,7 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MeDto } from '@hr-bot/contract';
+import type { MeDto } from '@hr-portal/contract';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
 import type { Database } from '../../src/data/postgres/db.js';
@@ -142,7 +142,7 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
   return { pg, service, app, stop };
 }
 
-const tempDir = () => mkdtempSync(join(tmpdir(), 'hr-bot-uat17-'));
+const tempDir = () => mkdtempSync(join(tmpdir(), 'hr-portal-uat17-'));
 const sessionOf = (res: Response) => res.headers.getSetCookie().find((c) => c.startsWith('hr_session='))?.split(';')[0];
 const verify = (app: Parameters<typeof postForm>[0], token: string) => postForm(app, '/auth/verify', { token, returnTo: '/' });
 

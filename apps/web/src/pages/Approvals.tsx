@@ -1,4 +1,4 @@
-import type { ApprovalListDto, RequestType } from '@hr-bot/contract';
+import type { ApprovalListDto, RequestType } from '@hr-portal/contract';
 import { CheckCircle2Icon, ChevronRightIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';

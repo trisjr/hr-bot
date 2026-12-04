@@ -1,7 +1,7 @@
-# HR Bot: Plan toàn cục
+# HR Portal: Plan toàn cục
 
-- Design: [2026-11-25-hr-bot-design.md](../specs/2026-11-25-hr-bot-design.md) (gọi tắt "design").
-- Spec gốc: [HR-Bot-Dev-Spec-M365.md](../../requirements/HR-Bot-Dev-Spec-M365.md).
+- Design: [2026-11-25-hr-portal-design.md](../specs/2026-11-25-hr-portal-design.md) (gọi tắt "design").
+- Spec gốc: [HR-Portal-Dev-Spec-M365.md](../../requirements/HR-Portal-Dev-Spec-M365.md).
 - Plan này chốt thứ tự các phase, điều kiện để bắt đầu từng phase và Definition of Done (DoD). Không gắn ngày.
 - **Đây là nguồn DoD duy nhất.** Các file agent và plan chi tiết chỉ trỏ về đây, không định nghĩa DoD riêng.
 - Mỗi mục DoD là một điều kiện kiểm tra được, có câu trả lời đạt hoặc không đạt. Phase chỉ xong khi đạt **mọi** mục.
@@ -30,14 +30,14 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 
 | Mã | Việc | Ai | Cần cho |
 | :--- | :--- | :--- | :--- |
-| E1a | Cho phép upload custom app, để đăng ký và cài "HR Bot (Dev)" | IT admin | Go/no-go ở P0; các mục chạy thật của `teams-bot` |
-| E1b | Consent cho app và cấp `Sites.Selected` trên site `HR-Bot-Dev` | IT admin | Mục provisioning và smoke test của `sharepoint-store`; bắt đầu P2 |
+| E1a | Cho phép upload custom app, để đăng ký và cài "HR Portal (Dev)" | IT admin | Go/no-go ở P0; các mục chạy thật của `teams-bot` |
+| E1b | Consent cho app và cấp `Sites.Selected` trên site `HR-Portal-Dev` | IT admin | Mục provisioning và smoke test của `sharepoint-store`; bắt đầu P2 |
 | E2 | VPS và subdomain | Tech | Bắt đầu P3 |
-| E3 | Tài khoản ClickUp `hr-bot` và API token | Admin ClickUp | Smoke test của `clickup-logwork`; bắt đầu P2 |
+| E3 | Tài khoản ClickUp `hr-portal` và API token | Admin ClickUp | Smoke test của `clickup-logwork`; bắt đầu P2 |
 | E4 | 3–5 task logwork thật, từ ít nhất 2 project | Tech | Test parser của `clickup-logwork`; bắt đầu P3 |
 | E5 | File bảng công HR đang dùng | HR | Cột Excel của `reports-export`; bắt đầu P3 |
 | E6 | Dữ liệu `HR_Employees` và `HR_Holidays` thật | HR | Bắt đầu P3 |
-| E7 | `Sites.Selected` trên site HR thật, setup policy cài "HR Bot" | IT admin | Bắt đầu P3 |
+| E7 | `Sites.Selected` trên site HR thật, setup policy cài "HR Portal" | IT admin | Bắt đầu P3 |
 | E8 | BO xác nhận phương án Azure Bot F0 | BO | Chỉ khi go/no-go ở P0 thất bại |
 | E9 | Thông báo mọi người dùng công cụ sinh logwork | BO / Head | Bắt đầu P4 |
 
@@ -79,7 +79,7 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 
   Thiếu hoặc sai biến thì service dừng ngay khi khởi động, báo rõ tên biến.
 - [ ] Đã chốt và ghi vào design cách bot phát hiện HR sửa trực tiếp `HR_Leaves` hoặc `HR_Holidays` để tính lại công. Design mục 5 yêu cầu tính lại nhưng chưa nói cách phát hiện.
-- [ ] Go/no-go *(cần E1a)*: app "HR Bot (Dev)" đã cài cho ít nhất 1 tài khoản dev. Qua tunnel:
+- [ ] Go/no-go *(cần E1a)*: app "HR Portal (Dev)" đã cài cho ít nhất 1 tài khoản dev. Qua tunnel:
   - Bot lưu được conversation reference từ sự kiện cài đặt.
   - Bot gửi chủ động được 1 thẻ.
   - Bấm nút `Action.Execute` trên thẻ thì thẻ đổi nội dung.
@@ -111,8 +111,8 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 - [ ] Có test 25 lượt ghi song song trên Graph giả lập, ở 2 trường hợp: cùng 1 bản ghi, và 25 bản ghi khác nhau. Không lượt nào bị mất hoặc bị ghi đè.
 - [ ] Có test cho các trường hợp: tạo mới bị lỗi trùng `Title`; cập nhật bị lỗi 412; gặp lỗi 429 có `Retry-After`.
 - [ ] Có test: mỗi dòng ghi vào `HR_Adjustment_Logs` có đủ các trường ở design mục 6, gồm giá trị cũ và giá trị mới.
-- [ ] Script provisioning chạy 2 lần liên tiếp trên `HR-Bot-Dev` không lỗi *(cần E1b)*. Đọc lại schema thấy đủ list và cột, `WorkDate` và `PersonnelID` đã index, `Title` đã bật unique.
-- [ ] Smoke test trên `HR-Bot-Dev`: tạo, đọc, rồi cập nhật kèm ETag 1 bản ghi chấm công *(cần E1b)*.
+- [ ] Script provisioning chạy 2 lần liên tiếp trên `HR-Portal-Dev` không lỗi *(cần E1b)*. Đọc lại schema thấy đủ list và cột, `WorkDate` và `PersonnelID` đã index, `Title` đã bật unique.
+- [ ] Smoke test trên `HR-Portal-Dev`: tạo, đọc, rồi cập nhật kèm ETag 1 bản ghi chấm công *(cần E1b)*.
 
 ### `teams-bot`
 
@@ -125,7 +125,7 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
   - `/chamcongho`.
   - Giải trình được duyệt.
   - Tự ghi Out sáng (`AUTO_OUT_MORNING`).
-- [ ] Chạy thật trên app "HR Bot (Dev)" qua tunnel *(cần E1a)*:
+- [ ] Chạy thật trên app "HR Portal (Dev)" qua tunnel *(cần E1a)*:
   - Bấm Check-in trong khung giờ thì thẻ đổi trạng thái.
   - Bấm ngoài khung giờ thì thẻ hiện "Đã hết hạn".
   - Thẻ duyệt đơn đến đúng người duyệt.
@@ -180,14 +180,14 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 - [ ] Có test: HR sửa `HR_Leaves` sau khi thẻ đã gửi thì bản ghi chấm công và báo cáo 18:00 phản ánh đúng nghỉ phép, theo cơ chế đã chốt ở P0.
 - [ ] Gửi thẻ cho ai bị lỗi thì Admin được báo. Có test cho trường hợp này.
 - [ ] Test gửi bù: dừng process giữa khung giờ rồi khởi động lại. Thẻ chưa gửi được gửi bù; thẻ đã gửi không bị gửi lại.
-- [ ] Trên `HR-Bot-Dev`, với ít nhất 3 tài khoản test (Member, Head, Admin), chạy trọn một ngày từ 08:00 đến 23:59, bằng giờ thật hoặc giờ đã chỉnh qua tùy chọn ở P0:
+- [ ] Trên `HR-Portal-Dev`, với ít nhất 3 tài khoản test (Member, Head, Admin), chạy trọn một ngày từ 08:00 đến 23:59, bằng giờ thật hoặc giờ đã chỉnh qua tùy chọn ở P0:
   - Mọi thẻ đến đúng người.
   - Thẻ 17:30 hiện logwork thật lấy từ ClickUp.
   - Báo cáo 18:00 và 18:15 đến đúng nơi nhận.
   - Bản ghi trên SharePoint khớp kết quả `computeDay`.
 - [ ] Chạy chốt công tháng với dữ liệu mẫu của 1 tháng. File Excel nằm trong `HR_Exports` và Admin nhận được link.
 - [ ] `/xuatcong` trên dữ liệu mẫu 1 tháng của 25 người trả link trong không quá 15 giây (UAT #16). Đây là ngưỡng đề xuất; lead chốt lại ở plan P2.
-- [ ] Script stress test chạy trên `HR-Bot-Dev`:
+- [ ] Script stress test chạy trên `HR-Portal-Dev`:
   - Script gọi thẳng handler bấm thẻ trong process (không đi qua Teams), với store thật của SharePoint.
   - Mô phỏng 25 người bấm cùng lúc, và 25 lượt bấm cùng lúc vào cùng 1 bản ghi.
   - Không lượt nào bị mất.
@@ -210,7 +210,7 @@ Các việc ở design mục 14 do người ngoài nhóm dev làm.
 **DoD:**
 - [ ] Mọi dữ liệu sinh ra trong UAT đã bị xóa khỏi các list do bot ghi và khỏi `HR_Exports`.
 - [ ] `GoLiveDate` trong cấu hình là ngày chạy thật đầu tiên.
-- [ ] Ngày chạy thật đầu tiên: thẻ 08:00 đến đủ mọi người có `AttendanceRequired = Có`, đối chiếu bằng nhật ký thẻ đã gửi trong `HR_Bot_State`.
+- [ ] Ngày chạy thật đầu tiên: thẻ 08:00 đến đủ mọi người có `AttendanceRequired = Có`, đối chiếu bằng nhật ký thẻ đã gửi trong `HR_Portal_State`.
 
 ## 9. Đối chiếu với UAT và tiêu chí thất bại
 

@@ -97,8 +97,8 @@ function copyOf(intent: CardIntent): Copy {
   }
 }
 
-/** Tiêu đề chung của mọi thẻ: tin đến từ "Workflows", nên dòng này cho người nhận biết là của HR bot. */
-const HEADING = { type: 'TextBlock', text: '[HR BOT - TENOMAD]', weight: 'Bolder', size: 'Medium', wrap: true };
+/** Tiêu đề chung của mọi thẻ: tin đến từ "Workflows", nên dòng này cho người nhận biết là của HR Portal. */
+const HEADING = { type: 'TextBlock', text: '[HR PORTAL - TENOMAD]', weight: 'Bolder', size: 'Medium', wrap: true };
 
 /** Thẻ gửi link đăng nhập (spec mục 7). */
 export function loginLinkCard(url: string): NotificationCard {
@@ -108,7 +108,7 @@ export function loginLinkCard(url: string): NotificationCard {
     version: '1.4',
     body: [
       HEADING,
-      { type: 'TextBlock', text: 'Sign in to HR Bot', weight: 'Bolder', wrap: true },
+      { type: 'TextBlock', text: 'Sign in to HR Portal', weight: 'Bolder', wrap: true },
       {
         type: 'TextBlock',
         text: 'Click the button below to sign in. This link can be used once and expires in 10 minutes.',

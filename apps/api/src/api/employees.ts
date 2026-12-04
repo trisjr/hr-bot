@@ -1,4 +1,4 @@
-import type { EmployeeDto, EmployeeImportResultDto } from '@hr-bot/contract';
+import type { EmployeeDto, EmployeeImportResultDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { parseCsv } from '../data/import/csv.js';
 import { parseEmployeeRows } from '../data/import/hr-csv.js';

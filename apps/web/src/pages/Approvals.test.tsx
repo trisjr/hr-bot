@@ -1,4 +1,4 @@
-import type { ApprovalListDto, MeDto } from '@hr-bot/contract';
+import type { ApprovalListDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';

@@ -1,6 +1,6 @@
 // Công cụ chung của test UAT: giả lập phía người dùng site (màn hình người nhận thấy, bấm nút) trên `createHarness`.
 // Mọi lượt bấm đi qua `routeAction`, mọi lượt xuất công qua `exportMonth`: handler, domain, báo cáo, exporter thật.
-import type { LogworkMonthDto } from '@hr-bot/contract';
+import type { LogworkMonthDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { createApi } from '../../src/api/app.js';
 import { exportMonth } from '../../src/bot/commands/export.js';

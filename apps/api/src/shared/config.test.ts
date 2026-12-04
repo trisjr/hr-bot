@@ -7,7 +7,7 @@ const valid = {
   SITE_BASE_URL: 'https://hr.example.com',
   SESSION_SECRET: 's'.repeat(32),
   OWNER_EMAIL: 'owner@tenomad.com',
-  DATABASE_URL: 'postgres://hr:pw@localhost:5432/hr_bot',
+  DATABASE_URL: 'postgres://hr:pw@localhost:5432/hr_portal',
 };
 
 const prodFlow = {
@@ -143,7 +143,7 @@ describe('loadConfig', () => {
   });
 
   test('LOGWORK_CATEGORIES còn trong env thì bị bỏ qua: hạng mục nằm trong DB (#67)', () => {
-    expect(() => loadConfig({ ...valid, LOGWORK_CATEGORIES: 'HR Bot' })).not.toThrow();
+    expect(() => loadConfig({ ...valid, LOGWORK_CATEGORIES: 'HR Portal' })).not.toThrow();
   });
 
   test('giờ sai định dạng', () => {

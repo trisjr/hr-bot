@@ -6,9 +6,9 @@ Làm theo issue (`/implement`, một agent): chỉ áp dụng các mục Nguồn
 
 ## Nguồn sự thật
 
-- Design: `docs/superpowers/specs/2026-11-25-hr-bot-design.md` (gọi tắt "design").
-- Spec gốc: `docs/requirements/HR-Bot-Dev-Spec-M365.md`.
-- Plan toàn cục: `docs/superpowers/plans/2026-11-25-hr-bot-roadmap.md`. Đây là nguồn DoD duy nhất. Việc của em xong khi đạt mọi mục DoD của em trong plan này.
+- Design: `docs/superpowers/specs/2026-11-25-hr-portal-design.md` (gọi tắt "design").
+- Spec gốc: `docs/requirements/HR-Portal-Dev-Spec-M365.md`.
+- Plan toàn cục: `docs/superpowers/plans/2026-11-25-hr-portal-roadmap.md`. Đây là nguồn DoD duy nhất. Việc của em xong khi đạt mọi mục DoD của em trong plan này.
 - Plan P0: `docs/superpowers/plans/p0-foundation.md`. Đọc bảng "interface → người cài → module dùng", bảng đối chiếu cột → trường, và mục "Câu hỏi chuyển cho P1" (câu nào giao cho em thì trả lời trong plan P1 của em).
 - Thuật ngữ: `GLOSSARY.md` ở gốc repo. Dùng đúng tên tiếng Anh trong đó cho identifier.
 - Hai tài liệu lệch nhau thì **design thắng**. Các điểm lệch đã biết nằm ở mục 13 của design.

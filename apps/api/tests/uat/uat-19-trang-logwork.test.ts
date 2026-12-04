@@ -2,7 +2,7 @@
  * Trang Logwork (issue #59, ADR 0003). Người phải logwork xem các ngày làm việc của một tháng kèm dòng logwork, và
  * thêm, sửa, xóa dòng của mọi ngày trong tháng chưa chốt. Từ giờ chốt công (10:30 ngày 1 tháng sau) tháng đó chỉ xem.
  */
-import type { LogworkMonthDto } from '@hr-bot/contract';
+import type { LogworkMonthDto } from '@hr-portal/contract';
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
@@ -10,8 +10,8 @@ import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
 /** Thứ 2. */
 const MONDAY = '2026-12-07';
-const CATEGORIES = ['HR Bot', 'Internal'];
-const LINE = { category: 'HR Bot', content: 'Viết API logwork' };
+const CATEGORIES = ['HR Portal', 'Internal'];
+const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 
 /** Hạng mục `CATEGORIES` do Admin thêm sẵn (#67). */
@@ -45,7 +45,7 @@ describe('Sửa logwork của ngày trước trong tháng chưa chốt (#59)', (
     const added = viewIn(await sim.addLogworkOn('TNM001', MONDAY, LINE));
     expect(await sim.record('TNM001', MONDAY)).toMatchObject({
       logworkStatus: 'Có',
-      clickUpTasks: '[09/12 10:00] HR Bot — Viết API logwork',
+      clickUpTasks: '[09/12 10:00] HR Portal — Viết API logwork',
     });
 
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;

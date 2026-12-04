@@ -1,4 +1,4 @@
-import type { LogworkCategoryDto, TodayDto } from '@hr-bot/contract';
+import type { LogworkCategoryDto, TodayDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
@@ -33,20 +33,20 @@ function setup() {
 describe('Hạng mục logwork do Admin quản lý (#67)', () => {
   test('Admin thêm hạng mục: trả hạng mục đang dùng, hiện trên form Check-out chiều', async () => {
     const { send, add, checkOutCategories } = setup();
-    const res = await send('POST', PATH, { name: '  HR Bot  ' });
+    const res = await send('POST', PATH, { name: '  HR Portal  ' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Bot', active: true });
+    expect(await res.json()).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true });
     await add('Internal');
-    expect(await checkOutCategories()).toEqual(['HR Bot', 'Internal']);
+    expect(await checkOutCategories()).toEqual(['HR Portal', 'Internal']);
     expect(await (await send('GET', PATH)).json()).toEqual([
-      expect.objectContaining({ name: 'HR Bot', active: true }),
+      expect.objectContaining({ name: 'HR Portal', active: true }),
       expect.objectContaining({ name: 'Internal', active: true }),
     ]);
   });
 
   test('Member không đọc, không ghi được hạng mục: 403, không đổi gì', async () => {
     const { h, send, add } = setup();
-    const a = await add('HR Bot');
+    const a = await add('HR Portal');
     for (const [method, path, body] of [
       ['GET', PATH, undefined],
       ['POST', PATH, { name: 'Internal' }],
@@ -61,8 +61,8 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
 
   test('tên rỗng, quá dài hoặc trùng (không phân biệt hoa thường): 400, không thêm', async () => {
     const { h, send, add } = setup();
-    const a = await add('HR Bot');
-    for (const body of [{ name: '   ' }, { name: 'x'.repeat(101) }, { name: 'hr bot' }, {}, { name: 5 }]) {
+    const a = await add('HR Portal');
+    for (const body of [{ name: '   ' }, { name: 'x'.repeat(101) }, { name: 'hr portal' }, {}, { name: 5 }]) {
       const res = await send('POST', PATH, body);
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: expect.any(String) as string });
@@ -72,7 +72,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
 
   test('đổi tên, ngừng dùng, dùng lại, sắp xếp lại; form Check-out theo đúng thứ tự và chỉ hạng mục đang dùng', async () => {
     const { send, add, checkOutCategories } = setup();
-    const a = await add('HR Bot');
+    const a = await add('HR Portal');
     const b = await add('Internal');
     const c = await add('Meeting');
     expect(await (await send('PUT', `${PATH}/${a.id}`, { name: 'HR Portal' })).json()).toEqual({ ...a, name: 'HR Portal' });
@@ -86,10 +86,10 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
 
   test('sửa: id không có 404; tên trùng hạng mục khác, body sai 400; sắp xếp thiếu hạng mục 400', async () => {
     const { h, send, add } = setup();
-    const a = await add('HR Bot');
+    const a = await add('HR Portal');
     const b = await add('Internal');
     expect((await send('PUT', `${PATH}/999`, { name: 'Khác' })).status).toBe(404);
-    for (const body of [{ name: 'HR BOT' }, { name: '' }, { active: 'no' }, {}]) {
+    for (const body of [{ name: 'HR PORTAL' }, { name: '' }, { active: 'no' }, {}]) {
       expect((await send('PUT', `${PATH}/${b.id}`, body)).status).toBe(400);
     }
     for (const body of [{ ids: [b.id] }, { ids: 'x' }, { ids: [b.id, a.id, 5] }]) {

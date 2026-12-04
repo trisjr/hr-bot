@@ -1,4 +1,4 @@
-import type { RequestStatus as RequestStatusDto, ViewDto } from '@hr-bot/contract';
+import type { RequestStatus as RequestStatusDto, ViewDto } from '@hr-portal/contract';
 import { expect, expectTypeOf, test } from 'vitest';
 import type { ActionResult, View } from '../bot/view.js';
 import type { Employee } from '../shared/model/employee.js';

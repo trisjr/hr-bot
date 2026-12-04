@@ -7,7 +7,7 @@ import { pathOf } from './return-to.js';
 import { readSessionAndRenew } from './session.js';
 
 const NOT_FOUND = 'Not found.';
-const NO_BUILD = 'Web build not found. Run `pnpm --filter @hr-bot/web build` (or set WEB_DIST_DIR) and try again.';
+const NO_BUILD = 'Web build not found. Run `pnpm --filter @hr-portal/web build` (or set WEB_DIST_DIR) and try again.';
 const ASSETS = '/assets';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 

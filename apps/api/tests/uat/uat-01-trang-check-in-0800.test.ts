@@ -2,7 +2,7 @@
  * UAT #1. Spec gốc mục III: "Đúng 08:00 sáng gửi nhắc ca sáng → 100% nhân sự nhận thông báo Check-in sáng trên Teams."
  * Sau khi chuyển sang site: thông báo là item HR_Notifications dẫn tới trang Check-in sáng (trang Hôm nay), người nhận bấm trên site.
  * Design: mục 8 (Thứ 2–Thứ 6, chỉ người AttendanceRequired = Có, bỏ ngày lễ và ca đang nghỉ), mục 6 (người ngoài
- * StartDate–EndDate không tính), mục 5 (nhật ký CARD trong HR_Bot_State, khóa CARD-<ngày>-<loại>-<phân biệt>-<người nhận>),
+ * StartDate–EndDate không tính), mục 5 (nhật ký CARD trong HR_Portal_State, khóa CARD-<ngày>-<loại>-<phân biệt>-<người nhận>),
  * mục 2 (có người không nhận được thông báo mà không ai biết là thất bại). Plan P2 Q2 (nhịp tick 30 giây), Q8 (ADMIN_ALERT gộp),
  * Q10 (người nhận).
  * Spec khác design: "100% nhân sự" hiểu là 100% người phải chấm công đang trong phạm vi; CEO (AttendanceRequired = Không),
@@ -47,7 +47,7 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     for (const p of ['TNM030', 'TNM050', 'TNM051']) expect(sent.some((s) => who(s.target) === p)).toBe(false);
   });
 
-  it('nhật ký CARD trong HR_Bot_State khớp thông báo đã gửi: đủ 8 khóa CARD-2026-12-07-CHECK_IN-Sáng-<người>, trạng thái Đã gửi', async () => {
+  it('nhật ký CARD trong HR_Portal_State khớp thông báo đã gửi: đủ 8 khóa CARD-2026-12-07-CHECK_IN-Sáng-<người>, trạng thái Đã gửi', async () => {
     const h = await morning();
     await runClock(h, vnAt(DAY, '08:00:30'));
     const log = (await h.repos.botState.listCards(d(DAY))).filter((c) => c.cardKind === 'CHECK_IN');
@@ -84,5 +84,5 @@ describe('UAT #1: 08:00 mọi người phải chấm công nhận thông báo tr
     expect(alerts.every((a) => a.intent.kind === 'ADMIN_ALERT' && a.intent.message.includes('TNM003'))).toBe(true);
   });
 
-  it.skip('cần E1a: thông báo 08:00 đến Teams thật của mọi người phải chấm công, link mở đúng trang Hôm nay, đối chiếu nhật ký CARD trong HR_Bot_State thật', () => {});
+  it.skip('cần E1a: thông báo 08:00 đến Teams thật của mọi người phải chấm công, link mở đúng trang Hôm nay, đối chiếu nhật ký CARD trong HR_Portal_State thật', () => {});
 });

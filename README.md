@@ -1,4 +1,4 @@
-# HR Bot
+# HR Portal
 
 Chấm công 2 ca mỗi ngày, logwork nhập trên site, báo cáo và bảng công tháng cho Tenomad. Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md), thiết kế ở [docs/superpowers/specs/](docs/superpowers/specs/).
 
@@ -54,13 +54,13 @@ Từ gốc repo:
 | `pnpm start` | API production: `NODE_ENV=production`, phục vụ luôn bản build của web |
 | `pnpm dev:api` | API thật với `apps/api/.env`: Postgres ở `DATABASE_URL` (tự tạo schema); để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
 
-Lệnh riêng một workspace: `pnpm --filter @hr-bot/api <script>` hoặc `pnpm --filter @hr-bot/web <script>`. Script vận hành của API:
+Lệnh riêng một workspace: `pnpm --filter @hr-portal/api <script>` hoặc `pnpm --filter @hr-portal/web <script>`. Script vận hành của API:
 
 | Lệnh | Việc |
 | :--- | :--- |
-| `pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Không `--apply` thì chỉ kiểm |
-| `pnpm --filter @hr-bot/api login-link <email>` | In link đăng nhập dùng một lần (10 phút) khi flow hoặc Teams lỗi |
-| `pnpm --filter @hr-bot/api stress` | Stress test 25 người trên Postgres tạm trong bộ nhớ (PGlite), không đụng `DATABASE_URL` |
+| `pnpm --filter @hr-portal/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>] [--delete-leaves <file>] [--delete-holidays <file>] [--apply]` | Nạp, xóa nhân viên, nghỉ phép, ngày lễ từ CSV. Không `--apply` thì chỉ kiểm |
+| `pnpm --filter @hr-portal/api login-link <email>` | In link đăng nhập dùng một lần (10 phút) khi flow hoặc Teams lỗi |
+| `pnpm --filter @hr-portal/api stress` | Stress test 25 người trên Postgres tạm trong bộ nhớ (PGlite), không đụng `DATABASE_URL` |
 
 Các script chạy trong `apps/api/` (đường dẫn file tương đối tính từ đó), đọc `apps/api/.env` nếu có, không có thì lấy biến từ môi trường. Chạy trên VPS: [docs/deploy.md](docs/deploy.md#4-script-vận-hành). UAT: `apps/api/tests/uat`.
 

@@ -2,7 +2,7 @@
  * Lối thoát cho owner khi flow hoặc Teams lỗi: in ra link đăng nhập dùng một lần, hết hạn sau 10 phút.
  * Không gửi Teams, không tính giới hạn tốc độ. Chạy trên VPS:
  *
- *   pnpm --filter @hr-bot/api login-link <email>
+ *   pnpm --filter @hr-portal/api login-link <email>
  */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

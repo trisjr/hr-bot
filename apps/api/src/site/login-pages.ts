@@ -83,7 +83,7 @@ function steps(list: Step[]): string {
 }
 
 const STEP_EMAIL = 'Enter company email';
-const STEP_TEAMS = 'Open the HR Bot message in Teams';
+const STEP_TEAMS = 'Open the HR Portal message in Teams';
 const STEP_CONFIRM = 'Confirm sign-in';
 const TTL_NOTE = `This link can be used once and expires in ${TOKEN_TTL_MS / 60_000} minutes.`;
 
@@ -98,7 +98,7 @@ function page(title: string, lede: string, body: string): string {
 </head>
 <body>
 <main>
-<p class="brand"><span class="mark" aria-hidden="true"></span>HR Bot</p>
+<p class="brand"><span class="mark" aria-hidden="true"></span>HR Portal</p>
 <h1>${esc(title)}</h1>
 <p class="lede">${esc(lede)}</p>
 ${body}
@@ -116,7 +116,7 @@ export function loginPage(returnTo: string): string {
 <button type="submit" class="button">Send link to Teams</button>
 </form>`;
   return page(
-    'Sign in to HR Bot',
+    'Sign in to HR Portal',
     'Enter your company email and a sign-in link will be sent to your Teams.',
     steps([
       { state: 'active', title: STEP_EMAIL, content: form },
@@ -133,7 +133,7 @@ export function requestedPage(): string {
     'If your email is registered, a sign-in link has been sent to your Teams.',
     steps([
       { state: 'done', title: STEP_EMAIL },
-      { state: 'active', title: STEP_TEAMS, detail: 'Look for the message titled “Sign in to HR Bot” and click Sign in.' },
+      { state: 'active', title: STEP_TEAMS, detail: 'Look for the message titled “Sign in to HR Portal” and click Sign in.' },
       { state: 'todo', title: STEP_CONFIRM, detail: TTL_NOTE },
     ]) + '<p class="aside">Didn’t receive a message after a few minutes? <a href="/dang-nhap">Resend link</a></p>',
   );
@@ -147,8 +147,8 @@ export function verifyPage(token: string, returnTo: string): string {
 <button type="submit" class="button">Sign in</button>
 </form>`;
   return page(
-    'Sign in to HR Bot',
-    'Click Sign in to open HR Bot in this browser.',
+    'Sign in to HR Portal',
+    'Click Sign in to open HR Portal in this browser.',
     steps([
       { state: 'done', title: STEP_EMAIL },
       { state: 'done', title: STEP_TEAMS },

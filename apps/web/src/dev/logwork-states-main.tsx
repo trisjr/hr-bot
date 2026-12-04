@@ -1,4 +1,4 @@
-import type { ActionResultDto, LogworkDayDto, LogworkEntryDto, LogworkMonthDto, MeDto } from '@hr-bot/contract';
+import type { ActionResultDto, LogworkDayDto, LogworkEntryDto, LogworkMonthDto, MeDto } from '@hr-portal/contract';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -27,7 +27,7 @@ const CATEGORIES = ['Dev', 'Review', 'Meeting', 'Support'];
 const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] = [
   [
     { at: '09:40', category: 'Meeting', content: 'Sprint planning với team HR', links: [] },
-    { at: '16:55', category: 'Dev', content: 'Rebuild the Today page', links: ['https://github.com/tenomad/hr-bot/pull/1118'] },
+    { at: '16:55', category: 'Dev', content: 'Rebuild the Today page', links: ['https://github.com/tenomad/hr-portal/pull/1118'] },
   ],
   [
     { at: '11:20', category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều', links: [] },
@@ -35,7 +35,7 @@ const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] 
       at: '17:30',
       category: 'Dev',
       content: 'Rebuild the Today page',
-      links: ['https://github.com/tenomad/hr-bot/pull/1121', 'https://docs.example.com/specs/today-page/final-review-notes'],
+      links: ['https://github.com/tenomad/hr-portal/pull/1121', 'https://docs.example.com/specs/today-page/final-review-notes'],
     },
   ],
   [{ at: '15:05', category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [] }],

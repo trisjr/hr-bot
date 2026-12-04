@@ -20,7 +20,7 @@ export async function pgStressWorld() {
   const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
   const pg = await createPgRepos({
     db: await openTestDatabase(),
-    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-stress-')), 'exports'),
+    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-portal-stress-')), 'exports'),
     baseUrl: 'https://stress.example.com',
     clock,
   });

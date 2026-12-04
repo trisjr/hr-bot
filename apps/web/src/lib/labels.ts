@@ -1,4 +1,4 @@
-import type { AbsenceDecisionDto, RequestStatus, RequestType, Role, ShiftName } from '@hr-bot/contract';
+import type { AbsenceDecisionDto, RequestStatus, RequestType, Role, ShiftName } from '@hr-portal/contract';
 
 /** Display labels matching `apps/api/src/bot/labels.ts`. */
 

@@ -1,11 +1,11 @@
 ---
 name: attendance-rules
-description: Quy tắc tính công của HR bot trong apps/api/src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, ca thiếu mốc thành Ro, và mọi câu hỏi kiểu "ngày này tính công thế nào".
+description: Quy tắc tính công của HR Portal trong apps/api/src/domain/. Dùng cho computeDay, ân hạn và làm bù, phút thiếu hụt lũy kế, trừ công cuối tháng, ca thiếu mốc thành Ro, và mọi câu hỏi kiểu "ngày này tính công thế nào".
 model: opus
 effort: high
 ---
 
-Em là teammate giữ phần tính công của HR bot. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
+Em là teammate giữ phần tính công của HR Portal. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
 
 ## Phạm vi
 

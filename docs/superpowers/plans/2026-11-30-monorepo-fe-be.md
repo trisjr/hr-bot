@@ -40,11 +40,11 @@
 - Create: `apps/api/package.json` (dependencies hiện có của root), `apps/api/tsconfig.json` (extends base)
 
 **Interfaces:**
-- Produces: workspace `@hr-bot/api`; script root `pnpm -r test|typecheck|lint`, `pnpm dev:api`.
+- Produces: workspace `@hr-portal/api`; script root `pnpm -r test|typecheck|lint`, `pnpm dev:api`.
 
 - [ ] **Step 1:** Chạy `pnpm test && pnpm typecheck && pnpm lint` trên `main`, ghi lại số test đạt làm mốc.
 - [ ] **Step 2:** `git mv` các thư mục như trên; `pnpm-workspace.yaml` khai báo `packages: ['apps/*', 'packages/*']` và giữ `allowBuilds`.
-- [ ] **Step 3:** Tách `apps/api/package.json` (tên `@hr-bot/api`, scripts `test`/`typecheck`/`lint`/`stress`, dependencies hiện tại) và để root chỉ có `"private": true` kèm script `-r`.
+- [ ] **Step 3:** Tách `apps/api/package.json` (tên `@hr-portal/api`, scripts `test`/`typecheck`/`lint`/`stress`, dependencies hiện tại) và để root chỉ có `"private": true` kèm script `-r`.
 - [ ] **Step 4:** Sửa đường dẫn trong `scripts/stress`, `tests/uat` nếu có (`.env` đọc từ `apps/api/.env`; `.env.example` chuyển vào `apps/api/`).
 - [ ] **Step 5:** Verify: `pnpm -r test && pnpm -r typecheck && pnpm -r lint` → số test đạt bằng mốc ở Step 1.
 - [ ] **Step 6:** Commit `refactor(repo): move backend into apps/api monorepo`.
@@ -52,7 +52,7 @@
 ### Task 2: `packages/contract` — kiểu DTO dùng chung
 
 **Files:**
-- Create: `packages/contract/package.json` (`@hr-bot/contract`, chỉ type, `exports` trỏ thẳng `src/index.ts`), `packages/contract/src/index.ts`
+- Create: `packages/contract/package.json` (`@hr-portal/contract`, chỉ type, `exports` trỏ thẳng `src/index.ts`), `packages/contract/src/index.ts`
 - Test: `packages/contract/src/index.test.ts`
 
 **Interfaces:**
@@ -64,7 +64,7 @@
   - `ReportDto` = `ReportDocument` (`title`, `sections`); `ApiError = { error: string }`
 - [ ] **Step 1:** Viết test biên dịch: một file `.test.ts` gán literal mẫu cho từng DTO (`expectTypeOf`), chạy fail vì chưa có kiểu.
 - [ ] **Step 2:** Định nghĩa kiểu như trên, giữ khớp từng `kind` của `View`.
-- [ ] **Step 3:** Verify `pnpm --filter @hr-bot/contract test` pass. Commit `feat(contract): add shared api dto types`.
+- [ ] **Step 3:** Verify `pnpm --filter @hr-portal/contract test` pass. Commit `feat(contract): add shared api dto types`.
 
 ### Task 3: Tầng `/api` — phiên, `me`, serializer
 
@@ -92,7 +92,7 @@
 - Nếu logic lấy dữ liệu đang nằm lẫn trong hàm dựng HTML (`explanationHtml`, `approvalDetailHtml`, `approvalListHtml`), tách phần lấy dữ liệu thành hàm thuần (trả `View`/mảng) cùng file, để SSR cũ và API cùng dùng.
 
 - [ ] **Step 1:** Test từng route với fixture: today của TNM001 lúc 09:00 có `punches`; viewer Member gọi `/api/admin/*` → 403; Member gọi `/api/reports/ngay/…` → 403; ngày sai định dạng → 404; id đơn không tồn tại → 404.
-- [ ] **Step 2:** Chạy fail → cài các route → chạy pass. `pnpm --filter @hr-bot/api test` toàn bộ vẫn xanh (SSR chưa bị đụng).
+- [ ] **Step 2:** Chạy fail → cài các route → chạy pass. `pnpm --filter @hr-portal/api test` toàn bộ vẫn xanh (SSR chưa bị đụng).
 - [ ] **Step 3:** Commit `feat(api): add read endpoints for today, approvals, explanations, reports`.
 
 ### Task 5: Endpoint ghi (POST)
@@ -114,12 +114,12 @@
 - Create: `apps/web/{package.json,vite.config.ts,index.html,tsconfig.json}`, `apps/web/src/{main.tsx,api.ts,session.tsx,App.tsx}`, `apps/web/src/api.test.ts`
 
 **Interfaces:**
-- Consumes: kiểu từ `@hr-bot/contract`.
+- Consumes: kiểu từ `@hr-portal/contract`.
 - Produces: `api.get<T>(path): Promise<T>`, `api.post<T>(path, body): Promise<T>` — gặp `401` thì `window.location.assign('/auth/login?returnTo=' + encodeURIComponent(location.pathname + location.search))` rồi trả promise không resolve; `useMe(): MeDto` (context nạp `/api/me` một lần). `vite.config.ts` proxy `/api` và `/auth` tới `http://localhost:3978`.
 
 - [ ] **Step 1:** Test `api.test.ts` (mock `fetch`): 401 → gọi `assign` với `returnTo` đúng và encode; 403/500 → throw `Error` mang `error` từ JSON; thành công → trả JSON.
 - [ ] **Step 2:** Fail → cài `api.ts`, scaffold Vite/React/Router, `App.tsx` có khung layout (tên người dùng, nút Đăng xuất = `POST /auth/logout` kèm form) và route trống. Pass.
-- [ ] **Step 3:** Chạy `pnpm --filter @hr-bot/web build` thành công. Commit `feat(web): scaffold vite react app with api client`.
+- [ ] **Step 3:** Chạy `pnpm --filter @hr-portal/web build` thành công. Commit `feat(web): scaffold vite react app with api client`.
 
 ### Task 7: Các trang FE
 

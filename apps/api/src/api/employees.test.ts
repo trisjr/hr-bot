@@ -1,4 +1,4 @@
-import type { EmployeeDto, EmployeeErrorDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto } from '@hr-bot/contract';
+import type { EmployeeDto, EmployeeErrorDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';

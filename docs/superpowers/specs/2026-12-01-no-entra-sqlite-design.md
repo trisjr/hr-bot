@@ -1,7 +1,7 @@
 # Bỏ Entra App registration và SharePoint: Design
 
 - Ngày: 01/12/2026
-- Tài liệu gốc: [2026-11-30-power-automate-site-design.md](2026-11-30-power-automate-site-design.md) (gọi tắt là "design PA") và [2026-11-25-hr-bot-design.md](2026-11-25-hr-bot-design.md) (design gốc).
+- Tài liệu gốc: [2026-11-30-power-automate-site-design.md](2026-11-30-power-automate-site-design.md) (gọi tắt là "design PA") và [2026-11-25-hr-portal-design.md](2026-11-25-hr-portal-design.md) (design gốc).
 - Tài liệu này **thay** các phần của design PA nói về Microsoft Graph, SharePoint, đăng nhập Entra và `HR_Notifications` (mục 2). Lõi nghiệp vụ không đổi.
 - Ký hiệu: *(đề xuất)* là quyết định của người viết, chưa được anh Đức xác nhận; phần còn lại đã được chốt trong cuộc trao đổi ngày 01/12/2026.
 - Sửa sau review ngày 01/12/2026 (anh Đức đồng ý): phiên 7 ngày, tự gia hạn khi dùng (7.1); giới hạn theo IP chỉ đếm email không có trong hệ thống (7.3); thử lại giãn dần, tôn trọng `Retry-After`, xử lý 202 (6.2); `Referrer-Policy` của trang xác nhận (7.1); production không tự tạo DB (5.2); `import:hr` xóa được nghỉ phép, ngày lễ (8); dựng thử flow trước tiên (10, 13).
@@ -124,7 +124,7 @@ Sao lưu cùng đĩa chưa chống được hỏng VPS. Việc sao chép ra ngo�
 ### 6.3 Bảo mật của flow
 
 URL của trigger HTTP là một bí mật: ai có URL và secret có thể bắt flow gửi tin Teams tới bất kỳ ai dưới danh nghĩa chủ flow. Vì vậy:
-- `NOTIFY_FLOW_URLS` và `NOTIFY_FLOW_SECRET` chỉ nằm trong `/etc/hr-bot.env`, không log, không commit.
+- `NOTIFY_FLOW_URLS` và `NOTIFY_FLOW_SECRET` chỉ nằm trong `/etc/hr-portal.env`, không log, không commit.
 - Flow kiểm header `X-HR-Secret` ở bước đầu và trả 401 nếu sai.
 - Thay đổi flow phải có tài liệu hướng dẫn dựng (mục 10).
 
@@ -156,7 +156,7 @@ URL của trigger HTTP là một bí mật: ai có URL và secret có thể bắ
 ### 7.4 Hậu quả cần biết
 
 - Đăng nhập **phụ thuộc vào flow và Teams**. Flow hoặc Teams lỗi thì người chưa có phiên không vào được (phiên còn hạn vẫn dùng bình thường).
-- **Lối thoát cho owner:** script chạy trên VPS `pnpm --filter @hr-bot/api login-link <email>` in ra một link đăng nhập dùng một lần, hết hạn sau 10 phút. Cần quyền SSH vào VPS. *(đề xuất)*
+- **Lối thoát cho owner:** script chạy trên VPS `pnpm --filter @hr-portal/api login-link <email>` in ra một link đăng nhập dùng một lần, hết hạn sau 10 phút. Cần quyền SSH vào VPS. *(đề xuất)*
 - Owner không cần có trong `employees`: dùng `OWNER_EMAIL` để vào lần đầu và tạo nhân viên đầu tiên.
 
 ## 8. Trang quản trị cho HR

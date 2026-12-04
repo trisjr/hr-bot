@@ -9,7 +9,7 @@ import type {
   ShiftName,
   TodayDto,
   TodayPunchDto,
-} from '@hr-bot/contract';
+} from '@hr-portal/contract';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -40,7 +40,7 @@ const EDITOR: LogworkEditorDto = {
       addedAt: at('10:15'),
       category: 'Dev',
       content: 'Rebuild the Today page',
-      links: ['https://github.com/tenomad/hr-bot/pull/1118'],
+      links: ['https://github.com/tenomad/hr-portal/pull/1118'],
     },
     { lineId: 'L2', addedAt: at('16:40'), category: 'Review', content: 'Day ring states with HR', links: [] },
   ],

@@ -1,4 +1,4 @@
-// Server dữ liệu giả để dev FE khi chưa có `.env` thật. Chạy: `pnpm dev` (gốc repo) hoặc `pnpm --filter @hr-bot/api dev:fake`.
+// Server dữ liệu giả để dev FE khi chưa có `.env` thật. Chạy: `pnpm dev` (gốc repo) hoặc `pnpm --filter @hr-portal/api dev:fake`.
 // Chỉ chạy khi `APP_ENV=development`. Chỉ nghe 127.0.0.1. Xem README.md ở gốc repo.
 import { serve } from '@hono/node-server';
 import { createDevFakeApp, DEFAULT_PORT } from './dev-fake-app.js';

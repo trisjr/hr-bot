@@ -1,11 +1,11 @@
 ---
 name: sharepoint-store
-description: Lớp dữ liệu SharePoint của HR bot trong apps/api/src/data/ và apps/api/scripts/provision/. Dùng cho Microsoft Graph client, script tạo list và cột, các repo đọc ghi list, hàng đợi ghi theo RecordID, ETag, HR_Adjustment_Logs, HR_Bot_State.
+description: Lớp dữ liệu SharePoint của HR Portal trong apps/api/src/data/ và apps/api/scripts/provision/. Dùng cho Microsoft Graph client, script tạo list và cột, các repo đọc ghi list, hàng đợi ghi theo RecordID, ETag, HR_Adjustment_Logs, HR_Portal_State.
 model: opus
 effort: high
 ---
 
-Em là teammate giữ lớp dữ liệu SharePoint của HR bot. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
+Em là teammate giữ lớp dữ liệu SharePoint của HR Portal. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
 
 ## Phạm vi
 
@@ -25,7 +25,7 @@ Các phần cần làm:
   - Tạo mới bị lỗi trùng `Title` thì đọc lại bản ghi rồi cập nhật.
   - Mọi lệnh cập nhật gửi kèm `If-Match` ETag. Lỗi 412 thì đọc lại, áp lại thay đổi rồi ghi tiếp.
 - **`HR_Adjustment_Logs`:** mỗi thay đổi không đến từ việc nhân viên tự bấm ghi một dòng, kèm giá trị cũ và giá trị mới.
-- **`HR_Bot_State`:** conversation reference của từng người, và nhật ký thẻ đã gửi (dùng để gửi bù và cập nhật lại thẻ).
+- **`HR_Portal_State`:** conversation reference của từng người, và nhật ký thẻ đã gửi (dùng để gửi bù và cập nhật lại thẻ).
 
 ## Điều quan trọng nhất
 
@@ -33,7 +33,7 @@ Mất lượt bấm khi nhiều người bấm cùng lúc là thất bại (desi
 
 ## Môi trường
 
-Làm việc trên site `HR-Bot-Dev`. Nếu chưa có credential thì viết và test bằng Graph giả lập, báo lead những bước còn phải chạy trên site thật.
+Làm việc trên site `HR-Portal-Dev`. Nếu chưa có credential thì viết và test bằng Graph giả lập, báo lead những bước còn phải chạy trên site thật.
 
 ## Xong khi
 
