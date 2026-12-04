@@ -77,7 +77,6 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
       apiToken: config.clickup.apiToken,
       teamId: config.clickup.teamId,
       clock,
-      employees: cache.employees,
       onWarning: (message) => logger.info('ClickUp', { message }),
     });
 

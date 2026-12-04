@@ -13,8 +13,8 @@ test('trả kết quả đã đặt, ngày chưa đặt thì trả Không, và g
   };
   source.setDaily('TNM001', date, result);
 
-  expect(await source.getDailyLogwork('TNM001', date)).toEqual(result);
-  expect(await source.getDailyLogwork('TNM002', date)).toEqual({ status: 'Không', lines: [], error: null });
+  expect(await source.getDailyLogwork({ personnelId: 'TNM001' }, date)).toEqual(result);
+  expect(await source.getDailyLogwork({ personnelId: 'TNM002' }, date)).toEqual({ status: 'Không', lines: [], error: null });
   expect(source.calls).toEqual([
     { method: 'getDailyLogwork', args: ['TNM001', date] },
     { method: 'getDailyLogwork', args: ['TNM002', date] },
@@ -24,7 +24,7 @@ test('trả kết quả đã đặt, ngày chưa đặt thì trả Không, và g
 test('đếm task tuần, người chưa đặt thì 0', async () => {
   const source = new FakeLogworkSource();
   source.setWeekly({ year: 2026, week: 50 }, { TNM001: { done: 3, inProgress: 1 } });
-  expect(await source.getWeeklyTaskCounts(['TNM001', 'TNM002'], { year: 2026, week: 50 })).toEqual({
+  expect(await source.getWeeklyTaskCounts([{ personnelId: 'TNM001' }, { personnelId: 'TNM002' }], { year: 2026, week: 50 })).toEqual({
     TNM001: { done: 3, inProgress: 1 },
     TNM002: { done: 0, inProgress: 0 },
   });

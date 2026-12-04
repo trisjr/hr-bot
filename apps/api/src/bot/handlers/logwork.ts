@@ -14,7 +14,7 @@ import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
 export async function readLogwork(deps: BotDeps, employee: Employee, workDate: LocalDate): Promise<DailyLogwork | null> {
   if (!logworkApplies(employee)) return null;
   try {
-    return await deps.logwork.getDailyLogwork(employee.personnelId, workDate);
+    return await deps.logwork.getDailyLogwork(employee, workDate);
   } catch (e) {
     deps.logger.error('Không đọc được logwork', { personnelId: employee.personnelId, workDate, error: String(e) });
     return { status: 'Lỗi đọc', lines: [], error: String(e) };

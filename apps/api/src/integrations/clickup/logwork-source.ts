@@ -18,8 +18,6 @@ export interface ClickUpLogworkOptions {
   apiToken: string;
   teamId: string;
   clock: Clock;
-  /** Đổi `personnelId` sang `clickUpUserId`. */
-  employees: { list(): Promise<Pick<Employee, 'personnelId' | 'clickUpUserId'>[]> };
   /** Mặc định: `fetch` toàn cục. */
   fetch?: typeof fetch;
   /** Mặc định: `setTimeout`. */
@@ -36,11 +34,14 @@ export interface ClickUpLogworkOptions {
   onWarning?: (message: string) => void;
 }
 
+/** Phần của `Employee` mà adapter đọc. */
+type ClickUpPerson = Pick<Employee, 'personnelId' | 'clickUpUserId'>;
+
 const USER_ID_RE = /^\d+$/;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): LogworkSource {
+export function createClickUpLogworkSource(opts: ClickUpLogworkOptions) {
   const sleep = opts.sleep ?? defaultSleep;
   const deadlineMs = opts.deadlineMs ?? 20_000;
   const weeklyDeadlineMs = opts.weeklyDeadlineMs ?? 60_000;
@@ -84,17 +85,16 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
     return mergeReadings(readings, failure);
   }
 
-  async function clickUpUserIdsOf(personnelIds: string[]): Promise<Map<string, string | null>> {
-    const byPersonnelId = new Map((await opts.employees.list()).map((e) => [e.personnelId, e.clickUpUserId]));
-    return new Map(personnelIds.map((id) => [id, byPersonnelId.get(id) ?? null]));
-  }
-
   const inFlight = new Map<string, Promise<DailyLogwork>>();
 
-  async function getDailyLogwork(personnelId: string, date: LocalDate): Promise<DailyLogwork> {
-    const clickUpUserId = (await clickUpUserIdsOf([personnelId])).get(personnelId) ?? null;
+  function getDailyLogwork(person: ClickUpPerson, date: LocalDate): Promise<DailyLogwork> {
+    const { clickUpUserId } = person;
     if (clickUpUserId === null || !USER_ID_RE.test(clickUpUserId)) {
-      return { status: 'Lỗi đọc', lines: [], error: 'ClickUpUserId không hợp lệ (cần chuỗi số)' };
+      return Promise.resolve({
+        status: 'Lỗi đọc',
+        lines: [],
+        error: clickUpUserId === null ? 'Chưa có ClickUpUserId' : 'ClickUpUserId không hợp lệ (cần chuỗi số)',
+      });
     }
     const key = `${clickUpUserId}|${date}`;
     const existing = inFlight.get(key);
@@ -114,12 +114,11 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
     return p;
   }
 
-  async function getWeeklyTaskCounts(personnelIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts> {
-    const clickUpIdByPersonnel = await clickUpUserIdsOf(personnelIds);
+  async function getWeeklyTaskCounts(people: ClickUpPerson[], week: IsoWeek): Promise<WeeklyTaskCounts> {
     const result: WeeklyTaskCounts = {};
-    for (const personnelId of personnelIds) result[personnelId] = { done: 0, inProgress: 0 };
+    for (const p of people) result[p.personnelId] = { done: 0, inProgress: 0 };
     const valid = new Set<string>();
-    for (const clickUpId of new Set(clickUpIdByPersonnel.values())) {
+    for (const clickUpId of new Set(people.map((p) => p.clickUpUserId))) {
       if (clickUpId === null) continue;
       if (USER_ID_RE.test(clickUpId)) valid.add(clickUpId);
       else warn(`Bỏ qua ClickUpUserId không hợp lệ: "${clickUpId}"`);
@@ -163,11 +162,13 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
       for (const owner of owners) linesByUser.set(owner, [...(linesByUser.get(owner) ?? []), ...lines]);
     }
 
-    for (const [personnelId, clickUpId] of clickUpIdByPersonnel) {
-      if (clickUpId !== null && valid.has(clickUpId)) result[personnelId] = countLatest(linesByUser.get(clickUpId) ?? []);
+    for (const { personnelId, clickUpUserId } of people) {
+      if (clickUpUserId !== null && valid.has(clickUpUserId)) {
+        result[personnelId] = countLatest(linesByUser.get(clickUpUserId) ?? []);
+      }
     }
     return result;
   }
 
-  return { getDailyLogwork, getWeeklyTaskCounts };
+  return { getDailyLogwork, getWeeklyTaskCounts } satisfies LogworkSource;
 }

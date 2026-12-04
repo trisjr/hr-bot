@@ -34,21 +34,13 @@ function expectedOf(file: string): NonNullable<FixtureTask['expected']> {
   return expected;
 }
 
-/** Mã nhân sự của người được giao task trong mẫu. */
-const PERSON = 'TNM001';
+/** Người được giao task trong mẫu. */
+const personOf = (task: FixtureTask) => ({ personnelId: 'TNM001', clickUpUserId: String(task.assignees[0]!.id) });
 
 function sourceFor(task: FixtureTask) {
   const vt = createVirtualTime(new Date('2026-11-25T10:30:00Z'));
   const fakeFetch = (() => Promise.resolve(new Response(JSON.stringify({ tasks: [task] }), { status: 200 }))) as typeof fetch;
-  const employees = { list: () => Promise.resolve([{ personnelId: PERSON, clickUpUserId: String(task.assignees[0]!.id) }]) };
-  const source = createClickUpLogworkSource({
-    apiToken: 'pk_test',
-    teamId: 'T1',
-    clock: vt.clock,
-    fetch: fakeFetch,
-    sleep: vt.sleep,
-    employees,
-  });
+  const source = createClickUpLogworkSource({ apiToken: 'pk_test', teamId: 'T1', clock: vt.clock, fetch: fakeFetch, sleep: vt.sleep });
   return { vt, source };
 }
 
@@ -92,7 +84,7 @@ describe('mẫu thật', () => {
       for (const date of week) {
         const lines = byDate.get(date) ?? [];
         const { vt, source } = sourceFor(task);
-        const result = await vt.run(source.getDailyLogwork(PERSON, date));
+        const result = await vt.run(source.getDailyLogwork(personOf(task), date));
         expect(result, date).toEqual(
           lines.length > 0 ? { status: 'Có', lines, error: null } : { status: 'Không', lines: [], error: null },
         );
@@ -102,8 +94,9 @@ describe('mẫu thật', () => {
     if (expected.weekly) {
       it('getWeeklyTaskCounts khớp expected.weekly', async () => {
         const { vt, source } = sourceFor(task);
-        const counts = await vt.run(source.getWeeklyTaskCounts([PERSON], expected.isoWeek));
-        expect(counts[PERSON]).toEqual(expected.weekly);
+        const person = personOf(task);
+        const counts = await vt.run(source.getWeeklyTaskCounts([person], expected.isoWeek));
+        expect(counts[person.personnelId]).toEqual(expected.weekly);
       });
     }
   });

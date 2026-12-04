@@ -11,7 +11,7 @@ const d = (s: string) => s as LocalDate;
 
 type Behavior = 'serve' | 'http500' | 'network' | 'rate-limit';
 
-/** Mã nhân sự → ClickUp user id. Hai mã khác nhau để thấy adapter tự đổi mã. */
+/** Nhân viên trong test: mã nhân sự → ClickUp user id. Hai mã khác nhau để thấy adapter dùng đúng mã nào. */
 const PEOPLE: Record<string, string | null> = {
   TNM001: '1001',
   TNM003: '1003',
@@ -29,10 +29,7 @@ function setup(
 ) {
   const vt = createVirtualTime(START);
   const { people = PEOPLE, ...options } = extra;
-  const employees = {
-    list: () =>
-      Promise.resolve(Object.entries(people).map(([personnelId, clickUpUserId]) => ({ personnelId, clickUpUserId }))),
-  };
+  const personOf = (personnelId: string) => ({ personnelId, clickUpUserId: people[personnelId] ?? null });
   const fixtures: FixtureTask[] = sources.map((s) => (typeof s === 'string' ? loadFixture(s) : s));
   const urls: URL[] = [];
   let behavior: Behavior = 'serve';
@@ -55,17 +52,17 @@ function setup(
     clock: vt.clock,
     fetch: fakeFetch,
     sleep: vt.sleep,
-    employees,
     ...options,
   });
   return {
     vt,
     urls,
     source,
+    personOf,
     setBehavior: (b: Behavior) => {
       behavior = b;
     },
-    daily: (id: string, date: string) => vt.run(source.getDailyLogwork(id, d(date))),
+    daily: (id: string, date: string) => vt.run(source.getDailyLogwork(personOf(id), d(date))),
   };
 }
 
@@ -91,7 +88,7 @@ describe('getDailyLogwork', () => {
     expect(failed.error).toContain('500');
   });
 
-  it('đọc theo mã nhân sự: gọi ClickUp bằng ClickUp user id của người đó', async () => {
+  it('gọi ClickUp bằng ClickUp user id của nhân viên', async () => {
     const t = setup(MS_PX);
     expect((await t.daily('TNM001', '2026-11-23')).status).toBe('Có');
     expect(t.urls[0]!.searchParams.getAll('assignees[]')).toEqual(['1001']);
@@ -171,7 +168,10 @@ describe('getDailyLogwork', () => {
   it('gộp lời gọi trùng đang chạy dở, không cache sau khi xong', async () => {
     const t = setup(MS_PX);
     const [a, b] = await t.vt.run(
-      Promise.all([t.source.getDailyLogwork('TNM001', d('2026-11-23')), t.source.getDailyLogwork('TNM001', d('2026-11-23'))]),
+      Promise.all([
+        t.source.getDailyLogwork(t.personOf('TNM001'), d('2026-11-23')),
+        t.source.getDailyLogwork(t.personOf('TNM001'), d('2026-11-23')),
+      ]),
     );
     expect(a).toEqual(b);
     expect(t.urls).toHaveLength(1);
@@ -200,7 +200,7 @@ describe('getDailyLogwork', () => {
     const ids = Array.from({ length: 25 }, (_, i) => String(2000 + i));
     const t = setup(MS_PX, { people: Object.fromEntries(ids.map((id) => [`TNM${id}`, id])) });
     t.setBehavior('rate-limit');
-    const calls = ids.map((id) => t.source.getDailyLogwork(`TNM${id}`, d('2026-11-23')));
+    const calls = ids.map((id) => t.source.getDailyLogwork(t.personOf(`TNM${id}`), d('2026-11-23')));
     const results = await t.vt.run(Promise.all(calls));
     expect(results.every((r) => r.status === 'Lỗi đọc')).toBe(true);
     expect(t.vt.clock.now().getTime() - START.getTime()).toBeLessThanOrEqual(20_000);
@@ -211,7 +211,7 @@ describe('getDailyLogwork', () => {
 
 describe('getWeeklyTaskCounts', () => {
   const weekly = (t: ReturnType<typeof setup>, ids: string[], year: number, week: number) =>
-    t.vt.run(t.source.getWeeklyTaskCounts(ids, { year, week }));
+    t.vt.run(t.source.getWeeklyTaskCounts(ids.map(t.personOf), { year, week }));
 
   it('gộp dòng trùng, khóa gồm task', async () => {
     expect(await weekly(setup(MS_PX), ['TNM001'], 2026, 48)).toEqual({ TNM001: { done: 4, inProgress: 2 } });
@@ -225,13 +225,10 @@ describe('getWeeklyTaskCounts', () => {
     expect(t.urls[0]!.searchParams.getAll('assignees[]')).toEqual(['1001', '9999']);
   });
 
-  it('người không có ClickUp user id hoặc không có trong danh sách nhân viên → 0, không cảnh báo, không gọi fetch', async () => {
+  it('người chưa có ClickUp user id → 0, không cảnh báo, không gọi fetch', async () => {
     const warnings: string[] = [];
     const t = setup(MS_PX, { onWarning: (m) => warnings.push(m) });
-    expect(await weekly(t, ['TNM008', 'TNM404'], 2026, 48)).toEqual({
-      TNM008: { done: 0, inProgress: 0 },
-      TNM404: { done: 0, inProgress: 0 },
-    });
+    expect(await weekly(t, ['TNM008'], 2026, 48)).toEqual({ TNM008: { done: 0, inProgress: 0 } });
     expect(warnings).toEqual([]);
     expect(t.urls).toHaveLength(0);
   });

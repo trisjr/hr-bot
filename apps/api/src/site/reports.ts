@@ -33,7 +33,7 @@ export async function loadReport(
   let counts: WeeklyTaskCounts | null = {};
   if (r.audience.role !== 'Admin') {
     try {
-      counts = await deps.logwork.getWeeklyTaskCounts(dataset.employees.map((e) => e.personnelId), week);
+      counts = await deps.logwork.getWeeklyTaskCounts(dataset.employees, week);
     } catch (e) {
       deps.logger.error('Không đếm được task ClickUp cho báo cáo tuần', { week, error: String(e) });
       counts = null;

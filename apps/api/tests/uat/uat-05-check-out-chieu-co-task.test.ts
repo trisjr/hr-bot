@@ -33,7 +33,7 @@ async function morningAndAfternoonIn() {
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
   // Jobs đọc ClickUp lúc 17:30 rồi gửi thông báo kèm kết quả.
   sim.at(DAY, '17:30');
-  const read = await h.logwork.getDailyLogwork('TNM001', d(DAY));
+  const read = await h.logwork.getDailyLogwork({ personnelId: 'TNM001' }, d(DAY));
   const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
   return { h, sim, sent };
 }
