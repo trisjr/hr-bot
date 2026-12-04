@@ -137,7 +137,6 @@ export function weeklyInput(over: Partial<WeeklyInput> = {}): WeeklyInput {
     rules: weekRules(),
     shifts: SHIFTS,
     week: WEEK,
-    taskCounts: null,
     ...over,
   };
 }

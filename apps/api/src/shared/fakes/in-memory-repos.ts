@@ -222,6 +222,10 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
     return Promise.resolve(earlier.filter((e) => e.workDate === last).map(copy));
   }
 
+  listInRange(from: LocalDate, to: LocalDate): Promise<LogworkEntry[]> {
+    return Promise.resolve(this.entries.filter((e) => inRange(e.workDate, from, to)).map(copy));
+  }
+
   add(entry: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry> {
     const created = { ...copy(entry), lineId: String(++this.seq) };
     this.entries.push(created);

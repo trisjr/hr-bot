@@ -5,6 +5,7 @@ import { formatNumber, formatPercent, formatWeek } from '../format.js';
 import type { WeeklyInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { findHotspots, type Hotspot } from '../metrics/hotspots.js';
+import { logworkLinesByPerson } from '../metrics/logwork.js';
 import { pendingApprovals, pendingOverHours, waitsForAdmin } from '../metrics/pending.js';
 import { personnelChanges } from '../metrics/personnel.js';
 import { absenceRate, attendanceRate, onTimeRate, type RateValue } from '../metrics/rates.js';
@@ -30,12 +31,11 @@ export interface CeoWeeklyData {
   ranking: UnitRank[];
   outstanding: string[];
   hotspots: Hotspot[];
-  tasksAvailable: boolean;
 }
 
 /** Số liệu tổng hợp và xu hướng, không có tên nhân viên (spec 2.3.3). */
 export function ceoWeeklyData(input: WeeklyInput): CeoWeeklyData {
-  const { dataset, ctx, week, taskCounts } = input;
+  const { dataset, ctx, week } = input;
   const weekBefore = previousWeek(week);
   const weekBeforeThat = previousWeek(weekBefore);
   const current = weekFacts(input, week).filter((f) => f.eligible);
@@ -72,10 +72,9 @@ export function ceoWeeklyData(input: WeeklyInput): CeoWeeklyData {
       head: pending.filter((p) => p.approverRole === 'Head').length,
       admin: pending.filter(waitsForAdmin).length,
     },
-    ranking: rankUnits(current, dataset.employees, taskCounts),
+    ranking: rankUnits(current, dataset.employees, logworkLinesByPerson(dataset.logwork, week)),
     outstanding,
     hotspots: findHotspots({ weeks: [older, previous, current], pending, now: ctx.now }),
-    tasksAvailable: taskCounts !== null,
   };
 }
 
@@ -123,7 +122,7 @@ export function renderCeoWeekly(data: CeoWeeklyData): ReportDocument {
           r.unit,
           formatPercent(r.attendance.value),
           formatPercent(r.onTime.value),
-          r.tasksDone === null ? L.clickUpUnavailable : formatNumber(r.tasksDone),
+          formatNumber(r.logworkLines),
         ]),
       },
       {

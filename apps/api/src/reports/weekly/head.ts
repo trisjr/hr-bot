@@ -21,6 +21,7 @@ import {
   type ShiftMix,
 } from '../metrics/charts.js';
 import { personOf } from '../metrics/day-status.js';
+import { logworkLinesByPerson } from '../metrics/logwork.js';
 import { pendingApprovals, pendingFor } from '../metrics/pending.js';
 import { attendanceRate, onTimeRate, scheduledShifts, type RateValue } from '../metrics/rates.js';
 import { repeatViolators, type RepeatViolator } from '../metrics/violations.js';
@@ -43,13 +44,13 @@ export interface HeadWeeklyData {
   leaves: Record<LeaveType, number>;
   audit: AuditCounts;
   repeatViolators: RepeatViolator[];
-  /** `null` khi `taskCounts = null` (không đọc được ClickUp). */
-  tasks: { done: number; inProgress: number } | null;
+  /** Số dòng logwork trong tuần của người đang thuộc Unit. */
+  logworkLines: number;
   actionItems: string[];
 }
 
 export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
-  const { audience, dataset, ctx, week, taskCounts } = input;
+  const { audience, dataset, ctx, week } = input;
   const unit = headUnitOf(audience);
   const periods = weekPeriods(input, week);
   const facts = periods[periods.length - 1]!.facts;
@@ -73,14 +74,10 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
     };
   });
 
-  let tasks: HeadWeeklyData['tasks'] = null;
-  if (taskCounts !== null) {
-    tasks = { done: 0, inProgress: 0 };
-    for (const e of dataset.employees) {
-      if (e.unit !== unit) continue;
-      tasks.done += taskCounts[e.personnelId]?.done ?? 0;
-      tasks.inProgress += taskCounts[e.personnelId]?.inProgress ?? 0;
-    }
+  const linesByPerson = logworkLinesByPerson(dataset.logwork, week);
+  let logworkLines = 0;
+  for (const e of dataset.employees) {
+    if (e.unit === unit) logworkLines += linesByPerson.get(e.personnelId) ?? 0;
   }
 
   const repeat = repeatViolators(facts);
@@ -100,7 +97,7 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
     leaves: leaveDays(facts),
     audit: auditCounts(requests),
     repeatViolators: repeat,
-    tasks,
+    logworkLines,
     actionItems: [
       ...pending.map((p) => L.actionPending(p.requesterName, LABELS.common.requestType[p.request.type])),
       ...repeat.map((v) => L.actionRepeat(v.fullName)),
@@ -146,11 +143,8 @@ export function renderHeadWeekly(data: HeadWeeklyData): ReportDocument {
       },
       {
         kind: 'metrics',
-        heading: H.tasks,
-        items:
-          data.tasks === null
-            ? [metric(M.done, LABELS.ceoWeekly.clickUpUnavailable)]
-            : [metric(M.done, data.tasks.done), metric(M.inProgress, data.tasks.inProgress)],
+        heading: H.logwork,
+        items: [metric(M.logworkLines, data.logworkLines)],
       },
       shiftBreakdown(
         H.byDay,

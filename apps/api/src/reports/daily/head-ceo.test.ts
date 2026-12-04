@@ -5,7 +5,7 @@ import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { violationsOf } from '../metrics/violations.js';
 import { buildFacts } from '../facts.js';
-import { makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { makeLogworkLine, makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from '../testing/matrix.js';
 import { SHIFT, scriptedDay } from '../testing/scripted-rules.js';
 import { ceoDailyData, renderCeoDaily } from './ceo.js';
@@ -84,6 +84,52 @@ test('headDaily: Unit không có thành viên hiện emptyText', () => {
   expect(doc.sections.find((s) => s.heading === LABELS.headDaily.headings.late)).toMatchObject({ kind: 'ranking', rows: [] });
 });
 
+test('headDaily: Without Logwork liệt kê đúng người của Unit phải logwork mà chưa có dòng nào trong ngày', () => {
+  const dataset = matrixDataset();
+  dataset.logwork = [
+    makeLogworkLine(id('an'), '2026-12-08'),
+    // Ngày khác, người của Unit khác: không tính cho Chương, Bích.
+    makeLogworkLine(id('chi'), '2026-12-07'),
+    makeLogworkLine(id('dung'), '2026-12-08'),
+  ];
+  const data = headDailyData(input(head('Mountain'), { dataset }), MATRIX_DATE);
+  expect(data.noLogwork.map((p) => p.personnelId)).toEqual([id('binh'), id('chi')]);
+  const section = renderHeadDaily(data).sections.find((s) => s.heading === LABELS.headDaily.headings.noLogwork);
+  expect(section).toMatchObject({ kind: 'list', items: [{ text: PEOPLE.binh.fullName }, { text: PEOPLE.chi.fullName }] });
+});
+
+test('headDaily: Without Logwork bỏ người không phải logwork và người nghỉ cả ngày', () => {
+  const dataset = matrixDataset();
+  dataset.employees = dataset.employees.map((e) => (e.personnelId === id('binh') ? { ...e, logworkRequired: false } : e));
+  const rules = matrixRules((i) =>
+    i.employee.personnelId === id('chi') && i.workDate === MATRIX_DATE ? scriptedDay(SHIFT.leaveP, SHIFT.leaveP) : undefined,
+  );
+  const data = headDailyData(input(head('Mountain'), { dataset, rules }), MATRIX_DATE);
+  expect(data.noLogwork.map((p) => p.personnelId)).toEqual([id('an')]);
+});
+
+test('headDaily: Without Logwork bỏ người có ngày lễ hoặc ngày ngoài phạm vi tính công', () => {
+  const rules = matrixRules((i) => {
+    if (i.workDate !== MATRIX_DATE) return undefined;
+    if (i.employee.personnelId === id('an')) return scriptedDay(SHIFT.holiday, SHIFT.holiday);
+    if (i.employee.personnelId === id('binh')) return scriptedDay(SHIFT.outOfScope, SHIFT.outOfScope);
+    return undefined;
+  });
+  const data = headDailyData(input(head('Mountain'), { rules }), MATRIX_DATE);
+  expect(data.noLogwork.map((p) => p.personnelId)).toEqual([id('chi')]);
+});
+
+test('headDaily: Unit ai cũng có logwork thì Without Logwork rỗng', () => {
+  const dataset = matrixDataset();
+  dataset.logwork = [id('an'), id('binh'), id('chi')].map((p) => makeLogworkLine(p, '2026-12-08'));
+  const doc = renderHeadDaily(headDailyData(input(head('Mountain'), { dataset }), MATRIX_DATE));
+  expect(doc.sections.find((s) => s.heading === LABELS.headDaily.headings.noLogwork)).toMatchObject({
+    kind: 'list',
+    items: [],
+    emptyText: LABELS.headDaily.emptyText.noLogwork,
+  });
+});
+
 test('headDaily: sections đúng thứ tự, bỏ list Attendance cũ', () => {
   const H = LABELS.headDaily.headings;
   const doc = renderHeadDaily(headDailyData(input(head('Mountain')), MATRIX_DATE));
@@ -95,6 +141,7 @@ test('headDaily: sections đúng thứ tự, bỏ list Attendance cũ', () => {
     ['list', H.pending],
     ['list', H.absent],
     ['list', H.notCheckedOut],
+    ['list', H.noLogwork],
     ['list', H.exceptions],
   ]);
 });

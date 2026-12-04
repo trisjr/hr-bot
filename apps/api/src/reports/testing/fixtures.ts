@@ -2,6 +2,7 @@ import type { AttendanceRecord, ShiftName } from '../../shared/model/attendance.
 import { recordIdOf } from '../../shared/model/attendance.js';
 import type { DayFact, ShiftFact } from '../facts.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
+import type { LogworkEntry } from '../../shared/model/logwork.js';
 import type { HrRequest } from '../../shared/model/request.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
@@ -134,6 +135,23 @@ export function makeDataset(over: Partial<ReportDataset> = {}): ReportDataset {
     requests: [],
     logs: [],
     notifications: [],
+    logwork: [],
+    ...over,
+  };
+}
+
+let logworkSeq = 0;
+
+/** Một dòng logwork nhập trên site; mặc định hạng mục `Dev`, nội dung riêng cho mỗi dòng. */
+export function makeLogworkLine(personnelId: string, workDate: string, over: Partial<LogworkEntry> = {}): LogworkEntry {
+  logworkSeq += 1;
+  return {
+    lineId: String(logworkSeq),
+    personnelId,
+    workDate: parseLocalDate(workDate),
+    category: 'Dev',
+    content: `Việc ${logworkSeq}`,
+    status: 'Done',
     ...over,
   };
 }

@@ -328,6 +328,7 @@ const HEAD_DAY: ReportDto = {
     },
     { kind: 'list', heading: 'Absent', emptyText: 'No absences', items: [item('Võ Thị Hà: Annual leave (P), full day')] },
     { kind: 'list', heading: 'Not Checked Out', emptyText: 'Everyone has checked out', items: [item('Lê Văn Cường')] },
+    { kind: 'list', heading: 'Without Logwork', emptyText: 'Everyone has logged work', items: [item('Lê Văn Cường')] },
     { kind: 'list', heading: 'Exceptions', emptyText: 'No exceptions', items: [] },
   ],
 };
@@ -410,7 +411,7 @@ const HEAD_WEEK: ReportDto = {
       ],
     },
     metrics('Leave', [['Annual leave (P)', '1'], ['Unpaid leave (KL)', '0'], ['Sick leave (Ô)', '0.5']]),
-    metrics('ClickUp Output', [['Tasks Completed', '18'], ['Tasks In Progress', '7']]),
+    metrics('Logwork', [['Logwork Lines', '42']]),
     OCEAN_GRID.breakdown,
     {
       kind: 'ranking',
@@ -463,7 +464,7 @@ const CEO_WEEK: ReportDto = {
     {
       kind: 'table',
       heading: 'Unit Ranking',
-      columns: ['Rank', 'Unit', 'Attendance', 'On-time', 'Tasks Done'],
+      columns: ['Rank', 'Unit', 'Attendance', 'On-time', 'Logwork Lines'],
       rows: [
         ['1', 'Ocean', '96.0%', '92.0%', '18'],
         ['2', 'Mountain', '94.5%', '90.0%', '15'],

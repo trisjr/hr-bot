@@ -427,7 +427,7 @@ test('list dài gập còn 8 dòng, Show all mở hết; mục ngắn xếp nhi�
       } satisfies ReportDto),
   });
   renderRoute(`/bao-cao/ngay/${DAY}`);
-  const list = within(await screen.findByRole('main')).getByRole('list');
+  const list = await within(await screen.findByRole('main')).findByRole('list');
   expect(within(list).getAllByRole('listitem')).toHaveLength(8);
   fireEvent.click(screen.getByRole('button', { name: 'Show all 12' }));
   expect(within(list).getAllByRole('listitem')).toHaveLength(12);

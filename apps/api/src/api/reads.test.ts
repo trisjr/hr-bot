@@ -656,34 +656,12 @@ describe('GET /api/reports/:period/:date', () => {
     });
   });
 
-  describe('báo cáo tuần và ClickUp', () => {
-    test('Admin và owner: không gọi ClickUp, không có thông báo lỗi ClickUp', async () => {
-      const { h, get } = setup('18:05');
-      h.logwork.getWeeklyTaskCounts = () => Promise.reject(new Error('ClickUp 500'));
-      for (const upn of [ADMIN, OWNER_EMAIL]) {
-        const res = await get(`/api/reports/tuan/${DAY}`, upn);
-        expect(res.status, upn).toBe(200);
-        expect(await res.text(), upn).not.toContain('ClickUp unavailable');
-      }
-      expect(h.logger.lines.some((l) => l.includes('Không đếm được task ClickUp'))).toBe(false);
-      const ok = setup('18:05');
-      await ok.get(`/api/reports/tuan/${DAY}`, ADMIN);
-      await ok.get(`/api/reports/tuan/${DAY}`, OWNER_EMAIL);
-      expect(ok.h.logwork.calls).toEqual([]);
-    });
-
-    test('CEO: có gọi ClickUp; ClickUp lỗi thì báo cáo vẫn 200, ghi ClickUp unavailable và log ERROR', async () => {
-      const calls = setup('18:05');
-      await calls.get(`/api/reports/tuan/${DAY}`, CEO);
-      expect(calls.h.logwork.calls.map((c) => c.method)).toEqual(['getWeeklyTaskCounts']);
-
-      const { h, get } = setup('18:05');
-      h.logwork.getWeeklyTaskCounts = () => Promise.reject(new Error('ClickUp 500'));
-      const res = await get(`/api/reports/tuan/${DAY}`, CEO);
-      expect(res.status).toBe(200);
-      expect(await res.text()).toContain('ClickUp unavailable');
-      expect(h.logger.lines.some((l) => l.startsWith('ERROR Không đếm được task ClickUp'))).toBe(true);
-    });
+  test('báo cáo ngày và tuần của mọi vai không gọi ClickUp', async () => {
+    const { h, get } = setup('18:05');
+    for (const upn of [ADMIN, OWNER_EMAIL, HEAD, CEO]) {
+      for (const period of ['ngay', 'tuan']) expect((await get(`/api/reports/${period}/${DAY}`, upn)).status, upn).toBe(200);
+    }
+    expect(h.logwork.calls).toEqual([]);
   });
 
   test('GET không ghi dữ liệu (kể cả khi có đơn chờ trong báo cáo)', async () => {

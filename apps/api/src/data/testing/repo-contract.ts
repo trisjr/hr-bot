@@ -498,6 +498,18 @@ export function describeRepoContract(
       expect(await logworkEntries.listRange('TNM003', day, d('2026-12-09'))).toEqual([]);
     });
 
+    test('listInRange: dòng của mọi người trong khoảng (lấy cả hai đầu)', async () => {
+      const { logworkEntries } = await make();
+      const mine = await logworkEntries.add(line());
+      const theirs = await logworkEntries.add(line({ personnelId: 'TNM002', workDate: d('2026-12-09') }));
+      await logworkEntries.add(line({ workDate: d('2026-12-06') }));
+      await logworkEntries.add(line({ workDate: d('2026-12-10') }));
+      const twin = await logworkEntries.add(line());
+      const got = await logworkEntries.listInRange(day, d('2026-12-09'));
+      expect(got).toHaveLength(3);
+      expect(got).toEqual(expect.arrayContaining([mine, theirs, twin]));
+    });
+
     test('lastDayBefore: mọi dòng của ngày gần nhất trước ngày đó có logwork, theo thứ tự thêm; chưa có thì rỗng', async () => {
       const { logworkEntries } = await make();
       expect(await logworkEntries.lastDayBefore('TNM001', day)).toEqual([]);

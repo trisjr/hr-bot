@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ctxAt, PEOPLE } from '../testing/fixtures.js';
+import { ctxAt, makeLogworkLine, PEOPLE } from '../testing/fixtures.js';
 import { LABELS } from '../labels.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { weekDataset, weeklyInput } from '../testing/week.js';
@@ -7,6 +7,12 @@ import { adminWeeklyData, renderAdminWeekly } from './admin.js';
 import { headWeeklyData, renderHeadWeekly } from './head.js';
 
 const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;
+
+function metricsOf(doc: ReportDocument, heading: string): Record<string, string> {
+  const s = doc.sections.find((x) => x.heading === heading);
+  if (s?.kind !== 'metrics') throw new Error(`Thiếu mục chỉ số ${heading}`);
+  return Object.fromEntries(s.items.map((i) => [i.label, i.value]));
+}
 
 test('adminWeekly: Σ phút thiếu hụt, lượt muộn và về sớm toàn công ty', () => {
   const data = adminWeeklyData(weeklyInput());
@@ -226,7 +232,7 @@ test('headWeekly: sections đúng thứ tự và kind, bỏ bảng Member Compli
     ['metrics', H.members],
     ['metrics', H.attendance],
     ['metrics', H.leaves],
-    ['metrics', H.tasks],
+    ['metrics', H.logwork],
     ['breakdown', H.byDay],
     ['ranking', H.compliance],
     ['matrix', H.grid],
@@ -322,19 +328,31 @@ test('headWeekly: người đổi Unit chỉ có các ngày thuộc Unit này tr
   expect(ocean.perMember.map((m) => m.person.personnelId)).toContain(id('dung'));
 });
 
-test('headWeekly: taskCounts null cho tasks null, và tasks cộng theo Unit', () => {
-  const input = weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } });
-  const none = headWeeklyData(input);
-  expect(none.tasks).toBeNull();
-  expect(JSON.stringify(renderHeadWeekly(none))).toContain(LABELS.ceoWeekly.clickUpUnavailable);
+test('headWeekly: đếm số dòng logwork trong tuần ISO, cộng theo Unit, không gộp dòng trùng', () => {
+  const dataset = weekDataset();
+  dataset.logwork = [
+    // Nam: 3 dòng thứ 2 + 2 dòng thứ 5 = 5.
+    ...['a', 'b', 'c'].map((c) => makeLogworkLine(id('an'), '2026-12-07', { content: c })),
+    ...['d', 'e'].map((c) => makeLogworkLine(id('an'), '2026-12-10', { content: c })),
+    // Chương: 2 dòng cùng hạng mục và nội dung vẫn là 2.
+    makeLogworkLine(id('chi'), '2026-12-08', { category: 'Dev', content: 'Làm API' }),
+    makeLogworkLine(id('chi'), '2026-12-09', { category: 'Dev', content: 'Làm API' }),
+    // Ngoài tuần W50: không đếm.
+    makeLogworkLine(id('an'), '2026-12-04'),
+    makeLogworkLine(id('an'), '2026-12-14'),
+    // Unit khác.
+    makeLogworkLine(id('dung'), '2026-12-08'),
+  ];
+  const mountain = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: 'Mountain' } }));
+  expect(mountain.logworkLines).toBe(7);
+  expect(metricsOf(renderHeadWeekly(mountain), LABELS.headWeekly.headings.logwork)).toEqual({
+    [LABELS.headWeekly.metric.logworkLines]: '7',
+  });
+});
 
-  const counts = {
-    [id('an')]: { done: 3, inProgress: 0 },
-    [id('chi')]: { done: 2, inProgress: 1 },
-    [id('dung')]: { done: 9, inProgress: 4 },
-  };
-  const withTasks = headWeeklyData({ ...input, taskCounts: counts });
-  expect(withTasks.tasks).toEqual({ done: 5, inProgress: 1 });
+test('headWeekly: tuần không có dòng logwork nào đếm 0', () => {
+  const data = headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } }));
+  expect(data.logworkLines).toBe(0);
 });
 
 test('headWeekly: tồn đọng gồm đơn chờ Head và người vi phạm lặp lại', () => {

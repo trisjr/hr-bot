@@ -1,5 +1,4 @@
 import type { Employee } from '../../shared/model/employee.js';
-import type { WeeklyTaskCounts } from '../../shared/ports/logwork.js';
 import type { DayFact } from '../facts.js';
 import { attendanceRate, onTimeRate, type RateValue } from './rates.js';
 
@@ -8,9 +7,8 @@ export interface UnitRank {
   rank: number;
   attendance: RateValue;
   onTime: RateValue;
-  /** `null` khi `taskCounts = null` (không đọc được ClickUp). Chỉ hiển thị, không dùng để xếp hạng. */
-  tasksDone: number | null;
-  tasksInProgress: number | null;
+  /** Số dòng logwork trong tuần của người đang thuộc Unit. Chỉ hiển thị, không dùng để xếp hạng. */
+  logworkLines: number;
 }
 
 /** Giảm dần, `null` xuống cuối. Làm tròn tới phần mười của phần trăm như số hiển thị. */
@@ -28,7 +26,7 @@ function compareDesc(a: number | null, b: number | null): number {
 export function rankUnits(
   facts: DayFact[],
   employees: Employee[],
-  taskCounts: WeeklyTaskCounts | null,
+  logworkLines: Map<string, number>,
 ): UnitRank[] {
   const units = [
     ...new Set(
@@ -38,24 +36,15 @@ export function rankUnits(
 
   const rows = units.map((unit) => {
     const unitFacts = facts.filter((f) => f.unit === unit);
-    let done: number | null = null;
-    let inProgress: number | null = null;
-    if (taskCounts !== null) {
-      done = 0;
-      inProgress = 0;
-      for (const e of employees) {
-        if (e.unit !== unit) continue;
-        const counts = taskCounts[e.personnelId];
-        done += counts?.done ?? 0;
-        inProgress += counts?.inProgress ?? 0;
-      }
+    let lines = 0;
+    for (const e of employees) {
+      if (e.unit === unit) lines += logworkLines.get(e.personnelId) ?? 0;
     }
     return {
       unit,
       attendance: attendanceRate(unitFacts),
       onTime: onTimeRate(unitFacts),
-      tasksDone: done,
-      tasksInProgress: inProgress,
+      logworkLines: lines,
     };
   });
 

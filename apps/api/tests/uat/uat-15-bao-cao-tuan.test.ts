@@ -63,7 +63,7 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
     ]);
   });
 
-  it('Head Ocean: kỷ luật Unit, đi muộn từng thành viên, vi phạm lặp lại, sản lượng ClickUp', async () => {
+  it('Head Ocean: kỷ luật Unit, đi muộn từng thành viên, vi phạm lặp lại, số dòng logwork', async () => {
     const doc = await weeklyDoc({ role: 'Head', unit: 'Ocean' });
     expect(metricsOf(doc, 'Headcount')).toEqual({ Members: '2' });
     expect(metricsOf(doc, 'Attendance')['Attendance Rate']).toMatch(/^100/);
@@ -75,7 +75,8 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
     expect(rankingOf(doc, 'Repeat Violations').map((r) => [r.label, r.display])).toEqual([
       ['Nguyễn Văn A', '2 violations'],
     ]);
-    expect(metricsOf(doc, 'ClickUp Output')).toEqual({ 'Tasks Completed': '3', 'Tasks In Progress': '1' });
+    // 3 dòng Thứ 2 + 2 dòng Thứ 5 (trùng hạng mục và nội dung vẫn đếm 2) của Nguyễn Văn A.
+    expect(metricsOf(doc, 'Logwork')).toEqual({ 'Logwork Lines': '5' });
     expect(textOf(doc)).not.toContain('Lê Văn C');
   });
 
@@ -90,9 +91,19 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
     const ranking = sectionOf(doc, 'Unit Ranking');
     expect(ranking.kind === 'table' && ranking.rows.map((r) => [r[0], r[1], r[4]])).toEqual([
       ['1', 'Pixel', '0'],
-      ['2', 'Ocean', '3'],
+      ['2', 'Ocean', '5'],
     ]);
     expect(listOf(doc, 'Outstanding Issues')).toEqual(['1 Repeat Violator(s) this week']);
     expect(textOf(doc)).not.toContain('Nguyễn Văn A');
+  });
+
+  it('báo cáo ngày và tuần của cả 3 vai đọc logwork của bot, không gọi ClickUp', async () => {
+    const before = h.logwork.calls.length;
+    const audiences: ReportAudience[] = [{ role: 'Admin' }, { role: 'Head', unit: 'Ocean' }, { role: 'CEO' }];
+    for (const audience of audiences) {
+      await weeklyDoc(audience);
+      await loadReport(h.siteDeps, { period: 'Ngày', audience, date: d(FRIDAY) });
+    }
+    expect(h.logwork.calls.slice(before)).toEqual([]);
   });
 });

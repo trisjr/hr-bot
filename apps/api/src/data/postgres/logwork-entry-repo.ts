@@ -54,6 +54,11 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
     return rows.map(toEntry);
   }
 
+  async listInRange(from: LocalDate, to: LocalDate): Promise<LogworkEntry[]> {
+    const { rows } = await this.db.query<Row>('SELECT * FROM logwork_entries WHERE work_date BETWEEN $1 AND $2', [from, to]);
+    return rows.map(toEntry);
+  }
+
   async add(e: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry> {
     const { rows } = await this.db.query<Row>(
       `INSERT INTO logwork_entries (personnel_id, work_date, category, content, status)

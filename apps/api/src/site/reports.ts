@@ -1,5 +1,4 @@
 import { dailyWindow, weeklyWindow } from '../reports/index.js';
-import type { WeeklyTaskCounts } from '../shared/ports/logwork.js';
 import type { ReportAudience, ReportDocument } from '../shared/ports/reports.js';
 import { isoWeekOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from './deps.js';
@@ -16,7 +15,7 @@ export function audienceFor(viewer: Viewer): ReportAudience | null {
   return null;
 }
 
-/** Dựng báo cáo tại thời điểm gọi. Đếm task ClickUp của báo cáo tuần lỗi thì truyền `null` và ghi log. */
+/** Dựng báo cáo tại thời điểm gọi. Logwork đọc từ dữ liệu của bot, không gọi ClickUp. */
 export async function loadReport(
   deps: SiteDeps,
   r: { period: 'Ngày' | 'Tuần'; audience: ReportAudience; date: LocalDate },
@@ -28,16 +27,5 @@ export async function loadReport(
   }
   const week = isoWeekOf(r.date);
   const w = weeklyWindow(week);
-  const dataset = await deps.loader.load(w.from, w.to);
-  // Báo cáo vai Admin không dùng số task ClickUp, nên không gọi ClickUp.
-  let counts: WeeklyTaskCounts | null = {};
-  if (r.audience.role !== 'Admin') {
-    try {
-      counts = await deps.logwork.getWeeklyTaskCounts(dataset.employees, week);
-    } catch (e) {
-      deps.logger.error('Không đếm được task ClickUp cho báo cáo tuần', { week, error: String(e) });
-      counts = null;
-    }
-  }
-  return deps.reports.weekly(r.audience, dataset, week, ctx, counts);
+  return deps.reports.weekly(r.audience, await deps.loader.load(w.from, w.to), week, ctx);
 }
