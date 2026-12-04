@@ -3,7 +3,7 @@ import { expect, expectTypeOf, test } from 'vitest';
 import type { ActionResult, View } from '../bot/view.js';
 import type { Employee } from '../shared/model/employee.js';
 import type { HrRequest, RequestStatus } from '../shared/model/request.js';
-import { parseLocalDate, parseLocalTime } from '../shared/time.js';
+import { parseLocalDate } from '../shared/time.js';
 import { toActionDto, toDto } from './serialize.js';
 
 const DAY = parseLocalDate('2026-12-07');
@@ -66,8 +66,8 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
   });
 });
 
-test('checkOut: mọi state và logwork', () => {
-  const base = { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng' as const, logwork: null, logworkEditor: null };
+test('checkOut: mọi state', () => {
+  const base = { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng' as const, logworkEditor: null };
   expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'open' } } })).toEqual({
     kind: 'checkOut',
     view: { ...base, workDate: '2026-12-07', state: { kind: 'open' } },
@@ -78,10 +78,9 @@ test('checkOut: mọi state và logwork', () => {
   expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'expired', outAt: AT } } })).toMatchObject({
     view: { state: { kind: 'expired', outAt: AT_ISO } },
   });
-  const logwork = { status: 'Có' as const, lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'x', status: 'Done' }], error: null };
-  expect(toDto({ kind: 'checkOut', view: { ...base, logwork, state: { kind: 'done', outAt: AT } } })).toEqual({
+  expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'done', outAt: AT } } })).toEqual({
     kind: 'checkOut',
-    view: { ...base, workDate: '2026-12-07', logwork, state: { kind: 'done', outAt: AT_ISO } },
+    view: { ...base, workDate: '2026-12-07', state: { kind: 'done', outAt: AT_ISO } },
   });
 });
 
@@ -124,7 +123,6 @@ test('approval: requester là Employee đầy đủ (handler đưa nguyên objec
     email: 'tnm001@tenomad.test',
     unit: 'Ocean',
     role: 'Member',
-    clickUpUserId: 'cu1',
     attendanceRequired: true,
     logworkRequired: true,
     active: true,
@@ -168,7 +166,7 @@ test('toActionDto: view và message', () => {
   expect(
     toActionDto({
       kind: 'view',
-      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logwork: null, logworkEditor: null, state: { kind: 'done', outAt: AT } } },
+      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logworkEditor: null, state: { kind: 'done', outAt: AT } } },
     }),
   ).toMatchObject({ view: { view: { state: { outAt: AT_ISO } } } });
 });

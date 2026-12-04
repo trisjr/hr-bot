@@ -2,29 +2,28 @@ import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance
 import type { Employee } from '../../shared/model/employee.js';
 import { formatTime } from '../../shared/format.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
-import { instantAt, type LocalDate } from '../../shared/time.js';
+import type { LocalDate } from '../../shared/time.js';
 import type { ActionData, PunchSlot } from '../action-data.js';
 import { writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { applyPunch, slotOf } from '../punches.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { logworkEditorOf } from '../views.js';
-import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
+import { isOpen, punchWindow } from '../windows.js';
 import { voidAbsentShift } from './absence.js';
 import { assessLate, checkInDoneView, expiredCheckInView } from './late.js';
-import { formatLogworkLines, logworkTurns, readLogwork } from './logwork.js';
+import { formatLogworkLines, logworkTurns } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
 
 /**
- * Ghi một mốc do nhân viên tự bấm. Mốc Out chiều đọc logwork trước rồi đặt `LogworkStatus`
- * trong cùng lần ghi (B5).
+ * Ghi một mốc do nhân viên tự bấm. Có `daily` (mốc Out chiều) thì đặt `LogworkStatus`
+ * trong cùng lần ghi (B5); `null` thì không đụng tới logwork của bản ghi.
  */
 async function writeSelfPunch(
   deps: BotDeps,
   i: { employee: Employee; workDate: LocalDate; slot: PunchSlot; at: Date; now: Date; daily: DailyLogwork | null },
 ): Promise<AttendanceRecord> {
-  const withLogwork = i.slot === 'outAfternoon';
   const { record } = await writeDay(deps, {
     employee: i.employee,
     workDate: i.workDate,
@@ -41,15 +40,14 @@ async function writeSelfPunch(
         trigger: 'self',
         overwrite: false,
       });
-      if (!withLogwork || r.changes.length === 0) return r;
+      if (i.daily === null || r.changes.length === 0) return r;
       const logworkStatus = deps.rules.logworkStatusOf({
         employee: i.employee,
         daily: i.daily,
         leaves: ctx.leaves,
         requests: ctx.requests,
       });
-      const clickUpTasks =
-        logworkStatus === 'Có' && i.daily !== null ? formatLogworkLines(i.daily.lines) : r.record.clickUpTasks;
+      const clickUpTasks = logworkStatus === 'Có' ? formatLogworkLines(i.daily.lines) : r.record.clickUpTasks;
       return { ...r, record: { ...r.record, logworkStatus, clickUpTasks } };
     },
   });
@@ -77,30 +75,22 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   const window = punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts);
   if (now < window.start) return notice(`Check-out opens at ${formatTime(window.start)}.`);
   const editor = await logworkEditorOf(deps, actor, a.workDate, a.shift);
-  const checkOut = (view: Pick<CheckOutView, 'logwork' | 'state'>) =>
-    viewResult({
-      kind: 'checkOut',
-      view: { ...base, ...view, logwork: editor === null ? view.logwork : null, logworkEditor: editor },
-    });
+  const checkOut = (state: CheckOutView['state']) => viewResult({ kind: 'checkOut', view: { ...base, logworkEditor: editor, state } });
   const existing = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const existingOut = existing?.[slot] ?? null;
   if (!isOpen(window, now)) {
-    return checkOut({ logwork: null, state: { kind: 'expired', outAt: existingOut } });
+    return checkOut({ kind: 'expired', outAt: existingOut });
   }
 
-  // Bấm lại khi đã có Out: không ghi, không đọc lại logwork, không hiện danh sách logwork.
-  if (existingOut !== null) {
-    return checkOut({ logwork: null, state: { kind: 'done', outAt: existingOut } });
-  }
+  // Bấm lại khi đã có Out: không ghi, không đọc lại logwork.
+  if (existingOut !== null) return checkOut({ kind: 'done', outAt: existingOut });
 
-  // Luôn đọc lại logwork để đặt `LogworkStatus`; danh sách chỉ hiện trên thẻ trước 18:00. Đọc và ghi trong lượt
-  // logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
-  const { daily, record } = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
-    const daily = slot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;
-    return { daily, record: await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily }) };
+  // Out chiều đọc dòng logwork để đặt `LogworkStatus`. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
+  const record = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
+    const daily = slot === 'outAfternoon' ? await deps.logwork.getDailyLogwork(actor, a.workDate) : null;
+    return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily });
   });
-  const logwork = now >= instantAt(a.workDate, LOGWORK_SHOWN_UNTIL) ? null : daily;
-  return checkOut({ logwork, state: { kind: 'done', outAt: record[slot]! } });
+  return checkOut({ kind: 'done', outAt: record[slot]! });
 }
 
 export async function handlePunch(deps: BotDeps, actor: Employee, a: PunchAction): Promise<ActionResult> {

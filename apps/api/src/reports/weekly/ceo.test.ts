@@ -65,7 +65,6 @@ function fourUnits() {
       fullName: `Người của ${unit}`,
       unit,
       role: 'Member',
-      clickUpUserId: `cu-${unit}`,
     }),
   );
   // Số ca sáng thiếu dữ liệu trong tuần: Mountain 0, Pixel 1, Moon 2, Ocean 3.

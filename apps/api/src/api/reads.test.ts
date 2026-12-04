@@ -135,12 +135,10 @@ describe('GET /api/logwork/:month', () => {
 });
 
 describe('GET /api/logwork-people', () => {
-  // Mọi người đều có ClickUp để `logworkApplies`, trừ Admin và CEO (không phải logwork).
-  const withClickUp = FIXTURE_EMPLOYEES.map((e) => ({ ...e, clickUpUserId: `cu-${e.personnelId}` }));
   const ids = async (res: Response) => ((await res.json()) as LogworkPersonDto[]).map((p) => p.personnelId);
 
   test('người được đọc, đang làm và phải logwork, kèm chính người xem; sắp theo mã', async () => {
-    const { get } = setup('09:00', withClickUp);
+    const { get } = setup('09:00');
     expect(await ids(await get('/api/logwork-people', MEMBER))).toEqual(['TNM001']);
     expect(await ids(await get('/api/logwork-people', HEAD))).toEqual(['TNM001', 'TNM010']);
     const everyone = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012'];
@@ -149,7 +147,7 @@ describe('GET /api/logwork-people', () => {
   });
 
   test('nhãn có mã, tên và Unit', async () => {
-    const { get } = setup('09:00', withClickUp);
+    const { get } = setup('09:00');
     expect(await (await get('/api/logwork-people', HEAD)).json()).toEqual([
       { personnelId: 'TNM001', label: 'TNM001 - Nguyễn Văn A (Ocean)' },
       { personnelId: 'TNM010', label: 'TNM010 - Phạm Head Ocean (Ocean)' },
@@ -263,11 +261,11 @@ describe('GET /api/today', () => {
     expect(await stored(h)).toEqual({ attendance: [], requests: [], logs: [] });
   });
 
-  test('17:35 Check-out chiều đang mở, chưa đọc logwork: state open, logwork null', async () => {
+  test('17:35 Check-out chiều đang mở, chưa có dòng logwork: state open, form logwork rỗng', async () => {
     const { get } = setup('17:35');
     const today = (await (await get('/api/today')).json()) as TodayDto;
     const last = today.punches[3]!.view;
-    expect(last.kind === 'checkOut' && last.view).toMatchObject({ shift: 'Chiều', logwork: null, state: { kind: 'open' } });
+    expect(last.kind === 'checkOut' && last.view).toMatchObject({ shift: 'Chiều', logworkEditor: { entries: [] }, state: { kind: 'open' } });
   });
 
   test('nghỉ phép ca Sáng: chỉ có khối ca chiều', async () => {
@@ -654,14 +652,6 @@ describe('GET /api/reports/:period/:date', () => {
       const { get } = setup('18:05', FIXTURE_EMPLOYEES, CEO);
       expect(await titleOf(get, CEO, 'ngay')).toBe(LABELS.adminDaily.title(formatDate(D)));
     });
-  });
-
-  test('báo cáo ngày và tuần của mọi vai không gọi ClickUp', async () => {
-    const { h, get } = setup('18:05');
-    for (const upn of [ADMIN, OWNER_EMAIL, HEAD, CEO]) {
-      for (const period of ['ngay', 'tuan']) expect((await get(`/api/reports/${period}/${DAY}`, upn)).status, upn).toBe(200);
-    }
-    expect(h.logwork.calls).toEqual([]);
   });
 
   test('GET không ghi dữ liệu (kể cả khi có đơn chờ trong báo cáo)', async () => {

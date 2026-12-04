@@ -55,8 +55,3 @@ export function suggestionOf(previous: LogworkEntry[], active: string[], entries
     .map(({ category, content }) => ({ category, content }));
   return lines.length === 0 ? null : { from: previous[0]!.workDate, lines };
 }
-
-/** Logwork ngày `workDate` là các dòng nhập trên site, không đọc ClickUp: từ ngày cutover (ADR 0003). */
-export function logworkEnteredOnSite(cutoverDate: LocalDate | null, workDate: LocalDate): boolean {
-  return cutoverDate !== null && workDate >= cutoverDate;
-}

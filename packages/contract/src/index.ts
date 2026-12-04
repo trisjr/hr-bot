@@ -49,13 +49,6 @@ export interface HrRequestDto {
   absence: AbsenceDecisionDto | null;
 }
 
-/** Bản JSON của `DailyLogwork` (`shared/ports/logwork.ts`); `time` là `HH:MM`, `null` với dòng nhập trên site. */
-export interface DailyLogworkDto {
-  status: 'Có' | 'Không' | 'Lỗi đọc';
-  lines: { time: string | null; category: string; content: string; status: string }[];
-  error: string | null;
-}
-
 export type LogworkEntryStatus = 'Done' | 'In Progress';
 
 /** Bản JSON của `LogworkEntry` (`shared/model/logwork.ts`), bỏ người và ngày vì màn đã có. */
@@ -119,15 +112,13 @@ export interface LogworkMonthDto {
   person: { personnelId: string; fullName: string };
   /** `false`: người xem không phải logwork; `days` rỗng. */
   required: boolean;
-  /** Thứ 2 bắt đầu nhập logwork trên site; ngày trước đó đọc từ ClickUp. `null`: chưa bắt đầu. */
-  cutoverDate: LocalDateStr | null;
   /** Giờ chốt công của tháng: 10:30 ngày 1 tháng sau. */
   closesAt: IsoDateTime;
   /** Đã qua `closesAt`: tháng chỉ còn xem, không có nút thêm, sửa, xóa. */
   closed: boolean;
   /** Hạng mục đang dùng cho form thêm dòng, theo thứ tự Admin đặt. */
   categories: string[];
-  /** Ngày làm việc của người xem trong tháng, từ cutover tới hôm nay, mới nhất trước. */
+  /** Ngày làm việc của người xem trong tháng, tới hôm nay, mới nhất trước. */
   days: LogworkDayDto[];
 }
 
@@ -160,9 +151,7 @@ export interface CheckOutViewDto {
   personnelId: string;
   workDate: LocalDateStr;
   shift: ShiftName;
-  /** Kết quả đọc ClickUp, chỉ cho ngày trước cutover; luôn `null` khi có `logworkEditor`. */
-  logwork: DailyLogworkDto | null;
-  /** Ca chiều, ngày từ cutover, người phải logwork: dòng sửa được ngay trên màn. `null`: không có form, không cảnh báo. */
+  /** Ca chiều, người phải logwork: dòng sửa được ngay trên màn. `null`: không có form, không cảnh báo. */
   logworkEditor: LogworkEditorDto | null;
   state:
     | { kind: 'open' }
@@ -325,7 +314,6 @@ export interface EmployeeDto {
   active: boolean;
   startDate: LocalDateStr;
   endDate: LocalDateStr | null;
-  clickUpUserId: string | null;
 }
 
 /** Body của `POST /api/employees` (thêm một người). Chuỗi rỗng ở trường không bắt buộc là bỏ trống. */
@@ -335,7 +323,6 @@ export interface NewEmployeeDto {
   email: string;
   unit: string;
   role: Role;
-  clickUpUserId: string;
   attendanceRequired: boolean;
   logworkRequired: boolean;
   active: boolean;

@@ -15,7 +15,6 @@ import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness, type Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportAudience } from '../../src/shared/ports/reports.js';
-import { parseLocalTime } from '../../src/shared/time.js';
 import { d, listOf, reportsSent, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
@@ -23,12 +22,6 @@ const D = d(DAY);
 
 function setup() {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D });
-  // TNM001 có ClickUp: có logwork để không lẫn thông báo giải trình NO_LOGWORK vào kịch bản nghỉ phép.
-  h.logwork.setDaily('TNM001', D, {
-    status: 'Có',
-    lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Việc chiều', status: 'Done' }],
-    error: null,
-  });
   return { h, sim: new SiteSim(h) };
 }
 

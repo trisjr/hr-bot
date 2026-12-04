@@ -24,8 +24,6 @@ test('production không kết nối được Postgres thì dừng với exit cod
       SITE_BASE_URL: 'https://hr.example.com',
       SESSION_SECRET: 's'.repeat(32),
       OWNER_EMAIL: 'owner@tenomad.com',
-      CLICKUP_API_TOKEN: 'token',
-      CLICKUP_TEAM_ID: 'team',
       NOTIFY_FLOW_URLS: 'https://flow.example.com/a',
       NOTIFY_FLOW_SECRET: 'flow-secret',
       NOTIFY_ADMIN_CHAT_ID: '19:admins@thread.v2',

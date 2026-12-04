@@ -469,7 +469,7 @@ const CEO_WEEK: ReportDto = {
         ['1', 'Ocean', '96.0%', '92.0%', '18'],
         ['2', 'Mountain', '94.5%', '90.0%', '15'],
         ['3', 'Moon Nomad', '93.0%', '86.5%', '12'],
-        ['4', 'Pixel', '91.0%', '84.0%', 'ClickUp unavailable'],
+        ['4', 'Pixel', '91.0%', '84.0%', 'Not available'],
       ],
     },
     {
@@ -499,7 +499,7 @@ const STRESS: ReportDto = {
       ['On-time', '88%'],
       ['Trống', ''],
       ['Compliance Trend', 'no comparison data yet'],
-      ['Tasks Completed', 'ClickUp unavailable'],
+      ['Tasks Completed', 'Not available'],
     ]),
     {
       kind: 'list',

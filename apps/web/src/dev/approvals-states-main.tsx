@@ -115,7 +115,7 @@ const DETAIL: Record<string, { view: ViewDto; auto?: string; postFails?: boolean
   },
   'week-used': { view: approval({ kind: 'pending', approveBlocked: 'WEEK_USED', heldBy: null }) },
   'missing-punch': {
-    view: approval(PENDING, { type: 'MISSING_PUNCH', shift: 'Chiều', reason: 'Quên bấm Check-out chiều.', note: 'Rời văn phòng lúc 17:40, có log ClickUp tới 17:35.' }, { punches: { ...PUNCHES, outAfternoon: null } }),
+    view: approval(PENDING, { type: 'MISSING_PUNCH', shift: 'Chiều', reason: 'Quên bấm Check-out chiều.', note: 'Rời văn phòng lúc 17:40, có logwork tới 17:35.' }, { punches: { ...PUNCHES, outAfternoon: null } }),
   },
   'no-logwork': { view: approval(PENDING, { type: 'NO_LOGWORK', shift: null, reason: '' }) },
   'no-punches': { view: approval(PENDING, { type: 'MISSING_PUNCH', shift: 'Sáng' }, { punches: null }) },
@@ -161,7 +161,6 @@ const EMPLOYEES: EmployeeDto[] = [
   active: true,
   startDate: '2025-03-01',
   endDate: null,
-  clickUpUserId: null,
 }));
 
 const REPORT: ReportDto = {

@@ -53,7 +53,6 @@ export function makeEmployee(over: Partial<Employee> = {}): Employee {
     email: `${personnelId.toLowerCase()}@example.test`,
     unit: 'Mountain',
     role: 'Member',
-    clickUpUserId: null,
     attendanceRequired: true,
     logworkRequired: true,
     active: true,
@@ -212,7 +211,6 @@ export function world(): ReportDataset {
         unit: p.unit,
         role: p.role,
         attendanceRequired: p.attendanceRequired,
-        clickUpUserId: `cu-${p.personnelId}`,
       }),
     ),
   });

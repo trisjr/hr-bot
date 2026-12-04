@@ -44,8 +44,6 @@ DATA_DIR=/var/lib/hr-bot
 NOTIFY_FLOW_URLS=<URL bản 1>,<URL bản 2>,...
 NOTIFY_FLOW_SECRET=<secret của flow>
 NOTIFY_ADMIN_CHAT_ID=<ID group chat Nhóm Admin>
-CLICKUP_API_TOKEN=...
-CLICKUP_TEAM_ID=...
 ```
 
 Các biến còn lại (giờ ca, `PORT`, `WEB_DIST_DIR`) có mặc định, xem README. `WEB_DIST_DIR` bỏ trống thì API dùng `apps/web/dist` trong repo.
@@ -127,11 +125,11 @@ CSV dạng UTF-8 (có BOM cũng được, Excel "CSV UTF-8" dùng được), ph�
 `nhan-vien.csv` (bắt buộc có cột `PersonnelID, FullName, Email, Role, StartDate`; các cột khác được bỏ; `Role` là `Member`, `Head`, `Admin` hoặc `CEO`; `Unit`, `EndDate` trống là không có):
 
 ```csv
-PersonnelID,FullName,Email,Unit,Role,ClickUpUserId,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory
-TNM001,Nguyễn Văn A,a@congty.com,Ocean,Member,81234567,có,có,có,2026-01-05,,
-TNM010,Phạm Thị B,b@congty.com,Ocean,Head,81234568,có,có,có,2025-06-01,,
-TNM020,Trần Văn C,c@congty.com,,Admin,,có,không,có,2024-03-01,,
-TNM030,Lê Văn D,d@congty.com,,CEO,,không,không,có,2020-01-01,,
+PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory
+TNM001,Nguyễn Văn A,a@congty.com,Ocean,Member,có,có,có,2026-01-05,,
+TNM010,Phạm Thị B,b@congty.com,Ocean,Head,có,có,có,2025-06-01,,
+TNM020,Trần Văn C,c@congty.com,,Admin,có,không,có,2024-03-01,,
+TNM030,Lê Văn D,d@congty.com,,CEO,không,không,có,2020-01-01,,
 ```
 
 `nghi-phep.csv` (`Type` là `P`, `Ô` hoặc `KL`; `Half` là `Cả ngày`, `Sáng` hoặc `Chiều`):

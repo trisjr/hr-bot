@@ -5,12 +5,12 @@ import { notice, type BotDeps } from './deps.js';
 import { handleAbsenceDecision } from './handlers/absence.js';
 import { handleDecision, handleReopen } from './handlers/approval.js';
 import { handleLateReason } from './handlers/late.js';
-import { handleLogworkWrite, handleRecheckLogwork } from './handlers/logwork.js';
+import { handleLogworkWrite } from './handlers/logwork.js';
 import { handlePunch } from './handlers/punch.js';
 import type { ActionResult } from './view.js';
 
 /** Verb mà thẻ thuộc về một người: chỉ chính người đó được bấm. */
-const OWNED_VERBS = new Set(['punch', 'lateReason', 'recheckLogwork', 'addLogwork', 'editLogwork', 'deleteLogwork']);
+const OWNED_VERBS = new Set(['punch', 'lateReason', 'addLogwork', 'editLogwork', 'deleteLogwork']);
 
 /**
  * Xử lý một lượt bấm. `actor` phải lấy qua `employeeByUpn` (chỉ nhân viên `Active`); router tin `actor`
@@ -34,8 +34,6 @@ export async function routeAction(
       return handlePunch(deps, actor, a);
     case 'lateReason':
       return handleLateReason(deps, actor, a);
-    case 'recheckLogwork':
-      return handleRecheckLogwork(deps, actor, a);
     case 'addLogwork':
     case 'editLogwork':
     case 'deleteLogwork':

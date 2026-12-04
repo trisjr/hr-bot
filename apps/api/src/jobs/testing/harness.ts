@@ -3,12 +3,11 @@ import { FIXTURE_EMPLOYEES, SHIFTS, type TestLogger } from '../../bot/testing/fi
 import type { BotDeps } from '../../bot/deps.js';
 import { LoggingCardSender } from '../../bot/logging-card-sender.js';
 import { attendanceRules } from '../../domain/index.js';
-import { withLogworkCutover } from '../../data/logwork-source.js';
+import { createLogworkSource } from '../../data/logwork-source.js';
 import { createMonthlyExporter } from '../../export/index.js';
 import type { SiteDeps } from '../../site/deps.js';
 import { createReportBuilder, createReportDatasetLoader } from '../../reports/index.js';
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
-import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
 import { InMemoryExportStore } from '../../shared/fakes/in-memory-export-store.js';
 import { InMemoryEmployeeWriter } from '../../shared/fakes/in-memory-employee-writer.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
@@ -31,8 +30,6 @@ export interface HarnessOptions {
   employees?: Omit<Employee, 'id'>[];
   /** Mặc định `HARNESS_OWNER_EMAIL`. */
   ownerEmail?: string;
-  /** Thứ 2 cutover logwork (ADR 0003). Mặc định `null`: mọi ngày đọc ClickUp (`logwork`). */
-  logworkCutover?: LocalDate;
 }
 
 export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
@@ -58,7 +55,6 @@ export function createHarness(options: HarnessOptions) {
   const recorder = new RecordingCardSender(clock);
   const faults = new FaultyCardSender(recorder);
   const cards = new LoggingCardSender(faults, repos.botState);
-  const logwork = new FakeLogworkSource();
   const rules = attendanceRules;
   const shifts = options.shifts ?? SHIFTS;
   const goLiveDate = options.goLiveDate ?? parseLocalDate('2026-12-01');
@@ -73,7 +69,6 @@ export function createHarness(options: HarnessOptions) {
     goLiveDate,
     site: { baseUrl: 'https://hr.example.com', sessionSecret: 'harness-session-secret-0123456789ab' },
     ownerEmail: options.ownerEmail ?? HARNESS_OWNER_EMAIL,
-    logwork: { cutoverDate: options.logworkCutover ?? null },
   };
   const dataRepos = {
     ...repos,
@@ -88,7 +83,7 @@ export function createHarness(options: HarnessOptions) {
   const jobDeps: JobDeps = {
     clock,
     rules,
-    logwork: withLogworkCutover({ clickUp: logwork, entries: repos.logworkEntries, cutoverDate: config.logwork.cutoverDate }),
+    logwork: createLogworkSource(repos.logworkEntries),
     cards,
     exporter,
     logger,
@@ -112,8 +107,6 @@ export function createHarness(options: HarnessOptions) {
     exportStore,
     recorder,
     cards,
-    /** Bản giả của ClickUp; jobs và handler đọc qua `jobDeps.logwork` (ghép với mốc cutover). */
-    logwork,
     rules,
     logger,
     config,

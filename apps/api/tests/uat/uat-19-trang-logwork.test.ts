@@ -8,15 +8,15 @@ import { FIXTURE_EMPLOYEES, vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
 import { checkOutOf, d, messageIn, SiteSim, viewIn } from './support.js';
 
-/** Thứ 2 cutover. */
-const CUTOVER = '2026-12-07';
+/** Thứ 2. */
+const MONDAY = '2026-12-07';
 const CATEGORIES = ['HR Bot', 'Internal'];
 const LINE = { category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' };
 const FULL_DAY = { inMorning: '08:00', outMorning: '12:00', inAfternoon: '13:30', outAfternoon: '17:30' };
 
 /** Hạng mục `CATEGORIES` do Admin thêm sẵn (#67). */
 async function setup(date: string) {
-  const h = createHarness({ now: vn(date, '07:55'), employees: FIXTURE_EMPLOYEES, logworkCutover: d(CUTOVER) });
+  const h = createHarness({ now: vn(date, '07:55'), employees: FIXTURE_EMPLOYEES });
   for (const name of CATEGORIES) await h.repos.logworkCategories.add(name);
   return { h, sim: new SiteSim(h) };
 }
@@ -43,21 +43,21 @@ async function runJobsAt(h: Awaited<ReturnType<typeof setup>>['h'], date: string
 
 describe('Sửa logwork của ngày trước trong tháng chưa chốt (#59)', () => {
   it('thêm dòng cho ngày trước: LogworkStatus và ClickUpTasks của ngày đó cập nhật; xóa dòng cuối về Không', async () => {
-    const { h, sim } = await setup(CUTOVER);
-    await sim.fullDay('TNM001', CUTOVER, FULL_DAY);
-    await runJobsAt(h, CUTOVER, '23:59');
-    expect((await sim.record('TNM001', CUTOVER))?.logworkStatus).toBe('Không');
+    const { h, sim } = await setup(MONDAY);
+    await sim.fullDay('TNM001', MONDAY, FULL_DAY);
+    await runJobsAt(h, MONDAY, '23:59');
+    expect((await sim.record('TNM001', MONDAY))?.logworkStatus).toBe('Không');
 
     sim.at('2026-12-09', '10:00');
-    const added = viewIn(await sim.addLogworkOn('TNM001', CUTOVER, LINE));
-    expect(await sim.record('TNM001', CUTOVER)).toMatchObject({
+    const added = viewIn(await sim.addLogworkOn('TNM001', MONDAY, LINE));
+    expect(await sim.record('TNM001', MONDAY)).toMatchObject({
       logworkStatus: 'Có',
       clickUpTasks: 'HR Bot — Viết API logwork (Status: In Progress)',
     });
 
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
-    viewIn(await sim.deleteLogworkOn('TNM001', CUTOVER, lineId));
-    expect(await sim.record('TNM001', CUTOVER)).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
+    viewIn(await sim.deleteLogworkOn('TNM001', MONDAY, lineId));
+    expect(await sim.record('TNM001', MONDAY)).toMatchObject({ logworkStatus: 'Không', clickUpTasks: null });
   });
 
   it('tháng đã chốt (từ 10:30 ngày 1 tháng sau): thêm, sửa, xóa đều bị từ chối, bản ghi giữ nguyên; 10:29 vẫn ghi được', async () => {
@@ -100,7 +100,7 @@ describe('Sửa logwork của ngày trước trong tháng chưa chốt (#59)', (
 });
 
 describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () => {
-  it('liệt kê ngày làm việc từ cutover tới hôm nay, mới nhất trước, cả ngày có và chưa có logwork; bỏ cuối tuần, ngày lễ', async () => {
+  it('liệt kê ngày làm việc từ GoLiveDate tới hôm nay, mới nhất trước, cả ngày có và chưa có logwork; bỏ cuối tuần, ngày lễ', async () => {
     const { h, sim } = await setup('2026-12-14');
     h.repos.holidays.seed([{ date: d('2026-12-11'), name: 'Nghỉ bù' }]);
     await h.cache.refresh();
@@ -113,12 +113,21 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
     expect(page).toMatchObject({
       month: '2026-12',
       required: true,
-      cutoverDate: CUTOVER,
       closesAt: vn('2027-01-01', '10:30').toISOString(),
       closed: false,
       categories: CATEGORIES,
     });
-    expect(page.days.map((x) => x.date)).toEqual(['2026-12-14', '2026-12-10', '2026-12-09', '2026-12-08', '2026-12-07']);
+    expect(page.days.map((x) => x.date)).toEqual([
+      '2026-12-14',
+      '2026-12-10',
+      '2026-12-09',
+      '2026-12-08',
+      '2026-12-07',
+      '2026-12-04',
+      '2026-12-03',
+      '2026-12-02',
+      '2026-12-01',
+    ]);
     expect(entriesOn(page, '2026-12-08')).toEqual([LINE, meeting]);
     expect(entriesOn(page, '2026-12-09')).toEqual([]);
     expect((await sim.logworkPage('TNM001', '2026-11')).days).toEqual([]);
@@ -137,6 +146,10 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
       ['2026-12-09', false],
       ['2026-12-08', true],
       ['2026-12-07', false],
+      ['2026-12-04', false],
+      ['2026-12-03', false],
+      ['2026-12-02', false],
+      ['2026-12-01', false],
     ]);
 
     // Ngày nghỉ phép vẫn ghi được logwork.
@@ -148,7 +161,7 @@ describe('Trang Logwork: các ngày làm việc của một tháng (#59)', () =>
 
   it('người không phải logwork: trang không có ngày nào', async () => {
     const { sim } = await setup('2026-12-10');
-    expect(await sim.logworkPage('TNM003', '2026-12')).toMatchObject({ required: false, days: [] });
+    expect(await sim.logworkPage('TNM020', '2026-12')).toMatchObject({ required: false, days: [] });
   });
 });
 
@@ -159,35 +172,35 @@ describe('Gợi ý dòng In Progress của ngày logwork gần nhất (#59)', ()
   const asSuggested = ({ category, content }: typeof A) => ({ category, content });
 
   it('form của ngày sau gợi ý các dòng In Progress của ngày logwork gần nhất trước nó, trên màn Check-out lẫn trang Logwork', async () => {
-    const { h, sim } = await setup(CUTOVER);
-    sim.at(CUTOVER, '17:00');
-    for (const line of [A, B, C]) viewIn(await sim.addLogworkOn('TNM001', CUTOVER, line));
+    const { h, sim } = await setup(MONDAY);
+    sim.at(MONDAY, '17:00');
+    for (const line of [A, B, C]) viewIn(await sim.addLogworkOn('TNM001', MONDAY, line));
 
     // 08/12 không logwork; 09/12 là hôm nay.
-    const fromCutover = { from: CUTOVER, lines: [asSuggested(A), asSuggested(C)] };
+    const fromMonday = { from: MONDAY, lines: [asSuggested(A), asSuggested(C)] };
     const shown = await sim.punchView('TNM001', '2026-12-09', 'CHECK_OUT', 'Chiều');
-    expect(checkOutOf(shown).logworkEditor?.suggestion).toEqual(fromCutover);
+    expect(checkOutOf(shown).logworkEditor?.suggestion).toEqual(fromMonday);
     const page = await sim.logworkPage('TNM001', '2026-12');
-    expect(suggestionOn(page, '2026-12-09')).toEqual(fromCutover);
-    expect(suggestionOn(page, '2026-12-08')).toEqual(fromCutover);
-    expect(suggestionOn(page, CUTOVER)).toBeNull();
+    expect(suggestionOn(page, '2026-12-09')).toEqual(fromMonday);
+    expect(suggestionOn(page, '2026-12-08')).toEqual(fromMonday);
+    expect(suggestionOn(page, MONDAY)).toBeNull();
 
     // Dòng đã có trong ngày (cùng hạng mục, nội dung) thì không gợi ý nữa.
     const carried = viewIn(await sim.addLogworkOn('TNM001', '2026-12-09', { ...A, status: 'Done' }));
-    expect(checkOutOf(carried).logworkEditor?.suggestion).toEqual({ from: CUTOVER, lines: [asSuggested(C)] });
+    expect(checkOutOf(carried).logworkEditor?.suggestion).toEqual({ from: MONDAY, lines: [asSuggested(C)] });
 
     // Hạng mục ngừng dùng không còn trong form nên không gợi ý; hết dòng thì không có gợi ý.
     const internal = (await h.repos.logworkCategories.list()).find((c) => c.name === 'Internal')!;
     await h.repos.logworkCategories.update(internal.id, { active: false });
     const after = await sim.logworkPage('TNM001', '2026-12');
     expect(suggestionOn(after, '2026-12-09')).toBeNull();
-    expect(suggestionOn(after, '2026-12-08')).toEqual({ from: CUTOVER, lines: [asSuggested(A)] });
+    expect(suggestionOn(after, '2026-12-08')).toEqual({ from: MONDAY, lines: [asSuggested(A)] });
   });
 
   it('chưa có logwork nào trước ngày đó: không có gợi ý', async () => {
-    const { sim } = await setup(CUTOVER);
-    const shown = await sim.punchView('TNM001', CUTOVER, 'CHECK_OUT', 'Chiều');
+    const { sim } = await setup(MONDAY);
+    const shown = await sim.punchView('TNM001', MONDAY, 'CHECK_OUT', 'Chiều');
     expect(checkOutOf(shown).logworkEditor?.suggestion).toBeNull();
-    expect(suggestionOn(await sim.logworkPage('TNM001', '2026-12'), CUTOVER)).toBeNull();
+    expect(suggestionOn(await sim.logworkPage('TNM001', '2026-12'), MONDAY)).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import { exportMonth } from '../../src/bot/commands/export.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { LoggingCardSender } from '../../src/bot/logging-card-sender.js';
 import { SHIFTS } from '../../src/bot/testing/fixtures.js';
+import { createLogworkSource } from '../../src/data/logwork-source.js';
 import { createPgRepos } from '../../src/data/postgres/index.js';
 import { openTestDatabase } from '../../src/data/testing/pglite.js';
 import { attendanceRules } from '../../src/domain/index.js';
@@ -15,7 +16,6 @@ import { createMonthlyExporter } from '../../src/export/index.js';
 import { createJobs, createRepoCache } from '../../src/jobs/index.js';
 import { createReportDatasetLoader } from '../../src/reports/index.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
-import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
 import {
   ADMIN,
@@ -75,10 +75,9 @@ export async function xuatcongOnPostgres() {
     goLiveDate: GO_LIVE,
     site: { baseUrl: 'https://hr.example.com', sessionSecret: 'uat-session-secret-0123456789abcdef' },
     ownerEmail: 'owner@tenomad.test',
-    logwork: { cutoverDate: null },
   };
   const cards = new LoggingCardSender(new RecordingCardSender(clock), data.botState);
-  const logwork = new FakeLogworkSource();
+  const logwork = createLogworkSource(db.logworkEntries);
   const jobs = createJobs({
     clock,
     rules: attendanceRules,

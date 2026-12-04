@@ -8,9 +8,6 @@ export interface Window {
   end: Date;
 }
 
-/** Thẻ Check-out chiều chỉ hiện danh sách logwork trước mốc này (design mục 8). */
-export const LOGWORK_SHOWN_UNTIL: LocalTime = parseLocalTime('18:00');
-
 /**
  * Thẻ Check-out chiều đóng lúc 23:59 của `workDate` (design mục 8: khung 17:30–23:59, nửa mở).
  * Cùng mốc với `AFTERNOON_OUT_CLOSES_AT` / `punchClosesAt` trong `src/domain/shift.ts` và job 23:59.

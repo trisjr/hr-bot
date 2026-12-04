@@ -28,7 +28,6 @@ function person(personnelId: string, fullName: string, role: Role, unit: string 
     email: `${personnelId.toLowerCase()}@tenomad.test`,
     unit,
     role,
-    clickUpUserId: null,
     attendanceRequired: true,
     logworkRequired: false,
     active: true,

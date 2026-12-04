@@ -48,7 +48,6 @@ export async function logworkMonth(deps: SiteDeps, employee: Employee, month: Mo
   const base = {
     month: `${month.year}-${pad(month.month)}`,
     person: { personnelId: employee.personnelId, fullName: employee.fullName },
-    cutoverDate: deps.config.logwork.cutoverDate,
     closesAt: closesAt.toISOString(),
     closed: now >= closesAt,
   };

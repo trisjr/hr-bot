@@ -8,7 +8,6 @@ const samples: Record<string, { data: Record<string, unknown>; required: string;
     required: 'choice',
   },
   lateReason: { data: { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng', reason: 'kẹt xe' }, required: 'shift' },
-  recheckLogwork: { data: { personnelId: 'TNM001', workDate: '2026-12-07' }, required: 'workDate' },
   decide: {
     data: { requestId: 'REQ-1', decision: 'pending', note: '', from: 'approval', version: '0' },
     required: 'version',
@@ -64,8 +63,9 @@ describe('parseActionData', () => {
     expect(p).toMatchObject({ personnelId: null });
   });
 
-  test('verb lạ thì null', () => {
+  test('verb lạ hoặc đã gỡ thì null', () => {
     expect(parseActionData('foo', {})).toBeNull();
+    expect(parseActionData('recheckLogwork', { personnelId: 'TNM001', workDate: '2026-12-07' })).toBeNull();
   });
 
   test('data không phải object thì null', () => {

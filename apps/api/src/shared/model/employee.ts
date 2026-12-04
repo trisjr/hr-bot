@@ -12,7 +12,6 @@ export interface Employee {
   /** Admin và CEO có thể không thuộc Unit nào. */
   unit: string | null;
   role: Role;
-  clickUpUserId: string | null;
   attendanceRequired: boolean;
   logworkRequired: boolean;
   active: boolean;
@@ -21,7 +20,7 @@ export interface Employee {
   unitHistory: string | null;
 }
 
-/** Người có logwork để đọc. Đổi nguồn logwork thì chỉ sửa điều kiện ở đây. */
+/** Người phải logwork: chỉ theo `LogworkRequired` (ADR 0003). */
 export function logworkApplies(employee: Employee): boolean {
-  return employee.logworkRequired && employee.clickUpUserId !== null;
+  return employee.logworkRequired;
 }

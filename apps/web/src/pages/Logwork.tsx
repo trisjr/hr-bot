@@ -90,7 +90,7 @@ type DayTarget = { personnelId: string; workDate: string };
 
 /**
  * Bảng tháng: các tuần làm việc, mỗi ô một ngày nhập logwork tô theo trạng thái và dẫn tới panel của ngày đó. Ngày
- * không nhập logwork (lễ, chưa tới, trước cutover) chỉ có số mờ.
+ * không nhập logwork (lễ, chưa tới) chỉ có số mờ.
  */
 function MonthIndex({ data }: { data: LogworkMonthDto }) {
   const byDate = new Map(data.days.map((d) => [d.date, d]));
@@ -305,12 +305,6 @@ function DayPanel({
   );
 }
 
-function noDaysText({ month, cutoverDate }: LogworkMonthDto): string {
-  if (cutoverDate === null) return 'Logwork is not entered on this site yet.';
-  if (month < cutoverDate.slice(0, 7)) return `Logwork before ${formatDate(cutoverDate)} is read from ClickUp.`;
-  return 'This month has no working days to log yet.';
-}
-
 function LogworkMonth({ data, own, onChanged }: { data: LogworkMonthDto; own: boolean; onChanged: () => void }) {
   const writes = useLogworkWrites(onChanged);
   const icon = <ClipboardListIcon className="size-5" aria-hidden="true" />;
@@ -329,7 +323,7 @@ function LogworkMonth({ data, own, onChanged }: { data: LogworkMonthDto; own: bo
   if (data.days.length === 0) {
     return (
       <EmptyState title="No working days to log" icon={icon}>
-        {noDaysText(data)}
+        This month has no working days to log yet.
       </EmptyState>
     );
   }

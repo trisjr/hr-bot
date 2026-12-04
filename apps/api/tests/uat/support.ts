@@ -14,7 +14,6 @@ import type { Harness } from '../../src/jobs/testing/harness.js';
 import { recordIdOf, type ShiftName } from '../../src/shared/model/attendance.js';
 import type { Employee } from '../../src/shared/model/employee.js';
 import { targetLabel, type CardIntent } from '../../src/shared/ports/card-sender.js';
-import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
 import { sessionCookie } from '../../src/site/testing.js';
@@ -49,20 +48,18 @@ export class SiteSim {
   }
 
   /**
-   * Màn chấm công người nhận thấy lúc đầu khung (08:00, 12:00, 13:30, 17:30). `logwork` là kết quả jobs đọc ClickUp lúc 17:30.
-   * Clock được đặt về giờ gửi.
+   * Màn chấm công người nhận thấy lúc đầu khung (08:00, 12:00, 13:30, 17:30). Clock được đặt về giờ gửi.
    */
   async punchView(
     personnelId: string,
     date: string,
     card: 'CHECK_IN' | 'CHECK_OUT',
     shift: ShiftName,
-    logwork: DailyLogwork | null = null,
   ): Promise<View> {
     this.at(date, SENT_AT[card][shift]);
     const workDate = parseLocalDate(date);
     const intent: ViewIntent =
-      card === 'CHECK_IN' ? { kind: 'CHECK_IN', workDate, shift } : { kind: 'CHECK_OUT', workDate, shift, logwork };
+      card === 'CHECK_IN' ? { kind: 'CHECK_IN', workDate, shift } : { kind: 'CHECK_OUT', workDate, shift };
     return this.viewFor(personnelId, intent);
   }
 
@@ -171,9 +168,8 @@ export class SiteSim {
     card: 'CHECK_IN' | 'CHECK_OUT',
     shift: ShiftName,
     time: string,
-    logwork: DailyLogwork | null = null,
   ): Promise<View> {
-    const sent = await this.punchView(personnelId, date, card, shift, logwork);
+    const sent = await this.punchView(personnelId, date, card, shift);
     this.at(date, time);
     return this.pressPunch(personnelId, sent);
   }

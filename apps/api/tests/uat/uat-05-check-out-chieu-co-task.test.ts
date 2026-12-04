@@ -1,54 +1,43 @@
 /**
  * UAT #5. Spec gốc mục III: "Đúng 17:30 gửi thẻ Check-out chiều (Có task) → Thẻ hiển thị task ClickUp hôm nay → Bấm xác
  * nhận hoàn thành 1.0 công."
- * Design: mục 8 (trang Check-out chiều 17:30, hiện logwork hôm nay trước 18:00), mục 10 (đọc logwork theo ngày, đặt
- * LogworkStatus lúc Check-out chiều, cột ClickUpTasks), mục 7 (đủ 2 ca hợp lệ là X).
- * Spec khác design: mã task dạng "#TNM-101" được thay bằng các dòng logwork (design 13 #7). Thông báo 17:30 do jobs gửi
- * (phần 2); ở đây dựng trang từ đúng `CardIntent` jobs sẽ gửi, kèm kết quả đọc ClickUp lúc 17:30.
- * Phần cần môi trường thật: logwork đọc từ task ClickUp thật (E3 token, E4 task mẫu).
+ * Design: mục 8 (trang Check-out chiều 17:30), mục 10 (đặt LogworkStatus lúc Check-out chiều, cột ClickUpTasks), mục 7
+ * (đủ 2 ca hợp lệ là X); ADR 0003 (logwork là các dòng nhập trên site, hiện trên màn Check-out chiều).
+ * Spec khác design: task ClickUp được thay bằng các dòng logwork nhập trên site (issue #63 bỏ ClickUp). Thông báo 17:30
+ * do jobs gửi (phần 2); ở đây dựng trang từ đúng `CardIntent` jobs sẽ gửi.
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
-import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
-import { parseLocalTime } from '../../src/shared/time.js';
 import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
-const LOGWORK: DailyLogwork = {
-  status: 'Có',
-  lines: [
-    { time: parseLocalTime('09:00'), category: 'HR Bot', content: 'Viết test UAT', status: 'Done' },
-    { time: parseLocalTime('14:00'), category: 'HR Bot', content: 'Soát design', status: 'In Progress' },
-  ],
-  error: null,
-};
+const LINES = [
+  { category: 'HR Bot', content: 'Viết test UAT', status: 'Done' },
+  { category: 'HR Bot', content: 'Soát design', status: 'In Progress' },
+] as const;
 
 async function morningAndAfternoonIn() {
   const h = createHarness({ now: vn(DAY, '07:55') });
   const sim = new SiteSim(h);
-  h.logwork.setDaily('TNM001', d(DAY), LOGWORK);
+  for (const line of LINES) await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: d(DAY), ...line });
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
-  // Jobs đọc ClickUp lúc 17:30 rồi gửi thông báo kèm kết quả.
-  sim.at(DAY, '17:30');
-  const read = await h.logwork.getDailyLogwork({ personnelId: 'TNM001' }, d(DAY));
-  const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
+  const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều');
   return { h, sim, sent };
 }
 
-describe('UAT #5: màn Check-out chiều 17:30 khi có task ClickUp', () => {
-  it('màn 17:30 mang các dòng logwork hôm nay, cho bấm Xác nhận check-out, không có cảnh báo', async () => {
+describe('UAT #5: màn Check-out chiều 17:30 khi có logwork', () => {
+  it('màn 17:30 mang các dòng logwork hôm nay, cho bấm Xác nhận check-out', async () => {
     const { sent } = await morningAndAfternoonIn();
     const view = checkOutOf(sent);
     expect(view.state).toEqual({ kind: 'open' });
-    expect(view.logwork).toEqual(LOGWORK);
-    expect(view.logwork?.status).toBe('Có');
+    expect(view.logworkEditor?.entries.map(({ category, content, status }) => ({ category, content, status }))).toEqual(LINES);
   });
 
   it('bấm xác nhận lúc 17:35: ghi Out chiều, ngày đủ 1.0 công (X), LogworkStatus Có, ClickUpTasks lưu các dòng logwork', async () => {
-    const { h, sim, sent } = await morningAndAfternoonIn();
+    const { sim, sent } = await morningAndAfternoonIn();
     sim.at(DAY, '17:35');
     const after = await sim.pressPunch('TNM001', sent);
 
@@ -66,13 +55,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có task ClickUp', () => {
       earlyMinutes: 0,
       shortfallMinutes: 0,
       logworkStatus: 'Có',
-      clickUpTasks: '[09:00] HR Bot — Viết test UAT (Status: Done)\n[14:00] HR Bot — Soát design (Status: In Progress)',
+      clickUpTasks: 'HR Bot — Viết test UAT (Status: Done)\nHR Bot — Soát design (Status: In Progress)',
     });
-    // Design mục 10: lúc Check-out chiều bot đọc lại ClickUp để đặt LogworkStatus.
-    const reads = h.logwork.calls.filter((c) => c.method === 'getDailyLogwork');
-    expect(reads.length).toBe(2);
-    expect(reads.every((c) => c.args[0] === 'TNM001' && c.args[1] === DAY)).toBe(true);
   });
-
-  it.skip('cần E3, E4: trang 17:30 hiện logwork đọc từ task ClickUp thật của người test (token hr-bot, task logwork tuần)', () => {});
 });

@@ -1,6 +1,6 @@
 # HR Bot
 
-Chấm công 2 ca mỗi ngày, kiểm tra logwork ClickUp, báo cáo và bảng công tháng cho Tenomad. Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md), thiết kế ở [docs/superpowers/specs/](docs/superpowers/specs/).
+Chấm công 2 ca mỗi ngày, logwork nhập trên site, báo cáo và bảng công tháng cho Tenomad. Thuật ngữ nằm ở [GLOSSARY.md](GLOSSARY.md), thiết kế ở [docs/superpowers/specs/](docs/superpowers/specs/).
 
 ## Cấu trúc
 
@@ -8,7 +8,7 @@ pnpm monorepo:
 
 | Thư mục | Nội dung |
 | :--- | :--- |
-| `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu PostgreSQL, ClickUp, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
+| `apps/api` | Service Node.js/TypeScript (Hono): domain chấm công, dữ liệu PostgreSQL, jobs, báo cáo, gửi thông báo Teams qua flow Power Automate, JSON `/api/*`, đăng nhập magic link (`/dang-nhap`, `/auth/*`), và phục vụ bản build của web |
 | `apps/web` | Site HR: Vite + React SPA, gọi `/api/*` (xem [apps/web/DESIGN.md](apps/web/DESIGN.md)) |
 | `packages/contract` | Kiểu DTO dùng chung giữa API và web |
 | `docs/` | Thiết kế, plan, [hướng dẫn triển khai](docs/deploy.md), [hướng dẫn dựng flow thông báo](docs/power-automate-flow.md) |
@@ -25,7 +25,7 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` chạy song song hai tiến trình, không cần `.env` thật (không cần flow Power Automate, ClickUp):
+`pnpm dev` chạy song song hai tiến trình, không cần `.env` thật (không cần flow Power Automate):
 
 - API dữ liệu giả (`apps/api/scripts/dev-fake.ts`) ở `http://127.0.0.1:3978`.
 - Vite ở `http://localhost:5173`, proxy `/api`, `/auth`, `/dev-login` sang API.
@@ -52,7 +52,7 @@ Từ gốc repo:
 | `pnpm lint` | ESLint mọi workspace |
 | `pnpm build` | Build web ra `apps/web/dist` (có `tsc --noEmit` trước). API chạy bằng `tsx`, không có bước build |
 | `pnpm start` | API production: `NODE_ENV=production`, phục vụ luôn bản build của web |
-| `pnpm dev:api` | API thật với `apps/api/.env`: Postgres ở `DATABASE_URL` (tự tạo schema), ClickUp thật; để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
+| `pnpm dev:api` | API thật với `apps/api/.env`: Postgres ở `DATABASE_URL` (tự tạo schema); để trống `NOTIFY_FLOW_URLS` thì thông báo chỉ ghi log, link đăng nhập lấy bằng `login-link` |
 
 Lệnh riêng một workspace: `pnpm --filter @hr-bot/api <script>` hoặc `pnpm --filter @hr-bot/web <script>`. Script vận hành của API:
 
@@ -82,7 +82,6 @@ Nạp từ `apps/api/.env` khi chạy `pnpm dev:api` (mẫu: `apps/api/.env.exam
 | `DATA_DIR` | không | Thư mục chứa `exports/` (file xuất công), mặc định `./data` (tính từ thư mục chạy, tức `apps/api`; production nên đặt đường dẫn tuyệt đối) |
 | `NOTIFY_FLOW_URLS` | production | URL các bản flow Power Automate gửi thông báo Teams, cách nhau dấu phẩy, mọi URL https. Development để trống thì chỉ ghi log |
 | `NOTIFY_FLOW_SECRET` | production | Secret gửi trong header `X-HR-Secret`, chung cho mọi bản flow |
-| `CLICKUP_API_TOKEN`, `CLICKUP_TEAM_ID` | có | Đọc logwork ClickUp |
 | `DEV_CLOCK_START` | không | Chỉ dev: coi như service khởi động tại mốc ISO này. Dev-fake cũng nhận biến này |
 | `TRUST_PROXY` | không | `loopback` (mặc định): chỉ tin `X-Forwarded-For` khi kết nối từ loopback (Caddy cùng máy). `private`: tin cả kết nối từ mạng nội bộ (10/8, 172.16/12, 192.168/16, fc00::/7), dùng sau Traefik của Dokploy; image Docker đặt sẵn. Không mở cổng API ra ngoài khi dùng `private` |
 | `WEB_DIST_DIR` | không | Thư mục bản build của web. Bỏ trống thì dùng `apps/web/dist`; đường dẫn tương đối tính từ thư mục chạy API. Không có `index.html` thì service vẫn chạy, các trang web trả 503 |

@@ -18,7 +18,6 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
   month: MONTH,
   person: { personnelId: 'P1', fullName: 'Nguyễn Văn A' },
   required: true,
-  cutoverDate: '2026-12-07',
   closesAt: '2027-01-01T03:30:00.000Z',
   closed: false,
   categories: ['Dev', 'Review'],
@@ -48,7 +47,7 @@ const saved: ActionResultDto = {
   kind: 'view',
   view: {
     kind: 'checkOut',
-    view: { personnelId: 'P1', workDate: '2026-12-07', shift: 'Chiều', logwork: null, logworkEditor: null, state: { kind: 'open' } },
+    view: { personnelId: 'P1', workDate: '2026-12-07', shift: 'Chiều', logworkEditor: null, state: { kind: 'open' } },
   },
 };
 
@@ -172,6 +171,7 @@ test('tháng trước: có tháng sau và nút về tháng này', async () => {
   expect(await screen.findByRole('link', { name: 'Next month' })).toHaveAttribute('href', '/logwork/2026-12');
   expect(screen.getByRole('link', { name: 'This month' })).toHaveAttribute('href', '/logwork/2026-12');
   expect(screen.getByRole('link', { name: 'Previous month' })).toHaveAttribute('href', '/logwork/2026-10');
+  expect(screen.getByText('This month has no working days to log yet.')).toBeInTheDocument();
 });
 
 test('tháng sai định dạng: trang không tìm thấy, không gọi API', async () => {

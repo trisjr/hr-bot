@@ -40,7 +40,7 @@ export interface BotDeps {
   botState: BotStateRepo;
   logworkEntries: LogworkEntryRepo;
   logworkCategories: LogworkCategoryRepo;
-  config: Pick<Config, 'shifts' | 'goLiveDate' | 'site' | 'ownerEmail' | 'logwork'>;
+  config: Pick<Config, 'shifts' | 'goLiveDate' | 'site' | 'ownerEmail'>;
 }
 
 /** Lỗi, từ chối, yêu cầu không hợp lệ: chỉ báo người bấm, không đổi màn hình đang xem. */

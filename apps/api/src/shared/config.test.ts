@@ -7,8 +7,6 @@ const valid = {
   SITE_BASE_URL: 'https://hr.example.com',
   SESSION_SECRET: 's'.repeat(32),
   OWNER_EMAIL: 'owner@tenomad.com',
-  CLICKUP_API_TOKEN: 'token',
-  CLICKUP_TEAM_ID: 'team',
   DATABASE_URL: 'postgres://hr:pw@localhost:5432/hr_bot',
 };
 
@@ -92,10 +90,16 @@ describe('loadConfig', () => {
   });
 
   test('thiếu biến bắt buộc thì báo đủ tên biến', () => {
-    const e = errorOf({ ...valid, CLICKUP_API_TOKEN: undefined, GO_LIVE_DATE: undefined });
-    expect(e.variables).toEqual(expect.arrayContaining(['CLICKUP_API_TOKEN', 'GO_LIVE_DATE']));
-    expect(e.message).toContain('CLICKUP_API_TOKEN');
+    const e = errorOf({ ...valid, OWNER_EMAIL: undefined, GO_LIVE_DATE: undefined });
+    expect(e.variables).toEqual(expect.arrayContaining(['OWNER_EMAIL', 'GO_LIVE_DATE']));
+    expect(e.message).toContain('OWNER_EMAIL');
     expect(e.message).toContain('GO_LIVE_DATE');
+  });
+
+  test('không có biến CLICKUP_*: vẫn nạp được; .env cũ còn các biến đó cũng không lỗi', () => {
+    expect(() => loadConfig(valid)).not.toThrow();
+    expect(loadConfig(valid)).not.toHaveProperty('clickup');
+    expect(() => loadConfig({ ...valid, CLICKUP_API_TOKEN: 'token', CLICKUP_TEAM_ID: 'team' })).not.toThrow();
   });
 
   test('DATA_DIR mặc định ./data, DATABASE_URL giữ nguyên', () => {
@@ -138,25 +142,8 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid, ENTRA_CLIENT_ID: 'x', SHAREPOINT_SITE_ID: 'y' })).not.toThrow();
   });
 
-  test('LOGWORK_CUTOVER_DATE không đặt hoặc rỗng: chưa cutover', () => {
-    expect(loadConfig(valid).logwork).toEqual({ cutoverDate: null });
-    expect(loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '' }).logwork).toEqual({ cutoverDate: null });
-  });
-
-  test('LOGWORK_CUTOVER_DATE không phải Thứ 2 hoặc sai định dạng bị từ chối', () => {
-    for (const value of ['2026-12-08', '2026-12-13', '07/12/2026']) {
-      expect(errorOf({ ...valid, LOGWORK_CUTOVER_DATE: value }).variables).toEqual([
-        'LOGWORK_CUTOVER_DATE',
-      ]);
-    }
-  });
-
-  test('có LOGWORK_CUTOVER_DATE mà không có LOGWORK_CATEGORIES vẫn nạp được: hạng mục nằm trong DB (#67)', () => {
-    expect(loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '2026-12-07' }).logwork).toEqual({ cutoverDate: '2026-12-07' });
-    // Biến cũ còn sót trong env thì bị bỏ qua.
-    expect(loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '2026-12-07', LOGWORK_CATEGORIES: 'HR Bot' }).logwork).toEqual({
-      cutoverDate: '2026-12-07',
-    });
+  test('LOGWORK_CATEGORIES còn trong env thì bị bỏ qua: hạng mục nằm trong DB (#67)', () => {
+    expect(() => loadConfig({ ...valid, LOGWORK_CATEGORIES: 'HR Bot' })).not.toThrow();
   });
 
   test('giờ sai định dạng', () => {

@@ -37,13 +37,14 @@ describe('routeAction', () => {
     expect(await recordsOn(t)).toEqual([]);
   });
 
-  test('routeAction: verb OT, báo trước đi muộn và giải trình đã gỡ thì báo không hỗ trợ, không ghi', async () => {
+  test('routeAction: verb OT, báo trước đi muộn, giải trình và Kiểm tra lại logwork đã gỡ thì báo không hỗ trợ, không ghi', async () => {
     const t = makeTestDeps(vn('2026-12-12', '09:05'));
     const cases: [string, Record<string, unknown>][] = [
       ['otPunch', { personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' }],
       ['otRequest', { workDate: '2026-12-12', start: '09:00', end: '12:00', reason: 'release' }],
       ['lateNotice', { workDate: '2026-12-14', shift: 'Sáng', reason: 'đi khám' }],
       ['explain', { personnelId: 'TNM001', workDate: '2026-12-12', requestType: 'MISSING_PUNCH', shift: 'Chiều', reasonChoice: 'Quên bấm' }],
+      ['recheckLogwork', { personnelId: 'TNM001', workDate: '2026-12-12' }],
     ];
     for (const [verb, data] of cases) {
       expect(await route(t, 'TNM001', verb, data)).toEqual(notice('This action is no longer supported.'));
@@ -65,12 +66,6 @@ describe('routeAction', () => {
       await seedRecord(t, 'TNM001', { inMorning: at('08:20') });
       await route(t, 'TNM001', 'lateReason', { personnelId: 'TNM001', workDate: '2026-12-07', shift: 'Sáng', reason: 'kẹt xe' });
       expect(await t.repos.requests.get(requestIdOf('LATE_GRACE', D, 'TNM001', 'Sáng'))).not.toBeNull();
-    });
-
-    test('recheckLogwork', async () => {
-      const t = makeTestDeps(at('17:40'));
-      await route(t, 'TNM001', 'recheckLogwork', { personnelId: 'TNM001', workDate: '2026-12-07' });
-      expect(t.logwork.calls).toHaveLength(1);
     });
 
     test('decide', async () => {

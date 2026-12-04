@@ -144,8 +144,7 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
 
   // `LogworkStatus` theo việc (#61): Accept là `Đã giải trình`, Reject là `Không` dù ngày đã có dòng, còn mở thì theo dòng thật.
   if (request.type === 'NO_LOGWORK') {
-    // Đã quyết thì `logworkStatusOf` không xét dòng: không đọc (ngày trước cutover đọc ClickUp, có thể lỗi).
-    const daily = isOpenRequest(request.status) ? await deps.logwork.getDailyLogwork(requester, request.workDate) : null;
+    const daily = await deps.logwork.getDailyLogwork(requester, request.workDate);
     await write((current, ctx) => {
       const base = current ?? emptyRecord(requester, request.workDate);
       const logworkStatus = deps.rules.logworkStatusOf({

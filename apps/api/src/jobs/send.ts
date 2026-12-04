@@ -14,7 +14,7 @@ export interface SendItem {
   /** Dùng để tính `cardKey` và để gửi khi không có `prepare`. */
   intent: CardIntent;
   /**
-   * Dựng intent đầy đủ ngay trước khi gửi (đọc ClickUp, dựng báo cáo); chỉ gọi khi thẻ thật sự được gửi.
+   * Dựng intent đầy đủ ngay trước khi gửi (dựng báo cáo); chỉ gọi khi thẻ thật sự được gửi.
    * Phải cho cùng `cardKey` với `intent`. Ném lỗi thì cả lượt chạy lỗi (lỗi hạ tầng, Q6).
    */
   prepare?: () => Promise<CardIntent>;

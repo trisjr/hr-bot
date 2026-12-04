@@ -49,7 +49,6 @@ const NEW: NewEmployeeDto = {
   email: 'moi@tenomad.test',
   unit: 'Ocean',
   role: 'Member',
-  clickUpUserId: '',
   attendanceRequired: true,
   logworkRequired: true,
   active: true,
@@ -63,7 +62,6 @@ const EDIT: EmployeeUpdateDto = {
   email: 'tnm001@tenomad.test',
   unit: 'Ocean',
   role: 'Member',
-  clickUpUserId: 'cu1',
   attendanceRequired: true,
   logworkRequired: true,
   active: true,
@@ -105,7 +103,6 @@ test('GET trả mọi người (kể cả nghỉ việc), sắp theo mã, chỉ 
     [
       'active',
       'attendanceRequired',
-      'clickUpUserId',
       'email',
       'endDate',
       'fullName',
@@ -182,20 +179,18 @@ describe('PUT /api/employees/:personnelId', () => {
       email: 'A.Moi@tenomad.test',
       unit: 'Pixel',
       role: 'Head',
-      clickUpUserId: '',
       logworkRequired: false,
       active: false,
       endDate: '2026-11-30',
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A (đổi)', unit: 'Pixel', clickUpUserId: null });
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A (đổi)', unit: 'Pixel' });
     const after = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
     expect(after).toMatchObject({
       fullName: 'Nguyễn Văn A (đổi)',
       email: 'A.Moi@tenomad.test',
       unit: 'Pixel',
       role: 'Head',
-      clickUpUserId: null,
       logworkRequired: false,
       active: false,
       endDate: '2026-11-30',
@@ -273,8 +268,25 @@ describe('POST /api/employees/import', () => {
       active: false,
       endDate: '2026-11-30',
       unitHistory: 'Pixel→Ocean',
-      clickUpUserId: 'cu1',
     });
+  });
+
+  test('file cũ còn cột ClickUpUserId: vẫn nhập, cột đó bị bỏ qua', async () => {
+    const { h, upload } = await setup();
+    const res = await upload(
+      new File(
+        [
+          'PersonnelID,FullName,Email,Unit,Role,ClickUpUserId,AttendanceRequired,LogworkRequired,Active,StartDate\n' +
+            'TNM100,Người Mới,moi@tenomad.test,Ocean,Member,cu100,true,false,true,2026-12-01',
+        ],
+        'nv.csv',
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ created: 1, updated: 0 });
+    const e = (await h.siteDeps.employees.list()).find((x) => x.personnelId === 'TNM100')!;
+    expect(e).toMatchObject({ unit: 'Ocean', logworkRequired: false, startDate: '2026-12-01' });
+    expect(e).not.toHaveProperty('clickUpUserId');
   });
 
   test('có dòng lỗi: 400 liệt kê lỗi theo dòng, không ghi dòng nào', async () => {

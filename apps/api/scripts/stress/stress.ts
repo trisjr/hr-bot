@@ -7,7 +7,7 @@ import { loadDayContext } from '../../src/bot/day-write.js';
 import type { BotDeps } from '../../src/bot/deps.js';
 import { routeAction } from '../../src/bot/router.js';
 import { attendanceRules } from '../../src/domain/index.js';
-import { FakeLogworkSource } from '../../src/shared/fakes/fake-logwork-source.js';
+import { createLogworkSource } from '../../src/data/logwork-source.js';
 import { InMemoryBotStateRepo, InMemoryEmployeeRepo } from '../../src/shared/fakes/in-memory-repos.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
 import type { Clock } from '../../src/shared/ports/clock.js';
@@ -47,7 +47,6 @@ export function stressEmployees(startDate: LocalDate): Omit<Employee, 'id'>[] {
     email: `${personnelId.toLowerCase()}@stress.invalid`,
     unit: personnelId === STRESS_ADMIN ? null : STRESS_UNIT,
     role: personnelId === STRESS_HEAD ? 'Head' : personnelId === STRESS_ADMIN ? 'Admin' : 'Member',
-    clickUpUserId: null,
     attendanceRequired: true,
     logworkRequired: false,
     active: true,
@@ -70,7 +69,7 @@ export interface StressStores {
 /**
  * `BotDeps` cho stress: bản ghi, đơn, log, nghỉ phép, ngày lễ đi qua `stores` (repo Postgres);
  * nhân viên STRESS và nhật ký thẻ nằm trong bộ nhớ (`shared`, dùng chung giữa các instance); thẻ chỉ ghi lại trong
- * bộ nhớ, không gửi đi đâu; logwork không gọi ClickUp (người STRESS không phải logwork).
+ * bộ nhớ, không gửi đi đâu; logwork đọc dòng trong `stores` (người STRESS không phải logwork).
  */
 export function stressDeps(
   stores: StressStores,
@@ -80,7 +79,7 @@ export function stressDeps(
   return {
     clock: o.clock,
     rules: attendanceRules,
-    logwork: new FakeLogworkSource(),
+    logwork: createLogworkSource(stores.logworkEntries),
     cards: new RecordingCardSender(o.clock),
     exporter: { export: () => Promise.reject(new Error('Stress test không xuất bảng công')) },
     rescanLeaves: () => Promise.resolve(),

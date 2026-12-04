@@ -31,12 +31,12 @@ function fullDay(h: Harness, date: string, who: string[], times = ['08:02', '12:
   ]);
 }
 
-const logworkOk = (h: Harness, date: LocalDate) =>
-  h.logwork.setDaily('TNM001', date, {
-    status: 'Có',
-    lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'Làm job', status: 'Done' }],
-    error: null,
-  });
+/** Mọi người trong `REQUIRED` có một dòng logwork ngày `date`: job cuối ngày không có ngày thiếu logwork. */
+async function logworkOk(h: Harness, date: LocalDate) {
+  for (const personnelId of REQUIRED) {
+    await h.repos.logworkEntries.add({ personnelId, workDate: date, category: 'Dev', content: 'Làm job', status: 'Done' });
+  }
+}
 
 /** Chạy tiếp tới sáng hôm sau và khởi động lại process: không thêm thẻ nào. */
 async function expectNoMoreCards(h: Harness, nextMorning: Date) {
@@ -70,11 +70,13 @@ describe('D1: kịch bản ngày', () => {
       { at: vn(D, '12:03'), run: () => punch(h, 'TNM020', 'CHECK_OUT', 'Sáng') },
       { at: vn(D, '13:33'), run: () => punch(h, 'TNM020', 'CHECK_IN', 'Chiều') },
     ];
-    // TNM001 (có ClickUp) không có dòng logwork hôm nay: `FakeLogworkSource` trả `Không`.
+    // Không ai có dòng logwork hôm nay: 23:59 mỗi người phải logwork có ca X có một ngày thiếu logwork vào Nhóm Admin.
 
     await h.jobs.bootstrap();
     await runClock(h, vn('2026-12-08', '00:00'), events);
 
+    // TNM020, TNM021 là Admin, không phải logwork.
+    const MISSING_LOGWORK = except(REQUIRED, 'TNM020', 'TNM021');
     const morning = except(REQUIRED, 'TNM002', 'TNM021');
     const afternoon = except(REQUIRED, 'TNM021');
     expect(sentCards(h)).toEqual(
@@ -87,15 +89,21 @@ describe('D1: kịch bản ngày', () => {
         ...rows('14:00', 'ABSENT_DIGEST Chiều 1', ['TNM011', 'TNM012']),
         ...rows('17:30', 'CHECK_OUT Chiều', afternoon),
         ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
+        ...rows('23:59', 'APPROVAL', MISSING_LOGWORK.map(() => 'ADMIN_CHAT')),
       ]),
     );
+    const noLogwork = (await h.repos.requests.listInRange(D, D)).filter((r) => r.type === 'NO_LOGWORK');
+    expect(noLogwork.map((r) => r.personnelId).sort()).toEqual(MISSING_LOGWORK);
+    // Logwork là dòng nhập trên site: không có ADMIN_ALERT về đọc logwork, không bản ghi nào `Lỗi đọc`.
+    expect(h.recorder.sent.filter((s) => s.intent.kind === 'ADMIN_ALERT')).toEqual([]);
+    expect((await h.repos.attendance.listInRange(D, D)).filter((r) => r.logworkStatus === 'Lỗi đọc')).toEqual([]);
     await expectNoMoreCards(h, vn('2026-12-08', '07:55'));
   });
 
   test('ngày làm việc cuối tuần ISO (Thứ 6): thêm báo cáo tuần cho Admin và owner lúc 18:15, không gửi Head, CEO', async () => {
     const D = parseLocalDate('2026-12-11');
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
-    logworkOk(h, D);
+    await logworkOk(h, D);
     await h.jobs.bootstrap();
     await runClock(h, vn('2026-12-12', '00:00'), fullDay(h, D, REQUIRED));
 
@@ -117,7 +125,7 @@ describe('D1: kịch bản ngày', () => {
     const fri = parseLocalDate('2026-12-11');
     const h = createHarness({ now: vn(thu, '07:55'), goLiveDate: thu });
     h.repos.holidays.seed([{ date: fri, name: 'Lễ thử' }]);
-    logworkOk(h, thu);
+    await logworkOk(h, thu);
     await h.jobs.bootstrap();
     await runClock(h, vn('2026-12-12', '00:00'), fullDay(h, thu, REQUIRED));
 
@@ -141,7 +149,7 @@ describe('D1: kịch bản ngày', () => {
   test('ngày thường, Out chiều lúc 19:30: không thẻ OT, không slot OT, bản ghi không có giờ OT', async () => {
     const D = parseLocalDate('2026-12-08');
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
-    logworkOk(h, D);
+    await logworkOk(h, D);
     const events: ClockEvent[] = [
       ...fullDay(h, D, except(REQUIRED, 'TNM001')),
       ...fullDay(h, D, ['TNM001']).slice(0, 3),
@@ -178,7 +186,7 @@ describe('D1: kịch bản ngày', () => {
       onTimeWindowMinutes: 10,
     };
     const h = createHarness({ now: vn(D, '07:25'), goLiveDate: D, shifts });
-    logworkOk(h, D);
+    await logworkOk(h, D);
     await h.jobs.bootstrap();
     await runClock(h, vn('2026-12-09', '00:00'), fullDay(h, D, REQUIRED, ['07:31', '11:31', '13:01', '17:05']));
 

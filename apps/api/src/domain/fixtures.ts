@@ -40,7 +40,6 @@ export function employee(overrides: Partial<Employee> = {}): Employee {
     email: 'a@tenomad.vn',
     unit: 'Mountain',
     role: 'Member',
-    clickUpUserId: 'cu1',
     attendanceRequired: true,
     logworkRequired: true,
     active: true,

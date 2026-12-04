@@ -1,7 +1,7 @@
 // Chỉ test dùng.
 import { FakeClock } from '../../shared/fakes/fake-clock.js';
-import { FakeLogworkSource } from '../../shared/fakes/fake-logwork-source.js';
 import { createInMemoryRepos } from '../../shared/fakes/in-memory-repos.js';
+import { createLogworkSource } from '../../data/logwork-source.js';
 import { RecordingCardSender } from '../../shared/fakes/recording-card-sender.js';
 import { RecordingMonthlyExporter } from '../../shared/fakes/recording-monthly-exporter.js';
 import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance.js';
@@ -39,7 +39,6 @@ function person(personnelId: string, fullName: string, role: Role, unit: string 
     email: `${personnelId.toLowerCase()}@tenomad.test`,
     unit,
     role,
-    clickUpUserId: null,
     attendanceRequired: true,
     logworkRequired: role === 'Member' || role === 'Head',
     active: true,
@@ -51,7 +50,7 @@ function person(personnelId: string, fullName: string, role: Role, unit: string 
 }
 
 export const FIXTURE_EMPLOYEES: Omit<Employee, 'id'>[] = [
-  person('TNM001', 'Nguyễn Văn A', 'Member', 'Ocean', { clickUpUserId: 'cu1' }),
+  person('TNM001', 'Nguyễn Văn A', 'Member', 'Ocean'),
   person('TNM002', 'Trần Thị B', 'Member', null),
   person('TNM003', 'Lê Văn C', 'Member', 'Pixel'),
   person('TNM010', 'Phạm Head Ocean', 'Head', 'Ocean'),
@@ -74,7 +73,7 @@ export function makeTestDeps(start: Date) {
   const repos = createInMemoryRepos(clock);
   const people = repos.employees.seed(FIXTURE_EMPLOYEES);
   const rules = new StubRules();
-  const logwork = new FakeLogworkSource();
+  const logwork = createLogworkSource(repos.logworkEntries);
   const cards = new RecordingCardSender(clock);
   const exporter = new RecordingMonthlyExporter();
   const lines: string[] = [];
@@ -101,7 +100,6 @@ export function makeTestDeps(start: Date) {
       goLiveDate: parseLocalDate('2026-12-01'),
       site: { baseUrl: 'https://hr.example.com', sessionSecret: 'test-session-secret-0123456789abcdef' },
       ownerEmail: OWNER_EMAIL,
-      logwork: { cutoverDate: null },
     },
   };
   const employee = (personnelId: string): Employee => {
@@ -109,7 +107,7 @@ export function makeTestDeps(start: Date) {
     if (!e) throw new Error(`Không có ${personnelId} trong fixture`);
     return e;
   };
-  return { deps, repos, rules, logwork, cards, exporter, clock, logger, rescans, employee };
+  return { deps, repos, rules, cards, exporter, clock, logger, rescans, employee };
 }
 
 export type TestDeps = ReturnType<typeof makeTestDeps>;

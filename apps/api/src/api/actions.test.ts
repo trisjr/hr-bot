@@ -2,7 +2,7 @@ import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
-import { createHarness, type HarnessOptions } from '../jobs/testing/harness.js';
+import { createHarness } from '../jobs/testing/harness.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -17,8 +17,8 @@ const STRANGER = 'la@tenomad.test';
 
 const PUNCH = { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' };
 
-function setup(at = '08:05', opts: Pick<HarnessOptions, 'logworkCutover'> = {}) {
-  const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL, ...opts });
+function setup(at = '08:05') {
+  const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
   const deps = h.siteDeps;
   const appFor = (d: SiteDeps) => createApi(d);
   const postTo = async (
@@ -117,13 +117,14 @@ describe('POST /api/actions', () => {
     expect(await h.repos.requests.listInRange(D, D)).toEqual([]);
   });
 
-  test('verb OT, báo trước đi muộn và giải trình đã gỡ: 400 báo không hỗ trợ, không tạo đơn, không ghi', async () => {
+  test('verb OT, báo trước đi muộn, giải trình và Kiểm tra lại logwork đã gỡ: 400 báo không hỗ trợ, không tạo đơn, không ghi', async () => {
     const { h, post, recordOf } = setup();
     const bodies: unknown[] = [
       { verb: 'lateNotice', workDate: DAY, shift: 'Sáng', reason: 'Kẹt xe' },
       { verb: 'otRequest', workDate: DAY, start: '18:00', end: '20:00', reason: 'Làm thêm' },
       { verb: 'otPunch', personnelId: 'TNM001', requestId: 'REQ-1', punch: 'In' },
       { verb: 'explain', personnelId: 'TNM001', workDate: DAY, requestType: 'MISSING_PUNCH', shift: 'Sáng', reasonChoice: 'Quên bấm', note: '' },
+      { verb: 'recheckLogwork', personnelId: 'TNM001', workDate: DAY },
     ];
     for (const body of bodies) {
       const res = await post(body);
@@ -197,7 +198,7 @@ describe('POST /api/actions', () => {
 
 describe('POST /api/actions: logwork (#58)', () => {
   test('addLogwork gửi JSON: trả màn Check-out chiều liệt kê dòng, không kèm người và ngày của dòng', async () => {
-    const { h, post } = setup('17:40', { logworkCutover: D });
+    const { h, post } = setup('17:40');
     await h.repos.logworkCategories.add('HR Bot');
     await h.repos.logworkCategories.add('Internal');
     const res = await post({
@@ -216,7 +217,6 @@ describe('POST /api/actions: logwork (#58)', () => {
         personnelId: 'TNM001',
         workDate: DAY,
         shift: 'Chiều',
-        logwork: null,
         logworkEditor: {
           categories: ['HR Bot', 'Internal'],
           entries: [{ lineId: expect.any(String) as string, category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' }],
@@ -234,7 +234,7 @@ describe('POST /api/actions: logwork của người khác (#60)', () => {
   test.each(['tnm003@tenomad.test', 'tnm010@tenomad.test', ADMIN, 'tnm030@tenomad.test'])(
     '%s thêm, sửa, xóa dòng của TNM001: từ chối, dòng không đổi',
     async (upn) => {
-      const { h, post } = setup('17:40', { logworkCutover: D });
+      const { h, post } = setup('17:40');
       await h.repos.logworkCategories.add('HR Bot');
       await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, category: 'HR Bot', content: 'Gốc', status: 'Done' });
       const before = await h.repos.logworkEntries.listDay('TNM001', D);

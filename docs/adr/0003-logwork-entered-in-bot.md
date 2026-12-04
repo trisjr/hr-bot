@@ -8,7 +8,7 @@ Spec v1.0 lấy logwork từ ClickUp làm "Proof-of-Work độc lập", nhưng t
 
 ## Consequences
 
-- Cắt hẳn vào một ngày Thứ 2, không chạy song song. Ngày cũ giữ `LogworkStatus` và `ClickUpTasks` đã lưu, không import từ ClickUp.
+- Cắt hẳn khi deploy bản bỏ ClickUp, không chạy song song, không có mốc cutover riêng: mọi ngày làm việc từ `GO_LIVE_DATE` nhập logwork trên site. Không import từ ClickUp; `LogworkStatus` và `ClickUpTasks` đã lưu chỉ bị tính lại khi ngày đó có lượt Check-out chiều hay dòng logwork mới.
 - `Lỗi đọc` chỉ còn cho dữ liệu cũ; bỏ báo lỗi đọc lúc 18:00 và việc đọc lại ClickUp ở job cuối ngày. Bỏ `ClickUpUserId`, chỉ dựa vào `LogworkRequired`.
 - Giờ của dòng là lúc bấm thêm, không sửa được, sửa nội dung không đổi giờ; dòng ghi bù cho ngày cũ hiện cả ngày nhập. Các dòng trong ngày xếp theo giờ.
 - Báo cáo tuần đếm số dòng logwork theo người và Unit, thay cho đếm task Done và In Progress; không gộp dòng, không có gợi ý chép việc từ ngày trước.

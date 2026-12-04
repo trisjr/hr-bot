@@ -3,33 +3,18 @@ import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
-import { activeCategoryNames, logworkEnteredOnSite } from '../../shared/model/logwork.js';
+import { activeCategoryNames } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
-import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
-import { instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
+import type { LogworkLine } from '../../shared/ports/logwork.js';
+import { localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
 import { alertAdmin, writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { emptyRecord } from '../punches.js';
-import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
-import { logworkEditorOf, viewOfIntent } from '../views.js';
-import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
+import { viewResult, type ActionResult } from '../view.js';
+import { viewOfIntent } from '../views.js';
 import { appendStatusLog, groupCardIntent, updateGroupCard } from './approval.js';
-
-/**
- * Đọc logwork trong ngày. `null`: logwork không áp dụng cho người đó (`logworkApplies`).
- * Source lỗi thì trả `Lỗi đọc`; Admin được báo gộp lúc 18:00 bởi jobs (G4), handler không báo.
- */
-export async function readLogwork(deps: BotDeps, employee: Employee, workDate: LocalDate): Promise<DailyLogwork | null> {
-  if (!logworkApplies(employee)) return null;
-  try {
-    return await deps.logwork.getDailyLogwork(employee, workDate);
-  } catch (e) {
-    deps.logger.error('Không đọc được logwork', { personnelId: employee.personnelId, workDate, error: String(e) });
-    return { status: 'Lỗi đọc', lines: [], error: String(e) };
-  }
-}
 
 /** Nội dung cột `ClickUpTasks`. */
 export function formatLogworkLines(lines: LogworkLine[]): string {
@@ -38,45 +23,18 @@ export function formatLogworkLines(lines: LogworkLine[]): string {
     .join('\n');
 }
 
-/**
- * `[Kiểm tra lại]` trên thẻ Check-out chiều: dựng lại thẻ, không ghi bản ghi. Chỉ đọc lại ClickUp
- * trước 18:00; từ 18:00 thẻ không hiện logwork nên không đọc (design mục 8).
- */
-export async function handleRecheckLogwork(
-  deps: BotDeps,
-  actor: Employee,
-  a: Extract<ActionData, { verb: 'recheckLogwork' }>,
-): Promise<ActionResult> {
-  const now = deps.clock.now();
-  const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: 'Chiều' as const };
-  const editor = await logworkEditorOf(deps, actor, a.workDate, 'Chiều');
-  const checkOut = (view: Pick<CheckOutView, 'logwork' | 'state'>) =>
-    viewResult({ kind: 'checkOut', view: { ...base, ...view, logworkEditor: editor } });
-  const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
-  const outAt = record?.outAfternoon ?? null;
-  if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', 'Chiều', deps.config.shifts), now)) {
-    return checkOut({ logwork: null, state: { kind: 'expired', outAt } });
-  }
-  const state = outAt !== null ? { kind: 'done' as const, outAt } : { kind: 'open' as const };
-  // Có khối nhập logwork thì màn không hiện kết quả ClickUp nên không đọc lại.
-  if (editor !== null || now >= instantAt(a.workDate, LOGWORK_SHOWN_UNTIL)) return checkOut({ logwork: null, state });
-  const daily = await readLogwork(deps, actor, a.workDate);
-  return checkOut({ logwork: daily, state });
-}
-
 type LogworkWrite = Extract<ActionData, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>;
 
 /** Vì sao một ngày không phải ngày nhập logwork của người đó (`logworkDayBlock`). */
-export type LogworkDayBlock = 'clickUp' | 'future' | 'notWorkingDay';
+export type LogworkDayBlock = 'future' | 'notWorkingDay';
 
 const DAY_BLOCKED: Record<LogworkDayBlock, string> = {
-  clickUp: 'Logwork for this day is read from ClickUp.',
   future: 'You cannot log work for a future day.',
   notWorkingDay: 'This is not a working day for you.',
 };
 
 /**
- * Ngày người phải logwork nhập logwork trên site (ADR 0003, #59): từ ngày cutover, không sau hôm nay, và là ngày làm việc
+ * Ngày người phải logwork nhập logwork trên site (ADR 0003, #59): không sau hôm nay, và là ngày làm việc
  * trong phạm vi chấm công của người đó (`isScheduled`). Trang Logwork liệt kê đúng các ngày này; lượt ghi còn cần tháng
  * chưa chốt. `null`: ngày nhập được.
  */
@@ -87,11 +45,10 @@ export function logworkDayBlock(
     today: LocalDate;
     /** Ngày lễ phủ `workDate`. */
     holidays: LocalDate[];
-    config: Pick<BotDeps['config'], 'goLiveDate' | 'logwork'>;
+    config: Pick<BotDeps['config'], 'goLiveDate'>;
     rules: Pick<AttendanceRules, 'isWorkingDay'>;
   },
 ): LogworkDayBlock | null {
-  if (!logworkEnteredOnSite(c.config.logwork.cutoverDate, workDate)) return 'clickUp';
   if (workDate > c.today) return 'future';
   if (!isScheduled(employee, workDate, c.config.goLiveDate) || !c.rules.isWorkingDay(workDate, c.holidays)) {
     return 'notWorkingDay';
@@ -220,6 +177,6 @@ export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: Logw
       }),
     });
   });
-  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều', logwork: null } as const;
+  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều' } as const;
   return viewResult(await viewOfIntent(deps, actor.personnelId, intent, now));
 }

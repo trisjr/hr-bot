@@ -10,17 +10,14 @@ import { SiteSim } from '../../tests/uat/support.js';
 import { punch, runClock, vnClock, type ClockEvent } from './testing/day.js';
 import { createHarness, type Harness } from './testing/harness.js';
 
-/** Thứ 2, cũng là ngày cutover logwork. */
+/** Thứ 2, cũng là GoLiveDate. */
 const DAY = '2026-12-07';
 const D = parseLocalDate(DAY);
 const NEXT = '2026-12-08';
 const LINE = { category: 'HR Bot', content: 'Viết API logwork', status: 'Done' };
 
-/** Logwork còn cần ClickUp user id (`logworkApplies`): cho mọi người phải logwork một id. */
-const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) => ({ ...e, clickUpUserId: e.clickUpUserId ?? `cu-${e.personnelId}` }));
-
-async function setup(employees = EMPLOYEES) {
-  const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D, logworkCutover: D, employees });
+async function setup(employees = FIXTURE_EMPLOYEES) {
+  const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D, employees });
   await h.repos.logworkCategories.add('HR Bot');
   return { h, sim: new SiteSim(h) };
 }
@@ -74,6 +71,16 @@ describe('job cuối ngày', () => {
       ['23:59', 'TNM003'],
       ['23:59', 'TNM010'],
     ]);
+  });
+
+  test('không tự Check-out chiều, không có dòng: job cuối ngày đặt LogworkStatus Không và gửi một thẻ', async () => {
+    const { h, sim } = await setup();
+    await runClock(h, vn(DAY, '23:58'), fullDays(h, ['TNM003']).slice(0, 3));
+    expect(await sim.record('TNM003', DAY)).toMatchObject({ outAfternoon: null, shift1Status: 'Đúng giờ', logworkStatus: null });
+
+    await runClock(h, vn(NEXT, '00:05'));
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không');
+    expect(await missingCards(h)).toEqual([['23:59', 'TNM003']]);
   });
 
   test('ngày mọi người đều có logwork: không có thẻ nào', async () => {
@@ -152,7 +159,7 @@ describe('Admin quyết', () => {
 
 describe('HTTP', () => {
   test('Admin không quyết được ngày thiếu logwork của chính mình; Admin kia thì được', async () => {
-    const employees = EMPLOYEES.map((e) => (e.personnelId === 'TNM020' ? { ...e, logworkRequired: true } : e));
+    const employees = FIXTURE_EMPLOYEES.map((e) => (e.personnelId === 'TNM020' ? { ...e, logworkRequired: true } : e));
     const { h } = await setup(employees);
     const id = await missedDay(h, ['TNM020']);
     const app = createApi(h.siteDeps);

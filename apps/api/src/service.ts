@@ -1,12 +1,11 @@
-// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với Postgres, flow và ClickUp thật; test gọi trên
+// Ghép các module thành service (plan P2 mục 3). `main.ts` gọi với Postgres và flow thật; test gọi trên
 // Postgres trong bộ nhớ (PGlite) và flow giả.
 import type { BotDeps, BotLogger } from './bot/deps.js';
 import { LoggingCardSender } from './bot/logging-card-sender.js';
 import type { ViewDeps } from './bot/views.js';
 import { attendanceRules } from './domain/index.js';
-import { withLogworkCutover } from './data/logwork-source.js';
+import { createLogworkSource } from './data/logwork-source.js';
 import { createMonthlyExporter } from './export/index.js';
-import { createClickUpLogworkSource } from './integrations/clickup/index.js';
 import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/index.js';
 import { createDispatcher, type Dispatcher } from './notify/dispatcher.js';
 import type { FlowClient } from './notify/flow-client.js';
@@ -19,7 +18,6 @@ import type { Clock } from './shared/ports/clock.js';
 import type { ExportReader } from './shared/ports/export-store.js';
 import type { HrDataWriter } from './shared/ports/hr-writer.js';
 import type { LoginService, LoginStore } from './shared/ports/login.js';
-import type { LogworkSource } from './shared/ports/logwork.js';
 import type { NotificationOutbox } from './shared/ports/outbox.js';
 import type { SiteDeps } from './site/deps.js';
 import { createLoginService } from './site/login-service.js';
@@ -33,8 +31,6 @@ export interface ServicePorts {
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   /** Các bản flow gửi thông báo; ít nhất một. */
   flows: FlowClient[];
-  /** Mặc định: ClickUp thật theo `config.clickup`. Ngày từ `config.logwork.cutoverDate` không đọc nguồn này. */
-  logwork?: LogworkSource;
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
   clock?: Clock;
   logger?: BotLogger;
@@ -62,7 +58,7 @@ export const consoleLogger: BotLogger = {
 
 /**
  * Repo (Postgres) → cache (`HR_Employees`, `HR_Leaves`, `HR_Holidays`; G2) → domain →
- * ClickUp → báo cáo, exporter → `NotificationSender` bọc bởi `LoggingCardSender` → `createJobs` →
+ * logwork → báo cáo, exporter → `NotificationSender` bọc bởi `LoggingCardSender` → `createJobs` →
  * `BotDeps.rescanLeaves = jobs.rescanLeaves`. `NotificationSender` báo `dispatcher` gửi ngay sau mỗi lần ghi.
  */
 export function buildService(config: Config, ports: ServicePorts): Promise<Service> {
@@ -72,15 +68,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
   const cache = createRepoCache(repos, clock);
   const rules = attendanceRules;
   const { shifts, goLiveDate } = config;
-  const clickUp =
-    ports.logwork ??
-    createClickUpLogworkSource({
-      apiToken: config.clickup.apiToken,
-      teamId: config.clickup.teamId,
-      clock,
-      onWarning: (message) => logger.info('ClickUp', { message }),
-    });
-  const logwork = withLogworkCutover({ clickUp, entries: repos.logworkEntries, cutoverDate: config.logwork.cutoverDate });
+  const logwork = createLogworkSource(repos.logworkEntries);
 
   // `HR_Requests`, `HR_Attendance_Records`, `HR_Adjustment_Logs` luôn đọc thẳng (design mục 5).
   const data = {
@@ -102,7 +90,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     logwork,
     logger,
     ...data,
-    config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail, logwork: config.logwork },
+    config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail },
   };
   const dispatcher = createDispatcher({ outbox: ports.outbox, flows: ports.flows, clock, logger });
   const cards = new LoggingCardSender(

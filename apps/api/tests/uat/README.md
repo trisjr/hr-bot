@@ -14,7 +14,7 @@ Các đường dẫn `src/`, `scripts/`, `tests/` trong file này tính từ `ap
 
 ## 1. Trạng thái 18 kịch bản
 
-Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: **18 file, 89 pass, 5 skip** (cả 5 `it.skip` đều cần môi trường thật E1a, E3/E4, E5).
+Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: **19 file, 98 pass, 4 skip** (cả 4 `it.skip` đều cần môi trường thật E1a, E5).
 
 | UAT | Kịch bản | File | Trạng thái |
 | :---: | :--- | :--- | :--- |
@@ -22,8 +22,8 @@ Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 | 2 | Bấm Check-in 08:05 trên site: bản ghi mới, trang đổi trạng thái | `uat-02-check-in-sang.test.ts` | Xanh (3 test), 1 skip cần E1a |
 | 3 | 12:00 Check-out sáng: bấm trên site, ghi Out sáng | `uat-03-check-out-sang.test.ts` | Xanh (4 test) |
 | 4 | 13:30 Check-in chiều: bấm trên site, ghi In chiều | `uat-04-check-in-chieu.test.ts` | Xanh (3 test) |
-| 5 | 17:30 Check-out chiều trên site, trang hiện logwork | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test), 1 skip cần E3, E4 |
-| 6 | 17:30 Check-out chiều trên site, 0 logwork: cảnh báo kèm `[Kiểm tra lại]` | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (4 test) |
+| 5 | 17:30 Check-out chiều trên site, trang hiện các dòng logwork nhập trên site | `uat-05-check-out-chieu-co-task.test.ts` | Xanh (2 test) |
+| 6 | 17:30 Check-out chiều trên site, 0 dòng logwork: cảnh báo, vẫn cho check-out | `uat-06-check-out-chieu-khong-task.test.ts` | Xanh (2 test) |
 | 7 | 25 `POST` chấm công đồng thời qua HTTP | `uat-07-stress-25-nguoi.test.ts` (lõi ở `scripts/stress/`) | Xanh (1 test lõi stress + 1 test 25 `POST /api/actions` qua `createApi`), trên Postgres (PGlite) |
 | 8 | Muộn < 30 phút: lý do lúc check-in trên site, Admin duyệt trên site; ân hạn, làm bù đủ | `uat-08-muon-an-han-lam-bu.test.ts` | Xanh (6 test) |
 | 9 | Muộn: Admin từ chối trên site, trừ công theo bảng bậc | `uat-09-muon-bi-tu-choi.test.ts` | Xanh (4 test), 1 skip cần E5 |
@@ -35,19 +35,18 @@ Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 | 15 | Thứ 6: 3 trang báo cáo tuần; link vai Admin đến Admin và owner | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
 | 16 | Trang xuất công | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 1 skip cần E5 |
 | 17 | Magic link đầu cuối: xin link, flow nhận thẻ `LOGIN_LINK`, đăng nhập, link dùng một lần; flow chết thì thử 5 lần rồi `Lỗi` và lên báo cáo ngày Admin; khởi động lại vẫn gửi tiếp `Chờ gửi` | `uat-17-magic-link.test.ts` (`buildService` trên Postgres (PGlite), `createFlowClient` tới máy chủ HTTP giả) | Xanh (5 test) |
-| 18 | Từ Thứ 2 cutover: thêm, sửa, xóa dòng logwork trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus`, `ClickUpTasks`; ngày trước cutover giữ giá trị từ ClickUp | `uat-18-logwork-check-out-chieu.test.ts` | Xanh (12 test) |
+| 18 | Thêm, sửa, xóa dòng logwork trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus`, `ClickUpTasks`; `Lỗi đọc` đã lưu giữ nguyên qua job cả ngày (cả job cuối ngày) khi không có lần ghi mới | `uat-18-logwork-check-out-chieu.test.ts` | Xanh (14 test) |
 | 19 | Trang Logwork: ngày làm việc của tháng (mới nhất trước, đánh dấu nghỉ phép cả ngày); thêm, sửa, xóa dòng của ngày trước trong tháng chưa chốt tính lại `LogworkStatus` ngày đó; tháng đã chốt, ngày sau hôm nay, cuối tuần, ngày lễ bị từ chối; gợi ý dòng In Progress của ngày có logwork gần nhất trên trang và màn Check-out | `uat-19-trang-logwork.test.ts` | Xanh (8 test) |
 
 ## 2. Test cần môi trường thật
 
-Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 5 test). Phần kiểm tay trên `HR-Bot-Dev` và VPS (Power Automate gửi
+Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 4 test). Phần kiểm tay trên `HR-Bot-Dev` và VPS (Power Automate gửi
 thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra thật) ghi ở mục "Kết quả DoD" của plan.
 
 | UAT | Test | Lý do | Cần |
 | :---: | :--- | :--- | :--- |
 | 1 | `cần E1a: thông báo 08:00 đến Teams thật của mọi người phải chấm công...` | Flow Power Automate gửi thông báo thật từ `HR_Notifications` và đối chiếu `HR_Bot_State` thật | E1a |
 | 2 | `cần E1a: trang chuyển trạng thái đúng trên điện thoại và desktop ...` | Giao diện trang sau khi bấm chỉ kiểm được trên trình duyệt thật, đăng nhập Entra thật | E1a |
-| 5 | `cần E3, E4: trang 17:30 hiện logwork đọc từ task ClickUp thật ...` | Cần token `hr-bot` và task logwork thật | E3, E4 |
 | 9 | `cần E5: cách gộp cột KL và Công bị trừ ...` | Cách gộp chờ file bảng công HR (design mục 12) | E5 |
 | 16 | `cần E5: tên và thứ tự cột của 3 sheet ...` | Chờ file bảng công HR | E5 |
 
@@ -62,7 +61,7 @@ thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra t
   không qua HTTP. Phần HTTP có test riêng ở `uat-07`: 25 `POST /api/actions` `punch confirm` song song qua `createApi(...).request`
   (phiên và header `Origin` như trình duyệt) cho đúng 25 bản ghi, không lượt nào lỗi. Bản ghi chấm công, đơn, log điều chỉnh,
   nghỉ phép, ngày lễ nằm trong Postgres. Nhân viên `STRESS-01`..`STRESS-25` (Member, Head `STRESS-24`, Admin `STRESS-25`) và
-  nhật ký thông báo của họ chỉ nằm trong bộ nhớ. Không gửi thông báo, không gọi ClickUp.
+  nhật ký thông báo của họ chỉ nằm trong bộ nhớ. Không gửi thông báo.
 - **Thời gian `uat-07`** (đo 01/12/2026 sau khi chuyển sang Postgres, 1 lần chạy, thời gian vitest của từng test, gồm cả nạp PGlite):
   lõi stress (2 kịch bản, 50 lượt) 630 ms; 25 `POST /api/actions` song song qua `createApi` 213 ms.
 
