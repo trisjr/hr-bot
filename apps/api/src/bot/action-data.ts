@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { ShiftName } from '../shared/model/attendance.js';
-import { LOGWORK_ENTRY_STATUSES, type LogworkEntryStatus } from '../shared/model/logwork.js';
 import { parseLocalDate, parseLocalTime, type LocalDate, type LocalTime } from '../shared/time.js';
 
 export type PunchSlot = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
@@ -21,7 +20,7 @@ export type ActionData =
       workDate: LocalDate;
       category: string;
       content: string;
-      status: LogworkEntryStatus;
+      links: string[];
     }
   | {
       verb: 'editLogwork';
@@ -30,7 +29,7 @@ export type ActionData =
       lineId: string;
       category: string;
       content: string;
-      status: LogworkEntryStatus;
+      links: string[];
     }
   | { verb: 'deleteLogwork'; personnelId: string; workDate: LocalDate; lineId: string }
   | {
@@ -95,7 +94,13 @@ const version = z.string().regex(/^\d+$/).transform(Number);
 const flag = z.enum(['true', 'false']).default('false').transform((s) => s === 'true');
 /** Nội dung một dòng logwork, đã bỏ khoảng trắng hai đầu. */
 const logworkContent = z.string().trim().min(1).max(500);
-const logworkStatus = z.enum(LOGWORK_ENTRY_STATUSES);
+/** Link của dòng logwork: mỗi link một dòng, bỏ dòng trống. Handler kiểm tra `http(s)` để báo lỗi riêng. */
+const logworkLinks = input.transform((s) =>
+  s
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== ''),
+);
 const optionalId = z.preprocess((v) => (v === '' || v === undefined ? null : v), id.nullable());
 
 const schema = z.discriminatedUnion('verb', [
@@ -114,7 +119,7 @@ const schema = z.discriminatedUnion('verb', [
     workDate: localDate,
     category: id,
     content: logworkContent,
-    status: logworkStatus,
+    links: logworkLinks,
   }),
   z.object({
     verb: z.literal('editLogwork'),
@@ -123,7 +128,7 @@ const schema = z.discriminatedUnion('verb', [
     lineId: id,
     category: id,
     content: logworkContent,
-    status: logworkStatus,
+    links: logworkLinks,
   }),
   z.object({ verb: z.literal('deleteLogwork'), personnelId: id, workDate: localDate, lineId: id }),
   z.object({

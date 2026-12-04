@@ -23,16 +23,22 @@ const LAST_MONTH = new Date(Date.UTC(Number(THIS_MONTH.slice(0, 4)), Number(THIS
 const month = state === 'open' || state === 'loading' || state === 'error' ? THIS_MONTH : LAST_MONTH;
 const CATEGORIES = ['Dev', 'Review', 'Meeting', 'Support'];
 
-const LINES: Omit<LogworkEntryDto, 'lineId'>[][] = [
+/** Mẫu dòng của một ngày; `at` là giờ thêm `HH:MM` trong chính ngày đó. */
+const LINES: (Omit<LogworkEntryDto, 'lineId' | 'addedAt'> & { at: string })[][] = [
   [
-    { category: 'Dev', content: 'Rebuild the Today page', status: 'In Progress' },
-    { category: 'Meeting', content: 'Sprint planning với team HR', status: 'Done' },
+    { at: '09:40', category: 'Meeting', content: 'Sprint planning với team HR', links: [] },
+    { at: '16:55', category: 'Dev', content: 'Rebuild the Today page', links: ['https://github.com/tenomad/hr-bot/pull/1118'] },
   ],
   [
-    { category: 'Dev', content: 'Rebuild the Today page', status: 'Done' },
-    { category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều', status: 'In Progress' },
+    { at: '11:20', category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều', links: [] },
+    {
+      at: '17:30',
+      category: 'Dev',
+      content: 'Rebuild the Today page',
+      links: ['https://github.com/tenomad/hr-bot/pull/1121', 'https://docs.example.com/specs/today-page/final-review-notes'],
+    },
   ],
-  [{ category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', status: 'Done' }],
+  [{ at: '15:05', category: 'Review', content: 'Review PR xuất bảng công tháng, kiểm tra cột phép năm và ngày lễ bù', links: [] }],
 ];
 
 /** Ngày làm việc của tháng tới hôm nay; ngày thứ 2 tháng trước giả làm ngày lễ. */
@@ -51,22 +57,16 @@ function workdays(m: string): string[] {
 let seq = 0;
 const days: LogworkDayDto[] = workdays(month).map((date, i) => {
   const kind = i % 7 === 3 ? 'leave' : i % 5 === 2 || date === TODAY ? 'missing' : 'logged';
-  const entries = kind === 'logged' ? LINES[i % LINES.length]!.map((l) => ({ ...l, lineId: `L${++seq}` })) : [];
-  return { date, onLeave: kind === 'leave', entries, suggestion: null };
+  const entries =
+    kind === 'logged'
+      ? LINES[i % LINES.length]!.map(({ at, ...l }) => ({
+          ...l,
+          lineId: `L${++seq}`,
+          addedAt: new Date(`${date}T${at}:00+07:00`).toISOString(),
+        }))
+      : [];
+  return { date, onLeave: kind === 'leave', entries };
 });
-
-/** Gợi ý như server: dòng In Progress của ngày có logwork gần nhất trước đó, bỏ dòng ngày đó đã có. */
-function withSuggestions(list: LogworkDayDto[]): LogworkDayDto[] {
-  let previous: LogworkDayDto | null = null;
-  return list.map((d) => {
-    const lines = (previous?.entries ?? [])
-      .filter((p) => p.status === 'In Progress' && !d.entries.some((e) => e.category === p.category && e.content === p.content))
-      .map(({ category, content }) => ({ category, content }));
-    const day = { ...d, suggestion: previous !== null && lines.length > 0 ? { from: previous.date, lines } : null };
-    if (d.entries.length > 0) previous = d;
-    return day;
-  });
-}
 
 const page = (): LogworkMonthDto => {
   const [y, mo] = month.split('-').map(Number) as [number, number];
@@ -80,17 +80,20 @@ const page = (): LogworkMonthDto => {
   };
   if (state === 'not-required') return { ...base, required: false, categories: [], days: [] };
   if (state === 'empty') return { ...base, required: true, days: [] };
-  return { ...base, required: true, days: withSuggestions(days).reverse() };
+  return { ...base, required: true, days: [...days].reverse() };
 };
 
 function write(fields: Record<string, string>): ActionResultDto {
   const day = days.find((d) => d.date === fields.workDate)!;
-  const line = {
-    lineId: fields.lineId ?? `L${++seq}`,
+  const lineId = fields.lineId ?? `L${++seq}`;
+  const line: LogworkEntryDto = {
+    lineId,
+    // Sửa giữ giờ thêm như server.
+    addedAt: day.entries.find((e) => e.lineId === lineId)?.addedAt ?? new Date().toISOString(),
     category: fields.category ?? '',
     content: fields.content ?? '',
-    status: fields.status === 'Done' ? 'Done' : 'In Progress',
-  } as const;
+    links: (fields.links ?? '').split('\n').filter((l) => l !== ''),
+  };
   day.entries =
     fields.verb === 'addLogwork'
       ? [...day.entries, line]

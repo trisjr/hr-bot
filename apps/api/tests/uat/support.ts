@@ -28,7 +28,10 @@ const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
 export interface LogworkLineInput {
   category: string;
   content: string;
-  status: string;
+  /** Mỗi link một dòng, như ô Links của form. */
+  links?: string;
+  /** Khóa khác form cũ có thể gửi (như `status`). */
+  [extra: string]: string | undefined;
 }
 
 const hasView = (i: CardIntent): i is ViewIntent =>

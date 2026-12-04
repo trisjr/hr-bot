@@ -40,7 +40,7 @@ async function pressOut(t: TestDeps, time: Date, a: Punch) {
 
 /** Một dòng logwork TNM001 nhập trên site cho ngày `D`. */
 const addLine = (t: TestDeps) =>
-  t.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, category: 'Dev', content: 'Làm API', status: 'Done' });
+  t.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [] });
 
 /** Lượt `mutate` đầu dừng trước hàng đợi cho tới khi `open()`; các lượt sau chạy ngay. */
 class GatedAttendanceRepo implements AttendanceRepo {
@@ -277,9 +277,9 @@ describe('Check-out', () => {
     const r = await recordOf(t, 'TNM001');
     expect(r?.outAfternoon).toEqual(at('17:45'));
     expect(r?.logworkStatus).toBe('Có');
-    expect(r?.clickUpTasks).toBe('Dev — Làm API (Status: Done)');
+    expect(r?.clickUpTasks).toBe('[16:20] Dev — Làm API');
     const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
-    expect(input.daily).toEqual({ status: 'Có', lines: [{ time: null, category: 'Dev', content: 'Làm API', status: 'Done' }] });
+    expect(input.daily).toEqual({ status: 'Có', lines: [{ addedAt: at('16:20'), category: 'Dev', content: 'Làm API', links: [] }] });
     expect(input.employee.personnelId).toBe('TNM001');
   });
 
@@ -298,7 +298,7 @@ describe('Check-out', () => {
     expect(await recordOf(t, 'TNM001')).toMatchObject({
       outAfternoon: at('19:00'),
       logworkStatus: 'Có',
-      clickUpTasks: 'Dev — Làm API (Status: Done)',
+      clickUpTasks: '[16:20] Dev — Làm API',
     });
     expect(t.rules.callsOf('logworkStatusOf')).toHaveLength(1);
     expect(v.state).toEqual({ kind: 'done', outAt: at('19:00') });

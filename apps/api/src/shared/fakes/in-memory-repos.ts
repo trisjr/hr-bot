@@ -25,6 +25,8 @@ import { localDateOf, type LocalDate } from '../time.js';
 // Mọi lần đọc và ghi đều sao chép, để test không xanh nhờ dùng chung object.
 const copy = <T>(value: T): T => structuredClone(value);
 const inRange = (date: LocalDate, from: LocalDate, to: LocalDate) => date >= from && date <= to;
+/** Theo giờ dòng logwork; sắp xếp ổn định nên cùng giờ giữ thứ tự thêm. */
+const byTime = (a: { addedAt: Date }, b: { addedAt: Date }) => a.addedAt.getTime() - b.addedAt.getTime();
 
 /** List do HR nhập: test gọi `seed`, `update`, `remove` để giả lập HR sửa SharePoint. */
 class HrEditableList<T extends { id: string }> {
@@ -203,23 +205,18 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
   private seq = 0;
 
   listDay(personnelId: string, workDate: LocalDate): Promise<LogworkEntry[]> {
-    return Promise.resolve(this.entries.filter((e) => e.personnelId === personnelId && e.workDate === workDate).map(copy));
+    return Promise.resolve(
+      this.entries.filter((e) => e.personnelId === personnelId && e.workDate === workDate).sort(byTime).map(copy),
+    );
   }
 
   listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkEntry[]> {
     return Promise.resolve(
       this.entries
         .filter((e) => e.personnelId === personnelId && inRange(e.workDate, from, to))
-        // Sắp xếp ổn định: trong một ngày giữ thứ tự thêm.
-        .sort((a, b) => a.workDate.localeCompare(b.workDate))
+        .sort((a, b) => a.workDate.localeCompare(b.workDate) || byTime(a, b))
         .map(copy),
     );
-  }
-
-  lastDayBefore(personnelId: string, date: LocalDate): Promise<LogworkEntry[]> {
-    const earlier = this.entries.filter((e) => e.personnelId === personnelId && e.workDate < date);
-    const last = earlier.reduce<LocalDate | null>((max, e) => (max === null || e.workDate > max ? e.workDate : max), null);
-    return Promise.resolve(earlier.filter((e) => e.workDate === last).map(copy));
   }
 
   listInRange(from: LocalDate, to: LocalDate): Promise<LogworkEntry[]> {
@@ -235,7 +232,7 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
   update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null> {
     const i = this.indexOf(key);
     if (i < 0) return Promise.resolve(null);
-    const next = { ...this.entries[i]!, category: fields.category, content: fields.content, status: fields.status };
+    const next = { ...this.entries[i]!, category: fields.category, content: fields.content, links: [...fields.links] };
     this.entries[i] = next;
     return Promise.resolve(copy(next));
   }

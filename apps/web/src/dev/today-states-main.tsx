@@ -4,6 +4,7 @@ import type {
   CheckInViewDto,
   CheckOutViewDto,
   LogworkEditorDto,
+  LogworkEntryDto,
   MeDto,
   ShiftName,
   TodayDto,
@@ -30,22 +31,18 @@ if (theme === 'light' || theme === 'dark') window.localStorage.setItem('color-sc
 const DAY = todayVn();
 const at = (hhmm: string) => new Date(`${DAY}T${hhmm}:00+07:00`).toISOString();
 const NONE = { kind: 'none' } as const;
-const EDITOR_EMPTY: LogworkEditorDto = { categories: ['Dev', 'Review', 'Meeting', 'Support'], entries: [], suggestion: null };
-const EDITOR_SUGGESTED: LogworkEditorDto = {
-  ...EDITOR_EMPTY,
-  suggestion: {
-    from: new Date(Date.parse(`${DAY}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10),
-    lines: [
-      { category: 'Dev', content: 'Rebuild the Today page' },
-      { category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều' },
-    ],
-  },
-};
+const EDITOR_EMPTY: LogworkEditorDto = { categories: ['Dev', 'Review', 'Meeting', 'Support'], entries: [] };
 const EDITOR: LogworkEditorDto = {
   ...EDITOR_EMPTY,
   entries: [
-    { lineId: 'L1', category: 'Dev', content: 'Rebuild the Today page', status: 'In Progress' },
-    { lineId: 'L2', category: 'Review', content: 'Day ring states with HR', status: 'Done' },
+    {
+      lineId: 'L1',
+      addedAt: at('10:15'),
+      category: 'Dev',
+      content: 'Rebuild the Today page',
+      links: ['https://github.com/tenomad/hr-bot/pull/1118'],
+    },
+    { lineId: 'L2', addedAt: at('16:40'), category: 'Review', content: 'Day ring states with HR', links: [] },
   ],
 };
 
@@ -136,10 +133,6 @@ const SCENES: Record<string, Scene> = {
   'logwork-editor-empty': {
     now: '17:40',
     punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, EDITOR_EMPTY)],
-  },
-  'logwork-suggestion': {
-    now: '17:40',
-    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, EDITOR_SUGGESTED)],
   },
   'logwork-editor': {
     now: '17:45',
@@ -235,12 +228,15 @@ function logworkAction(fields: Record<string, string>): ActionResultDto {
   const i = scene.punches.findIndex(({ view }) => view.kind === 'checkOut' && view.view.logworkEditor !== null);
   const old = scene.punches[i]!.view as Extract<TodayPunchDto['view'], { kind: 'checkOut' }>;
   const editor = old.view.logworkEditor!;
-  const line = {
-    lineId: fields.lineId ?? `L${Date.now()}`,
+  const lineId = fields.lineId ?? `L${Date.now()}`;
+  const line: LogworkEntryDto = {
+    lineId,
+    // Sửa giữ giờ thêm như server.
+    addedAt: editor.entries.find((e) => e.lineId === lineId)?.addedAt ?? new Date().toISOString(),
     category: fields.category ?? '',
     content: fields.content ?? '',
-    status: fields.status === 'Done' ? 'Done' : 'In Progress',
-  } as const;
+    links: (fields.links ?? '').split('\n').filter((l) => l !== ''),
+  };
   const entries =
     fields.verb === 'addLogwork'
       ? [...editor.entries, line]

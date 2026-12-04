@@ -47,7 +47,7 @@ async function writeSelfPunch(
         leaves: ctx.leaves,
         requests: ctx.requests,
       });
-      const clickUpTasks = logworkStatus === 'Có' ? formatLogworkLines(i.daily.lines) : r.record.clickUpTasks;
+      const clickUpTasks = logworkStatus === 'Có' ? formatLogworkLines(i.workDate, i.daily.lines) : r.record.clickUpTasks;
       return { ...r, record: { ...r.record, logworkStatus, clickUpTasks } };
     },
   });

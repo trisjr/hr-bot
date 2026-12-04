@@ -148,9 +148,10 @@ export function makeLogworkLine(personnelId: string, workDate: string, over: Par
     lineId: String(logworkSeq),
     personnelId,
     workDate: parseLocalDate(workDate),
+    addedAt: new Date(`${workDate}T10:00:00Z`),
     category: 'Dev',
     content: `Việc ${logworkSeq}`,
-    status: 'Done',
+    links: [],
     ...over,
   };
 }

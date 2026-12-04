@@ -198,6 +198,13 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE employees DROP COLUMN click_up_user_id;
   `,
+  // Dòng logwork có giờ và link, không có trạng thái (issue #70). Chưa cutover production nên không chuyển dữ liệu.
+  `
+  ALTER TABLE logwork_entries DROP COLUMN status;
+  ALTER TABLE logwork_entries ADD COLUMN added_at timestamptz NOT NULL DEFAULT now();
+  ALTER TABLE logwork_entries ALTER COLUMN added_at DROP DEFAULT;
+  ALTER TABLE logwork_entries ADD COLUMN links jsonb NOT NULL DEFAULT '[]';
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */
