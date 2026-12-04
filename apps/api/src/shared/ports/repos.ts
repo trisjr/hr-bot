@@ -3,6 +3,7 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
+import type { LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import type { HrRequest, NewHrRequest } from '../model/request.js';
 import type { LocalDate } from '../time.js';
@@ -37,6 +38,18 @@ export interface AttendanceRepo {
     recordId: string,
     fn: (current: AttendanceRecord | null) => AttendanceRecord,
   ): Promise<AttendanceRecord>;
+}
+
+/** Dòng logwork nhập trên site (ADR 0003). */
+export interface LogworkEntryRepo {
+  /** Các dòng của một người một ngày, theo thứ tự thêm. */
+  listDay(personnelId: string, workDate: LocalDate): Promise<LogworkEntry[]>;
+  /** Thêm vào cuối ngày; `lineId` do nơi lưu cấp. */
+  add(entry: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry>;
+  /** Sửa dòng `key`, giữ thứ tự. `null` khi người đó không có dòng này vào ngày đó. */
+  update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null>;
+  /** `false` khi người đó không có dòng này vào ngày đó. */
+  remove(key: LogworkEntryKey): Promise<boolean>;
 }
 
 export interface RequestRepo {

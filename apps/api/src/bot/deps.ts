@@ -11,6 +11,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkEntryRepo,
   RequestRepo,
 } from '../shared/ports/repos.js';
 import type { RescanLeaves } from '../shared/ports/rescan.js';
@@ -36,7 +37,8 @@ export interface BotDeps {
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
   botState: BotStateRepo;
-  config: Pick<Config, 'shifts' | 'goLiveDate' | 'site' | 'ownerEmail'>;
+  logworkEntries: LogworkEntryRepo;
+  config: Pick<Config, 'shifts' | 'goLiveDate' | 'site' | 'ownerEmail' | 'logwork'>;
 }
 
 /** Lỗi, từ chối, yêu cầu không hợp lệ: chỉ báo người bấm, không đổi màn hình đang xem. */

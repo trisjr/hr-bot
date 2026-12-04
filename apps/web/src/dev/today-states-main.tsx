@@ -4,6 +4,7 @@ import type {
   CheckInViewDto,
   CheckOutViewDto,
   DailyLogworkDto,
+  LogworkEditorDto,
   MeDto,
   ShiftName,
   TodayDto,
@@ -39,6 +40,15 @@ const LOGWORK: DailyLogworkDto = {
   error: null,
 };
 
+const EDITOR_EMPTY: LogworkEditorDto = { categories: ['Dev', 'Review', 'Meeting', 'Support'], entries: [] };
+const EDITOR: LogworkEditorDto = {
+  ...EDITOR_EMPTY,
+  entries: [
+    { lineId: 'L1', category: 'Dev', content: 'Rebuild the Today page', status: 'In Progress' },
+    { lineId: 'L2', category: 'Review', content: 'Day ring states with HR', status: 'Done' },
+  ],
+};
+
 const checkIn = (shift: ShiftName, s: CheckInViewDto['state'], opensAt: string | null = null): TodayPunchDto => ({
   view: { kind: 'checkIn', view: { personnelId: 'TNM001', workDate: DAY, shift, state: s } },
   opensAt,
@@ -48,8 +58,9 @@ const checkOut = (
   s: CheckOutViewDto['state'],
   opensAt: string | null = null,
   logwork: DailyLogworkDto | null = null,
+  logworkEditor: LogworkEditorDto | null = null,
 ): TodayPunchDto => ({
-  view: { kind: 'checkOut', view: { personnelId: 'TNM001', workDate: DAY, shift, logwork, state: s } },
+  view: { kind: 'checkOut', view: { personnelId: 'TNM001', workDate: DAY, shift, logwork, logworkEditor, state: s } },
   opensAt,
 });
 const doneIn = (hhmm: string, late: Extract<CheckInViewDto['state'], { kind: 'done' }>['late'] = NONE) =>
@@ -126,6 +137,14 @@ const SCENES: Record<string, Scene> = {
   logwork: {
     now: '17:45',
     punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, LOGWORK)],
+  },
+  'logwork-editor-empty': {
+    now: '17:40',
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, null, EDITOR_EMPTY)],
+  },
+  'logwork-editor': {
+    now: '17:45',
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, null, EDITOR)],
   },
   'after-18': {
     now: '18:30',
@@ -206,8 +225,30 @@ function punch(fields: Record<string, string>): ActionResultDto {
     old.view.kind === 'checkIn'
       ? checkIn(old.view.view.shift, doneIn(scene.now))
       : old.view.kind === 'checkOut'
-        ? checkOut(old.view.view.shift, doneOut(scene.now), null, old.view.view.logwork)
+        ? checkOut(old.view.view.shift, doneOut(scene.now), null, old.view.view.logwork, old.view.view.logworkEditor)
         : old;
+  scene.punches = scene.punches.map((p, j) => (j === i ? next : p));
+  return { kind: 'view', view: next.view };
+}
+
+/** Thêm, sửa, xóa dòng logwork của Check-out chiều như server rồi trả view mới. */
+function logworkAction(fields: Record<string, string>): ActionResultDto {
+  const i = scene.punches.findIndex(({ view }) => view.kind === 'checkOut' && view.view.logworkEditor !== null);
+  const old = scene.punches[i]!.view as Extract<TodayPunchDto['view'], { kind: 'checkOut' }>;
+  const editor = old.view.logworkEditor!;
+  const line = {
+    lineId: fields.lineId ?? `L${Date.now()}`,
+    category: fields.category ?? '',
+    content: fields.content ?? '',
+    status: fields.status === 'Done' ? 'Done' : 'In Progress',
+  } as const;
+  const entries =
+    fields.verb === 'addLogwork'
+      ? [...editor.entries, line]
+      : fields.verb === 'editLogwork'
+        ? editor.entries.map((e) => (e.lineId === line.lineId ? line : e))
+        : editor.entries.filter((e) => e.lineId !== line.lineId);
+  const next: TodayPunchDto = { view: { kind: 'checkOut', view: { ...old.view, logworkEditor: { ...editor, entries } } }, opensAt: null };
   scene.punches = scene.punches.map((p, j) => (j === i ? next : p));
   return { kind: 'view', view: next.view };
 }
@@ -227,6 +268,7 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.pathname === '/api/actions' && init?.method === 'POST') {
     const fields = JSON.parse(init.body as string) as Record<string, string>;
     if (fields.verb === 'punch') return json(punch(fields));
+    if (fields.verb === 'addLogwork' || fields.verb === 'editLogwork' || fields.verb === 'deleteLogwork') return json(logworkAction(fields));
     return json({ kind: 'message', text: 'Recorded.' } satisfies ActionResultDto);
   }
   return json({ error: 'Not found.' }, 404);

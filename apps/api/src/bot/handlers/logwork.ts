@@ -1,10 +1,15 @@
+import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
+import { logworkEnteredOnSite } from '../../shared/model/logwork.js';
 import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
-import { instantAt, type LocalDate } from '../../shared/time.js';
+import { instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import type { BotDeps } from '../deps.js';
+import { writeDay } from '../day-write.js';
+import { notice, type BotDeps } from '../deps.js';
+import { emptyRecord } from '../punches.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
+import { logworkEditorOf, viewOfIntent } from '../views.js';
 import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
 
 /**
@@ -23,7 +28,9 @@ export async function readLogwork(deps: BotDeps, employee: Employee, workDate: L
 
 /** Nội dung cột `ClickUpTasks`. */
 export function formatLogworkLines(lines: LogworkLine[]): string {
-  return lines.map((l) => `[${l.time}] ${l.category} — ${l.content} (Status: ${l.status})`).join('\n');
+  return lines
+    .map((l) => `${l.time === null ? '' : `[${l.time}] `}${l.category} — ${l.content} (Status: ${l.status})`)
+    .join('\n');
 }
 
 /**
@@ -37,15 +44,79 @@ export async function handleRecheckLogwork(
 ): Promise<ActionResult> {
   const now = deps.clock.now();
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: 'Chiều' as const };
+  const editor = await logworkEditorOf(deps, actor, a.workDate, 'Chiều');
   const checkOut = (view: Pick<CheckOutView, 'logwork' | 'state'>) =>
-    viewResult({ kind: 'checkOut', view: { ...base, ...view } });
+    viewResult({ kind: 'checkOut', view: { ...base, ...view, logworkEditor: editor } });
   const record = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const outAt = record?.outAfternoon ?? null;
   if (!isOpen(punchWindow(a.workDate, 'CHECK_OUT', 'Chiều', deps.config.shifts), now)) {
     return checkOut({ logwork: null, state: { kind: 'expired', outAt } });
   }
   const state = outAt !== null ? { kind: 'done' as const, outAt } : { kind: 'open' as const };
-  if (now >= instantAt(a.workDate, LOGWORK_SHOWN_UNTIL)) return checkOut({ logwork: null, state });
+  // Có khối nhập logwork thì màn không hiện kết quả ClickUp nên không đọc lại.
+  if (editor !== null || now >= instantAt(a.workDate, LOGWORK_SHOWN_UNTIL)) return checkOut({ logwork: null, state });
   const daily = await readLogwork(deps, actor, a.workDate);
   return checkOut({ logwork: daily, state });
+}
+
+type LogworkWrite = Extract<ActionData, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>;
+
+/**
+ * Lượt đọc dòng logwork rồi ghi `LogworkStatus` của một bản ghi, lần lượt theo RecordID. Ghi dòng xong mới xếp lượt
+ * tính lại, nên lượt sau cùng thấy mọi dòng đã ghi trước nó. Check-out chiều đọc và ghi trong cùng hàng đợi này.
+ */
+export const logworkTurns = new KeyedQueue();
+
+/** Ghi một dòng; `false` khi sửa, xóa dòng mà người đó không có vào ngày đó. */
+async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<boolean> {
+  const key = { personnelId: actor.personnelId, workDate: a.workDate };
+  switch (a.verb) {
+    case 'addLogwork':
+      await deps.logworkEntries.add({ ...key, category: a.category, content: a.content, status: a.status });
+      return true;
+    case 'editLogwork':
+      return (
+        (await deps.logworkEntries.update(
+          { ...key, lineId: a.lineId },
+          { category: a.category, content: a.content, status: a.status },
+        )) !== null
+      );
+    case 'deleteLogwork':
+      return deps.logworkEntries.remove({ ...key, lineId: a.lineId });
+  }
+}
+
+/**
+ * Thêm, sửa, xóa dòng logwork của hôm nay trên màn Check-out chiều (ADR 0003), rồi tính lại `LogworkStatus` và
+ * `ClickUpTasks` của ngày đó qua `writeDay`. Trả màn Check-out chiều của ngày đó.
+ */
+export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<ActionResult> {
+  const now = deps.clock.now();
+  const { cutoverDate, categories } = deps.config.logwork;
+  if (!logworkApplies(actor)) return notice('You do not need to log work.');
+  if (!logworkEnteredOnSite(cutoverDate, a.workDate)) return notice('Logwork for this day is read from ClickUp.');
+  if (a.workDate !== localDateOf(now)) return notice('You can only change logwork for today.');
+  if (a.verb !== 'deleteLogwork' && !categories.includes(a.category)) return notice('Choose a category from the list.');
+  if (!(await writeEntry(deps, actor, a))) return notice('This logwork line no longer exists.');
+
+  await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
+    const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
+    await writeDay(deps, {
+      employee: actor,
+      workDate: a.workDate,
+      now,
+      actor: actor.personnelId,
+      reason: null,
+      apply: (current, ctx) => ({
+        record: {
+          ...(current ?? emptyRecord(actor, a.workDate)),
+          logworkStatus: deps.rules.logworkStatusOf({ employee: actor, daily, leaves: ctx.leaves, requests: ctx.requests }),
+          clickUpTasks: daily.lines.length > 0 ? formatLogworkLines(daily.lines) : null,
+        },
+        changes: [],
+      }),
+    });
+  });
+  const intent = { kind: 'CHECK_OUT', workDate: a.workDate, shift: 'Chiều', logwork: null } as const;
+  return viewResult(await viewOfIntent(deps, actor.personnelId, intent, now));
 }

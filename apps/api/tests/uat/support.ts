@@ -22,6 +22,13 @@ const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
   CHECK_OUT: { Sáng: '12:00', Chiều: '17:30' },
 };
 
+/** Các ô của một dòng logwork trên form Check-out. */
+export interface LogworkLineInput {
+  category: string;
+  content: string;
+  status: string;
+}
+
 const hasView = (i: CardIntent): i is ViewIntent =>
   i.kind === 'CHECK_IN' || i.kind === 'CHECK_OUT' || i.kind === 'APPROVAL';
 
@@ -86,6 +93,24 @@ export class SiteSim {
     if (shown.kind !== 'checkIn') throw new Error(`Màn ${shown.kind} không có ô lý do muộn`);
     const v = shown.view;
     return this.pressView(personnelId, 'lateReason', { personnelId: v.personnelId, workDate: v.workDate, shift: v.shift, reason });
+  }
+
+  /** Thêm một dòng logwork từ màn Check-out `shown`, với `data` như site đặt vào form từ chính màn đó. */
+  async pressAddLogwork(personnelId: string, shown: View, line: LogworkLineInput): Promise<ActionResult> {
+    const v = checkOutOf(shown);
+    return this.press(personnelId, 'addLogwork', { personnelId: v.personnelId, workDate: v.workDate, ...line });
+  }
+
+  /** Sửa dòng `lineId` từ màn Check-out `shown`. */
+  async pressEditLogwork(personnelId: string, shown: View, lineId: string, line: LogworkLineInput): Promise<ActionResult> {
+    const v = checkOutOf(shown);
+    return this.press(personnelId, 'editLogwork', { personnelId: v.personnelId, workDate: v.workDate, lineId, ...line });
+  }
+
+  /** Xóa dòng `lineId` từ màn Check-out `shown`. */
+  async pressDeleteLogwork(personnelId: string, shown: View, lineId: string): Promise<ActionResult> {
+    const v = checkOutOf(shown);
+    return this.press(personnelId, 'deleteLogwork', { personnelId: v.personnelId, workDate: v.workDate, lineId });
   }
 
   /**

@@ -67,7 +67,7 @@ test('checkIn: Date → ISO, null giữ null, LocalDate giữ nguyên', () => {
 });
 
 test('checkOut: mọi state và logwork', () => {
-  const base = { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng' as const, logwork: null };
+  const base = { personnelId: 'TNM001', workDate: DAY, shift: 'Sáng' as const, logwork: null, logworkEditor: null };
   expect(toDto({ kind: 'checkOut', view: { ...base, state: { kind: 'open' } } })).toEqual({
     kind: 'checkOut',
     view: { ...base, workDate: '2026-12-07', state: { kind: 'open' } },
@@ -168,7 +168,7 @@ test('toActionDto: view và message', () => {
   expect(
     toActionDto({
       kind: 'view',
-      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logwork: null, state: { kind: 'done', outAt: AT } } },
+      view: { kind: 'checkOut', view: { personnelId: 'T', workDate: DAY, shift: 'Chiều', logwork: null, logworkEditor: null, state: { kind: 'done', outAt: AT } } },
     }),
   ).toMatchObject({ view: { view: { state: { outAt: AT_ISO } } } });
 });

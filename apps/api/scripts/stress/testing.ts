@@ -38,6 +38,7 @@ export async function pgStressWorld() {
       goLiveDate: parseLocalDate('2026-12-07'),
       site: { baseUrl: 'https://stress.example.com', sessionSecret: 'stress-session-secret-0123456789abcd' },
       ownerEmail: 'owner@tenomad.test',
+      logwork: { cutoverDate: null, categories: [] },
     },
   });
   return { instances: [deps], lines, clock, writer: pg.writer };

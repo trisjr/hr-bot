@@ -1,10 +1,10 @@
-import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
+import type { DailyLogwork } from '../../shared/ports/logwork.js';
 import { dayOfWeek } from '../../shared/time.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { LogworkReadError } from './errors.js';
-import { parseDescription } from './parser.js';
+import { parseDescription, type ClickUpLine } from './parser.js';
 
-export type TaskReading = { kind: 'lines'; lines: LogworkLine[] } | { kind: 'none' } | { kind: 'unreadable'; reason: string };
+export type TaskReading = { kind: 'lines'; lines: ClickUpLine[] } | { kind: 'none' } | { kind: 'unreadable'; reason: string };
 
 /**
  * Đọc phần mô tả của một task cho một ngày.

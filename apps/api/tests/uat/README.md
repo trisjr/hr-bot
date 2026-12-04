@@ -1,6 +1,6 @@
 # UAT: test nghiệm thu
 
-16 kịch bản UAT của spec gốc mục III và UAT #17 (đăng nhập magic link, plan bỏ Entra), mỗi kịch bản một file `uat-NN-<slug>.test.ts`. Test dựng bằng `createHarness`
+16 kịch bản UAT của spec gốc mục III, UAT #17 (đăng nhập magic link, plan bỏ Entra) và UAT #18 (nhập logwork trên màn Check-out chiều, ADR 0003), mỗi kịch bản một file `uat-NN-<slug>.test.ts`. Test dựng bằng `createHarness`
 (`apps/api/src/jobs/testing/harness.ts`) và đi qua handler thật (`routeAction`, `exportMonth`), domain, báo cáo, exporter thật,
 repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
 
@@ -12,9 +12,9 @@ Các đường dẫn `src/`, `scripts/`, `tests/` trong file này tính từ `ap
 - `sample-month.ts`: dữ liệu mẫu 25 người × tháng 12/2026 cho UAT #16.
 - `xuatcong-postgres.ts`: một lần `/xuatcong` trên Postgres trong bộ nhớ (PGlite) để đo thời gian.
 
-## 1. Trạng thái 17 kịch bản
+## 1. Trạng thái 18 kịch bản
 
-Chạy ngày 01/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: **17 file, 78 pass, 5 skip** (cả 5 `it.skip` đều cần môi trường thật E1a, E3/E4, E5).
+Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: **18 file, 89 pass, 5 skip** (cả 5 `it.skip` đều cần môi trường thật E1a, E3/E4, E5).
 
 | UAT | Kịch bản | File | Trạng thái |
 | :---: | :--- | :--- | :--- |
@@ -35,6 +35,7 @@ Chạy ngày 01/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 | 15 | Thứ 6: 3 trang báo cáo tuần; link vai Admin đến Admin và owner | `uat-15-bao-cao-tuan.test.ts` | Xanh (4 test) |
 | 16 | Trang xuất công | `uat-16-xuat-cong.test.ts` | Xanh (6 test, đã nối `rescanLeaves` thật), 1 skip cần E5 |
 | 17 | Magic link đầu cuối: xin link, flow nhận thẻ `LOGIN_LINK`, đăng nhập, link dùng một lần; flow chết thì thử 5 lần rồi `Lỗi` và lên báo cáo ngày Admin; khởi động lại vẫn gửi tiếp `Chờ gửi` | `uat-17-magic-link.test.ts` (`buildService` trên Postgres (PGlite), `createFlowClient` tới máy chủ HTTP giả) | Xanh (5 test) |
+| 18 | Từ Thứ 2 cutover: thêm, sửa, xóa dòng logwork trên màn Check-out chiều; mỗi lần ghi tính lại `LogworkStatus`, `ClickUpTasks`; ngày trước cutover giữ giá trị từ ClickUp | `uat-18-logwork-check-out-chieu.test.ts` | Xanh (12 test) |
 
 ## 2. Test cần môi trường thật
 

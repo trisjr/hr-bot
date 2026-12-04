@@ -19,6 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Textarea } from '@/components/ui/textarea';
 import { EXPIRED_TEXT } from '@/lib/labels';
 import { cn } from '@/lib/utils';
+import { LogworkEditorBlock } from './LogworkEditor';
 import { busyProps, dateLine, Mark, shiftLabel, type Act, type PunchTone } from './shared';
 
 /** Tiêu đề thẻ chấm công, dùng chung với khối "chưa mở" của trang Hôm nay. */
@@ -302,7 +303,7 @@ function LogworkBlock({ v, act }: { v: CheckOutViewDto; act: Act }) {
           <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
             {lw.lines.map((l, i) => (
               <li key={i} className="leading-relaxed">
-                {`[${l.time}] ${l.category} — ${l.content}${l.status ? ` (${l.status})` : ''}`}
+                {`${l.time === null ? '' : `[${l.time}] `}${l.category} — ${l.content}${l.status ? ` (${l.status})` : ''}`}
               </li>
             ))}
           </ul>
@@ -364,9 +365,17 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
     <Mark size="small" label="Checked out at" iso={outAt} className={className} />
   );
 
+  // Có logworkEditor thì nhập logwork ngay trên màn, thay cho khối đọc ClickUp.
+  const logwork =
+    v.logworkEditor !== null ? (
+      <LogworkEditorBlock v={v} editor={v.logworkEditor} act={act} />
+    ) : (
+      <LogworkBlock v={v} act={act} />
+    );
+
   const checkOut = (
     <>
-      {v.shift === 'Chiều' && v.logwork === null ? (
+      {v.logworkEditor === null && v.shift === 'Chiều' && v.logwork === null ? (
         <Button
           variant="outline"
           size="lg"
@@ -378,7 +387,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
           Check logwork
         </Button>
       ) : (
-        <LogworkBlock v={v} act={act} />
+        logwork
       )}
       <Button size="punch" onClick={() => act.run('confirm', { ...base, choice: 'confirm' })} {...busyProps(act, 'confirm')}>
         <LogOutIcon aria-hidden="true" />
@@ -397,7 +406,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
             <PunchHead title={title} tone="recorded">
               {outRow(s.outAt, 'text-[13px] [&_time]:text-info')}
             </PunchHead>
-            <LogworkBlock v={v} act={act} />
+            {logwork}
           </>
         )}
         {s.kind === 'expired' && (
@@ -448,7 +457,7 @@ export function CheckOutCard({ view: v, act, inPanel = false }: { view: CheckOut
             <div className="rounded-md border border-info-border bg-info-soft px-3.5 py-2.5">
               <Mark label="Checked out at" iso={s.outAt} className="[&_time]:text-info-soft-foreground" />
             </div>
-            <LogworkBlock v={v} act={act} />
+            {logwork}
           </div>
         )}
       </CardContent>

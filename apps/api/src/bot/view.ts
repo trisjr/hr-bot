@@ -1,5 +1,6 @@
 import type { AttendanceRecord, ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
+import type { LogworkEntry } from '../shared/model/logwork.js';
 import type { HrRequest, RequestStatus } from '../shared/model/request.js';
 import type { DailyLogwork } from '../shared/ports/logwork.js';
 import type { LocalDate } from '../shared/time.js';
@@ -22,11 +23,25 @@ export interface CheckInView {
     | { kind: 'done'; inAt: Date; late: LatePrompt; outAt: Date | null };
 }
 
+/** Logwork người xem nhập ngay trên màn Check-out chiều (ADR 0003). */
+export interface LogworkEditor {
+  /** Hạng mục được chọn, theo cấu hình. */
+  categories: string[];
+  /** Các dòng của ngày, theo thứ tự thêm. Rỗng thì màn hiện cảnh báo chưa có logwork. */
+  entries: LogworkEntry[];
+}
+
 export interface CheckOutView {
   personnelId: string;
   workDate: LocalDate;
   shift: ShiftName;
+  /** Kết quả đọc ClickUp, chỉ cho ngày trước cutover; luôn `null` khi có `logworkEditor`. */
   logwork: DailyLogwork | null;
+  /**
+   * Ca chiều, ngày từ cutover, người phải logwork (`logworkApplies`): các dòng sửa được ngay trên màn, ở mọi trạng thái
+   * và mọi giờ trong ngày. Còn lại `null`: không có form, không có cảnh báo.
+   */
+  logworkEditor: LogworkEditor | null;
   state: { kind: 'open' } | { kind: 'expired'; outAt: Date | null } | { kind: 'done'; outAt: Date };
 }
 

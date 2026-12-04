@@ -5,6 +5,7 @@ import type {
   CheckInViewDto,
   CheckOutViewDto,
   HrRequestDto,
+  LogworkEditorDto,
   ViewDto,
 } from '@hr-bot/contract';
 import type {
@@ -13,6 +14,7 @@ import type {
   ApprovalView,
   CheckInView,
   CheckOutView,
+  LogworkEditor,
   View,
 } from '../bot/view.js';
 import type { HrRequest } from '../shared/model/request.js';
@@ -54,15 +56,24 @@ function checkInDto(v: CheckInView): CheckInViewDto {
   }
 }
 
+/** Dòng logwork build tường minh: màn đã có người và ngày, không đưa `personnelId`, `workDate` của từng dòng ra JSON. */
+function logworkEditorDto(e: LogworkEditor): LogworkEditorDto {
+  return {
+    categories: e.categories,
+    entries: e.entries.map(({ lineId, category, content, status }) => ({ lineId, category, content, status })),
+  };
+}
+
 function checkOutDto(v: CheckOutView): CheckOutViewDto {
   const { state } = v;
+  const base = { ...v, logworkEditor: v.logworkEditor === null ? null : logworkEditorDto(v.logworkEditor) };
   switch (state.kind) {
     case 'open':
-      return { ...v, state };
+      return { ...base, state };
     case 'expired':
-      return { ...v, state: { kind: 'expired', outAt: isoOrNull(state.outAt) } };
+      return { ...base, state: { kind: 'expired', outAt: isoOrNull(state.outAt) } };
     case 'done':
-      return { ...v, state: { kind: 'done', outAt: iso(state.outAt) } };
+      return { ...base, state: { kind: 'done', outAt: iso(state.outAt) } };
   }
 }
 

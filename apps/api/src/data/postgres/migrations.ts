@@ -172,6 +172,18 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE requests ADD COLUMN absence jsonb;
   `,
+  // Logwork nhập trên site (ADR 0003, issue #58).
+  `
+  CREATE TABLE logwork_entries (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    personnel_id text NOT NULL,
+    work_date date NOT NULL,
+    category text NOT NULL,
+    content text NOT NULL,
+    status text NOT NULL
+  );
+  CREATE INDEX logwork_entries_person_date ON logwork_entries (personnel_id, work_date);
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

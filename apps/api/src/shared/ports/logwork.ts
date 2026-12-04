@@ -2,7 +2,8 @@ import type { Employee } from '../model/employee.js';
 import type { IsoWeek, LocalDate, LocalTime } from '../time.js';
 
 export interface LogworkLine {
-  time: LocalTime;
+  /** `null`: dòng nhập trên site, không có giờ (ADR 0003). */
+  time: LocalTime | null;
   category: string;
   content: string;
   status: string;

@@ -2,7 +2,7 @@ import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
-import { createHarness } from '../jobs/testing/harness.js';
+import { createHarness, HARNESS_LOGWORK_CATEGORIES, type HarnessOptions } from '../jobs/testing/harness.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -17,8 +17,8 @@ const STRANGER = 'la@tenomad.test';
 
 const PUNCH = { verb: 'punch', personnelId: 'TNM001', workDate: DAY, card: 'CHECK_IN', shift: 'Sáng', choice: 'confirm' };
 
-function setup(at = '08:05') {
-  const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
+function setup(at = '08:05', opts: Pick<HarnessOptions, 'logworkCutover'> = {}) {
+  const h = createHarness({ now: vn(DAY, at), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL, ...opts });
   const deps = h.siteDeps;
   const appFor = (d: SiteDeps) => createApi(d);
   const postTo = async (
@@ -192,6 +192,37 @@ describe('POST /api/actions', () => {
     expect(raw).not.toContain('graph down');
     expect(raw).not.toContain('at ');
     expect(h.logger.lines.some((l) => l.includes('Lỗi xử lý lượt bấm') && l.includes('TNM001') && l.includes('graph down'))).toBe(true);
+  });
+});
+
+describe('POST /api/actions: logwork (#58)', () => {
+  test('addLogwork gửi JSON: trả màn Check-out chiều liệt kê dòng, không kèm người và ngày của dòng', async () => {
+    const { h, post } = setup('17:40', { logworkCutover: D });
+    const res = await post({
+      verb: 'addLogwork',
+      personnelId: 'TNM001',
+      workDate: DAY,
+      category: 'HR Bot',
+      content: '  Viết API logwork  ',
+      status: 'In Progress',
+      extra: 5,
+    });
+    expect(res.status).toBe(200);
+    expect(viewOf((await res.json()) as ActionResultDto)).toEqual({
+      kind: 'checkOut',
+      view: {
+        personnelId: 'TNM001',
+        workDate: DAY,
+        shift: 'Chiều',
+        logwork: null,
+        logworkEditor: {
+          categories: HARNESS_LOGWORK_CATEGORIES,
+          entries: [{ lineId: expect.any(String) as string, category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' }],
+        },
+        state: { kind: 'open' },
+      },
+    });
+    expect((await h.repos.logworkEntries.listDay('TNM001', D)).map((e) => e.content)).toEqual(['Viết API logwork']);
   });
 });
 

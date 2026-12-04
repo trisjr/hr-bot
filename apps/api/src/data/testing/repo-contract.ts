@@ -6,6 +6,7 @@ import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance
 import type { CardLogEntry } from '../../shared/model/bot-state.js';
 import type { Employee } from '../../shared/model/employee.js';
 import type { Holiday, Leave } from '../../shared/model/leave.js';
+import type { LogworkEntry } from '../../shared/model/logwork.js';
 import type { NewHrRequest } from '../../shared/model/request.js';
 import { ExportNameConflictError, type ExportStore } from '../../shared/ports/export-store.js';
 import type {
@@ -15,6 +16,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
 } from '../../shared/ports/repos.js';
@@ -32,6 +34,7 @@ export interface ContractHarness {
   holidays: HolidayRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;
+  logworkEntries: LogworkEntryRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
@@ -43,7 +46,15 @@ export interface ContractHarness {
   seedHolidays(items: Omit<Holiday, 'id'>[]): void | Promise<void>;
 }
 
-export type ContractGroup = 'reference' | 'attendance' | 'requests' | 'logs' | 'botState' | 'notifications' | 'exports';
+export type ContractGroup =
+  | 'reference'
+  | 'attendance'
+  | 'requests'
+  | 'logs'
+  | 'botState'
+  | 'notifications'
+  | 'logwork'
+  | 'exports';
 
 export const employee: Omit<Employee, 'id'> = {
   personnelId: 'TNM001',
@@ -408,6 +419,68 @@ export function describeRepoContract(
       }
       const got = await notifications.listInRange(d('2026-12-07'), d('2026-12-08'));
       expect(got.map((n) => n.workDate).sort()).toEqual(['2026-12-07', '2026-12-08']);
+    });
+  });
+
+  group('logwork', `${label}: logwork entries`, () => {
+    const day = d('2026-12-07');
+    const line = (patch: Partial<Omit<LogworkEntry, 'lineId'>> = {}): Omit<LogworkEntry, 'lineId'> => ({
+      personnelId: 'TNM001',
+      workDate: day,
+      category: 'HR Bot',
+      content: 'Viết test',
+      status: 'In Progress',
+      ...patch,
+    });
+
+    test('add trả dòng kèm lineId; listDay theo thứ tự thêm, chỉ của người đó ngày đó', async () => {
+      const { logworkEntries } = await make();
+      const first = await logworkEntries.add(line());
+      expect(first).toEqual({ ...line(), lineId: expect.any(String) as string });
+      await logworkEntries.add(line({ personnelId: 'TNM002', content: 'Người khác' }));
+      await logworkEntries.add(line({ workDate: d('2026-12-08'), content: 'Ngày khác' }));
+      const second = await logworkEntries.add(line({ category: 'Internal', content: 'Họp', status: 'Done' }));
+      expect(second.lineId).not.toBe(first.lineId);
+      expect(await logworkEntries.listDay('TNM001', day)).toEqual([first, second]);
+      expect(await logworkEntries.listDay('TNM003', day)).toEqual([]);
+    });
+
+    test('update đổi các trường, giữ thứ tự', async () => {
+      const { logworkEntries } = await make();
+      const first = await logworkEntries.add(line({ content: 'Một' }));
+      const second = await logworkEntries.add(line({ content: 'Hai' }));
+      const fields = { category: 'Internal', content: 'Một, đã sửa', status: 'Done' as const };
+      const updated = await logworkEntries.update(first, fields);
+      expect(updated).toEqual({ ...first, ...fields });
+      expect(await logworkEntries.listDay('TNM001', day)).toEqual([{ ...first, ...fields }, second]);
+    });
+
+    test('update, remove với khóa của người khác, ngày khác hay lineId không có: null, false, không đổi gì', async () => {
+      const { logworkEntries } = await make();
+      const mine = await logworkEntries.add(line());
+      const fields = { category: 'Internal', content: 'Sửa', status: 'Done' as const };
+      const wrongKeys = [
+        { ...mine, personnelId: 'TNM002' },
+        { ...mine, workDate: d('2026-12-08') },
+        { ...mine, lineId: '999999' },
+        { ...mine, lineId: 'abc' },
+        { ...mine, lineId: '99999999999' },
+        { ...mine, lineId: '' },
+      ];
+      for (const key of wrongKeys) {
+        expect(await logworkEntries.update(key, fields)).toBeNull();
+        expect(await logworkEntries.remove(key)).toBe(false);
+      }
+      expect(await logworkEntries.listDay('TNM001', day)).toEqual([mine]);
+    });
+
+    test('remove xóa đúng dòng đó', async () => {
+      const { logworkEntries } = await make();
+      const first = await logworkEntries.add(line({ content: 'Một' }));
+      const second = await logworkEntries.add(line({ content: 'Hai' }));
+      expect(await logworkEntries.remove(first)).toBe(true);
+      expect(await logworkEntries.listDay('TNM001', day)).toEqual([second]);
+      expect(await logworkEntries.remove(first)).toBe(false);
     });
   });
 

@@ -18,6 +18,7 @@ import type {
   AttendanceRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkEntryRepo,
   RequestRepo,
 } from '../../src/shared/ports/repos.js';
 import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/shared/time.js';
@@ -61,6 +62,7 @@ export interface StressStores {
   logs: AdjustmentLogRepo;
   leaves: LeaveRepo;
   holidays: HolidayRepo;
+  logworkEntries: LogworkEntryRepo;
 }
 
 /**
@@ -89,6 +91,7 @@ export function stressDeps(
     logs: stores.logs,
     leaves: stores.leaves,
     holidays: stores.holidays,
+    logworkEntries: stores.logworkEntries,
   };
 }
 

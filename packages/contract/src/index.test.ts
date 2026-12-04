@@ -5,6 +5,7 @@ import type {
   ApprovalListItemDto,
   DailyLogworkDto,
   LeaveType,
+  LogworkEditorDto,
   MeDto,
   ReportDto,
   TodayDto,
@@ -70,11 +71,18 @@ describe('contract DTO types', () => {
       lines: [{ time: '09:00', category: 'c', content: 'x', status: 's' }],
       error: null,
     };
+    const logworkEditor: LogworkEditorDto = {
+      categories: ['HR Bot'],
+      entries: [{ lineId: '1', category: 'HR Bot', content: 'x', status: 'In Progress' }],
+    };
     const views: ViewDto[] = [
-      { kind: 'checkOut', view: { ...base, logwork: null, state: { kind: 'open' } } },
-      { kind: 'checkOut', view: { ...base, logwork, state: { kind: 'open' } } },
-      { kind: 'checkOut', view: { ...base, logwork: { status: 'Lỗi đọc', lines: [], error: 'e' }, state: { kind: 'expired', outAt: null } } },
-      { kind: 'checkOut', view: { ...base, logwork: null, state: { kind: 'done', outAt: ISO } } },
+      { kind: 'checkOut', view: { ...base, logwork: null, logworkEditor: null, state: { kind: 'open' } } },
+      { kind: 'checkOut', view: { ...base, logwork, logworkEditor: null, state: { kind: 'open' } } },
+      {
+        kind: 'checkOut',
+        view: { ...base, logwork: { status: 'Lỗi đọc', lines: [], error: 'e' }, logworkEditor: null, state: { kind: 'expired', outAt: null } },
+      },
+      { kind: 'checkOut', view: { ...base, logwork: null, logworkEditor, state: { kind: 'done', outAt: ISO } } },
     ];
     expectTypeOf(views).toEqualTypeOf<ViewDto[]>();
   });

@@ -4,6 +4,7 @@ import type { BotDeps, BotLogger } from './bot/deps.js';
 import { LoggingCardSender } from './bot/logging-card-sender.js';
 import type { ViewDeps } from './bot/views.js';
 import { attendanceRules } from './domain/index.js';
+import { withLogworkCutover } from './data/logwork-source.js';
 import { createMonthlyExporter } from './export/index.js';
 import { createClickUpLogworkSource } from './integrations/clickup/index.js';
 import { createJobs, createRepoCache, type Jobs, type RepoCache } from './jobs/index.js';
@@ -32,7 +33,7 @@ export interface ServicePorts {
   hrWriter: Pick<HrDataWriter, 'upsertEmployee'>;
   /** Các bản flow gửi thông báo; ít nhất một. */
   flows: FlowClient[];
-  /** Mặc định: ClickUp thật theo `config.clickup`. */
+  /** Mặc định: ClickUp thật theo `config.clickup`. Ngày từ `config.logwork.cutoverDate` không đọc nguồn này. */
   logwork?: LogworkSource;
   /** Mặc định: `clockFromConfig(config)` (giờ dev khi có `DEV_CLOCK_START`). */
   clock?: Clock;
@@ -71,7 +72,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
   const cache = createRepoCache(repos, clock);
   const rules = attendanceRules;
   const { shifts, goLiveDate } = config;
-  const logwork =
+  const clickUp =
     ports.logwork ??
     createClickUpLogworkSource({
       apiToken: config.clickup.apiToken,
@@ -79,6 +80,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
       clock,
       onWarning: (message) => logger.info('ClickUp', { message }),
     });
+  const logwork = withLogworkCutover({ clickUp, entries: repos.logworkEntries, cutoverDate: config.logwork.cutoverDate });
 
   // `HR_Requests`, `HR_Attendance_Records`, `HR_Adjustment_Logs` luôn đọc thẳng (design mục 5).
   const data = {
@@ -88,6 +90,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     attendance: repos.attendance,
     requests: repos.requests,
     logs: repos.logs,
+    logworkEntries: repos.logworkEntries,
     botState: cache.botState,
   };
   const loader = createReportDatasetLoader({ ...data, notifications: repos.notifications });
@@ -98,7 +101,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     logwork,
     logger,
     ...data,
-    config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail },
+    config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail, logwork: config.logwork },
   };
   const dispatcher = createDispatcher({ outbox: ports.outbox, flows: ports.flows, clock, logger });
   const cards = new LoggingCardSender(

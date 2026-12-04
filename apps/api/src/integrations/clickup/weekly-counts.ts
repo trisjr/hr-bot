@@ -1,12 +1,11 @@
-import type { LogworkLine } from '../../shared/ports/logwork.js';
 import { isoWeekOf } from '../../shared/time.js';
 import type { IsoWeek, LocalDate } from '../../shared/time.js';
-import { parseDescription } from './parser.js';
+import { parseDescription, type ClickUpLine } from './parser.js';
 
 export interface WeeklyLine {
   taskId: string;
   date: LocalDate;
-  line: LogworkLine;
+  line: ClickUpLine;
 }
 
 /** Chỉ lấy dòng có ngày tiêu đề thuộc đúng tuần ISO `week` (kể cả năm). */

@@ -1,6 +1,9 @@
 import type { LogworkLine } from '../../shared/ports/logwork.js';
 import { dayOfWeek, parseLocalDate, parseLocalTime } from '../../shared/time.js';
-import type { LocalDate } from '../../shared/time.js';
+import type { LocalDate, LocalTime } from '../../shared/time.js';
+
+/** Dòng logwork đọc từ ClickUp: luôn có giờ. */
+export type ClickUpLine = LogworkLine & { time: LocalTime };
 
 export interface ParsedDay {
   date: LocalDate;
@@ -8,7 +11,7 @@ export interface ParsedDay {
   weekdayMismatch: boolean;
   /** Thứ (1 = Thứ 2 ... 7 = Chủ nhật) mà các tiêu đề của ngày này ghi, theo `dayOfWeek`. */
   claimedWeekdays: number[];
-  lines: LogworkLine[];
+  lines: ClickUpLine[];
   /** Dòng cấp cao nhất không đọc được (nguyên văn, đã gỡ escape). */
   unrecognized: string[];
 }
@@ -59,7 +62,7 @@ function expectedWeekday(label: RegExpExecArray): number | null {
   return n - 1;
 }
 
-function parseMainLine(text: string): LogworkLine | null {
+function parseMainLine(text: string): ClickUpLine | null {
   const m = LINE_RE.exec(text);
   if (!m) return null;
   let time;

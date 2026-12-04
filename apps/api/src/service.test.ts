@@ -34,6 +34,7 @@ const config: Config = {
   data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
   clickup: { apiToken: 'unused', teamId: 'unused' },
+  logwork: { cutoverDate: null, categories: [] },
   devClockStart: null,
 };
 

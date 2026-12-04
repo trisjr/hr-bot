@@ -3,6 +3,7 @@ import type {
   ApprovalListItemDto,
   CheckInViewDto,
   CheckOutViewDto,
+  LogworkEditorDto,
   MeDto,
   TodayDto,
   TodayPunchDto,
@@ -25,8 +26,13 @@ const checkIn = (shift: 'Sáng' | 'Chiều', state: CheckInViewDto['state'], ope
   opensAt,
 });
 
-const checkOut = (shift: 'Sáng' | 'Chiều', state: CheckOutViewDto['state'], opensAt: string | null = null): TodayPunchDto => ({
-  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift, logwork: null, state } },
+const checkOut = (
+  shift: 'Sáng' | 'Chiều',
+  state: CheckOutViewDto['state'],
+  opensAt: string | null = null,
+  logworkEditor: LogworkEditorDto | null = null,
+): TodayPunchDto => ({
+  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift, logwork: null, logworkEditor, state } },
   opensAt,
 });
 
@@ -388,4 +394,127 @@ test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì khôn
   renderRoute('/');
   await screen.findByRole('region', { name: 'Morning shift' });
   expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+});
+
+const CATEGORIES = ['Dev', 'Review', 'Meeting'];
+const editor = (entries: LogworkEditorDto['entries'] = []): LogworkEditorDto => ({ categories: CATEGORIES, entries });
+const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto | null) =>
+  today({
+    punches: [
+      checkIn('Sáng', doneIn('Sáng')),
+      checkOut('Sáng', { kind: 'done', outAt: NOON }),
+      checkIn('Chiều', doneIn('Chiều')),
+      checkOut('Chiều', state, null, lw),
+    ],
+  });
+const checkOutResult = (lw: LogworkEditorDto): ActionResultDto => ({
+  kind: 'view',
+  view: { kind: 'checkOut', view: { personnelId: 'P1', workDate: DAY, shift: 'Chiều', logwork: null, logworkEditor: lw, state: { kind: 'open' } } },
+});
+const NO_LOGWORK_YET = 'No logwork for today yet. Add at least one line.';
+const LINE = { lineId: 'L1', category: 'Dev', content: 'Build the logwork form', status: 'In Progress' } as const;
+
+test('logwork trống: hiện cảnh báo, không có Check logwork, nút Check-out vẫn bấm được', async () => {
+  setup(afternoonCheckOut({ kind: 'open' }, editor()));
+  renderRoute('/');
+  expect(await screen.findByText(NO_LOGWORK_YET)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Check logwork' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Confirm check-out' })).toBeEnabled();
+});
+
+test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung đã cắt khoảng trắng và trạng thái; dòng mới hiện, cảnh báo mất', async () => {
+  const added = editor([{ lineId: 'L1', category: 'Review', content: 'Fix login bug', status: 'In Progress' }]);
+  let n = 0;
+  const mock = setup(() => json(afternoonCheckOut({ kind: 'open' }, n++ === 0 ? editor() : added)), memberMe, {
+    'POST /api/actions': () => json(checkOutResult(added)),
+  });
+  renderRoute('/');
+  const form = await screen.findByRole('form', { name: 'Add logwork' });
+  fireEvent.keyDown(within(form).getByRole('combobox', { name: 'Category' }), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Fix login bug  ' } });
+  fireEvent.click(within(form).getByRole('radio', { name: 'In Progress' }));
+  fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
+  await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
+  const posts = callsTo(mock, 'POST /api/actions');
+  expect(posts).toHaveLength(1);
+  expect(bodyOf(posts[0] as never)).toEqual({
+    verb: 'addLogwork',
+    personnelId: 'P1',
+    workDate: DAY,
+    category: 'Review',
+    content: 'Fix login bug',
+    status: 'In Progress',
+  });
+  const list = await screen.findByRole('list', { name: "Today's logwork" });
+  expect(within(list).getByText('Fix login bug')).toBeInTheDocument();
+  expect(within(list).getByText('Review')).toBeInTheDocument();
+  expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
+});
+
+test('logworkEditor null: không có form logwork, không cảnh báo, vẫn như cũ', async () => {
+  setup(afternoonCheckOut({ kind: 'open' }, null));
+  renderRoute('/');
+  expect(await screen.findByRole('button', { name: 'Check logwork' })).toBeInTheDocument();
+  expect(screen.queryByRole('form', { name: 'Add logwork' })).not.toBeInTheDocument();
+  expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
+});
+
+test('sửa dòng logwork gửi editLogwork với lineId và các trường mới', async () => {
+  const edited = editor([{ ...LINE, content: 'Build and test the logwork form', status: 'Done' }]);
+  let n = 0;
+  const mock = setup(() => json(afternoonCheckOut({ kind: 'open' }, n++ === 0 ? editor([LINE]) : edited)), memberMe, {
+    'POST /api/actions': () => json(checkOutResult(edited)),
+  });
+  renderRoute('/');
+  const list = await screen.findByRole('list', { name: "Today's logwork" });
+  fireEvent.click(within(list).getByRole('button', { name: 'Edit line' }));
+  const form = screen.getByRole('form', { name: 'Edit logwork line' });
+  const content = within(form).getByRole('textbox', { name: 'Content' });
+  expect(content).toHaveValue('Build the logwork form');
+  expect(within(form).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Dev');
+  expect(within(form).getByRole('radio', { name: 'In Progress' })).toBeChecked();
+  fireEvent.change(content, { target: { value: 'Build and test the logwork form' } });
+  fireEvent.click(within(form).getByRole('radio', { name: 'Done' }));
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
+  const posts = callsTo(mock, 'POST /api/actions');
+  expect(posts).toHaveLength(1);
+  expect(bodyOf(posts[0] as never)).toEqual({
+    verb: 'editLogwork',
+    personnelId: 'P1',
+    workDate: DAY,
+    lineId: 'L1',
+    category: 'Dev',
+    content: 'Build and test the logwork form',
+    status: 'Done',
+  });
+  expect(within(screen.getByRole('list', { name: "Today's logwork" })).getByText('Build and test the logwork form')).toBeInTheDocument();
+  expect(screen.queryByRole('form', { name: 'Edit logwork line' })).not.toBeInTheDocument();
+});
+
+test('xóa dòng logwork gửi deleteLogwork với lineId sau khi xác nhận', async () => {
+  let n = 0;
+  const mock = setup(() => json(afternoonCheckOut({ kind: 'open' }, n++ === 0 ? editor([LINE]) : editor())), memberMe, {
+    'POST /api/actions': () => json(checkOutResult(editor())),
+  });
+  renderRoute('/');
+  const list = await screen.findByRole('list', { name: "Today's logwork" });
+  fireEvent.click(within(list).getByRole('button', { name: 'Delete line' }));
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(callsTo(mock, 'GET /api/today')).toHaveLength(2));
+  const posts = callsTo(mock, 'POST /api/actions');
+  expect(posts).toHaveLength(1);
+  expect(bodyOf(posts[0] as never)).toEqual({ verb: 'deleteLogwork', personnelId: 'P1', workDate: DAY, lineId: 'L1' });
+  expect(await screen.findByText(NO_LOGWORK_YET)).toBeInTheDocument();
+  expect(screen.queryByRole('list', { name: "Today's logwork" })).not.toBeInTheDocument();
+});
+
+test('đã check-out: khối logwork vẫn hiện để thêm dòng', async () => {
+  setup(afternoonCheckOut({ kind: 'done', outAt: '2026-12-01T10:30:00.000Z' }, editor([LINE])));
+  renderRoute('/');
+  const list = await screen.findByRole('list', { name: "Today's logwork" });
+  expect(within(list).getByText('Build the logwork form')).toBeInTheDocument();
+  expect(screen.getByRole('form', { name: 'Add logwork' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Confirm check-out' })).not.toBeInTheDocument();
 });

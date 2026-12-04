@@ -14,6 +14,7 @@ const TABLES = [
   'leaves',
   'login_attempts',
   'login_tokens',
+  'logwork_entries',
   'notifications',
   'requests',
   'schema_version',
@@ -22,7 +23,7 @@ const TABLES = [
 const maxVersion = async (db: Awaited<ReturnType<typeof openTestDatabase>>) =>
   (await db.query<{ v: number }>('SELECT MAX(version) AS v FROM schema_version')).rows[0]!.v;
 
-test('migrate tạo đủ 12 bảng', async () => {
+test('migrate tạo đủ 13 bảng', async () => {
   const db = await openMemoryDatabase();
   await migrate(db);
   const { rows } = await db.query<{ name: string }>(
