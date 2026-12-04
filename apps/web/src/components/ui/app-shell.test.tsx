@@ -25,24 +25,24 @@ async function renderShell(me: MeDto, path = '/') {
   return within(nav).getAllByRole('link').map((a) => a.textContent);
 }
 
-test('Member chỉ thấy Today', async () => {
-  expect(await renderShell(employee('Member'))).toEqual(['Today']);
+test('Member thấy Today và Logwork', async () => {
+  expect(await renderShell(employee('Member'))).toEqual(['Today', 'Logwork']);
 });
 
 test('Head có Unit thấy Reports, không thấy Approvals hay trang Admin', async () => {
-  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Overview', 'Reports']);
+  expect(await renderShell(employee('Head'))).toEqual(['Today', 'Logwork', 'Overview', 'Reports']);
 });
 
 test('Head không có Unit không có Reports (khớp quyền của API)', async () => {
-  expect(await renderShell(employee('Head', null))).toEqual(['Today']);
+  expect(await renderShell(employee('Head', null))).toEqual(['Today', 'Logwork']);
 });
 
-test('Admin thấy đủ bảy mục', async () => {
-  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Overview', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Logwork categories', 'Reports']);
+test('Admin thấy đủ chín mục', async () => {
+  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Logwork', 'Overview', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Logwork categories', 'Reports']);
 });
 
 test('CEO không có Unit thấy Reports, không thấy Approvals hay trang Admin', async () => {
-  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Overview', 'Reports']);
+  expect(await renderShell(employee('CEO', null))).toEqual(['Today', 'Logwork', 'Overview', 'Reports']);
 });
 
 test('owner không có employee vẫn thấy Employees và Reports, hiện UPN thay tên', async () => {
@@ -57,6 +57,14 @@ test('Overview nằm trong nhóm Management, trước Approvals, và trỏ tới
   expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/tong-quan');
   const management = within(nav).getByText('Management').closest('[data-sidebar="group"]') as HTMLElement;
   expect(within(management).getAllByRole('link').map((a) => a.textContent)).toEqual(['Overview', 'Approvals']);
+});
+
+test('Logwork trỏ tới /logwork, đang chọn ở mọi tháng, breadcrumb Logwork', async () => {
+  await renderShell(employee('Member'), '/logwork/2026-12');
+  const link = within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Logwork' });
+  expect(link).toHaveAttribute('href', '/logwork');
+  expect(link).toHaveAttribute('aria-current', 'page');
+  expect(within(screen.getByRole('navigation', { name: 'breadcrumb' })).getByText('Logwork')).toBeInTheDocument();
 });
 
 test('mục của trang đang mở có aria-current, hiển thị breadcrumb và form Sign out POST /auth/logout', async () => {

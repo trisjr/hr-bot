@@ -1,6 +1,6 @@
 import type { AttendanceRecord, ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
-import type { LogworkEntry } from '../shared/model/logwork.js';
+import type { LogworkEntry, LogworkSuggestion } from '../shared/model/logwork.js';
 import type { HrRequest, RequestStatus } from '../shared/model/request.js';
 import type { DailyLogwork } from '../shared/ports/logwork.js';
 import type { LocalDate } from '../shared/time.js';
@@ -32,6 +32,8 @@ export interface LogworkEditor {
   categories: string[];
   /** Các dòng của ngày, theo thứ tự thêm. Rỗng thì màn hiện cảnh báo chưa có logwork. */
   entries: LogworkEntry[];
+  /** Gợi ý của form thêm dòng (`suggestionOf`); `null` khi không có. */
+  suggestion: LogworkSuggestion | null;
 }
 
 export interface CheckOutView {

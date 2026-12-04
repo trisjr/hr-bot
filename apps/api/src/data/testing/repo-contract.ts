@@ -485,6 +485,31 @@ export function describeRepoContract(
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([second]);
       expect(await logworkEntries.remove(first)).toBe(false);
     });
+
+    test('listRange: dòng của người đó trong khoảng (lấy cả hai đầu), theo ngày rồi thứ tự thêm', async () => {
+      const { logworkEntries } = await make();
+      const wednesday = await logworkEntries.add(line({ workDate: d('2026-12-09'), content: 'Thứ 4' }));
+      const first = await logworkEntries.add(line({ content: 'Thứ 2, dòng 1' }));
+      await logworkEntries.add(line({ workDate: d('2026-12-06'), content: 'Trước khoảng' }));
+      await logworkEntries.add(line({ workDate: d('2026-12-10'), content: 'Sau khoảng' }));
+      await logworkEntries.add(line({ personnelId: 'TNM002', content: 'Người khác' }));
+      const second = await logworkEntries.add(line({ content: 'Thứ 2, dòng 2' }));
+      expect(await logworkEntries.listRange('TNM001', day, d('2026-12-09'))).toEqual([first, second, wednesday]);
+      expect(await logworkEntries.listRange('TNM003', day, d('2026-12-09'))).toEqual([]);
+    });
+
+    test('lastDayBefore: mọi dòng của ngày gần nhất trước ngày đó có logwork, theo thứ tự thêm; chưa có thì rỗng', async () => {
+      const { logworkEntries } = await make();
+      expect(await logworkEntries.lastDayBefore('TNM001', day)).toEqual([]);
+      const older = await logworkEntries.add(line({ workDate: d('2026-12-02'), content: 'Cũ hơn' }));
+      const first = await logworkEntries.add(line({ workDate: d('2026-12-04'), content: 'Một' }));
+      await logworkEntries.add(line({ personnelId: 'TNM002', workDate: d('2026-12-05'), content: 'Người khác' }));
+      await logworkEntries.add(line({ content: 'Chính ngày đó' }));
+      const second = await logworkEntries.add(line({ workDate: d('2026-12-04'), content: 'Hai' }));
+      expect(await logworkEntries.lastDayBefore('TNM001', day)).toEqual([first, second]);
+      expect(await logworkEntries.lastDayBefore('TNM001', d('2026-12-04'))).toEqual([older]);
+      expect(await logworkEntries.lastDayBefore('TNM001', d('2026-12-02'))).toEqual([]);
+    });
   });
 
   group('logworkCategories', `${label}: logwork categories`, () => {

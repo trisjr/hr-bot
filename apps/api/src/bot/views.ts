@@ -1,6 +1,6 @@
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
-import { activeCategoryNames, logworkEnteredOnSite } from '../shared/model/logwork.js';
+import { activeCategoryNames, logworkEnteredOnSite, suggestionOf } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { DailyLogwork } from '../shared/ports/logwork.js';
 import { instantAt, type LocalDate } from '../shared/time.js';
@@ -35,11 +35,13 @@ export async function logworkEditorOf(
   if (shift !== 'Chiều' || !logworkApplies(employee) || !logworkEnteredOnSite(deps.config.logwork.cutoverDate, workDate)) {
     return null;
   }
-  const [categories, entries] = await Promise.all([
+  const [categories, entries, previous] = await Promise.all([
     deps.logworkCategories.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),
+    deps.logworkEntries.lastDayBefore(employee.personnelId, workDate),
   ]);
-  return { categories: activeCategoryNames(categories), entries };
+  const active = activeCategoryNames(categories);
+  return { categories: active, entries, suggestion: suggestionOf(previous, active, entries) };
 }
 
 /** Dựng view của một intent từ dữ liệu hiện tại; chỉ đọc. */

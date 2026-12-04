@@ -397,7 +397,7 @@ test('ngày có mốc Admin chấm hộ: hiện ghi chú, không cờ thì khôn
 });
 
 const CATEGORIES = ['Dev', 'Review', 'Meeting'];
-const editor = (entries: LogworkEditorDto['entries'] = []): LogworkEditorDto => ({ categories: CATEGORIES, entries });
+const editor = (entries: LogworkEditorDto['entries'] = []): LogworkEditorDto => ({ categories: CATEGORIES, entries, suggestion: null });
 const afternoonCheckOut = (state: CheckOutViewDto['state'], lw: LogworkEditorDto | null) =>
   today({
     punches: [
@@ -450,6 +450,18 @@ test('thêm dòng logwork gửi addLogwork với hạng mục, nội dung đã c
   expect(within(list).getByText('Fix login bug')).toBeInTheDocument();
   expect(within(list).getByText('Review')).toBeInTheDocument();
   expect(screen.queryByText(NO_LOGWORK_YET)).not.toBeInTheDocument();
+});
+
+test('gợi ý trên form Check-out: bấm một dòng In Progress của ngày trước thì form điền sẵn hạng mục và nội dung', async () => {
+  const suggestion = { from: '2026-11-30', lines: [{ category: 'Review', content: 'Review the export PR' }] };
+  setup(afternoonCheckOut({ kind: 'open' }, { ...editor(), suggestion }));
+  renderRoute('/');
+  const form = await screen.findByRole('form', { name: 'Add logwork' });
+  const suggested = within(form).getByRole('list', { name: 'In progress on 30/11/2026' });
+  fireEvent.click(within(suggested).getByRole('button', { name: 'Review: Review the export PR' }));
+  expect(within(form).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Review');
+  expect(within(form).getByRole('textbox', { name: 'Content' })).toHaveValue('Review the export PR');
+  expect(within(form).getByRole('button', { name: 'Add line' })).toBeEnabled();
 });
 
 test('logworkEditor null: không có form logwork, không cảnh báo, vẫn như cũ', async () => {
@@ -511,7 +523,7 @@ test('xóa dòng logwork gửi deleteLogwork với lineId sau khi xác nhận', 
 });
 
 test('không có hạng mục đang dùng: form hiện thông báo, không thêm được dòng (#67)', async () => {
-  setup(afternoonCheckOut({ kind: 'open' }, { categories: [], entries: [] }));
+  setup(afternoonCheckOut({ kind: 'open' }, { categories: [], entries: [], suggestion: null }));
   renderRoute('/');
   const form = await screen.findByRole('form', { name: 'Add logwork' });
   expect(within(form).getByText('No logwork categories yet. Ask Admin to add one.')).toBeInTheDocument();

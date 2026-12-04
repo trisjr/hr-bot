@@ -40,7 +40,17 @@ const LOGWORK: DailyLogworkDto = {
   error: null,
 };
 
-const EDITOR_EMPTY: LogworkEditorDto = { categories: ['Dev', 'Review', 'Meeting', 'Support'], entries: [] };
+const EDITOR_EMPTY: LogworkEditorDto = { categories: ['Dev', 'Review', 'Meeting', 'Support'], entries: [], suggestion: null };
+const EDITOR_SUGGESTED: LogworkEditorDto = {
+  ...EDITOR_EMPTY,
+  suggestion: {
+    from: new Date(Date.parse(`${DAY}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10),
+    lines: [
+      { category: 'Dev', content: 'Rebuild the Today page' },
+      { category: 'Support', content: 'Hướng dẫn chị Hà chấm công hộ ca chiều' },
+    ],
+  },
+};
 const EDITOR: LogworkEditorDto = {
   ...EDITOR_EMPTY,
   entries: [
@@ -141,6 +151,10 @@ const SCENES: Record<string, Scene> = {
   'logwork-editor-empty': {
     now: '17:40',
     punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, null, EDITOR_EMPTY)],
+  },
+  'logwork-suggestion': {
+    now: '17:40',
+    punches: [...morningDone, checkIn('Chiều', doneIn('13:28')), checkOut('Chiều', OPEN, null, null, EDITOR_SUGGESTED)],
   },
   'logwork-editor': {
     now: '17:45',

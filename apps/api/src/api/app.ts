@@ -4,6 +4,7 @@ import type {
   ApprovalListDto,
   ApprovalListItemDto,
   EmployeeErrorDto,
+  LogworkMonthDto,
   MeDto,
   ReportDto,
   TodayDto,
@@ -22,6 +23,7 @@ import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { approvalDetailView } from './approvals.js';
+import { logworkMonth, parseMonth } from './logwork.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
 import {
   addEmployee,
@@ -158,6 +160,16 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     const doc = await loadReport(deps, { period: period === 'ngay' ? 'Ngày' : 'Tuần', audience, date: day });
     const report: ReportDto = doc;
     return c.json(report);
+  });
+
+  // Trang Logwork của chính người xem (#59).
+  app.get('/api/logwork/:month', async (c) => {
+    const { employee } = c.get('viewer');
+    if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
+    const month = parseMonth(c.req.param('month'));
+    if (month === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    const page: LogworkMonthDto = await logworkMonth(deps, employee, month, deps.clock.now());
+    return c.json(page);
   });
 
   app.post('/api/actions', async (c) => {

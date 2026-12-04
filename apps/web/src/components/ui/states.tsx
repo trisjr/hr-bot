@@ -77,7 +77,7 @@ export function ErrorState({ title = 'Unable to load data', children, icon, onRe
   );
 }
 
-export type LoadingVariant = 'text' | 'block' | 'today' | 'table' | 'detail' | 'form' | 'report' | 'session';
+export type LoadingVariant = 'text' | 'block' | 'today' | 'table' | 'detail' | 'form' | 'report' | 'session' | 'logwork';
 
 /** Skeleton đồng bộ bố cục từng màn hình; luôn công bố `role="status"` ("Đang tải") cho trình đọc màn hình. */
 export function LoadingState({ variant = 'block', lines = 3 }: { variant?: LoadingVariant; lines?: number }) {
@@ -238,6 +238,37 @@ export function LoadingState({ variant = 'block', lines = 3 }: { variant?: Loadi
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {variant === 'logwork' && (
+        // Cùng khung với trang Logwork: bảng tháng 20rem bên trái từ `lg`, các panel ngày bên phải.
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <div className="rounded-md border bg-card">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-3 w-16" />
+            </div>
+            <div className="grid grid-cols-5 gap-1.5 border-t px-3.5 py-3">
+              {Array.from({ length: 25 }, (_, i) => (
+                <Skeleton key={i} className="h-11 rounded-sm md:h-9" />
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-3 sm:gap-4">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="rounded-md border bg-card">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                  <Skeleton className="h-3 w-44" />
+                  <Skeleton className="h-3 w-16" />
+                </div>
+                <div className="flex flex-col gap-2 border-t px-3.5 py-3">
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-4 w-64 max-w-full" />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

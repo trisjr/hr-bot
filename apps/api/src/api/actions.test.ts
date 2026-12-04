@@ -220,6 +220,7 @@ describe('POST /api/actions: logwork (#58)', () => {
         logworkEditor: {
           categories: ['HR Bot', 'Internal'],
           entries: [{ lineId: expect.any(String) as string, category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' }],
+          suggestion: null,
         },
         state: { kind: 'open' },
       },

@@ -35,6 +35,25 @@ export class PgLogworkEntryRepo implements LogworkEntryRepo {
     return rows.map(toEntry);
   }
 
+  async listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkEntry[]> {
+    const { rows } = await this.db.query<Row>(
+      'SELECT * FROM logwork_entries WHERE personnel_id = $1 AND work_date BETWEEN $2 AND $3 ORDER BY work_date, id',
+      [personnelId, from, to],
+    );
+    return rows.map(toEntry);
+  }
+
+  async lastDayBefore(personnelId: string, date: LocalDate): Promise<LogworkEntry[]> {
+    const { rows } = await this.db.query<Row>(
+      `SELECT * FROM logwork_entries
+       WHERE personnel_id = $1
+         AND work_date = (SELECT max(work_date) FROM logwork_entries WHERE personnel_id = $1 AND work_date < $2)
+       ORDER BY id`,
+      [personnelId, date],
+    );
+    return rows.map(toEntry);
+  }
+
   async add(e: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry> {
     const { rows } = await this.db.query<Row>(
       `INSERT INTO logwork_entries (personnel_id, work_date, category, content, status)
