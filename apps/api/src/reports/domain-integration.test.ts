@@ -6,8 +6,9 @@ import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js
 import type { Employee } from '../shared/model/employee.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
-import { addDays, localDateOf, parseLocalDate as d, type LocalDate } from '../shared/time.js';
+import { addDays, isoWeekOf, localDateOf, parseLocalDate as d, type LocalDate } from '../shared/time.js';
 import { ceoDailyData } from './daily/ceo.js';
+import { adminWeeklyData } from './weekly/admin.js';
 import { adminDailyData, renderAdminDaily } from './daily/admin.js';
 import { buildFacts } from './facts.js';
 import type { ReportInput } from './input.js';
@@ -108,6 +109,41 @@ describe('attendanceRules thật', () => {
     expect(shiftOf(absent, '2026-12-07')).toMatchObject({ status: 'Vắng (Ro)', cell: 'Ro', violations: [] });
     // `Lỗi đọc` không bao giờ là vi phạm.
     expect(items.some((i) => i.personnelId === readError)).toBe(false);
+  });
+
+  test('domain thật: người vi phạm lặp lại chỉ đếm vi phạm mới; hai ca thiếu Out không tính, Reject ngày thiếu logwork thì tính', () => {
+    const missingOut = makeEmployee({ personnelId: 'TNM831' });
+    const lateAndLogwork = makeEmployee({ personnelId: 'TNM832' });
+    const dataset = makeDataset({
+      employees: [missingOut, lateAndLogwork],
+      records: [
+        fullDay(missingOut.personnelId, '2026-12-07', { outMorning: null }),
+        fullDay(missingOut.personnelId, '2026-12-08', { outAfternoon: null }),
+        fullDay(missingOut.personnelId, '2026-12-09'),
+        fullDay(lateAndLogwork.personnelId, '2026-12-07', { inMorning: punch('2026-12-07', '08:20') }),
+        fullDay(lateAndLogwork.personnelId, '2026-12-08', { logworkStatus: 'Không' }),
+        fullDay(lateAndLogwork.personnelId, '2026-12-09'),
+      ],
+      requests: [
+        makeRequest({
+          personnelId: lateAndLogwork.personnelId,
+          workDate: d('2026-12-08'),
+          type: 'NO_LOGWORK',
+          shift: null,
+          status: 'Từ chối',
+        }),
+      ],
+    });
+    // Thứ 6 18:00: ca thiếu Out của thứ 2, thứ 3 đã đóng nên là Ro.
+    const data = adminWeeklyData({
+      audience: { role: 'Admin' },
+      dataset,
+      ctx: ctxAt('2026-12-11T11:00:00Z'),
+      rules,
+      shifts: SHIFTS,
+      week: isoWeekOf(d('2026-12-11')),
+    });
+    expect(data.repeatViolators.map((v) => [v.personnelId, v.count])).toEqual([[lateAndLogwork.personnelId, 2]]);
   });
 
   test('domain thật: ca Muộn có LATE_GRACE chờ có cell Chờ nhưng status Muộn', () => {
@@ -368,10 +404,9 @@ describe('attendanceRules thật', () => {
       expect(data.late).toMatchObject([{ fullName: bich.fullName, shift: 'Sáng', lateMinutes: 20 }]);
       expect(data.leaves.map((l) => [l.person.fullName, l.type, l.half])).toEqual([[thao.fullName, 'P', 'Sáng']]);
       expect(data.exceptions).toMatchObject({ proxyCases: 2 });
-      expect(data.pending.map((p) => [p.requesterName, p.approverRole])).toEqual([
-        [nam.fullName, null],
-        [bich.fullName, 'Head'],
-      ]);
+      // Ngày thiếu logwork chưa quyết nằm ở mục riêng, không ở đơn chờ.
+      expect(data.pending).toEqual([]);
+      expect(data.missingLogwork.map((p) => p.requesterName)).toEqual([bich.fullName, nam.fullName].sort());
       expect(data.actionItems).toContain(
         LABELS.adminDaily.actionMissing(yen.fullName, data.missing[0]!.missingPunches),
       );

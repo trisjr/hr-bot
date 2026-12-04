@@ -46,6 +46,8 @@ test('adminDaily: sections đúng thứ tự và đúng kind, bỏ hai list Chec
     ['ranking', H.late],
     ['list', H.actions],
     ['list', H.pending],
+    ['list', H.absentShifts],
+    ['list', H.missingLogwork],
     ['list', H.notCheckedIn],
     ['list', H.notCheckedOut],
     ['list', H.leaves],
@@ -324,8 +326,8 @@ test('adminDaily: đơn không có người duyệt vào danh sách chờ và C�
     // Unit không có đúng 1 Head: đơn do Admin duyệt nhưng `Approver` để trống (design 9).
     makeRequest({
       personnelId: id('binh'),
-      type: 'NO_LOGWORK',
-      shift: null,
+      type: 'LATE_GRACE',
+      shift: 'Chiều',
       approver: null,
       createdAt: new Date('2026-12-08T05:30:00Z'),
     }),
@@ -341,8 +343,8 @@ test('adminDaily: đơn không có người duyệt vào danh sách chờ và C�
   const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
   const orphans = data.pending.filter((p) => p.approverRole === null);
   expect(orphans.map((p) => p.requesterName).sort()).toEqual([PEOPLE.an.fullName, PEOPLE.binh.fullName].sort());
-  expect(data.pending).toHaveLength(5);
-  expect(data.actionItems).toContain(L.actionPending(PEOPLE.binh.fullName, LABELS.common.requestType.NO_LOGWORK));
+  expect(data.pending).toHaveLength(4);
+  expect(data.actionItems).toContain(L.actionPending(PEOPLE.binh.fullName, LABELS.common.requestType.LATE_GRACE));
 
   const section = renderAdminDaily(data).sections.find((s) => s.heading === L.headings.pending);
   if (section?.kind !== 'list') throw new Error('Thiếu mục đơn chờ');
@@ -350,7 +352,7 @@ test('adminDaily: đơn không có người duyệt vào danh sách chờ và C�
   for (const p of orphans) expect(ids).toContain(p.request.requestId);
 });
 
-test('adminDaily: ca Ro thiếu mốc vào Cần xử lý ngay với gợi ý chấm hộ, không có hạn giải trình', () => {
+test('adminDaily: ca Ro thiếu Out vào Cần xử lý ngay với gợi ý chấm hộ, không có hạn giải trình', () => {
   const friday = d('2026-12-11');
   const rules = scriptedRules((input) =>
     input.employee.personnelId === id('an') && input.workDate === friday
@@ -358,22 +360,108 @@ test('adminDaily: ca Ro thiếu mốc vào Cần xử lý ngay với gợi ý ch
       : undefined,
   );
   const dataset = world();
-  dataset.records = [makeRecord(id('an'), friday, { inAfternoon: punch(friday, '13:30'), outAfternoon: punch(friday, '17:30') })];
+  dataset.records = [
+    makeRecord(id('an'), friday, {
+      inMorning: punch(friday, '08:00'),
+      inAfternoon: punch(friday, '13:30'),
+      outAfternoon: punch(friday, '17:30'),
+    }),
+  ];
   const data = adminDailyData(
     { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-11T11:00:00Z'), rules, shifts: SHIFTS },
     friday,
   );
   expect(data.actionItems).toContain(
-    L.actionMissing(PEOPLE.an.fullName, [
-      LABELS.common.punch('In', LABELS.common.morning),
-      LABELS.common.punch('Out', LABELS.common.morning),
-    ]),
+    L.actionMissing(PEOPLE.an.fullName, [LABELS.common.punch('Out', LABELS.common.morning)]),
   );
+});
+
+/** Ca sáng Ro chưa In của Yến trong ma trận, kèm ca vắng `status` và quyết định `absence`. */
+function withAbsence(over: Partial<Parameters<typeof makeRequest>[0]>) {
+  const dataset = matrixDataset();
+  dataset.requests.push(
+    makeRequest({ personnelId: id('em'), type: 'ABSENT_SHIFT', shift: 'Sáng', createdAt: new Date('2026-12-08T01:30:00Z'), ...over }),
+  );
+  return adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
+}
+
+test('adminDaily: ca Ro của ca vắng (chưa quyết, Pending hay đã quyết Ro) không vào Missing Data; ca Ro thiếu Out thì vào', () => {
+  for (const over of [
+    { status: 'Chờ duyệt' as const },
+    { status: 'Tạm hoãn' as const },
+    { status: 'Đã duyệt' as const, absence: { code: 'Ro' as const, fullDay: false, ruleBreach: false } },
+  ]) {
+    const data = withAbsence(over);
+    expect(data.missing.map((m) => [m.person.fullName, m.missingPunches])).toEqual([
+      [PEOPLE.chi.fullName, [LABELS.common.punch('Out', LABELS.common.morning)]],
+    ]);
+  }
+});
+
+test('adminDaily: Absent Shifts liệt kê ca vắng chưa quyết và Pending, kể cả ngày trước; bỏ ca vắng đã quyết hoặc đã hủy', () => {
+  const dataset = matrixDataset();
+  const absent = (personnelId: string, workDate: string, shift: 'Sáng' | 'Chiều', over: Parameters<typeof makeRequest>[0] extends infer R ? Partial<R> : never = {}) =>
+    makeRequest({ personnelId, type: 'ABSENT_SHIFT', workDate: d(workDate), shift, createdAt: new Date(`${workDate}T01:30:00Z`), ...over });
+  const older = absent(id('an'), '2026-12-07', 'Chiều', { status: 'Tạm hoãn' });
+  const today = absent(id('em'), '2026-12-08', 'Sáng');
+  dataset.requests.push(
+    today,
+    older,
+    absent(id('binh'), '2026-12-08', 'Chiều', { status: 'Đã duyệt', absence: { code: 'P', fullDay: false, ruleBreach: false } }),
+    absent(id('dung'), '2026-12-08', 'Sáng', { status: 'Đã hủy' }),
+  );
+  const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
+  const section = sectionOf(data, L.headings.absentShifts);
+  expect(section).toMatchObject({
+    kind: 'list',
+    emptyText: L.emptyText.absentShifts,
+    items: [
+      { text: L.absentLine(PEOPLE.an.fullName, LABELS.common.afternoon, '07/12/2026', L.openStatus['Tạm hoãn']), approvalRequestId: older.requestId },
+      { text: L.absentLine(PEOPLE.em.fullName, LABELS.common.morning, '08/12/2026', L.openStatus['Chờ duyệt']), approvalRequestId: today.requestId },
+    ],
+  });
+  expect(L.absentLine('A', 'morning', '08/12/2026', 'undecided')).toBe('A: morning shift on 08/12/2026, undecided');
+  // Không lặp ở Pending Approvals.
+  const pending = sectionOf(data, L.headings.pending);
+  if (pending.kind !== 'list') throw new Error('Không phải list');
+  expect(pending.items.map((i) => i.approvalRequestId)).not.toContain(today.requestId);
+});
+
+test('adminDaily: Missing Logwork liệt kê ngày thiếu logwork chưa quyết và Pending; bỏ đã quyết và đã có logwork', () => {
+  const dataset = world();
+  const day = (personnelId: string, workDate: string, over: Partial<Parameters<typeof makeRequest>[0]> = {}) =>
+    makeRequest({ personnelId, type: 'NO_LOGWORK', shift: null, workDate: d(workDate), createdAt: new Date(`${workDate}T16:59:00Z`), ...over });
+  const open = day(id('an'), '2026-12-07');
+  const paused = day(id('binh'), '2026-12-07', { status: 'Tạm hoãn' });
+  dataset.requests = [
+    open,
+    paused,
+    day(id('chi'), '2026-12-07', { status: 'Từ chối' }),
+    day(id('dung'), '2026-12-07', { status: 'Đã duyệt' }),
+    day(id('em'), '2026-12-07', { status: 'Đã có logwork' }),
+  ];
+  const data = adminDailyData(
+    { audience: { role: 'Admin' }, dataset, ctx: ctxAt('2026-12-08T11:00:00Z'), rules: scriptedRules(), shifts: SHIFTS },
+    d('2026-12-08'),
+  );
+  expect(sectionOf(data, L.headings.missingLogwork)).toMatchObject({
+    kind: 'list',
+    emptyText: L.emptyText.missingLogwork,
+    items: [
+      { text: L.missingLogworkLine(PEOPLE.an.fullName, '07/12/2026', L.openStatus['Chờ duyệt']), approvalRequestId: open.requestId },
+      { text: L.missingLogworkLine(PEOPLE.binh.fullName, '07/12/2026', L.openStatus['Tạm hoãn']), approvalRequestId: paused.requestId },
+    ],
+  });
+  expect(L.missingLogworkLine('A', '07/12/2026', 'Pending')).toBe('A: 07/12/2026, Pending');
+  const pending = sectionOf(data, L.headings.pending);
+  if (pending.kind !== 'list') throw new Error('Không phải list');
+  expect(pending.items).toEqual([]);
 });
 
 test('adminDaily: đơn chờ Head có approvalRequestId và đơn chờ CEO không có trong danh sách', () => {
   const data = adminDailyData(matrixInput(), MATRIX_DATE);
-  expect(data.pending).toHaveLength(3);
+  // NO_LOGWORK của An nằm ở mục Missing Logwork, không ở đây.
+  expect(data.pending).toHaveLength(2);
   const doc = renderAdminDaily(data);
   const section = doc.sections.find((s) => s.heading === L.headings.pending);
   expect(section?.kind).toBe('list');

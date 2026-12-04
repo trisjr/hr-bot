@@ -1,5 +1,6 @@
 import type { ShiftName, ShiftStatus } from '../../shared/model/attendance.js';
 import type { LeaveHalf, LeaveType } from '../../shared/model/leave.js';
+import { isFullDayAbsence, isOpenRequest } from '../../shared/model/request.js';
 import type { DayFact, PersonRef, ShiftFact } from '../facts.js';
 import { LABELS } from '../labels.js';
 import { isOpenShift } from './rates.js';
@@ -88,7 +89,20 @@ export interface MissingEntry {
 const punchLabel = (kind: 'In' | 'Out', shift: ShiftName) =>
   LABELS.common.punch(kind, shift === 'Sáng' ? LABELS.common.morning : LABELS.common.afternoon);
 
-/** Ca `Ro` (thiếu mốc khi khung bấm đã đóng): các mốc còn thiếu của từng ca. */
+/** Ca chưa In có ca vắng chưa hủy (cùng cách domain chọn): ô của nó theo ca vắng, không phải thiếu mốc. */
+function coveredByAbsence(f: DayFact, shift: ShiftName): boolean {
+  return f.requests.some(
+    (r) =>
+      r.type === 'ABSENT_SHIFT' &&
+      (isOpenRequest(r.status) || r.status === 'Đã duyệt') &&
+      (r.shift === shift || (shift === 'Chiều' && isFullDayAbsence(r))),
+  );
+}
+
+/**
+ * Ca `Ro` vì thiếu mốc khi khung bấm đã đóng: các mốc còn thiếu của từng ca. Ca vắng (chưa quyết, Pending, hay đã quyết
+ * Vắng không phép) không thuộc đây.
+ */
 export function missingEntries(facts: DayFact[]): MissingEntry[] {
   const entries: MissingEntry[] = [];
   for (const f of facts) {
@@ -96,6 +110,7 @@ export function missingEntries(facts: DayFact[]): MissingEntry[] {
     const missingPunches: string[] = [];
     for (const s of f.shifts) {
       if (s.status !== 'Vắng (Ro)') continue;
+      if (!s.hasIn && coveredByAbsence(f, s.shift)) continue;
       if (!s.hasIn) missingPunches.push(punchLabel('In', s.shift));
       if (!s.hasOut) missingPunches.push(punchLabel('Out', s.shift));
     }
