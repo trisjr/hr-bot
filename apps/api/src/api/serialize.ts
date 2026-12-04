@@ -6,6 +6,7 @@ import type {
   CheckOutViewDto,
   HrRequestDto,
   LogworkEditorDto,
+  LogworkEntryDto,
   ViewDto,
 } from '@hr-bot/contract';
 import type {
@@ -17,6 +18,7 @@ import type {
   LogworkEditor,
   View,
 } from '../bot/view.js';
+import type { LogworkEntry } from '../shared/model/logwork.js';
 import type { HrRequest } from '../shared/model/request.js';
 
 /**
@@ -57,11 +59,15 @@ function checkInDto(v: CheckInView): CheckInViewDto {
 }
 
 /** Dòng logwork build tường minh: màn đã có người và ngày, không đưa `personnelId`, `workDate` của từng dòng ra JSON. */
+export const logworkEntryDto = ({ lineId, category, content, status }: LogworkEntry): LogworkEntryDto => ({
+  lineId,
+  category,
+  content,
+  status,
+});
+
 function logworkEditorDto(e: LogworkEditor): LogworkEditorDto {
-  return {
-    categories: e.categories,
-    entries: e.entries.map(({ lineId, category, content, status }) => ({ lineId, category, content, status })),
-  };
+  return { categories: e.categories, entries: e.entries.map(logworkEntryDto), suggestion: e.suggestion };
 }
 
 function checkOutDto(v: CheckOutView): CheckOutViewDto {

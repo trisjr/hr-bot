@@ -1,7 +1,10 @@
+import { isScheduled } from '../../jobs/recipients.js';
+import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
 import { activeCategoryNames, logworkEnteredOnSite } from '../../shared/model/logwork.js';
+import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
 import { instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
@@ -61,6 +64,39 @@ export async function handleRecheckLogwork(
 
 type LogworkWrite = Extract<ActionData, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>;
 
+/** Vì sao một ngày không phải ngày nhập logwork của người đó (`logworkDayBlock`). */
+export type LogworkDayBlock = 'clickUp' | 'future' | 'notWorkingDay';
+
+const DAY_BLOCKED: Record<LogworkDayBlock, string> = {
+  clickUp: 'Logwork for this day is read from ClickUp.',
+  future: 'You cannot log work for a future day.',
+  notWorkingDay: 'This is not a working day for you.',
+};
+
+/**
+ * Ngày người phải logwork nhập logwork trên site (ADR 0003, #59): từ ngày cutover, không sau hôm nay, và là ngày làm việc
+ * trong phạm vi chấm công của người đó (`isScheduled`). Trang Logwork liệt kê đúng các ngày này; lượt ghi còn cần tháng
+ * chưa chốt. `null`: ngày nhập được.
+ */
+export function logworkDayBlock(
+  employee: Employee,
+  workDate: LocalDate,
+  c: {
+    today: LocalDate;
+    /** Ngày lễ phủ `workDate`. */
+    holidays: LocalDate[];
+    config: Pick<BotDeps['config'], 'goLiveDate' | 'logwork'>;
+    rules: Pick<AttendanceRules, 'isWorkingDay'>;
+  },
+): LogworkDayBlock | null {
+  if (!logworkEnteredOnSite(c.config.logwork.cutoverDate, workDate)) return 'clickUp';
+  if (workDate > c.today) return 'future';
+  if (!isScheduled(employee, workDate, c.config.goLiveDate) || !c.rules.isWorkingDay(workDate, c.holidays)) {
+    return 'notWorkingDay';
+  }
+  return null;
+}
+
 /**
  * Lượt đọc dòng logwork rồi ghi `LogworkStatus` của một bản ghi, lần lượt theo RecordID. Ghi dòng xong mới xếp lượt
  * tính lại, nên lượt sau cùng thấy mọi dòng đã ghi trước nó. Check-out chiều đọc và ghi trong cùng hàng đợi này.
@@ -101,15 +137,17 @@ async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite):
 }
 
 /**
- * Thêm, sửa, xóa dòng logwork của hôm nay trên màn Check-out chiều (ADR 0003), rồi tính lại `LogworkStatus` và
- * `ClickUpTasks` của ngày đó qua `writeDay`. Trả màn Check-out chiều của ngày đó.
+ * Thêm, sửa, xóa dòng logwork của một ngày nhập logwork (`logworkDayBlock`) trong tháng chưa chốt, từ màn Check-out chiều
+ * hay trang Logwork (ADR 0003, #59), rồi tính lại `LogworkStatus` và `ClickUpTasks` của ngày đó qua `writeDay`. Trả màn
+ * Check-out chiều của ngày đó.
  */
 export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<ActionResult> {
   const now = deps.clock.now();
-  const { cutoverDate } = deps.config.logwork;
   if (!logworkApplies(actor)) return notice('You do not need to log work.');
-  if (!logworkEnteredOnSite(cutoverDate, a.workDate)) return notice('Logwork for this day is read from ClickUp.');
-  if (a.workDate !== localDateOf(now)) return notice('You can only change logwork for today.');
+  const holidays = (await deps.holidays.listInRange(a.workDate, a.workDate)).map((h) => h.date);
+  const blocked = logworkDayBlock(actor, a.workDate, { today: localDateOf(now), holidays, config: deps.config, rules: deps.rules });
+  if (blocked !== null) return notice(DAY_BLOCKED[blocked]);
+  if (now >= monthClosesAt(monthOf(a.workDate))) return notice('This month is closed. Logwork can no longer be changed.');
   if (!(await categoryAllowed(deps, actor, a))) return notice('Choose a category from the list.');
   if (!(await writeEntry(deps, actor, a))) return notice('This logwork line no longer exists.');
 

@@ -1,6 +1,8 @@
 // Công cụ chung của test UAT: giả lập phía người dùng site (màn hình người nhận thấy, bấm nút) trên `createHarness`.
 // Mọi lượt bấm đi qua `routeAction`, mọi lượt xuất công qua `exportMonth`: handler, domain, báo cáo, exporter thật.
+import type { LogworkMonthDto } from '@hr-bot/contract';
 import ExcelJS from 'exceljs';
+import { createApi } from '../../src/api/app.js';
 import { exportMonth } from '../../src/bot/commands/export.js';
 import { routeAction } from '../../src/bot/router.js';
 import { vn } from '../../src/bot/testing/fixtures.js';
@@ -15,6 +17,7 @@ import { targetLabel, type CardIntent } from '../../src/shared/ports/card-sender
 import type { DailyLogwork } from '../../src/shared/ports/logwork.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
+import { sessionCookie } from '../../src/site/testing.js';
 
 /** Giờ bot gửi từng thông báo chấm công (design mục 8, theo `SHIFTS` của fixture). */
 const SENT_AT: Record<'CHECK_IN' | 'CHECK_OUT', Record<ShiftName, string>> = {
@@ -111,6 +114,30 @@ export class SiteSim {
   async pressDeleteLogwork(personnelId: string, shown: View, lineId: string): Promise<ActionResult> {
     const v = checkOutOf(shown);
     return this.press(personnelId, 'deleteLogwork', { personnelId: v.personnelId, workDate: v.workDate, lineId });
+  }
+
+  /** Trang Logwork tháng `month` (`YYYY-MM`) người đó thấy vào giờ hiện tại của clock: `GET /api/logwork/:month` qua API thật. */
+  async logworkPage(personnelId: string, month: string): Promise<LogworkMonthDto> {
+    const deps = this.h.siteDeps;
+    const cookie = await sessionCookie(deps, (await this.actor(personnelId)).email);
+    const res = await createApi(deps).request(`/api/logwork/${month}`, { headers: { Cookie: cookie } });
+    if (res.status !== 200) throw new Error(`GET /api/logwork/${month}: ${res.status} ${await res.text()}`);
+    return (await res.json()) as LogworkMonthDto;
+  }
+
+  /** Thêm một dòng logwork cho ngày `date` trên trang Logwork, với `data` như trang đặt vào form của ngày đó. */
+  async addLogworkOn(personnelId: string, date: string, line: LogworkLineInput): Promise<ActionResult> {
+    return this.press(personnelId, 'addLogwork', { personnelId, workDate: date, ...line });
+  }
+
+  /** Sửa dòng `lineId` của ngày `date` trên trang Logwork. */
+  async editLogworkOn(personnelId: string, date: string, lineId: string, line: LogworkLineInput): Promise<ActionResult> {
+    return this.press(personnelId, 'editLogwork', { personnelId, workDate: date, lineId, ...line });
+  }
+
+  /** Xóa dòng `lineId` của ngày `date` trên trang Logwork. */
+  async deleteLogworkOn(personnelId: string, date: string, lineId: string): Promise<ActionResult> {
+    return this.press(personnelId, 'deleteLogwork', { personnelId, workDate: date, lineId });
   }
 
   /**

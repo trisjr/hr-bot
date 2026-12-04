@@ -35,6 +35,27 @@ export interface LogworkCategory {
 export const activeCategoryNames = (categories: LogworkCategory[]): string[] =>
   categories.filter((c) => c.active).map((c) => c.name);
 
+/** Gợi ý của form thêm dòng logwork một ngày (#59). Bấm một dòng thì form điền sẵn hạng mục và nội dung. */
+export interface LogworkSuggestion {
+  /** Ngày có logwork gần nhất trước ngày của form. */
+  from: LocalDate;
+  /** Theo thứ tự thêm. */
+  lines: Pick<LogworkEntry, 'category' | 'content'>[];
+}
+
+/**
+ * Gợi ý cho ngày đang có các dòng `entries`, từ các dòng `previous` của ngày có logwork gần nhất trước nó (#59): các dòng
+ * In Progress có hạng mục đang dùng (`active`), bỏ dòng ngày đó đã có (cùng hạng mục và nội dung). Không còn dòng nào
+ * thì `null`.
+ */
+export function suggestionOf(previous: LogworkEntry[], active: string[], entries: LogworkEntry[]): LogworkSuggestion | null {
+  const lines = previous
+    .filter((p) => p.status === 'In Progress' && active.includes(p.category))
+    .filter((p) => !entries.some((e) => e.category === p.category && e.content === p.content))
+    .map(({ category, content }) => ({ category, content }));
+  return lines.length === 0 ? null : { from: previous[0]!.workDate, lines };
+}
+
 /** Logwork ngày `workDate` là các dòng nhập trên site, không đọc ClickUp: từ ngày cutover (ADR 0003). */
 export function logworkEnteredOnSite(cutoverDate: LocalDate | null, workDate: LocalDate): boolean {
   return cutoverDate !== null && workDate >= cutoverDate;

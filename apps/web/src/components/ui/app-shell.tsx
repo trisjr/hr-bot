@@ -4,6 +4,7 @@ import {
   BuildingIcon,
   ChevronDownIcon,
   ClipboardCheckIcon,
+  ClipboardListIcon,
   Clock3Icon,
   FileSpreadsheetIcon,
   LogOutIcon,
@@ -85,6 +86,10 @@ export function navItemsFor(me: MeDto): NavItem[] {
   const items: NavItem[] = [
     { to: '/', label: 'Today', shortLabel: 'Today', group: 'Personal', Icon: Clock3Icon, end: true },
   ];
+  // Trang Logwork của chính người xem (#59); người không phải logwork vào thì trang báo không cần.
+  if (me.employee !== null) {
+    items.push({ to: '/logwork', label: 'Logwork', shortLabel: 'Logwork', group: 'Personal', Icon: ClipboardListIcon });
+  }
   if (canSeeReports(me)) {
     items.push({ to: '/tong-quan', label: 'Overview', shortLabel: 'Overview', group: 'Management', Icon: BuildingIcon });
   }
@@ -118,6 +123,7 @@ interface Crumb {
 
 function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/') return [{ label: 'Today' }];
+  if (pathname === '/logwork' || pathname.startsWith('/logwork/')) return [{ label: 'Logwork' }];
   if (pathname === '/duyet') return [{ label: 'Approvals' }];
   if (pathname.startsWith('/duyet/')) return [{ label: 'Approvals', to: '/duyet' }, { label: 'Request details' }];
   if (pathname === '/admin/cham-ho') return [{ label: 'HR Admin' }, { label: 'Proxy punch' }];

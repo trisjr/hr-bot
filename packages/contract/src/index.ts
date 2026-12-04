@@ -67,6 +67,17 @@ export interface LogworkEntryDto {
 }
 
 /**
+ * Gợi ý của form thêm dòng logwork một ngày (#59): các dòng In Progress của ngày có logwork gần nhất trước ngày đó.
+ * Bấm một dòng thì form điền sẵn hạng mục và nội dung; người nhập chọn trạng thái rồi thêm.
+ */
+export interface LogworkSuggestionDto {
+  /** Ngày có logwork gần nhất trước ngày của form. */
+  from: LocalDateStr;
+  /** Theo thứ tự thêm. Hạng mục luôn là hạng mục đang dùng; không có dòng ngày đó đã có (cùng hạng mục và nội dung). */
+  lines: { category: string; content: string }[];
+}
+
+/**
  * Bản JSON của `LogworkEditor` (`apps/api/src/bot/view.ts`): logwork người xem nhập trên màn Check-out chiều.
  * Thêm, sửa, xóa qua `POST /api/actions` với verb `addLogwork`, `editLogwork`, `deleteLogwork`.
  */
@@ -75,6 +86,40 @@ export interface LogworkEditorDto {
   categories: string[];
   /** Theo thứ tự thêm; rỗng thì hiện cảnh báo chưa có logwork. */
   entries: LogworkEntryDto[];
+  /** `null`: không có gợi ý. */
+  suggestion: LogworkSuggestionDto | null;
+}
+
+/** Một ngày nhập logwork trên trang Logwork (`GET /api/logwork/:month`). */
+export interface LogworkDayDto {
+  date: LocalDateStr;
+  /** Nghỉ phép cả hai ca: trang ghi "On leave" thay cho "No logwork". Vẫn ghi được logwork. */
+  onLeave: boolean;
+  /** Theo thứ tự thêm. */
+  entries: LogworkEntryDto[];
+  /** Gợi ý của form thêm dòng ngày này; `null`: không có gợi ý. */
+  suggestion: LogworkSuggestionDto | null;
+}
+
+/**
+ * Trang Logwork của người xem cho một tháng (`GET /api/logwork/:month`, `month` dạng `YYYY-MM`). Thêm, sửa, xóa qua
+ * `POST /api/actions` với verb `addLogwork`, `editLogwork`, `deleteLogwork` và `workDate` của ngày đó.
+ */
+export interface LogworkMonthDto {
+  /** `YYYY-MM`. */
+  month: string;
+  /** `false`: người xem không phải logwork; `days` rỗng. */
+  required: boolean;
+  /** Thứ 2 bắt đầu nhập logwork trên site; ngày trước đó đọc từ ClickUp. `null`: chưa bắt đầu. */
+  cutoverDate: LocalDateStr | null;
+  /** Giờ chốt công của tháng: 10:30 ngày 1 tháng sau. */
+  closesAt: IsoDateTime;
+  /** Đã qua `closesAt`: tháng chỉ còn xem, không có nút thêm, sửa, xóa. */
+  closed: boolean;
+  /** Hạng mục đang dùng cho form thêm dòng, theo thứ tự Admin đặt. */
+  categories: string[];
+  /** Ngày làm việc của người xem trong tháng, từ cutover tới hôm nay, mới nhất trước. */
+  days: LogworkDayDto[];
 }
 
 /** Bốn mốc bấm của `AttendanceRecord` mà thẻ duyệt đơn hiển thị. */

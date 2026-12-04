@@ -6,6 +6,7 @@ import { AdminProxyPage } from './pages/AdminProxy';
 import { ApprovalPage } from './pages/ApprovalDetail';
 import { ApprovalsPage } from './pages/Approvals';
 import { EmployeesPage } from './pages/Employees';
+import { LogworkPage, LogworkRedirect } from './pages/Logwork';
 import { NotFoundPage } from './pages/NotFound';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
 import { TodayPage } from './pages/Today';
@@ -16,6 +17,8 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     children: [
       { path: '/', element: <TodayPage /> },
+      { path: '/logwork', element: <LogworkRedirect /> },
+      { path: '/logwork/:month', element: <LogworkPage /> },
       { path: '/duyet', element: <ApprovalsPage /> },
       { path: '/duyet/:id', element: <ApprovalPage /> },
       { path: '/admin/cham-ho', element: <AdminProxyPage /> },

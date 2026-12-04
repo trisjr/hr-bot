@@ -1,5 +1,11 @@
-import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto, LogworkEntryStatus } from '@hr-bot/contract';
-import { AlertTriangleIcon, ClipboardListIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import type {
+  CheckOutViewDto,
+  LogworkEditorDto,
+  LogworkEntryDto,
+  LogworkEntryStatus,
+  LogworkSuggestionDto,
+} from '@hr-bot/contract';
+import { AlertTriangleIcon, ClipboardListIcon, CopyPlusIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 
 import { ChoiceRow, FormField } from '@/components/FormField';
@@ -20,6 +26,8 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { formatDate } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { busyProps, type Act } from './shared';
 
 const STATUSES: LogworkEntryStatus[] = ['Done', 'In Progress'];
@@ -28,9 +36,10 @@ type LineFields = Omit<LogworkEntryDto, 'lineId'>;
 
 /**
  * Form một dòng logwork. Nút gửi khóa khi thiếu hạng mục, nội dung rỗng sau khi cắt khoảng trắng, hoặc chưa đổi gì
- * so với `initial`. Gửi nội dung đã cắt khoảng trắng.
+ * so với `initial`. Gửi nội dung đã cắt khoảng trắng. Có `suggestion` thì các dòng gợi ý đứng đầu form; bấm một dòng thì
+ * điền sẵn hạng mục và nội dung, người nhập chọn trạng thái rồi gửi (#59).
  */
-function LineForm({
+export function LineForm({
   name,
   categories,
   initial,
@@ -39,6 +48,7 @@ function LineForm({
   act,
   onSubmit,
   onCancel,
+  suggestion = null,
 }: {
   name: string;
   categories: string[];
@@ -48,6 +58,7 @@ function LineForm({
   act: Act;
   onSubmit: (fields: LineFields) => void;
   onCancel?: () => void;
+  suggestion?: LogworkSuggestionDto | null;
 }) {
   const [category, setCategory] = useState(initial.category);
   const [content, setContent] = useState(initial.content);
@@ -58,6 +69,7 @@ function LineForm({
   const busy = busyProps(act, busyKey);
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
   const categoryId = useId();
+  const suggestionId = useId();
   // Dòng đang sửa giữ hạng mục hiện tại dù đã ngừng dùng hay đổi tên (#67).
   const options = initial.category !== '' && !categories.includes(initial.category) ? [initial.category, ...categories] : categories;
 
@@ -68,6 +80,33 @@ function LineForm({
 
   return (
     <form aria-label={name} onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
+      {suggestion !== null && (
+        <div className="flex flex-col gap-1.5">
+          <p id={suggestionId} className="label-caps text-label">
+            In progress on {formatDate(suggestion.from)}
+          </p>
+          <ul aria-labelledby={suggestionId} className="flex flex-col gap-1.5">
+            {suggestion.lines.map((l) => (
+              <li key={`${l.category}|${l.content}`}>
+                <Button
+                  variant="outline"
+                  className="h-auto min-h-11 w-full items-start justify-start py-2.5 text-left whitespace-normal md:min-h-9 md:py-2"
+                  disabled={busy.disabled}
+                  onClick={() => {
+                    setCategory(l.category);
+                    setContent(l.content);
+                  }}
+                >
+                  <CopyPlusIcon className="mt-0.5 text-muted-foreground" aria-hidden="true" />
+                  <span className="line-clamp-2 min-w-0 break-words">
+                    <span className="font-semibold">{l.category}</span>: {l.content}
+                  </span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <FormField
         label="Category"
         hint={options.length === 0 ? 'No logwork categories yet. Ask Admin to add one.' : undefined}
@@ -122,17 +161,19 @@ function LineForm({
   );
 }
 
-/** Một dòng logwork: hạng mục, trạng thái, nội dung; sửa ngay tại dòng, xóa sau khi xác nhận. */
-function EntryRow({
+/** Một dòng logwork: hạng mục, trạng thái, nội dung; sửa ngay tại dòng, xóa sau khi xác nhận. `readOnly`: không có nút. */
+export function EntryRow({
   entry,
   categories,
   base,
   act,
+  readOnly = false,
 }: {
   entry: LogworkEntryDto;
   categories: string[];
   base: { personnelId: string; workDate: string };
   act: Act;
+  readOnly?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const target = { ...base, lineId: entry.lineId };
@@ -157,7 +198,7 @@ function EntryRow({
   }
 
   return (
-    <li className="flex items-start gap-2 py-2 pr-1.5 pl-3">
+    <li className={cn('flex items-start gap-2 py-2 pl-3', readOnly ? 'pr-3' : 'pr-1.5')}>
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-xs font-semibold text-foreground">{entry.category}</span>
@@ -165,35 +206,37 @@ function EntryRow({
         </div>
         <p className="text-sm break-words whitespace-pre-wrap text-foreground">{entry.content}</p>
       </div>
-      <div className="flex shrink-0">
-        <Button variant="ghost" size="icon" aria-label="Edit line" onClick={() => setEditing(true)} disabled={act.busy !== null}>
-          <PencilIcon aria-hidden="true" />
-        </Button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Delete line" {...busyProps(act, deleteKey)}>
-              <Trash2Icon aria-hidden="true" />
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent className="bg-popover shadow-none">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="font-display">Delete this logwork line?</AlertDialogTitle>
-              <AlertDialogDescription className="break-words">
-                {entry.category}: {entry.content}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => act.run(deleteKey, { verb: 'deleteLogwork', ...target })}
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
+      {!readOnly && (
+        <div className="flex shrink-0">
+          <Button variant="ghost" size="icon" aria-label="Edit line" onClick={() => setEditing(true)} disabled={act.busy !== null}>
+            <PencilIcon aria-hidden="true" />
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Delete line" {...busyProps(act, deleteKey)}>
+                <Trash2Icon aria-hidden="true" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="bg-popover shadow-none">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="font-display">Delete this logwork line?</AlertDialogTitle>
+                <AlertDialogDescription className="break-words">
+                  {entry.category}: {entry.content}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => act.run(deleteKey, { verb: 'deleteLogwork', ...target })}
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      )}
     </li>
   );
 }
@@ -248,6 +291,7 @@ export function LogworkEditorBlock({ v, editor, act }: { v: CheckOutViewDto; edi
         submitLabel="Add line"
         busyKey="logwork-add"
         act={act}
+        suggestion={editor.suggestion}
         onSubmit={(fields) => act.run('logwork-add', { verb: 'addLogwork', ...base, ...fields })}
       />
     </div>

@@ -74,11 +74,24 @@ describe('mọi route đọc yêu cầu phiên', () => {
     '/api/approvals',
     '/api/approvals/x',
     `/api/reports/ngay/${DAY}`,
+    '/api/logwork/2026-12',
     '/api/admin/employees',
   ])('%s không có phiên: 401', async (path) => {
     const { h } = setup();
     const app = createApi(h.siteDeps);
     expect((await app.request(path)).status).toBe(401);
+  });
+});
+
+describe('GET /api/logwork/:month', () => {
+  test('tháng sai định dạng: 404', async () => {
+    const { get } = setup();
+    for (const month of ['2026-13', '2026-1', '202612', 'abc']) expect((await get(`/api/logwork/${month}`)).status).toBe(404);
+  });
+
+  test('người không nhận ra (owner, UPN lạ): 403', async () => {
+    const { get } = setup();
+    for (const upn of [OWNER_EMAIL, STRANGER]) expect((await get('/api/logwork/2026-12', upn)).status).toBe(403);
   });
 });
 

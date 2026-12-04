@@ -81,6 +81,9 @@ export function daySlots(i: DayScheduleInput): Slot[] {
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/** Giờ chốt công tháng `month` (ADR 0001): 10:30 ngày 1 tháng sau. Từ giờ này logwork của tháng đó chỉ còn xem. */
+export const monthClosesAt = (month: MonthRef): Date => instantAt(addDays(lastDayOf(month), 1), MONTH_CLOSE_AT);
+
 /**
  * Chốt công tháng `month` (ADR 0001): 10:30 ngày 1 tháng sau, kể cả cuối tuần hay ngày lễ, mở 7 ngày.
  * `null` khi cả tháng nằm trước `GoLiveDate`.
@@ -89,7 +92,7 @@ export function monthCloseSlot(month: MonthRef, goLiveDate: LocalDate): Slot | n
   const last = lastDayOf(month);
   if (last < goLiveDate) return null;
   const closeDate = addDays(last, 1);
-  const at = instantAt(closeDate, MONTH_CLOSE_AT);
+  const at = monthClosesAt(month);
   return {
     id: `MONTH_CLOSE:${month.year}-${pad(month.month)}`,
     kind: 'MONTH_CLOSE',
