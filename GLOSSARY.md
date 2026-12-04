@@ -105,5 +105,5 @@ Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi
 _Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 
 **Ngày thiếu logwork** (`MissingLogwork`):
-Ngày làm việc mà người phải logwork vẫn chưa có dòng logwork nào lúc cuối ngày. Admin Accept hoặc Reject trong Nhóm Admin; chỉ Reject mới là vi phạm.
+Ngày làm việc mà người phải logwork vẫn chưa có dòng logwork nào lúc cuối ngày. Admin Accept hoặc Reject trong Nhóm Admin; chỉ Reject mới là vi phạm. Người đó thêm dòng trước khi Admin quyết thì việc xong là "đã có logwork" (`Has logwork`), không cần quyết; xóa hết dòng thì việc mở lại.
 _Avoid_: giải trình (không còn đơn giải trình), thiếu task

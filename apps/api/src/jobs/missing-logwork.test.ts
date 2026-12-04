@@ -7,7 +7,7 @@ import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
 import { parseLocalDate } from '../shared/time.js';
 import { SiteSim } from '../../tests/uat/support.js';
-import { punch, runClock, type ClockEvent } from './testing/day.js';
+import { punch, runClock, vnClock, type ClockEvent } from './testing/day.js';
 import { createHarness, type Harness } from './testing/harness.js';
 
 /** Thứ 2, cũng là ngày cutover logwork. */
@@ -40,11 +40,10 @@ async function missingCards(h: Harness) {
   for (const s of h.recorder.sent) {
     if (s.target.kind !== 'adminChat' || s.intent.kind !== 'APPROVAL') continue;
     const r = await h.repos.requests.get(s.intent.requestId);
-    if (r?.type === 'NO_LOGWORK') out.push([vnTime(s.at), r.personnelId]);
+    if (r?.type === 'NO_LOGWORK') out.push([vnClock(s.at).slice(0, 5), r.personnelId]);
   }
   return out.sort((a, b) => a[1].localeCompare(b[1]));
 }
-const vnTime = (at: Date) => new Date(at.getTime() + 7 * 3_600_000).toISOString().slice(11, 16);
 
 /** Chạy cả ngày: TNM003 bấm đủ 4 mốc, không có dòng logwork; tới 00:05 hôm sau đã có thẻ. Trả mã việc của TNM003. */
 async function missedDay(h: Harness, people = ['TNM003']) {
@@ -188,5 +187,40 @@ describe('mở lại', () => {
     ]);
     expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Có');
     expect(await dayViolations(h, 'TNM003')).toEqual([]);
+  });
+});
+
+describe('sau khi việc đã xong vì có dòng', () => {
+  test('xóa hết dòng: việc mở lại để Admin quyết, thẻ cập nhật; Reject khi đó là một vi phạm', async () => {
+    const { h, sim } = await setup();
+    const id = await missedDay(h);
+    sim.at(NEXT, '09:10');
+    await sim.addLogworkOn('TNM003', DAY, LINE);
+    const lineId = (await h.repos.logworkEntries.listDay('TNM003', D))[0]!.lineId;
+    sim.at(NEXT, '09:20');
+    await sim.deleteLogworkOn('TNM003', DAY, lineId);
+
+    expect((await h.repos.requests.get(id))?.status).toBe('Chờ duyệt');
+    expect(outcomesOf(h, id)).toEqual([
+      { status: 'Has logwork', by: null, at: vn(NEXT, '09:10') },
+      { status: 'Reopened', by: null, at: vn(NEXT, '09:20') },
+    ]);
+    await sim.pressDecision('TNM020', id, 'reject');
+    expect(await dayViolations(h, 'TNM003')).toEqual(['NO_LOGWORK']);
+  });
+});
+
+describe('Reject sau khi mở lại', () => {
+  test('ngày đã có dòng: Reject vẫn là một vi phạm, LogworkStatus Không', async () => {
+    const { h, sim } = await setup();
+    const id = await missedDay(h);
+    sim.at(NEXT, '09:00');
+    await sim.pressDecision('TNM020', id, 'approve');
+    await sim.addLogworkOn('TNM003', DAY, LINE);
+    const version = String((await h.repos.requests.get(id))!.version);
+    await sim.press('TNM021', 'reopen', { requestId: id, reason: 'Xem lại', version });
+    await sim.pressDecision('TNM020', id, 'reject');
+    expect((await sim.record('TNM003', DAY))?.logworkStatus).toBe('Không');
+    expect(await dayViolations(h, 'TNM003')).toEqual(['NO_LOGWORK']);
   });
 });

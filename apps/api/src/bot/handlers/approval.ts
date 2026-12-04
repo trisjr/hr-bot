@@ -143,8 +143,8 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
   const write = (apply: DayWrite['apply']) =>
     writeDay(deps, { employee: requester, workDate: request.workDate, now, actor: actor.personnelId, reason: request.reason, apply });
 
-  // Accept đặt `Đã giải trình`; mở lại thì `LogworkStatus` theo lại dòng logwork thật (#61).
-  if (request.type === 'NO_LOGWORK' && request.status !== 'Từ chối') {
+  // `LogworkStatus` theo việc (#61): Accept là `Đã giải trình`, Reject là `Không` dù ngày đã có dòng, còn mở thì theo dòng thật.
+  if (request.type === 'NO_LOGWORK') {
     const daily = approved ? null : await deps.logwork.getDailyLogwork(requester, request.workDate);
     await write((current, ctx) => {
       const base = current ?? emptyRecord(requester, request.workDate);
@@ -159,7 +159,7 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
     return;
   }
 
-  // Còn lại chỉ tính lại công, và chỉ khi đã có bản ghi. Từ chối NO_LOGWORK không đụng LogworkStatus (G1).
+  // Còn lại chỉ tính lại công, và chỉ khi đã có bản ghi.
   const existing = await deps.attendance.get(recordIdOf(request.workDate, request.personnelId));
   if (existing === null) return;
   await write((current) => ({ record: current ?? existing, changes: [] }));

@@ -3,6 +3,7 @@ import { resolveApprover } from '../bot/approver.js';
 import { recordIdOf, type AttendanceRecord, type ShiftStatus } from '../shared/model/attendance.js';
 import { logworkApplies } from '../shared/model/employee.js';
 import { logworkEnteredOnSite } from '../shared/model/logwork.js';
+import { isOpenRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 import { isScheduled } from './recipients.js';
 import type { SendItem } from './send.js';
@@ -50,6 +51,8 @@ export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Pro
       decidedAt: null,
       submitDeadline: null,
     });
+    // Người đó vừa thêm dòng logwork: việc đã xong, không gửi thẻ.
+    if (!isOpenRequest(request.status)) continue;
     items.push({
       target: { kind: 'adminChat' },
       intent: { kind: 'APPROVAL', workDate: date, requestId: request.requestId, outcome: null },
