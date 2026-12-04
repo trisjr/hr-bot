@@ -139,7 +139,6 @@ export async function appendStatusLog(deps: BotDeps, entry: Omit<AdjustmentLog, 
  * nên chạy lại an toàn.
  */
 async function applyDecision(deps: BotDeps, request: HrRequest, requester: Employee, actor: Employee, now: Date) {
-  const approved = request.status === 'Đã duyệt';
   const write = (apply: DayWrite['apply']) =>
     writeDay(deps, { employee: requester, workDate: request.workDate, now, actor: actor.personnelId, reason: request.reason, apply });
 
