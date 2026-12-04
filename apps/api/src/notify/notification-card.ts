@@ -57,7 +57,11 @@ function copyOf(intent: CardIntent): Copy {
       const o = intent.outcome;
       return {
         title: 'Approval request',
-        lines: [o === null ? 'A new request is waiting for an Admin decision.' : `${o.status} by ${o.by} at ${formatTime(o.at)}`],
+        lines: [
+          o === null
+            ? 'A new request is waiting for an Admin decision.'
+            : `${o.status}${o.by === null ? '' : ` by ${o.by}`} at ${formatTime(o.at)}`,
+        ],
         button: 'View request',
       };
     }

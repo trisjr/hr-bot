@@ -10,6 +10,7 @@ const SOURCE_LABELS: Record<AdjustmentSource, string> = {
   'Admin xử lý': 'Admin decision',
   'Mở lại': 'Reopened',
   'Hủy ca vắng': 'Absent shift closed',
+  'Có logwork': 'Logwork added',
 };
 
 /**

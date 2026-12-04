@@ -37,6 +37,7 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   'Từ chối': 'Rejected',
   'Quá hạn': 'Expired',
   'Đã hủy': 'Checked in',
+  'Đã có logwork': 'Has logwork',
 };
 
 /** Ca vắng đã quyết: "Leave (P), full day, time-rule breach", như `absenceLabel` của API. */

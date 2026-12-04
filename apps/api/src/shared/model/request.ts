@@ -7,6 +7,7 @@ export type RequestType = 'LATE_GRACE' | 'MISSING_PUNCH' | 'NO_LOGWORK' | 'ABSEN
 /**
  * `Chờ duyệt`: đang mở, chưa ai xử lý. `Tạm hoãn`: Admin chọn Pending, đơn vẫn mở.
  * `Đã hủy`: ca vắng mà người đó đã bấm In sau khi thẻ được gửi (mốc In luôn thắng).
+ * `Đã có logwork`: ngày thiếu logwork mà người đó thêm dòng logwork trước khi Admin quyết.
  */
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 

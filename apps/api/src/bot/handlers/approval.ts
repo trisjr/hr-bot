@@ -29,11 +29,11 @@ export class RefusedError extends Error {
 export const asItem = (r: HrRequest): AdminItem => ({ subject: r.personnelId, open: isOpenRequest(r.status), version: r.version });
 
 /**
- * Chỉ đơn ân hạn và ca vắng đã có kết quả cuối mới mở lại được; đơn giải trình đã ghi mốc khi duyệt nên không mở
- * lại, ca vắng đã hủy vì người đó bấm In thì không còn gì để quyết.
+ * Chỉ đơn ân hạn, ngày thiếu logwork và ca vắng đã có kết quả cuối mới mở lại được; đơn giải trình đã ghi mốc khi duyệt
+ * nên không mở lại, ca vắng đã hủy vì người đó bấm In hay ngày thiếu logwork đã có dòng thì không còn gì để quyết.
  */
 const reopenable = (r: HrRequest) =>
-  (r.type === 'LATE_GRACE' && (r.status === 'Đã duyệt' || r.status === 'Từ chối')) ||
+  ((r.type === 'LATE_GRACE' || r.type === 'NO_LOGWORK') && (r.status === 'Đã duyệt' || r.status === 'Từ chối')) ||
   (r.type === 'ABSENT_SHIFT' && r.status === 'Đã duyệt');
 
 const nameOf = (employees: Employee[], personnelId: string | null) =>
@@ -110,6 +110,9 @@ export function staleMessage(r: HrRequest, employees: Employee[]): string {
   if (r.status === 'Đã hủy' && r.decidedAt !== null) {
     return `${nameOf(employees, r.personnelId)} checked in at ${formatTime(r.decidedAt)}; this absent shift is closed.`;
   }
+  if (r.status === 'Đã có logwork' && r.decidedAt !== null) {
+    return `${nameOf(employees, r.personnelId)} added logwork at ${formatTime(r.decidedAt)}; nothing to decide.`;
+  }
   if (r.decidedBy !== null && r.decidedAt !== null) {
     return `Already decided by ${nameOf(employees, r.decidedBy)} at ${formatTime(r.decidedAt)} (${REQUEST_STATUS_LABELS[r.status]}).`;
   }
@@ -140,12 +143,14 @@ async function applyDecision(deps: BotDeps, request: HrRequest, requester: Emplo
   const write = (apply: DayWrite['apply']) =>
     writeDay(deps, { employee: requester, workDate: request.workDate, now, actor: actor.personnelId, reason: request.reason, apply });
 
-  if (approved && request.type === 'NO_LOGWORK') {
+  // Accept đặt `Đã giải trình`; mở lại thì `LogworkStatus` theo lại dòng logwork thật (#61).
+  if (request.type === 'NO_LOGWORK' && request.status !== 'Từ chối') {
+    const daily = approved ? null : await deps.logwork.getDailyLogwork(requester, request.workDate);
     await write((current, ctx) => {
       const base = current ?? emptyRecord(requester, request.workDate);
       const logworkStatus = deps.rules.logworkStatusOf({
         employee: requester,
-        daily: null,
+        daily,
         leaves: ctx.leaves,
         requests: ctx.requests,
       });
@@ -323,8 +328,8 @@ export async function handleReopen(
   const [request, employees] = await Promise.all([deps.requests.get(a.requestId), deps.employees.list()]);
   if (request === null) return notice('Request not found.');
   if (!canDecide(actor, request)) return notice(NO_PERMISSION);
-  if (request.type !== 'LATE_GRACE' && request.type !== 'ABSENT_SHIFT') {
-    return notice('Only late grace requests and absent shifts can be reopened.');
+  if (request.type !== 'LATE_GRACE' && request.type !== 'NO_LOGWORK' && request.type !== 'ABSENT_SHIFT') {
+    return notice('Only late grace requests, missing logwork and absent shifts can be reopened.');
   }
 
   let previous: RequestStatus = request.status;

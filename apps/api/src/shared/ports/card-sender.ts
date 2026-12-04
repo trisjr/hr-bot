@@ -6,11 +6,14 @@ import type { ReportAudience } from './reports.js';
 /** `email` cho người không có trong `HR_Employees` (owner). `adminChat`: Nhóm Admin (group chat của các Admin và bot). */
 export type CardTarget = { kind: 'person'; personnelId: string } | { kind: 'email'; email: string } | { kind: 'adminChat' };
 
-/** Kết quả hiện trên thẻ đơn trong Nhóm Admin sau mỗi lần xử lý hoặc mở lại: "Accepted by Ngọc at 09:12". */
+/**
+ * Kết quả hiện trên thẻ đơn trong Nhóm Admin sau mỗi lần xử lý hoặc mở lại: "Accepted by Ngọc at 09:12", hoặc
+ * "Has logwork at 09:10" khi người đó thêm dòng logwork trước khi Admin quyết (`by = null`).
+ */
 export interface ApprovalOutcome {
-  status: 'Accepted' | 'Pending' | 'Rejected' | 'Reopened';
-  /** Tên người xử lý. */
-  by: string;
+  status: 'Accepted' | 'Pending' | 'Rejected' | 'Reopened' | 'Has logwork';
+  /** Tên người xử lý; `null` khi việc tự xong. */
+  by: string | null;
   at: Date;
 }
 
