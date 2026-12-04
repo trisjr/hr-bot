@@ -17,7 +17,7 @@ import {
   type MemberMix,
   type RatePeriod,
 } from '../metrics/charts.js';
-import { checkInStatus, checkOutStatus, leaveEntries, personOf } from '../metrics/day-status.js';
+import { checkInStatus, checkOutStatus, leaveEntries, personOf, requiredShifts } from '../metrics/day-status.js';
 import { pendingApprovals, pendingFor, type PendingItem } from '../metrics/pending.js';
 import { onTimeRate, type RateValue } from '../metrics/rates.js';
 import { lateItems, type LateItem } from '../metrics/violations.js';
@@ -32,7 +32,7 @@ export interface HeadDailyData {
   present: number;
   checkIn: { done: number; notYet: PersonRef[] };
   checkOut: { done: number; notYet: PersonRef[] };
-  /** Người phải logwork (không nghỉ cả ngày) mà chưa có dòng logwork nào trong ngày. */
+  /** Người phải logwork, có ca phải làm trong ngày (không nghỉ cả ngày, không lễ), mà chưa có dòng logwork nào. */
   noLogwork: PersonRef[];
   onTime: RateValue;
   /** 5 ngày làm việc kết thúc ở `date`, cũ trước, trên fact của Unit. */
@@ -73,11 +73,10 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
 
   const employees = new Map(dataset.employees.map((e) => [e.personnelId, e]));
   const logged = new Set(dataset.logwork.filter((l) => l.workDate === date).map((l) => l.personnelId));
-  const onFullDayLeave = new Set(leaves.filter((l) => l.half === 'Cả ngày').map((l) => l.person.personnelId));
   const noLogwork = facts
     .filter((f) => {
       const e = employees.get(f.personnelId);
-      return e !== undefined && logworkApplies(e) && !onFullDayLeave.has(f.personnelId) && !logged.has(f.personnelId);
+      return e !== undefined && logworkApplies(e) && requiredShifts(f).length > 0 && !logged.has(f.personnelId);
     })
     .map(personOf);
 

@@ -108,6 +108,17 @@ test('headDaily: Without Logwork bỏ người không phải logwork và ngườ
   expect(data.noLogwork.map((p) => p.personnelId)).toEqual([id('an')]);
 });
 
+test('headDaily: Without Logwork bỏ người có ngày lễ hoặc ngày ngoài phạm vi tính công', () => {
+  const rules = matrixRules((i) => {
+    if (i.workDate !== MATRIX_DATE) return undefined;
+    if (i.employee.personnelId === id('an')) return scriptedDay(SHIFT.holiday, SHIFT.holiday);
+    if (i.employee.personnelId === id('binh')) return scriptedDay(SHIFT.outOfScope, SHIFT.outOfScope);
+    return undefined;
+  });
+  const data = headDailyData(input(head('Mountain'), { rules }), MATRIX_DATE);
+  expect(data.noLogwork.map((p) => p.personnelId)).toEqual([id('chi')]);
+});
+
 test('headDaily: Unit ai cũng có logwork thì Without Logwork rỗng', () => {
   const dataset = matrixDataset();
   dataset.logwork = [id('an'), id('binh'), id('chi')].map((p) => makeLogworkLine(p, '2026-12-08'));
