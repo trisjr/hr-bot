@@ -66,7 +66,7 @@ export type ActionData =
 
 export type ActionVerb = ActionData['verb'];
 
-/** Verb của OT, báo trước đi muộn và giải trình, đã gỡ khỏi hệ thống: thẻ hoặc trang cũ gửi lên thì báo không hỗ trợ. */
+/** Verb của OT, báo trước đi muộn, giải trình và Kiểm tra lại logwork ClickUp, đã gỡ khỏi hệ thống: thẻ hoặc trang cũ gửi lên thì báo không hỗ trợ. */
 export const REMOVED_VERBS: ReadonlySet<string> = new Set(['otPunch', 'otRequest', 'lateNotice', 'explain', 'recheckLogwork']);
 export const REMOVED_VERB_MESSAGE = 'This action is no longer supported.';
 
