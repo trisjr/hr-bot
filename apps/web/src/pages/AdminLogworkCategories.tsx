@@ -3,7 +3,7 @@ import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, SaveIcon, TagsIcon } 
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
-import { api, ApiHttpError } from '@/api';
+import { api } from '@/api';
 import { FormField } from '@/components/FormField';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +21,7 @@ const API = '/api/admin/logwork-categories';
 /** Khớp `MAX_CATEGORY_NAME` của API. */
 const MAX_NAME = 100;
 
-const messageOf = (err: unknown) => (err instanceof ApiHttpError || err instanceof Error ? err.message : String(err));
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Dialog thêm hạng mục hoặc đổi tên một hạng mục. */
 type NameTarget = { kind: 'add' } | { kind: 'rename'; category: LogworkCategoryDto };
@@ -191,7 +191,7 @@ function CategoriesContent() {
     <section>
       <PageHeader
         title="Logwork categories"
-        badge={state.status === 'ready' ? <Badge variant="primary">{state.data.filter((c) => c.active).length} active</Badge> : undefined}
+        badge={state.status === 'ready' ? <Badge variant="secondary">{state.data.filter((c) => c.active).length} active</Badge> : undefined}
         description="Categories employees choose from when they enter logwork on the Check-out screen. Inactive categories are hidden from the form; lines already entered keep them."
         actions={
           <Button onClick={() => setDialog({ kind: 'add' })}>

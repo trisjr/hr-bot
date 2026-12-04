@@ -1,7 +1,7 @@
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
-import { logworkEnteredOnSite } from '../../shared/model/logwork.js';
+import { activeCategoryNames, logworkEnteredOnSite } from '../../shared/model/logwork.js';
 import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
 import { instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
@@ -92,7 +92,7 @@ async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite): Prom
  */
 async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<boolean> {
   if (a.verb === 'deleteLogwork') return true;
-  const active = (await deps.logworkCategories.list()).filter((c) => c.active).map((c) => c.name);
+  const active = activeCategoryNames(await deps.logworkCategories.list());
   if (active.includes(a.category)) return true;
   if (a.verb !== 'editLogwork') return false;
   const current = (await deps.logworkEntries.listDay(actor.personnelId, a.workDate)).find((e) => e.lineId === a.lineId);

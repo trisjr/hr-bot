@@ -31,6 +31,10 @@ export interface LogworkCategory {
   active: boolean;
 }
 
+/** Tên các hạng mục đang dùng, giữ thứ tự: danh sách form thêm dòng hiện và danh sách lượt ghi chấp nhận. */
+export const activeCategoryNames = (categories: LogworkCategory[]): string[] =>
+  categories.filter((c) => c.active).map((c) => c.name);
+
 /** Logwork ngày `workDate` là các dòng nhập trên site, không đọc ClickUp: từ ngày cutover (ADR 0003). */
 export function logworkEnteredOnSite(cutoverDate: LocalDate | null, workDate: LocalDate): boolean {
   return cutoverDate !== null && workDate >= cutoverDate;

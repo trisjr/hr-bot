@@ -1,7 +1,7 @@
 import type { LogworkCategory } from '../../shared/model/logwork.js';
 import type { LogworkCategoryRepo } from '../../shared/ports/repos.js';
+import { integerIdOf } from './codec.js';
 import type { Database } from './db.js';
-import { idOf } from './logwork-entry-repo.js';
 
 interface Row {
   id: number;
@@ -31,7 +31,7 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
   }
 
   async update(id: string, patch: { name?: string; active?: boolean }): Promise<LogworkCategory | 'not-found' | 'duplicate'> {
-    const key = idOf(id);
+    const key = integerIdOf(id);
     if (key === null) return 'not-found';
     return this.db.transaction(async (tx) => {
       const current = await tx.query<Row>('SELECT id, name, active FROM logwork_categories WHERE id = $1 FOR UPDATE', [key]);
@@ -50,7 +50,7 @@ export class PgLogworkCategoryRepo implements LogworkCategoryRepo {
   }
 
   async reorder(ids: string[]): Promise<boolean> {
-    const keys = ids.map(idOf);
+    const keys = ids.map(integerIdOf);
     return this.db.transaction(async (tx) => {
       const { rows } = await tx.query<{ id: number }>('SELECT id FROM logwork_categories FOR UPDATE');
       const all = new Set(rows.map((r) => r.id));
