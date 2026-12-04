@@ -232,3 +232,14 @@ test('person không được đọc: trang báo không có quyền với lời c
   renderRoute(`/logwork/${MONTH}?person=X9`);
   expect(await screen.findByText(text)).toBeInTheDocument();
 });
+
+test('link thẳng tới người không có trong bộ chọn (đã nghỉ): ô chọn vẫn hiện người đó', async () => {
+  mockApi({
+    'GET /api/me': () => json(headMe),
+    'GET /api/logwork-people': () => json(PEOPLE),
+    [`GET /api/logwork/${MONTH}?person=X9`]: () => json(month({ person: { personnelId: 'X9', fullName: 'Lý Đã Nghỉ' } })),
+  });
+  renderRoute(`/logwork/${MONTH}?person=X9`);
+  await screen.findByRole('region', { name: DEC_9 });
+  expect(await screen.findByRole('combobox', { name: 'Person' })).toHaveTextContent('X9 - Lý Đã Nghỉ');
+});
