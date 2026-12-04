@@ -94,7 +94,9 @@ export function adminDailyData(input: ReportInput, date: LocalDate): AdminDailyD
       .sort((a, b) => a.request.workDate.localeCompare(b.request.workDate) || a.requesterName.localeCompare(b.requesterName));
   const pending = open.filter((p) => !OWN_SECTION.includes(p.request.type));
   // Ca chiều thành Ro lúc 23:59, sau báo cáo 18:00 của ngày đó: báo ở báo cáo của ngày làm việc kế tiếp.
-  const previous = periods[periods.length - 2]?.facts ?? [];
+  // Ngày làm việc trước gần nhất: bỏ ngày lễ (`recentWorkdays` chỉ bỏ cuối tuần).
+  const holidays = dataset.holidays.map((h) => h.date);
+  const previous = periods.slice(0, -1).findLast((p) => rules.isWorkingDay(p.at, holidays))?.facts ?? [];
   const missing = [
     ...missingEntries(previous, (s) => s.shift === 'Chiều' && s.hasIn),
     ...missingEntries(eligible),

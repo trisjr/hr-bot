@@ -8,7 +8,6 @@ import type { DayInput } from '../shared/ports/attendance-rules.js';
 import type { ReportDataset } from '../shared/ports/reports.js';
 import { addDays, isoWeekOf, localDateOf, parseLocalDate as d, type LocalDate } from '../shared/time.js';
 import { ceoDailyData } from './daily/ceo.js';
-import { adminWeeklyData } from './weekly/admin.js';
 import { adminDailyData, renderAdminDaily } from './daily/admin.js';
 import { buildFacts } from './facts.js';
 import type { ReportInput } from './input.js';
@@ -17,6 +16,7 @@ import { attendanceRate } from './metrics/rates.js';
 import { violationsOf } from './metrics/violations.js';
 import { ctxAt, GO_LIVE, makeDataset, makeEmployee, makeRecord, makeRequest, punch, SHIFTS } from './testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from './testing/matrix.js';
+import { adminWeeklyData } from './weekly/admin.js';
 
 /**
  * Kiểm báo cáo và Excel bằng `attendanceRules` thật (`src/domain/`), thay cho `scriptedRules`:
