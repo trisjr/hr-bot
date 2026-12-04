@@ -329,9 +329,9 @@ test('headWeekly: taskCounts null cho tasks null, và tasks cộng theo Unit', (
   expect(JSON.stringify(renderHeadWeekly(none))).toContain(LABELS.ceoWeekly.clickUpUnavailable);
 
   const counts = {
-    [`cu-${id('an')}`]: { done: 3, inProgress: 0 },
-    [`cu-${id('chi')}`]: { done: 2, inProgress: 1 },
-    [`cu-${id('dung')}`]: { done: 9, inProgress: 4 },
+    [id('an')]: { done: 3, inProgress: 0 },
+    [id('chi')]: { done: 2, inProgress: 1 },
+    [id('dung')]: { done: 9, inProgress: 4 },
   };
   const withTasks = headWeeklyData({ ...input, taskCounts: counts });
   expect(withTasks.tasks).toEqual({ done: 5, inProgress: 1 });

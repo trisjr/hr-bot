@@ -27,13 +27,13 @@ const LOGWORK: DailyLogwork = {
 async function morningAndAfternoonIn() {
   const h = createHarness({ now: vn(DAY, '07:55') });
   const sim = new SiteSim(h);
-  h.logwork.setDaily('cu1', d(DAY), LOGWORK);
+  h.logwork.setDaily('TNM001', d(DAY), LOGWORK);
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Sáng', '08:00');
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
   // Jobs đọc ClickUp lúc 17:30 rồi gửi thông báo kèm kết quả.
   sim.at(DAY, '17:30');
-  const read = await h.logwork.getDailyLogwork('cu1', d(DAY));
+  const read = await h.logwork.getDailyLogwork({ personnelId: 'TNM001' }, d(DAY));
   const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
   return { h, sim, sent };
 }
@@ -71,7 +71,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có task ClickUp', () => {
     // Design mục 10: lúc Check-out chiều bot đọc lại ClickUp để đặt LogworkStatus.
     const reads = h.logwork.calls.filter((c) => c.method === 'getDailyLogwork');
     expect(reads.length).toBe(2);
-    expect(reads.every((c) => c.args[0] === 'cu1' && c.args[1] === DAY)).toBe(true);
+    expect(reads.every((c) => c.args[0] === 'TNM001' && c.args[1] === DAY)).toBe(true);
   });
 
   it.skip('cần E3, E4: trang 17:30 hiện logwork đọc từ task ClickUp thật của người test (token hr-bot, task logwork tuần)', () => {});

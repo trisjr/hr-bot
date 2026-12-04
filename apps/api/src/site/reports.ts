@@ -32,9 +32,8 @@ export async function loadReport(
   // Báo cáo vai Admin không dùng số task ClickUp, nên không gọi ClickUp.
   let counts: WeeklyTaskCounts | null = {};
   if (r.audience.role !== 'Admin') {
-    const ids = [...new Set(dataset.employees.flatMap((e) => (e.clickUpUserId === null ? [] : [e.clickUpUserId])))];
     try {
-      counts = await deps.logwork.getWeeklyTaskCounts(ids, week);
+      counts = await deps.logwork.getWeeklyTaskCounts(dataset.employees, week);
     } catch (e) {
       deps.logger.error('Không đếm được task ClickUp cho báo cáo tuần', { week, error: String(e) });
       counts = null;

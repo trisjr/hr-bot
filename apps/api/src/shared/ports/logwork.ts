@@ -1,3 +1,4 @@
+import type { Employee } from '../model/employee.js';
 import type { IsoWeek, LocalDate, LocalTime } from '../time.js';
 
 export interface LogworkLine {
@@ -19,8 +20,9 @@ export interface DailyLogwork {
 
 export type WeeklyTaskCounts = Record<string, { done: number; inProgress: number }>;
 
+/** Nhận người là `Employee`. Nguồn logwork tự lấy mã riêng của nó (ClickUp user id...) từ đó. */
 export interface LogworkSource {
-  getDailyLogwork(clickUpUserId: string, date: LocalDate): Promise<DailyLogwork>;
-  /** Khóa của kết quả là `clickUpUserId`. Gọi ClickUp lỗi thì reject, không trả số 0. */
-  getWeeklyTaskCounts(clickUpUserIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts>;
+  getDailyLogwork(employee: Employee, date: LocalDate): Promise<DailyLogwork>;
+  /** Khóa của kết quả là `personnelId`. Đọc nguồn lỗi thì reject, không trả số 0. */
+  getWeeklyTaskCounts(employees: Employee[], week: IsoWeek): Promise<WeeklyTaskCounts>;
 }

@@ -22,7 +22,7 @@ async function afternoonCard() {
   await sim.punch('TNM001', DAY, 'CHECK_OUT', 'Sáng', '12:00');
   await sim.punch('TNM001', DAY, 'CHECK_IN', 'Chiều', '13:30');
   sim.at(DAY, '17:30');
-  const read = await h.logwork.getDailyLogwork('cu1', d(DAY)); // FakeLogworkSource mặc định: 'Không'
+  const read = await h.logwork.getDailyLogwork({ personnelId: 'TNM001' }, d(DAY)); // FakeLogworkSource mặc định: 'Không'
   const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
   return { h, sim, sent };
 }
@@ -37,7 +37,7 @@ describe('UAT #6: màn Check-out chiều 17:30 khi không có task ClickUp', () 
 
   it('cập nhật ClickUp rồi bấm Kiểm tra lại lúc 17:40: màn hiện dòng logwork mới, hết cảnh báo, chưa ghi Out', async () => {
     const { h, sim, sent } = await afternoonCard();
-    h.logwork.setDaily('cu1', d(DAY), {
+    h.logwork.setDaily('TNM001', d(DAY), {
       status: 'Có',
       lines: [{ time: parseLocalTime('16:30'), category: 'HR Bot', content: 'Cập nhật tiến độ', status: 'Done' }],
       error: null,
@@ -65,9 +65,9 @@ describe('UAT #6: màn Check-out chiều 17:30 khi không có task ClickUp', () 
 
   it('ClickUp lỗi: màn mang trạng thái Lỗi đọc (bot chưa đọc được, không phải vi phạm), check-out ghi LogworkStatus Lỗi đọc, không phải Không', async () => {
     const { h, sim } = await afternoonCard();
-    h.logwork.setDaily('cu1', d(DAY), { status: 'Lỗi đọc', lines: [], error: 'ClickUp 500' });
+    h.logwork.setDaily('TNM001', d(DAY), { status: 'Lỗi đọc', lines: [], error: 'ClickUp 500' });
     sim.at(DAY, '17:30');
-    const read = await h.logwork.getDailyLogwork('cu1', d(DAY));
+    const read = await h.logwork.getDailyLogwork({ personnelId: 'TNM001' }, d(DAY));
     const sent = await sim.punchView('TNM001', DAY, 'CHECK_OUT', 'Chiều', read);
     expect(checkOutOf(sent).logwork?.status).toBe('Lỗi đọc');
 

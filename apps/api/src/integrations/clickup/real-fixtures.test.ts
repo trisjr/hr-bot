@@ -34,6 +34,9 @@ function expectedOf(file: string): NonNullable<FixtureTask['expected']> {
   return expected;
 }
 
+/** Người được giao task trong mẫu. */
+const personOf = (task: FixtureTask) => ({ personnelId: 'TNM001', clickUpUserId: String(task.assignees[0]!.id) });
+
 function sourceFor(task: FixtureTask) {
   const vt = createVirtualTime(new Date('2026-11-25T10:30:00Z'));
   const fakeFetch = (() => Promise.resolve(new Response(JSON.stringify({ tasks: [task] }), { status: 200 }))) as typeof fetch;
@@ -73,7 +76,6 @@ describe('mẫu thật', () => {
     });
 
     it('getDailyLogwork: ngày có dòng → Có, ngày có tiêu đề không dòng hoặc không có tiêu đề → Không', async () => {
-      const userId = String(task.assignees[0]!.id);
       const monday = mondayOfIsoWeek(expected.isoWeek);
       const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
       for (const date of week) expect(isoWeekOf(date)).toEqual(expected.isoWeek);
@@ -82,7 +84,7 @@ describe('mẫu thật', () => {
       for (const date of week) {
         const lines = byDate.get(date) ?? [];
         const { vt, source } = sourceFor(task);
-        const result = await vt.run(source.getDailyLogwork(userId, date));
+        const result = await vt.run(source.getDailyLogwork(personOf(task), date));
         expect(result, date).toEqual(
           lines.length > 0 ? { status: 'Có', lines, error: null } : { status: 'Không', lines: [], error: null },
         );
@@ -91,10 +93,10 @@ describe('mẫu thật', () => {
 
     if (expected.weekly) {
       it('getWeeklyTaskCounts khớp expected.weekly', async () => {
-        const userId = String(task.assignees[0]!.id);
         const { vt, source } = sourceFor(task);
-        const counts = await vt.run(source.getWeeklyTaskCounts([userId], expected.isoWeek));
-        expect(counts[userId]).toEqual(expected.weekly);
+        const person = personOf(task);
+        const counts = await vt.run(source.getWeeklyTaskCounts([person], expected.isoWeek));
+        expect(counts[person.personnelId]).toEqual(expected.weekly);
       });
     }
   });

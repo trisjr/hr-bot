@@ -28,7 +28,8 @@ async function main(): Promise<number> {
     clock: systemClock,
     onWarning: (message) => console.warn(`[cảnh báo] ${message}`),
   });
-  const result = await source.getDailyLogwork(userId, date);
+  // Không có danh sách nhân viên ở đây: dùng chính ClickUp user id làm mã nhân sự.
+  const result = await source.getDailyLogwork({ personnelId: userId, clickUpUserId: userId }, date);
 
   console.log(`Ngày: ${date}`);
   console.log(`status: ${result.status}`);

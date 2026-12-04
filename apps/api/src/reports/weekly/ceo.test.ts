@@ -83,10 +83,10 @@ function fourUnits() {
 test('ceoWeekly: bảng xếp hạng 4 Unit, task Done chỉ hiển thị', () => {
   const { dataset, rules } = fourUnits();
   const counts = {
-    'cu-Mountain': { done: 1, inProgress: 0 },
-    'cu-Pixel': { done: 2, inProgress: 0 },
-    'cu-Moon': { done: 3, inProgress: 0 },
-    'cu-Ocean': { done: 99, inProgress: 5 },
+    TNM900: { done: 1, inProgress: 0 },
+    TNM901: { done: 2, inProgress: 0 },
+    TNM902: { done: 3, inProgress: 0 },
+    TNM903: { done: 99, inProgress: 5 },
   };
   const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules, taskCounts: counts }));
   expect(data.ranking.map((r) => [r.unit, r.rank, r.tasksDone])).toEqual([
@@ -96,7 +96,7 @@ test('ceoWeekly: bảng xếp hạng 4 Unit, task Done chỉ hiển thị', () =
     ['Ocean', 4, 99],
   ]);
   const swapped = ceoWeeklyData(
-    weeklyInput({ audience: ceo, dataset, rules, taskCounts: { ...counts, 'cu-Mountain': { done: 0, inProgress: 0 } } }),
+    weeklyInput({ audience: ceo, dataset, rules, taskCounts: { ...counts, TNM900: { done: 0, inProgress: 0 } } }),
   );
   expect(swapped.ranking.map((r) => r.unit)).toEqual(['Mountain', 'Pixel', 'Moon', 'Ocean']);
   const table = renderCeoWeekly(data).sections.find((s) => s.kind === 'table');

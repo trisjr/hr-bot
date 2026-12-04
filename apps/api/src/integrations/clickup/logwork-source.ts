@@ -1,3 +1,4 @@
+import type { Employee } from '../../shared/model/employee.js';
 import type { Clock } from '../../shared/ports/clock.js';
 import type { DailyLogwork, LogworkSource, WeeklyTaskCounts } from '../../shared/ports/logwork.js';
 import { isoWeekOf } from '../../shared/time.js';
@@ -33,11 +34,14 @@ export interface ClickUpLogworkOptions {
   onWarning?: (message: string) => void;
 }
 
+/** Phần của `Employee` mà adapter đọc. */
+type ClickUpPerson = Pick<Employee, 'personnelId' | 'clickUpUserId'>;
+
 const USER_ID_RE = /^\d+$/;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): LogworkSource {
+export function createClickUpLogworkSource(opts: ClickUpLogworkOptions) {
   const sleep = opts.sleep ?? defaultSleep;
   const deadlineMs = opts.deadlineMs ?? 20_000;
   const weeklyDeadlineMs = opts.weeklyDeadlineMs ?? 60_000;
@@ -83,12 +87,13 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
 
   const inFlight = new Map<string, Promise<DailyLogwork>>();
 
-  function getDailyLogwork(clickUpUserId: string, date: LocalDate): Promise<DailyLogwork> {
-    if (!USER_ID_RE.test(clickUpUserId)) {
+  function getDailyLogwork(person: ClickUpPerson, date: LocalDate): Promise<DailyLogwork> {
+    const { clickUpUserId } = person;
+    if (clickUpUserId === null || !USER_ID_RE.test(clickUpUserId)) {
       return Promise.resolve({
         status: 'Lỗi đọc',
         lines: [],
-        error: 'ClickUpUserId không hợp lệ (cần chuỗi số)',
+        error: clickUpUserId === null ? 'Chưa có ClickUpUserId' : 'ClickUpUserId không hợp lệ (cần chuỗi số)',
       });
     }
     const key = `${clickUpUserId}|${date}`;
@@ -109,13 +114,14 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
     return p;
   }
 
-  async function getWeeklyTaskCounts(clickUpUserIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts> {
+  async function getWeeklyTaskCounts(people: ClickUpPerson[], week: IsoWeek): Promise<WeeklyTaskCounts> {
     const result: WeeklyTaskCounts = {};
+    for (const p of people) result[p.personnelId] = { done: 0, inProgress: 0 };
     const valid = new Set<string>();
-    for (const id of clickUpUserIds) {
-      result[id] = { done: 0, inProgress: 0 };
-      if (USER_ID_RE.test(id)) valid.add(id);
-      else warn(`Bỏ qua ClickUpUserId không hợp lệ: "${id}"`);
+    for (const clickUpId of new Set(people.map((p) => p.clickUpUserId))) {
+      if (clickUpId === null) continue;
+      if (USER_ID_RE.test(clickUpId)) valid.add(clickUpId);
+      else warn(`Bỏ qua ClickUpUserId không hợp lệ: "${clickUpId}"`);
     }
     if (valid.size === 0) return result;
 
@@ -156,9 +162,13 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
       for (const owner of owners) linesByUser.set(owner, [...(linesByUser.get(owner) ?? []), ...lines]);
     }
 
-    for (const id of valid) result[id] = countLatest(linesByUser.get(id) ?? []);
+    for (const { personnelId, clickUpUserId } of people) {
+      if (clickUpUserId !== null && valid.has(clickUpUserId)) {
+        result[personnelId] = countLatest(linesByUser.get(clickUpUserId) ?? []);
+      }
+    }
     return result;
   }
 
-  return { getDailyLogwork, getWeeklyTaskCounts };
+  return { getDailyLogwork, getWeeklyTaskCounts } satisfies LogworkSource;
 }
