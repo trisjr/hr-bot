@@ -154,6 +154,41 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(await sim.record('TNM001', DAY)).toEqual(before);
   });
 
+  it('xóa dòng cuối trong lúc check-out đang ghi: LogworkStatus cuối là Không', async () => {
+    const { h, sim } = setup();
+    const shown = await untilCheckOut(sim);
+    sim.at(DAY, '17:35');
+    const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
+    const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
+
+    // Check-out đọc logwork lúc còn 1 dòng rồi dừng; dòng bị xóa trước khi check-out ghi.
+    const source = h.botDeps.logwork;
+    const read = source.getDailyLogwork.bind(source);
+    let checkOutRead = () => {};
+    let release = () => {};
+    const readDone = new Promise<void>((r) => (checkOutRead = r));
+    const released = new Promise<void>((r) => (release = r));
+    source.getDailyLogwork = async (employee, date) => {
+      source.getDailyLogwork = read;
+      const daily = await read(employee, date);
+      checkOutRead();
+      await released;
+      return daily;
+    };
+    sim.at(DAY, '17:40');
+    const checkOut = sim.pressPunch('TNM001', added);
+    await readDone;
+    const deleted = sim.pressDeleteLogwork('TNM001', added, lineId);
+    await Promise.race([deleted, new Promise((r) => setTimeout(r, 50))]);
+    release();
+    await Promise.all([checkOut, deleted]);
+    expect(await sim.record('TNM001', DAY)).toMatchObject({
+      outAfternoon: vn(DAY, '17:40'),
+      logworkStatus: 'Không',
+      clickUpTasks: null,
+    });
+  });
+
   it('hạng mục ngoài danh sách bị từ chối: không lưu dòng, bản ghi không đổi', async () => {
     const { h, sim } = setup();
     const shown = await untilCheckOut(sim);

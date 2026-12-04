@@ -61,8 +61,11 @@ export async function handleRecheckLogwork(
 
 type LogworkWrite = Extract<ActionData, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>;
 
-/** Tính lại logwork của một bản ghi lần lượt theo RecordID: lượt tính sau cùng thấy mọi dòng đã ghi trước nó. */
-const recomputes = new KeyedQueue();
+/**
+ * Lượt đọc dòng logwork rồi ghi `LogworkStatus` của một bản ghi, lần lượt theo RecordID. Ghi dòng xong mới xếp lượt
+ * tính lại, nên lượt sau cùng thấy mọi dòng đã ghi trước nó. Check-out chiều đọc và ghi trong cùng hàng đợi này.
+ */
+export const logworkTurns = new KeyedQueue();
 
 /** Ghi một dòng; `false` khi sửa, xóa dòng mà người đó không có vào ngày đó. */
 async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<boolean> {
@@ -96,7 +99,7 @@ export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: Logw
   if (a.verb !== 'deleteLogwork' && !categories.includes(a.category)) return notice('Choose a category from the list.');
   if (!(await writeEntry(deps, actor, a))) return notice('This logwork line no longer exists.');
 
-  await recomputes.run(recordIdOf(a.workDate, actor.personnelId), async () => {
+  await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
     await writeDay(deps, {
       employee: actor,

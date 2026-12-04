@@ -12,7 +12,7 @@ import { logworkEditorOf } from '../views.js';
 import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
 import { voidAbsentShift } from './absence.js';
 import { assessLate, checkInDoneView, expiredCheckInView } from './late.js';
-import { formatLogworkLines, readLogwork } from './logwork.js';
+import { formatLogworkLines, logworkTurns, readLogwork } from './logwork.js';
 
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
 
@@ -93,9 +93,12 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
     return checkOut({ logwork: null, state: { kind: 'done', outAt: existingOut } });
   }
 
-  // Luôn đọc lại logwork để đặt `LogworkStatus`; danh sách chỉ hiện trên thẻ trước 18:00.
-  const daily = slot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;
-  const record = await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily });
+  // Luôn đọc lại logwork để đặt `LogworkStatus`; danh sách chỉ hiện trên thẻ trước 18:00. Đọc và ghi trong lượt
+  // logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
+  const { daily, record } = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
+    const daily = slot === 'outAfternoon' ? await readLogwork(deps, actor, a.workDate) : null;
+    return { daily, record: await writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily }) };
+  });
   const logwork = now >= instantAt(a.workDate, LOGWORK_SHOWN_UNTIL) ? null : daily;
   return checkOut({ logwork, state: { kind: 'done', outAt: record[slot]! } });
 }
