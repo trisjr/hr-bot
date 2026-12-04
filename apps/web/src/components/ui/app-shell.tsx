@@ -8,6 +8,7 @@ import {
   Clock3Icon,
   FileSpreadsheetIcon,
   LogOutIcon,
+  MenuIcon,
   MonitorIcon,
   MoonIcon,
   SunIcon,
@@ -197,9 +198,22 @@ function SidebarNav({ items }: { items: NavItem[] }) {
   );
 }
 
+/** Thanh dưới chứa tối đa 5 ô; nhiều mục hơn thì giữ 4 mục đầu và gom phần còn lại vào drawer qua nút More. */
+const BOTTOM_NAV_MAX = 5;
+
+const bottomNavItemClass =
+  'relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground';
+const bottomNavActiveClass =
+  'font-semibold text-primary-ink before:absolute before:top-0 before:left-1/2 before:h-0.5 before:w-8 before:-translate-x-1/2 before:bg-primary-ink';
+
 function MobileBottomNav({ items }: { items: NavItem[] }) {
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const { pathname } = useLocation();
   if (!isMobile) return null;
+
+  const overflow = items.length > BOTTOM_NAV_MAX;
+  const visible = overflow ? items.slice(0, BOTTOM_NAV_MAX - 1) : items;
+  const moreActive = overflow && items.slice(BOTTOM_NAV_MAX - 1).some((item) => isNavItemActive(pathname, item));
 
   return (
     <nav
@@ -207,24 +221,31 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="m-0 grid list-none auto-cols-fr grid-flow-col p-0">
-        {items.map((item) => (
+        {visible.map((item) => (
           <li key={item.to} className="min-w-0">
             <NavLink
               to={item.to}
               end={item.end}
-              className={({ isActive }) =>
-                cn(
-                  'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium text-muted-foreground no-underline transition-colors hover:text-foreground',
-                  isActive &&
-                    'font-semibold text-primary-ink before:absolute before:top-0 before:left-1/2 before:h-0.5 before:w-8 before:-translate-x-1/2 before:bg-primary-ink',
-                )
-              }
+              className={({ isActive }) => cn(bottomNavItemClass, isActive && bottomNavActiveClass)}
             >
               <item.Icon className="size-5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{item.shortLabel}</span>
+              <span className="max-w-full truncate">{item.shortLabel}</span>
             </NavLink>
           </li>
         ))}
+        {overflow && (
+          <li className="min-w-0">
+            <button
+              type="button"
+              onClick={() => setOpenMobile(true)}
+              aria-current={moreActive ? 'page' : undefined}
+              className={cn(bottomNavItemClass, 'cursor-pointer border-0 bg-transparent', moreActive && bottomNavActiveClass)}
+            >
+              <MenuIcon className="size-5 shrink-0" aria-hidden="true" />
+              <span className="max-w-full truncate">More</span>
+            </button>
+          </li>
+        )}
       </ul>
     </nav>
   );
