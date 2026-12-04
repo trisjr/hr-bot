@@ -25,7 +25,10 @@ export interface CheckInView {
 
 /** Logwork người xem nhập ngay trên màn Check-out chiều (ADR 0003). */
 export interface LogworkEditor {
-  /** Hạng mục được chọn, theo cấu hình. */
+  /**
+   * Hạng mục đang dùng, theo thứ tự Admin đặt. Dòng đang có hạng mục ngừng dùng (hoặc tên cũ trước khi đổi) vẫn giữ
+   * và lưu lại được hạng mục đó khi sửa.
+   */
   categories: string[];
   /** Các dòng của ngày, theo thứ tự thêm. Rỗng thì màn hiện cảnh báo chưa có logwork. */
   entries: LogworkEntry[];

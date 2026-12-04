@@ -1,0 +1,228 @@
+import type { LogworkCategoryDto } from '@hr-bot/contract';
+import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, SaveIcon, TagsIcon } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+
+import { api } from '@/api';
+import { FormField } from '@/components/FormField';
+import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DataTable } from '@/components/ui/data-table';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { useApi } from '@/lib/use-api';
+import { useMe } from '@/session';
+import { ADMIN_ONLY, Forbidden } from './Forbidden';
+
+const API = '/api/admin/logwork-categories';
+/** Khớp `MAX_CATEGORY_NAME` của API. */
+const MAX_NAME = 100;
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Dialog thêm hạng mục hoặc đổi tên một hạng mục. */
+type NameTarget = { kind: 'add' } | { kind: 'rename'; category: LogworkCategoryDto };
+
+function NameDialog({ target, onClose, onSaved }: { target: NameTarget | null; onClose: () => void; onSaved: () => void }) {
+  // Giữ target vừa mở để tiêu đề không đổi trong lúc dialog chạy hiệu ứng đóng.
+  const [shown, setShown] = useState(target);
+  const [name, setName] = useState('');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (target !== null && target !== shown) {
+    setShown(target);
+    setName(target.kind === 'rename' ? target.category.name : '');
+    setFieldError(null);
+    setServerError(null);
+  }
+  const renaming = shown?.kind === 'rename';
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || shown === null) return;
+    if (name.trim() === '') {
+      setFieldError('Enter a category name.');
+      return;
+    }
+    setServerError(null);
+    setBusy(true);
+    const request =
+      shown.kind === 'rename'
+        ? api.put<LogworkCategoryDto>(`${API}/${encodeURIComponent(shown.category.id)}`, { name: name.trim() })
+        : api.post<LogworkCategoryDto>(API, { name: name.trim() });
+    request
+      .then(
+        (saved) => {
+          toast.success(`${renaming ? 'Renamed to' : 'Added'} ${saved.name}.`);
+          onSaved();
+          onClose();
+        },
+        (err: unknown) => setServerError(messageOf(err)),
+      )
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Dialog open={target !== null} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{renaming ? 'Rename category' : 'Add category'}</DialogTitle>
+          <DialogDescription>
+            {renaming
+              ? 'Logwork lines already entered keep the old name.'
+              : 'New categories appear at the end of the list on the Check-out logwork form.'}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          {serverError !== null && (
+            <Alert variant="destructive">
+              <AlertTitle>{serverError}</AlertTitle>
+            </Alert>
+          )}
+          <FormField label="Name" required error={fieldError} counter={`${name.length}/${MAX_NAME}`}>
+            <Input
+              value={name}
+              maxLength={MAX_NAME}
+              onChange={(e) => {
+                setName(e.target.value);
+                setFieldError(null);
+              }}
+            />
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              {renaming ? <SaveIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
+              {renaming ? 'Save changes' : 'Save category'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CategoryTable({
+  categories,
+  busy,
+  onRename,
+  onToggle,
+  onMove,
+}: {
+  categories: LogworkCategoryDto[];
+  busy: boolean;
+  onRename: (c: LogworkCategoryDto) => void;
+  onToggle: (c: LogworkCategoryDto) => void;
+  onMove: (index: number, by: -1 | 1) => void;
+}) {
+  return (
+    <DataTable
+      caption="Logwork categories"
+      columns={['Name', 'Status', '']}
+      rowHeader
+      stack
+      rows={categories.map((c, i) => [
+        c.name,
+        c.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
+        <div className="flex justify-end gap-1">
+          <Button variant="ghost" size="icon" aria-label={`Move ${c.name} up`} disabled={busy || i === 0} onClick={() => onMove(i, -1)}>
+            <ArrowUpIcon aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Move ${c.name} down`}
+            disabled={busy || i === categories.length - 1}
+            onClick={() => onMove(i, 1)}
+          >
+            <ArrowDownIcon aria-hidden="true" />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label={`Rename ${c.name}`} disabled={busy} onClick={() => onRename(c)}>
+            <PencilIcon aria-hidden="true" />
+          </Button>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => onToggle(c)}>
+            <span aria-hidden="true">{c.active ? 'Deactivate' : 'Reactivate'}</span>
+            <span className="sr-only">{`${c.active ? 'Deactivate' : 'Reactivate'} ${c.name}`}</span>
+          </Button>
+        </div>,
+      ])}
+    />
+  );
+}
+
+function CategoriesContent() {
+  const { state, retry, refresh } = useApi<LogworkCategoryDto[]>(API);
+  const [dialog, setDialog] = useState<NameTarget | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Ngừng dùng, dùng lại, sắp xếp: ghi ngay, lỗi thì báo toast; xong luôn tải lại danh sách. */
+  const write = (request: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    request()
+      .then(
+        () => toast.success(success),
+        (err: unknown) => toast.error(messageOf(err)),
+      )
+      .finally(() => {
+        setBusy(false);
+        refresh();
+      });
+  };
+
+  const toggle = (c: LogworkCategoryDto) =>
+    write(
+      () => api.put(`${API}/${encodeURIComponent(c.id)}`, { active: !c.active }),
+      `${c.active ? 'Deactivated' : 'Reactivated'} ${c.name}.`,
+    );
+
+  const move = (list: LogworkCategoryDto[], index: number, by: -1 | 1) => {
+    const ids = list.map((c) => c.id);
+    [ids[index], ids[index + by]] = [ids[index + by]!, ids[index]!];
+    write(() => api.post(`${API}/reorder`, { ids }), 'Order saved.');
+  };
+
+  return (
+    <section>
+      <PageHeader
+        title="Logwork categories"
+        badge={state.status === 'ready' ? <Badge variant="secondary">{state.data.filter((c) => c.active).length} active</Badge> : undefined}
+        description="Categories employees choose from when they enter logwork on the Check-out screen. Inactive categories are hidden from the form; lines already entered keep them."
+        actions={
+          <Button onClick={() => setDialog({ kind: 'add' })}>
+            <PlusIcon aria-hidden="true" />
+            Add category
+          </Button>
+        }
+      />
+      {state.status === 'loading' && <LoadingState variant="table" />}
+      {state.status === 'error' && <ErrorState onRetry={retry}>{state.error.message}</ErrorState>}
+      {state.status === 'ready' &&
+        (state.data.length === 0 ? (
+          <EmptyState title="No logwork categories yet" icon={<TagsIcon className="size-5" aria-hidden="true" />}>
+            Add a category so employees can enter logwork on the Check-out screen.
+          </EmptyState>
+        ) : (
+          <CategoryTable
+            categories={state.data}
+            busy={busy}
+            onRename={(category) => setDialog({ kind: 'rename', category })}
+            onToggle={toggle}
+            onMove={(i, by) => move(state.data, i, by)}
+          />
+        ))}
+      <NameDialog target={dialog} onClose={() => setDialog(null)} onSaved={refresh} />
+    </section>
+  );
+}
+
+export function LogworkCategoriesPage() {
+  const me = useMe();
+  if (me.employee?.role !== 'Admin') return <Forbidden message={ADMIN_ONLY} />;
+  return <CategoriesContent />;
+}

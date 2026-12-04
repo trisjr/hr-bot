@@ -58,6 +58,8 @@ function LineForm({
   const busy = busyProps(act, busyKey);
   // FormField gắn id cho con trực tiếp (Select gốc không dựng phần tử), nên trigger nhận cùng id để nhãn trỏ tới nó.
   const categoryId = useId();
+  // Dòng đang sửa giữ hạng mục hiện tại dù đã ngừng dùng hay đổi tên (#67).
+  const options = initial.category !== '' && !categories.includes(initial.category) ? [initial.category, ...categories] : categories;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -66,13 +68,16 @@ function LineForm({
 
   return (
     <form aria-label={name} onSubmit={submit} className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
-      <FormField label="Category">
-        <Select value={category} onValueChange={setCategory} {...{ id: categoryId }}>
+      <FormField
+        label="Category"
+        hint={options.length === 0 ? 'No logwork categories yet. Ask Admin to add one.' : undefined}
+      >
+        <Select value={category} onValueChange={setCategory} disabled={options.length === 0} {...{ id: categoryId }}>
           <SelectTrigger id={categoryId} className="w-full">
             <SelectValue placeholder="Choose a category" />
           </SelectTrigger>
           <SelectContent>
-            {categories.map((c) => (
+            {options.map((c) => (
               <SelectItem key={c} value={c}>
                 {c}
               </SelectItem>

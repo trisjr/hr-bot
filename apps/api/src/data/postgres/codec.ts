@@ -1,5 +1,17 @@
 // Mã hóa giá trị model sang cột `jsonb` và ngược lại.
 
+const MAX_INTEGER = 2_147_483_647;
+
+/**
+ * Id dạng chuỗi của model (`lineId`, id hạng mục) thành cột `id` (integer). Chuỗi không phải số hoặc vượt integer
+ * thì `null`: không khớp dòng nào, không gửi xuống DB.
+ */
+export function integerIdOf(id: string): number | null {
+  if (!/^\d{1,10}$/.test(id)) return null;
+  const n = Number(id);
+  return n <= MAX_INTEGER ? n : null;
+}
+
 /** `Date` lồng trong giá trị được ghi thành `{"$date": iso}` để `decodeJson` khôi phục. */
 export function encodeJson(v: unknown): string {
   return JSON.stringify(v, function (this: Record<string, unknown>, key: string, value: unknown) {

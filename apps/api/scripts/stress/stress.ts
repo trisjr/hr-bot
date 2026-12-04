@@ -18,6 +18,7 @@ import type {
   AttendanceRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkCategoryRepo,
   LogworkEntryRepo,
   RequestRepo,
 } from '../../src/shared/ports/repos.js';
@@ -63,6 +64,7 @@ export interface StressStores {
   leaves: LeaveRepo;
   holidays: HolidayRepo;
   logworkEntries: LogworkEntryRepo;
+  logworkCategories: LogworkCategoryRepo;
 }
 
 /**
@@ -92,6 +94,7 @@ export function stressDeps(
     leaves: stores.leaves,
     holidays: stores.holidays,
     logworkEntries: stores.logworkEntries,
+    logworkCategories: stores.logworkCategories,
   };
 }
 

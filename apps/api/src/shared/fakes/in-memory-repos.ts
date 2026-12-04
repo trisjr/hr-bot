@@ -4,7 +4,7 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
-import type { LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
+import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import { requestIdOf, type HrRequest, type NewHrRequest } from '../model/request.js';
 import type { Clock } from '../ports/clock.js';
@@ -15,6 +15,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkCategoryRepo,
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
@@ -232,6 +233,46 @@ export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
   }
 }
 
+export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
+  /** Theo thứ tự hiển thị. */
+  private categories: LogworkCategory[] = [];
+  private seq = 0;
+
+  list(): Promise<LogworkCategory[]> {
+    return Promise.resolve(this.categories.map(copy));
+  }
+
+  add(name: string): Promise<LogworkCategory | null> {
+    if (this.nameTaken(name, null)) return Promise.resolve(null);
+    const created = { id: String(++this.seq), name, active: true };
+    this.categories.push(created);
+    return Promise.resolve(copy(created));
+  }
+
+  update(id: string, patch: { name?: string; active?: boolean }): Promise<LogworkCategory | 'not-found' | 'duplicate'> {
+    const i = this.categories.findIndex((c) => c.id === id);
+    if (i < 0) return Promise.resolve('not-found');
+    if (patch.name !== undefined && this.nameTaken(patch.name, id)) return Promise.resolve('duplicate');
+    const current = this.categories[i]!;
+    const next = { ...current, name: patch.name ?? current.name, active: patch.active ?? current.active };
+    this.categories[i] = next;
+    return Promise.resolve(copy(next));
+  }
+
+  reorder(ids: string[]): Promise<boolean> {
+    const byId = new Map(this.categories.map((c) => [c.id, c]));
+    if (ids.length !== byId.size || new Set(ids).size !== ids.length || !ids.every((id) => byId.has(id))) {
+      return Promise.resolve(false);
+    }
+    this.categories = ids.map((id) => byId.get(id)!);
+    return Promise.resolve(true);
+  }
+
+  private nameTaken(name: string, exceptId: string | null): boolean {
+    return this.categories.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase());
+  }
+}
+
 /** `markSent`, `markFailed` giả lập flow Power Automate cập nhật item. */
 export class InMemoryNotificationRepo implements NotificationRepo {
   private readonly items = new Map<string, NotificationEntry>();
@@ -282,6 +323,7 @@ export function createInMemoryRepos(clock: Clock) {
     botState: new InMemoryBotStateRepo(clock),
     notifications: new InMemoryNotificationRepo(clock),
     logworkEntries: new InMemoryLogworkEntryRepo(),
+    logworkCategories: new InMemoryLogworkCategoryRepo(),
   };
 }
 

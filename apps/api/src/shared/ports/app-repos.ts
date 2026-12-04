@@ -6,6 +6,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkCategoryRepo,
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
@@ -20,6 +21,7 @@ export interface AppRepos {
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
   logworkEntries: LogworkEntryRepo;
+  logworkCategories: LogworkCategoryRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   exportStore: ExportStore;

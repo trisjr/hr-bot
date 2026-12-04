@@ -3,7 +3,7 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
-import type { LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
+import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import type { HrRequest, NewHrRequest } from '../model/request.js';
 import type { LocalDate } from '../time.js';
@@ -50,6 +50,18 @@ export interface LogworkEntryRepo {
   update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null>;
   /** `false` khi người đó không có dòng này vào ngày đó. */
   remove(key: LogworkEntryKey): Promise<boolean>;
+}
+
+/** Hạng mục logwork (issue #67). Tên không trùng nhau, không phân biệt hoa thường, kể cả hạng mục ngừng dùng. */
+export interface LogworkCategoryRepo {
+  /** Mọi hạng mục, kể cả ngừng dùng, theo thứ tự hiển thị. */
+  list(): Promise<LogworkCategory[]>;
+  /** Thêm vào cuối, đang dùng. `null` khi tên đã có. */
+  add(name: string): Promise<LogworkCategory | null>;
+  /** Đổi tên, bật tắt `active`, giữ thứ tự. Tên thuộc hạng mục khác thì `duplicate`; khi đó không đổi gì. */
+  update(id: string, patch: { name?: string; active?: boolean }): Promise<LogworkCategory | 'not-found' | 'duplicate'>;
+  /** Đặt thứ tự hiển thị theo `ids`. `false` và không đổi gì khi `ids` không đúng là tập mọi hạng mục. */
+  reorder(ids: string[]): Promise<boolean>;
 }
 
 export interface RequestRepo {

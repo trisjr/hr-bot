@@ -138,33 +138,25 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid, ENTRA_CLIENT_ID: 'x', SHAREPOINT_SITE_ID: 'y' })).not.toThrow();
   });
 
-  test('LOGWORK_* không đặt hoặc rỗng: chưa cutover, không có hạng mục', () => {
-    expect(loadConfig(valid).logwork).toEqual({ cutoverDate: null, categories: [] });
-    expect(loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '', LOGWORK_CATEGORIES: '' }).logwork).toEqual({
-      cutoverDate: null,
-      categories: [],
-    });
+  test('LOGWORK_CUTOVER_DATE không đặt hoặc rỗng: chưa cutover', () => {
+    expect(loadConfig(valid).logwork).toEqual({ cutoverDate: null });
+    expect(loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '' }).logwork).toEqual({ cutoverDate: null });
   });
 
   test('LOGWORK_CUTOVER_DATE không phải Thứ 2 hoặc sai định dạng bị từ chối', () => {
     for (const value of ['2026-12-08', '2026-12-13', '07/12/2026']) {
-      expect(errorOf({ ...valid, LOGWORK_CUTOVER_DATE: value, LOGWORK_CATEGORIES: 'HR Bot' }).variables).toEqual([
+      expect(errorOf({ ...valid, LOGWORK_CUTOVER_DATE: value }).variables).toEqual([
         'LOGWORK_CUTOVER_DATE',
       ]);
     }
   });
 
-  test('có LOGWORK_CUTOVER_DATE mà không có hạng mục thì bị từ chối', () => {
-    for (const categories of [undefined, '', ' , ,']) {
-      expect(errorOf({ ...valid, LOGWORK_CUTOVER_DATE: '2026-12-07', LOGWORK_CATEGORIES: categories }).variables).toEqual([
-        'LOGWORK_CATEGORIES',
-      ]);
-    }
-  });
-
-  test('LOGWORK_CATEGORIES bỏ khoảng trắng, phần tử rỗng và phần tử trùng, giữ thứ tự', () => {
-    const c = loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '2026-12-07', LOGWORK_CATEGORIES: ' HR Bot ,Internal,, HR Bot,Meeting ' });
-    expect(c.logwork).toEqual({ cutoverDate: '2026-12-07', categories: ['HR Bot', 'Internal', 'Meeting'] });
+  test('có LOGWORK_CUTOVER_DATE mà không có LOGWORK_CATEGORIES vẫn nạp được: hạng mục nằm trong DB (#67)', () => {
+    expect(loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '2026-12-07' }).logwork).toEqual({ cutoverDate: '2026-12-07' });
+    // Biến cũ còn sót trong env thì bị bỏ qua.
+    expect(loadConfig({ ...valid, LOGWORK_CUTOVER_DATE: '2026-12-07', LOGWORK_CATEGORIES: 'HR Bot' }).logwork).toEqual({
+      cutoverDate: '2026-12-07',
+    });
   });
 
   test('giờ sai định dạng', () => {

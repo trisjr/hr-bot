@@ -1,6 +1,7 @@
 import type { LogworkEntry, LogworkEntryFields, LogworkEntryKey, LogworkEntryStatus } from '../../shared/model/logwork.js';
 import type { LogworkEntryRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
+import { integerIdOf as idOf } from './codec.js';
 import type { Database } from './db.js';
 
 interface Row {
@@ -21,15 +22,6 @@ function toEntry(r: Row): LogworkEntry {
     content: r.content,
     status: r.status as LogworkEntryStatus,
   };
-}
-
-const MAX_INTEGER = 2_147_483_647;
-
-/** `lineId` là cột `id` (integer). Chuỗi không phải số hoặc vượt integer thì không khớp dòng nào, không gửi xuống DB. */
-function idOf(lineId: string): number | null {
-  if (!/^\d{1,10}$/.test(lineId)) return null;
-  const id = Number(lineId);
-  return id <= MAX_INTEGER ? id : null;
 }
 
 export class PgLogworkEntryRepo implements LogworkEntryRepo {

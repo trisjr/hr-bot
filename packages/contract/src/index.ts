@@ -71,6 +71,7 @@ export interface LogworkEntryDto {
  * Thêm, sửa, xóa qua `POST /api/actions` với verb `addLogwork`, `editLogwork`, `deleteLogwork`.
  */
 export interface LogworkEditorDto {
+  /** Hạng mục đang dùng, theo thứ tự Admin đặt; rỗng thì form hiện thông báo và không thêm được dòng. */
   categories: string[];
   /** Theo thứ tự thêm; rỗng thì hiện cảnh báo chưa có logwork. */
   entries: LogworkEntryDto[];
@@ -300,6 +301,16 @@ export interface EmployeeImportResultDto {
 /** Lỗi 400 của trang Nhân viên: `errors` là từng lỗi, với file import có dạng `"<số dòng>: <cột> <lý do>"`. */
 export interface EmployeeErrorDto extends ApiError {
   errors: string[];
+}
+
+/**
+ * Một hạng mục logwork trên trang Hạng mục của Admin (`/api/admin/logwork-categories`), theo thứ tự hiển thị.
+ * `active = false`: ngừng dùng, không hiện trên form thêm dòng nhưng các dòng đã có vẫn giữ tên và vẫn tính.
+ */
+export interface LogworkCategoryDto {
+  id: string;
+  name: string;
+  active: boolean;
 }
 
 /** Một lựa chọn trong form chấm hộ của Admin (`GET /api/admin/employees`). */
