@@ -4,7 +4,6 @@ import { emptyRecord } from '../bot/punches.js';
 import { formatLogworkLines } from '../bot/handlers/logwork.js';
 import { recordIdOf, type AttendanceRecord, type LogworkStatus } from '../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
-import { logworkEnteredOnSite } from '../shared/model/logwork.js';
 import type { Leave } from '../shared/model/leave.js';
 import type { HrRequest } from '../shared/model/request.js';
 import type { DayInput, DayResult } from '../shared/ports/attendance-rules.js';
@@ -216,11 +215,9 @@ const REREAD: (LogworkStatus | null)[] = [null, 'Không'];
 /**
  * Đọc dòng logwork và đặt `LogworkStatus` cho người phải chấm công và phải logwork ngày `date`, khi trạng thái là
  * `null` hoặc `Không` (Q17, design mục 10): bản ghi không có Out chiều tự bấm vẫn có trạng thái trước khi job cuối ngày
- * xét ngày thiếu logwork. Chỉ cho ngày làm việc (`logworkStatusOf` không loại ngày nghỉ) và ngày nhập logwork trên
- * site; ngày trước cutover giữ trạng thái đã lưu (ADR 0003).
+ * xét ngày thiếu logwork. Chỉ cho ngày làm việc (`logworkStatusOf` không loại ngày nghỉ).
  */
 export async function refreshLogwork(ctx: JobContext, date: LocalDate, now: Date): Promise<void> {
-  if (!logworkEnteredOnSite(ctx.config.logwork.cutoverDate, date)) return;
   const data = await loadDays(ctx, date, date);
   if (!ctx.rules.isWorkingDay(date, data.holidays)) return;
   const candidates = data.employees.filter((e) => {

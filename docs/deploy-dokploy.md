@@ -27,7 +27,6 @@ Cùng Project → **Create Service → Database → PostgreSQL**, đặt tên `h
    NOTIFY_FLOW_URLS=<URL bản 1>,<URL bản 2>,...
    NOTIFY_FLOW_SECRET=<secret của flow>
    NOTIFY_ADMIN_CHAT_ID=<ID group chat Nhóm Admin>
-   LOGWORK_CUTOVER_DATE=<Thứ 2 bắt đầu nhập logwork trên site>
    ```
 
    `SITE_BASE_URL` phải đúng origin trên (https, không `/` cuối), nếu không mọi `POST` bị 403.

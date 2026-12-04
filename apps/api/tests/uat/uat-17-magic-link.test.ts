@@ -43,7 +43,6 @@ const config: Config = {
   ownerEmail: 'owner@tenomad.test',
   data: { dir: './khong-dung', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: SECRET, adminChatId: null },
-  logwork: { cutoverDate: null },
   devClockStart: null,
 };
 

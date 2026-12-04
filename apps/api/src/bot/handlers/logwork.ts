@@ -3,7 +3,7 @@ import { monthClosesAt, monthOf } from '../../jobs/schedule.js';
 import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
-import { activeCategoryNames, logworkEnteredOnSite } from '../../shared/model/logwork.js';
+import { activeCategoryNames } from '../../shared/model/logwork.js';
 import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { LogworkLine } from '../../shared/ports/logwork.js';
@@ -26,16 +26,15 @@ export function formatLogworkLines(lines: LogworkLine[]): string {
 type LogworkWrite = Extract<ActionData, { verb: 'addLogwork' | 'editLogwork' | 'deleteLogwork' }>;
 
 /** Vì sao một ngày không phải ngày nhập logwork của người đó (`logworkDayBlock`). */
-export type LogworkDayBlock = 'beforeCutover' | 'future' | 'notWorkingDay';
+export type LogworkDayBlock = 'future' | 'notWorkingDay';
 
 const DAY_BLOCKED: Record<LogworkDayBlock, string> = {
-  beforeCutover: 'Logwork for this day was not entered on this site.',
   future: 'You cannot log work for a future day.',
   notWorkingDay: 'This is not a working day for you.',
 };
 
 /**
- * Ngày người phải logwork nhập logwork trên site (ADR 0003, #59): từ ngày cutover, không sau hôm nay, và là ngày làm việc
+ * Ngày người phải logwork nhập logwork trên site (ADR 0003, #59): không sau hôm nay, và là ngày làm việc
  * trong phạm vi chấm công của người đó (`isScheduled`). Trang Logwork liệt kê đúng các ngày này; lượt ghi còn cần tháng
  * chưa chốt. `null`: ngày nhập được.
  */
@@ -46,11 +45,10 @@ export function logworkDayBlock(
     today: LocalDate;
     /** Ngày lễ phủ `workDate`. */
     holidays: LocalDate[];
-    config: Pick<BotDeps['config'], 'goLiveDate' | 'logwork'>;
+    config: Pick<BotDeps['config'], 'goLiveDate'>;
     rules: Pick<AttendanceRules, 'isWorkingDay'>;
   },
 ): LogworkDayBlock | null {
-  if (!logworkEnteredOnSite(c.config.logwork.cutoverDate, workDate)) return 'beforeCutover';
   if (workDate > c.today) return 'future';
   if (!isScheduled(employee, workDate, c.config.goLiveDate) || !c.rules.isWorkingDay(workDate, c.holidays)) {
     return 'notWorkingDay';

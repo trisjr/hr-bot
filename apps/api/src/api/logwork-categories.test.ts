@@ -2,18 +2,16 @@ import type { LogworkCategoryDto, TodayDto } from '@hr-bot/contract';
 import { describe, expect, test } from 'vitest';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
 import { createHarness } from '../jobs/testing/harness.js';
-import { parseLocalDate } from '../shared/time.js';
 import { sessionCookie, TEST_ORIGIN } from '../site/testing.js';
 import { createApi } from './app.js';
 
 const DAY = '2026-12-07';
-const D = parseLocalDate(DAY);
 const MEMBER = 'tnm001@tenomad.test';
 const ADMIN = 'tnm020@tenomad.test';
 const PATH = '/api/admin/logwork-categories';
 
 function setup() {
-  const h = createHarness({ now: vn(DAY, '17:40'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL, logworkCutover: D });
+  const h = createHarness({ now: vn(DAY, '17:40'), employees: FIXTURE_EMPLOYEES, ownerEmail: OWNER_EMAIL });
   const app = createApi(h.siteDeps);
   const send = async (method: string, path: string, body?: unknown, upn = ADMIN) =>
     app.request(path, {

@@ -202,16 +202,12 @@ describe('refreshLogwork (Q17)', () => {
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.clickUpTasks).toBe('Dev — Viết job (Status: Done)');
   });
 
-  test('không có dòng: Không; ngày trước cutover giữ trạng thái đã lưu; ngày không làm việc không tạo bản ghi', async () => {
-    const h = createHarness({ now: vn(D, '18:00'), goLiveDate: d('2026-12-01'), logworkCutover: d('2026-12-14') });
+  test('không có dòng: Không; giữ Lỗi đọc đã lưu; ngày không làm việc không tạo bản ghi', async () => {
+    const h = createHarness({ now: vn(D, '18:00'), goLiveDate: d('2026-12-01') });
     await seed(h, 'TNM001', D, { logworkStatus: 'Lỗi đọc' });
     await refreshLogwork(ctxOf(h), D, vn(D, '18:00'));
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.logworkStatus).toBe('Lỗi đọc');
-    expect(await h.repos.attendance.get(recordIdOf(D, 'TNM003'))).toBeNull();
-
-    const after = d('2026-12-14');
-    await refreshLogwork(ctxOf(h), after, vn(after, '23:59'));
-    expect((await h.repos.attendance.get(recordIdOf(after, 'TNM003')))?.logworkStatus).toBe('Không');
+    expect((await h.repos.attendance.get(recordIdOf(D, 'TNM003')))?.logworkStatus).toBe('Không');
 
     const sat = d('2026-12-12');
     await refreshLogwork(ctxOf(h), sat, vn(sat, '18:00'));

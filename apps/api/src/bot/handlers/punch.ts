@@ -2,7 +2,6 @@ import { recordIdOf, type AttendanceRecord } from '../../shared/model/attendance
 import type { Employee } from '../../shared/model/employee.js';
 import { formatTime } from '../../shared/format.js';
 import type { DailyLogwork } from '../../shared/ports/logwork.js';
-import { logworkEnteredOnSite } from '../../shared/model/logwork.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { ActionData, PunchSlot } from '../action-data.js';
 import { writeDay } from '../day-write.js';
@@ -18,7 +17,7 @@ import { formatLogworkLines, logworkTurns } from './logwork.js';
 type PunchAction = Extract<ActionData, { verb: 'punch' }>;
 
 /**
- * Ghi một mốc do nhân viên tự bấm. Có `daily` (mốc Out chiều của ngày nhập logwork trên site) thì đặt `LogworkStatus`
+ * Ghi một mốc do nhân viên tự bấm. Có `daily` (mốc Out chiều) thì đặt `LogworkStatus`
  * trong cùng lần ghi (B5); `null` thì không đụng tới logwork của bản ghi.
  */
 async function writeSelfPunch(
@@ -86,11 +85,9 @@ async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, no
   // Bấm lại khi đã có Out: không ghi, không đọc lại logwork.
   if (existingOut !== null) return checkOut({ kind: 'done', outAt: existingOut });
 
-  // Out chiều của ngày nhập logwork trên site đọc dòng logwork để đặt `LogworkStatus`; ngày trước cutover giữ trạng thái
-  // đã lưu. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
+  // Out chiều đọc dòng logwork để đặt `LogworkStatus`. Đọc và ghi trong lượt logwork của bản ghi: dòng thêm, sửa, xóa lúc đó được tính lại sau lần ghi này.
   const record = await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
-    const withLogwork = slot === 'outAfternoon' && logworkEnteredOnSite(deps.config.logwork.cutoverDate, a.workDate);
-    const daily = withLogwork ? await deps.logwork.getDailyLogwork(actor, a.workDate) : null;
+    const daily = slot === 'outAfternoon' ? await deps.logwork.getDailyLogwork(actor, a.workDate) : null;
     return writeSelfPunch(deps, { employee: actor, workDate: a.workDate, slot, at: now, now, daily });
   });
   return checkOut({ kind: 'done', outAt: record[slot]! });

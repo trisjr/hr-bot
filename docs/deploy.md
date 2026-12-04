@@ -44,7 +44,6 @@ DATA_DIR=/var/lib/hr-bot
 NOTIFY_FLOW_URLS=<URL bản 1>,<URL bản 2>,...
 NOTIFY_FLOW_SECRET=<secret của flow>
 NOTIFY_ADMIN_CHAT_ID=<ID group chat Nhóm Admin>
-LOGWORK_CUTOVER_DATE=<Thứ 2 bắt đầu nhập logwork trên site>
 ```
 
 Các biến còn lại (giờ ca, `PORT`, `WEB_DIST_DIR`) có mặc định, xem README. `WEB_DIST_DIR` bỏ trống thì API dùng `apps/web/dist` trong repo.

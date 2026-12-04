@@ -74,13 +74,12 @@ const page = (): LogworkMonthDto => {
   const base = {
     month,
     person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh' },
-    cutoverDate: `${LAST_MONTH}-01`,
     closesAt,
     closed: state === 'closed',
     categories: CATEGORIES,
   };
   if (state === 'not-required') return { ...base, required: false, categories: [], days: [] };
-  if (state === 'empty') return { ...base, required: true, cutoverDate: `${THIS_MONTH}-01`, days: [] };
+  if (state === 'empty') return { ...base, required: true, days: [] };
   return { ...base, required: true, days: withSuggestions(days).reverse() };
 };
 

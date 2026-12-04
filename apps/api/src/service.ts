@@ -90,7 +90,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     logwork,
     logger,
     ...data,
-    config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail, logwork: config.logwork },
+    config: { shifts, goLiveDate, site: config.site, ownerEmail: config.ownerEmail },
   };
   const dispatcher = createDispatcher({ outbox: ports.outbox, flows: ports.flows, clock, logger });
   const cards = new LoggingCardSender(

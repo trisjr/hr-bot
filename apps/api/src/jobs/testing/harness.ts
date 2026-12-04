@@ -30,8 +30,6 @@ export interface HarnessOptions {
   employees?: Omit<Employee, 'id'>[];
   /** Mặc định `HARNESS_OWNER_EMAIL`. */
   ownerEmail?: string;
-  /** Ngày cutover logwork (ADR 0003). Mặc định `goLiveDate`: mọi ngày nhập logwork trên site; `null` là chưa cutover. */
-  logworkCutover?: LocalDate | null;
 }
 
 export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
@@ -71,7 +69,6 @@ export function createHarness(options: HarnessOptions) {
     goLiveDate,
     site: { baseUrl: 'https://hr.example.com', sessionSecret: 'harness-session-secret-0123456789ab' },
     ownerEmail: options.ownerEmail ?? HARNESS_OWNER_EMAIL,
-    logwork: { cutoverDate: options.logworkCutover === undefined ? goLiveDate : options.logworkCutover },
   };
   const dataRepos = {
     ...repos,

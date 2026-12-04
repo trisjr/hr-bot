@@ -112,15 +112,13 @@ export interface LogworkMonthDto {
   person: { personnelId: string; fullName: string };
   /** `false`: người xem không phải logwork; `days` rỗng. */
   required: boolean;
-  /** Thứ 2 bắt đầu nhập logwork trên site; ngày trước đó không nhập logwork trên site. `null`: chưa bắt đầu. */
-  cutoverDate: LocalDateStr | null;
   /** Giờ chốt công của tháng: 10:30 ngày 1 tháng sau. */
   closesAt: IsoDateTime;
   /** Đã qua `closesAt`: tháng chỉ còn xem, không có nút thêm, sửa, xóa. */
   closed: boolean;
   /** Hạng mục đang dùng cho form thêm dòng, theo thứ tự Admin đặt. */
   categories: string[];
-  /** Ngày làm việc của người xem trong tháng, từ cutover tới hôm nay, mới nhất trước. */
+  /** Ngày làm việc của người xem trong tháng, tới hôm nay, mới nhất trước. */
   days: LogworkDayDto[];
 }
 
@@ -153,7 +151,7 @@ export interface CheckOutViewDto {
   personnelId: string;
   workDate: LocalDateStr;
   shift: ShiftName;
-  /** Ca chiều, ngày từ cutover, người phải logwork: dòng sửa được ngay trên màn. `null`: không có form, không cảnh báo. */
+  /** Ca chiều, người phải logwork: dòng sửa được ngay trên màn. `null`: không có form, không cảnh báo. */
   logworkEditor: LogworkEditorDto | null;
   state:
     | { kind: 'open' }

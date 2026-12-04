@@ -10,14 +10,14 @@ import { SiteSim } from '../../tests/uat/support.js';
 import { punch, runClock, vnClock, type ClockEvent } from './testing/day.js';
 import { createHarness, type Harness } from './testing/harness.js';
 
-/** Thứ 2, cũng là ngày cutover logwork. */
+/** Thứ 2, cũng là GoLiveDate. */
 const DAY = '2026-12-07';
 const D = parseLocalDate(DAY);
 const NEXT = '2026-12-08';
 const LINE = { category: 'HR Bot', content: 'Viết API logwork', status: 'Done' };
 
 async function setup(employees = FIXTURE_EMPLOYEES) {
-  const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D, logworkCutover: D, employees });
+  const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D, employees });
   await h.repos.logworkCategories.add('HR Bot');
   return { h, sim: new SiteSim(h) };
 }

@@ -75,7 +75,6 @@ export async function xuatcongOnPostgres() {
     goLiveDate: GO_LIVE,
     site: { baseUrl: 'https://hr.example.com', sessionSecret: 'uat-session-secret-0123456789abcdef' },
     ownerEmail: 'owner@tenomad.test',
-    logwork: { cutoverDate: null },
   };
   const cards = new LoggingCardSender(new RecordingCardSender(clock), data.botState);
   const logwork = createLogworkSource(db.logworkEntries);

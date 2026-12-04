@@ -1,6 +1,6 @@
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
-import { activeCategoryNames, logworkEnteredOnSite, suggestionOf } from '../shared/model/logwork.js';
+import { activeCategoryNames, suggestionOf } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { LocalDate } from '../shared/time.js';
 import type { BotDeps } from './deps.js';
@@ -22,7 +22,7 @@ function requirePerson(personnelId: string | null, kind: ViewIntent['kind']): st
 }
 
 /**
- * Khối nhập logwork của màn Check-out (ADR 0003): ca chiều, người phải logwork, ngày từ cutover; còn lại `null`.
+ * Khối nhập logwork của màn Check-out (ADR 0003): ca chiều, người phải logwork; còn lại `null`.
  * Mọi nơi dựng `CheckOutView` lấy khối này từ đây, ở mọi trạng thái của màn và mọi giờ trong ngày.
  */
 export async function logworkEditorOf(
@@ -31,9 +31,7 @@ export async function logworkEditorOf(
   workDate: LocalDate,
   shift: ShiftName,
 ): Promise<LogworkEditor | null> {
-  if (shift !== 'Chiều' || !logworkApplies(employee) || !logworkEnteredOnSite(deps.config.logwork.cutoverDate, workDate)) {
-    return null;
-  }
+  if (shift !== 'Chiều' || !logworkApplies(employee)) return null;
   const [categories, entries, previous] = await Promise.all([
     deps.logworkCategories.list(),
     deps.logworkEntries.listDay(employee.personnelId, workDate),

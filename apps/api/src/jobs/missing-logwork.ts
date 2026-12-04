@@ -2,7 +2,6 @@
 import { resolveApprover } from '../bot/approver.js';
 import { recordIdOf, type AttendanceRecord, type ShiftStatus } from '../shared/model/attendance.js';
 import { logworkApplies } from '../shared/model/employee.js';
-import { logworkEnteredOnSite } from '../shared/model/logwork.js';
 import { isOpenRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 import { isScheduled } from './recipients.js';
@@ -15,12 +14,10 @@ const hasWorkedShift = (r: AttendanceRecord) => WORKED.includes(r.shift1Status) 
 
 /**
  * Tạo ngày thiếu logwork ngày `date` cho mỗi người phải logwork có ít nhất một ca X mà chưa có dòng logwork nào
- * (`LogworkStatus = Không`); trả thẻ cho Nhóm Admin. Nghỉ cả ngày thì không có ca X. Chỉ ngày nhập logwork trên site
- * (từ cutover, ADR 0003). Chạy sau khi đã làm mới bản ghi và `LogworkStatus`. Chạy lại an toàn: đơn trùng mã được
+ * (`LogworkStatus = Không`); trả thẻ cho Nhóm Admin. Nghỉ cả ngày thì không có ca X. Chạy sau khi đã làm mới bản ghi và `LogworkStatus`. Chạy lại an toàn: đơn trùng mã được
  * dùng lại, nhật ký thẻ chặn gửi trùng.
  */
 export async function missingLogworkItems(ctx: JobContext, date: LocalDate): Promise<SendItem[]> {
-  if (!logworkEnteredOnSite(ctx.config.logwork.cutoverDate, date)) return [];
   const [employees, records] = await Promise.all([ctx.employees.list(), ctx.attendance.listInRange(date, date)]);
   const byId = new Map(records.map((r) => [r.recordId, r]));
   const missing = employees

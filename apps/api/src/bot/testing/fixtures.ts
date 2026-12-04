@@ -100,7 +100,6 @@ export function makeTestDeps(start: Date) {
       goLiveDate: parseLocalDate('2026-12-01'),
       site: { baseUrl: 'https://hr.example.com', sessionSecret: 'test-session-secret-0123456789abcdef' },
       ownerEmail: OWNER_EMAIL,
-      logwork: { cutoverDate: parseLocalDate('2026-12-01') },
     },
   };
   const employee = (personnelId: string): Employee => {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ShiftConfig } from './ports/attendance-rules.js';
-import { dayOfWeek, parseLocalDate, parseLocalTime, type LocalDate } from './time.js';
+import { parseLocalDate, parseLocalTime, type LocalDate } from './time.js';
 
 export interface Config {
   appEnv: 'development' | 'production';
@@ -18,11 +18,6 @@ export interface Config {
    * `null` chỉ được ở development.
    */
   notify: { flowUrls: string[]; flowSecret: string | null; adminChatId: string | null };
-  /**
-   * Logwork nhập trên site (ADR 0003). `cutoverDate`: Thứ 2 đầu tiên nhập logwork trên site; ngày trước đó giữ
-   * `LogworkStatus` đã lưu. `null` là chưa cutover. Hạng mục do Admin quản lý trong DB (`LogworkCategoryRepo`).
-   */
-  logwork: { cutoverDate: LocalDate | null };
   /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
   devClockStart: Date | null;
 }
@@ -125,11 +120,6 @@ const schema = z
     NOTIFY_FLOW_URLS: commaList.optional(),
     NOTIFY_FLOW_SECRET: required.optional(),
     NOTIFY_ADMIN_CHAT_ID: required.optional(),
-    LOGWORK_CUTOVER_DATE: parsed((s) => {
-      const date = parseLocalDate(s);
-      if (dayOfWeek(date) !== 1) throw new Error('not a Monday');
-      return date;
-    }, 'phải là một ngày Thứ 2 dạng YYYY-MM-DD').optional(),
     DEV_CLOCK_START: parsed(
       parseIsoInstant,
       'phải là thời điểm ISO có múi giờ và có thật, ví dụ 2026-12-07T07:55:00+07:00',
@@ -227,7 +217,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       flowSecret: v.NOTIFY_FLOW_SECRET ?? null,
       adminChatId: v.NOTIFY_ADMIN_CHAT_ID ?? null,
     },
-    logwork: { cutoverDate: v.LOGWORK_CUTOVER_DATE ?? null },
     devClockStart: v.DEV_CLOCK_START ?? null,
   };
 }

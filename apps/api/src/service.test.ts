@@ -32,7 +32,6 @@ const config: Config = {
   ownerEmail: OWNER,
   data: { dir: './data', databaseUrl: 'postgres://khong-dung/db' },
   notify: { flowUrls: [], flowSecret: null, adminChatId: '19:admins@thread.v2' },
-  logwork: { cutoverDate: parseLocalDate('2026-12-07') },
   devClockStart: null,
 };
 

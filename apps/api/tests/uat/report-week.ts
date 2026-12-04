@@ -1,6 +1,6 @@
 // Tuần 07–11/12/2026 (W50, tuần đầu sau GoLiveDate 07/12) cho UAT #15: cả 8 người phải chấm công bấm đủ 4 mốc mỗi
 // ngày qua trang jobs đã thông báo; Nguyễn Văn A (Ocean) muộn không lý do Thứ 3 (20 phút) và Thứ 5 (25 phút). Logwork
-// nhập trên site (cutover Thứ 2): Nguyễn Văn A có 3 dòng Thứ 2 và 2 dòng giống hệt nhau Thứ 5.
+// nhập trên site: Nguyễn Văn A có 3 dòng Thứ 2 và 2 dòng giống hệt nhau Thứ 5.
 import { vn } from '../../src/bot/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness } from '../../src/jobs/testing/harness.js';
@@ -12,7 +12,7 @@ const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'T
 const LATE: Record<string, string> = { 'TNM001 2026-12-08': '08:20', 'TNM001 2026-12-10': '08:25' };
 
 export async function reportWeek() {
-  const h = createHarness({ now: vn(WEEK[0]!, '07:55'), goLiveDate: d(WEEK[0]!), logworkCutover: d(WEEK[0]!) });
+  const h = createHarness({ now: vn(WEEK[0]!, '07:55'), goLiveDate: d(WEEK[0]!) });
   const sim = new SiteSim(h);
   await h.repos.logworkCategories.add('Dev');
   const line = (day: string, content: string): ClockEvent => ({

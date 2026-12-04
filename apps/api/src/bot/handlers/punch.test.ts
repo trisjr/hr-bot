@@ -304,19 +304,6 @@ describe('Check-out', () => {
     expect(v.state).toEqual({ kind: 'done', outAt: at('19:00') });
   });
 
-  test('Check-out chiều ngày trước cutover: ghi Out, giữ LogworkStatus và ClickUpTasks đã lưu', async () => {
-    const before = parseLocalDate('2026-11-30');
-    const t = makeTestDeps(vn('2026-11-30', '17:45'));
-    await seedRecord(t, 'TNM001', { logworkStatus: 'Lỗi đọc', clickUpTasks: 'cũ' }, before);
-    await pressOut(t, vn('2026-11-30', '17:45'), action('CHECK_OUT', 'Chiều', before));
-    expect(await recordOf(t, 'TNM001', before)).toMatchObject({
-      outAfternoon: vn('2026-11-30', '17:45'),
-      logworkStatus: 'Lỗi đọc',
-      clickUpTasks: 'cũ',
-    });
-    expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
-  });
-
   test('lựa chọn Quên bấm cũ (forgot) không còn: lượt bấm không hợp lệ, không ghi 17:30', async () => {
     const t = makeTestDeps(at('19:00'));
     t.clock.set(at('19:00'));
