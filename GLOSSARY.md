@@ -1,6 +1,6 @@
 # HR Bot
 
-Chấm công 2 ca mỗi ngày qua Teams, kiểm tra logwork ClickUp, báo cáo và bảng công tháng cho Tenomad. Mỗi thuật ngữ ghi tên tiếng Việt dùng trong tài liệu, kèm tên tiếng Anh dùng trong code.
+Chấm công 2 ca mỗi ngày qua Teams, kiểm tra logwork, báo cáo và bảng công tháng cho Tenomad. Mỗi thuật ngữ ghi tên tiếng Việt dùng trong tài liệu, kèm tên tiếng Anh dùng trong code.
 
 ## Con người
 
@@ -98,6 +98,11 @@ _Avoid_: nghỉ (đó là mã P hoặc KL), absent
 Admin chọn cho một ca vắng: mã P, KL hoặc Ro; với ca sáng, chỉ ca sáng hay cả ngày ("Full day"); và có vi phạm nội quy thời gian hay không. Admin cũng có thể để Pending. Mốc In đến sau vẫn hủy ca vắng.
 _Avoid_: duyệt ca vắng
 
-**Hoạt động ClickUp** (`ClickUpActivity`):
-Dấu hiệu người đó làm việc trên ClickUp trong ngày: một task được giao cho họ có cập nhật, hoặc họ có thời gian ghi nhận. Ngày không có hoạt động ClickUp là ngày thiếu logwork.
-_Avoid_: task logwork, task report, giải trình (không còn đơn giải trình)
+## Logwork
+
+**Logwork** (`Logwork`):
+Các dòng công việc nhân viên tự khai cho một ngày làm việc. Mỗi dòng có hạng mục, nội dung và trạng thái (Done hoặc In Progress)._Avoid_: hoạt động ClickUp, task report, báo cáo ngày
+
+**Ngày thiếu logwork** (`MissingLogwork`):
+Ngày làm việc mà người phải logwork vẫn chưa có dòng logwork nào lúc cuối ngày. Admin Accept hoặc Reject trong Nhóm Admin; chỉ Reject mới là vi phạm.
+_Avoid_: giải trình (không còn đơn giải trình), thiếu task
