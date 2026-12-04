@@ -97,14 +97,15 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(receivers(h, 'CHECK_OUT Chiều')).toEqual(REQUIRED);
   });
 
-  test('khởi động lại lúc 20:00: thông báo báo cáo 18:00 của Admin và owner vẫn gửi bù, Head và CEO không có; thẻ Check-out chiều vẫn gửi bù', async () => {
+  test('khởi động lại lúc 20:00: thông báo báo cáo 18:00 của Admin, owner, Head và CEO vẫn gửi bù; thẻ Check-out chiều vẫn gửi bù', async () => {
     const h = createHarness({ now: vn(D, '20:00'), goLiveDate: D });
     await h.jobs.bootstrap();
     const at = (label: string) => [...new Set(sentCards(h).filter(([, , l]) => l === label).map(([t]) => t))];
     expect(at('REPORT Ngày Admin')).toEqual(['20:00:00']);
     expect(receivers(h, 'REPORT Ngày Admin').sort()).toEqual(['TNM020', 'TNM021', HARNESS_OWNER_EMAIL].sort());
-    expect(at('REPORT Ngày Head')).toEqual([]);
-    expect(at('REPORT Ngày CEO')).toEqual([]);
+    expect(at('REPORT Ngày Head')).toEqual(['20:00:00']);
+    expect(receivers(h, 'REPORT Ngày Head').sort()).toEqual(['TNM010', 'TNM011', 'TNM012']);
+    expect(at('REPORT Ngày CEO')).toEqual(['20:00:00']);
     expect(at('CHECK_OUT Chiều')).toEqual(['20:00:00']);
     expect(alerts(h)).toHaveLength(1);
     expect(alerts(h)[0]).not.toContain('báo cáo');
@@ -133,8 +134,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     for (const slot of ['CHECK_OUT_PM:2026-12-08', 'CHAIN_1800:2026-12-08']) {
       expect(alert).toContain(slot);
     }
-    // Thứ 3 không phải ngày làm việc cuối tuần nên 18:15 không có thông báo nào để lỡ.
-    for (const slot of ['CHAIN_1815', 'CHECK_IN_AM', 'CHECK_OUT_AM', 'CHECK_IN_PM', 'END_OF_DAY']) expect(alert).not.toContain(slot);
+    for (const slot of ['CHECK_IN_AM', 'CHECK_OUT_AM', 'CHECK_IN_PM', 'END_OF_DAY']) expect(alert).not.toContain(slot);
     // Khung đã đóng: không gửi bù thẻ Check-out chiều hay báo cáo của hôm trước.
     const late = h.recorder.sent.slice(before).filter((s) => s.intent.kind === 'CHECK_OUT' || s.intent.kind === 'REPORT');
     expect(late).toEqual([]);
@@ -145,7 +145,7 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     expect(alerts(h)).toHaveLength(1);
   });
 
-  test('thông báo REPORT của owner còn Đang gửi được gửi lại ở bootstrap, mỗi Admin và owner đúng một lần', async () => {
+  test('thông báo REPORT của owner còn Đang gửi được gửi lại ở bootstrap, mỗi người nhận đúng một lần', async () => {
     const h = createHarness({ now: vn(D, '18:05'), goLiveDate: D });
     const target = { kind: 'email', email: HARNESS_OWNER_EMAIL } as const;
     const intent: CardIntent = { kind: 'REPORT', workDate: D, period: 'Ngày', audience: { role: 'Admin' } };
@@ -163,7 +163,15 @@ describe('D5: gửi bù sau khi khởi động lại', () => {
     await h.jobs.bootstrap();
 
     const resent = h.recorder.sent.filter((s) => s.intent.kind === 'REPORT');
-    expect(resent.map((s) => s.target)).toEqual([person('TNM020'), person('TNM021'), target]);
+    expect(resent.map((s) => s.target)).toEqual([
+      person('TNM020'),
+      person('TNM021'),
+      target,
+      person('TNM010'),
+      person('TNM011'),
+      person('TNM012'),
+      person('TNM030'),
+    ]);
     expect((await h.repos.botState.getCard(cardKey(target, intent)))?.status).toBe('Đã gửi');
   });
 

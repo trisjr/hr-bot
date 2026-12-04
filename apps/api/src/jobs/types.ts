@@ -29,7 +29,6 @@ export type SlotKind =
   | 'CHECK_IN_PM'
   | 'CHECK_OUT_PM'
   | 'CHAIN_1800'
-  | 'CHAIN_1815'
   | 'END_OF_DAY'
   | 'MONTH_CLOSE';
 

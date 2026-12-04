@@ -103,34 +103,14 @@ export const LABELS = {
   },
   ceoDaily: {
     title: (date: string) => `Executive Daily Report — ${date}`,
-    headings: { kpi: 'Operational Metrics', bottleneck: 'Approval Bottlenecks' },
+    headings: { kpi: 'Operational Metrics' },
     metric: {
-      personnel: 'Total Active Personnel',
       attendance: 'Attendance Rate',
       onTime: 'On-time Rate',
       absence: 'Absence',
       exceptions: 'Exceptions',
-      pendingHead: 'Pending Head',
-      pendingAdmin: 'Pending Admin',
     },
     absenceDetail: (shifts: number, people: number) => `${shifts} shifts (${people} people)`,
-    pendingHeadDetail: (total: number, byUnit: string) => (byUnit === '' ? String(total) : `${total} (${byUnit})`),
-    unitCount: (unit: string, count: number) => `${unit}: ${count}`,
-  },
-  hotspots: {
-    UNIT_ON_TIME_DECLINING: {
-      text: (unit: string) => `Unit ${unit}: On-time Rate declined for 2 consecutive weeks`,
-      suggestion: (unit: string) => `Ask Head of Unit ${unit} to reinforce punctuality starting next week`,
-    },
-    HEAD_PENDING_OVER_24H: {
-      text: (unit: string, count: number) => `Head of Unit ${unit} has ${count} request(s) pending over 24 hours`,
-      suggestion: (unit: string) => `Remind Head of Unit ${unit} to review the backlog`,
-    },
-    REPEAT_VIOLATOR_2_WEEKS: {
-      text: (unit: string, count: number) =>
-        `Unit ${unit}: ${count} repeat violator(s) for 2 consecutive weeks`,
-      suggestion: (unit: string) => `Ask Head of Unit ${unit} to follow up directly with these members`,
-    },
   },
   adminWeekly: {
     title: (week: string) => `Weekly Attendance Report — ${week} (Admin)`,
@@ -207,43 +187,22 @@ export const LABELS = {
   ceoWeekly: {
     title: (week: string) => `Executive Weekly Report — ${week}`,
     headings: {
-      overview: 'Workforce Overview',
       kpi: 'Weekly Metrics',
-      pending: 'Unresolved Explanations',
       ranking: 'Unit Ranking',
-      outstanding: 'Outstanding Issues',
-      hotspots: 'Hotspots Requiring Attention',
-    },
-    emptyText: {
-      outstanding: 'No outstanding issues',
-      hotspots: 'No hotspots',
     },
     metric: {
-      personnel: 'Total Active Personnel',
-      joined: 'Joined',
-      left: 'Left',
-      transferred: 'Transferred Unit',
       attendance: 'Attendance Rate',
       onTime: 'On-time Rate',
       absence: 'Absence Rate',
       exceptions: 'Exceptions',
       compliance: 'Compliance Trend',
-      pendingHead: 'Pending Head',
-      pendingAdmin: 'Pending Admin',
     },
     noComparison: 'no comparison data yet',
     rankingColumns: ['Rank', 'Unit', 'Attendance', 'On-time', 'Logwork Lines'],
-    hotspotLine: (text: string, suggestion: string) => `${text}. Suggestion: ${suggestion}`,
-    outstanding: {
-      repeatViolators: (n: number) => `${n} Repeat Violator(s) this week`,
-      missingShifts: (n: number) => `${n} unresolved missing-data shift(s)`,
-      pendingOver24h: (n: number) => `${n} request(s) pending Head over 24 hours`,
-    },
   },
   common: {
     punch: (kind: 'In' | 'Out', part: string) => `${part} ${kind === 'In' ? 'Check-in' : 'Check-out'}`,
     noData: '—',
-    noUnit: 'No Unit',
     rateDetail: (r: { numerator: number; denominator: number }, pct: string) =>
       `${pct} (${r.numerator}/${r.denominator})`,
     attendanceDetail: (pct: string, r: { numerator: number; denominator: number }, open: number) =>

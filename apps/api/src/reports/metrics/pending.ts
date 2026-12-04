@@ -62,11 +62,3 @@ export function pendingFor(audience: ReportAudience, items: PendingItem[]): Pend
       return items;
   }
 }
-
-/** Đơn chờ Head quá `hours` giờ kể từ `createdAt` (đúng `hours` giờ chưa tính). */
-export function pendingOverHours(items: PendingItem[], now: Date, hours: number): PendingItem[] {
-  const limit = hours * 3_600_000;
-  return items.filter(
-    (i) => i.approverRole === 'Head' && now.getTime() - i.request.createdAt.getTime() > limit,
-  );
-}

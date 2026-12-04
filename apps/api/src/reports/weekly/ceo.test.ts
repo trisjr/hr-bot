@@ -3,7 +3,7 @@ import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
 import { isoWeekDates } from '../weeks.js';
-import { ctxAt, makeDataset, makeEmployee, makeLogworkLine, makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { ctxAt, makeDataset, makeEmployee, makeLogworkLine, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../testing/scripted-rules.js';
 import { punchRecords, WEEK, WEEK_NOW, weeklyInput } from '../testing/week.js';
 import { ceoWeeklyData, renderCeoWeekly } from './ceo.js';
@@ -24,14 +24,13 @@ test('ceoWeekly: tuần đầu hiện chưa có dữ liệu so sánh', () => {
   dataset.records = punchRecords(dataset.employees, dates(WEEK));
   const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules: scriptedRules() }));
   expect(data.trend).toBeNull();
-  expect(data.hotspots.some((h) => h.rule === 'UNIT_ON_TIME_DECLINING')).toBe(false);
   const doc = renderCeoWeekly(data);
   expect(cell(doc, LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.metric.compliance)).toBe(
     LABELS.ceoWeekly.noComparison,
   );
 });
 
-test('ceoWeekly: tuần thứ hai có xu hướng, chưa có hotspot On-time giảm', () => {
+test('ceoWeekly: tuần thứ hai có xu hướng', () => {
   const dataset = world();
   dataset.records = punchRecords(dataset.employees, [...dates(WEEK), ...dates(W51)], (p, date) =>
     p === PEOPLE.an.personnelId && date >= '2026-12-14',
@@ -40,21 +39,8 @@ test('ceoWeekly: tuần thứ hai có xu hướng, chưa có hotspot On-time gi�
     weeklyInput({ audience: ceo, dataset, rules: scriptedRules(), week: W51, ctx: ctxAt('2026-12-18T11:15:00Z') }),
   );
   expect(data.trend).toBe('Declining');
-  expect(data.hotspots.some((h) => h.rule === 'UNIT_ON_TIME_DECLINING')).toBe(false);
   const doc = renderCeoWeekly(data);
   expect(cell(doc, LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.metric.compliance)).toBe('Declining');
-});
-
-test('ceoWeekly: đơn không có người duyệt được đếm vào Chờ Admin', () => {
-  const dataset = world();
-  dataset.records = punchRecords(dataset.employees, dates(WEEK));
-  dataset.requests = [
-    makeRequest({ personnelId: PEOPLE.an.personnelId, type: 'NO_LOGWORK', shift: null, approver: null }),
-    makeRequest({ personnelId: PEOPLE.dung.personnelId, type: 'MISSING_PUNCH', shift: 'Chiều', approver: PEOPLE.em.personnelId }),
-    makeRequest({ personnelId: PEOPLE.em.personnelId, type: 'LATE_GRACE', shift: 'Chiều', approver: PEOPLE.giang.personnelId }),
-  ];
-  const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules: scriptedRules() }));
-  expect(data.pendingApproval).toEqual({ head: 1, admin: 2 });
 });
 
 function fourUnits() {
@@ -103,6 +89,17 @@ test('ceoWeekly: bảng xếp hạng 4 Unit, số dòng logwork của tuần ch�
   if (table?.kind !== 'table') throw new Error('Thiếu bảng xếp hạng');
   expect(table.columns[4]).toBe('Logwork Lines');
   expect(table.rows.map((r) => r[4])).toEqual(['1', '2', '5', '0']);
+});
+
+test('ceoWeekly: chỉ có tỷ lệ công ty và xếp hạng Unit, không hotspot', () => {
+  const dataset = world();
+  dataset.records = punchRecords(dataset.employees, dates(WEEK));
+  const doc = renderCeoWeekly(ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules: scriptedRules() })));
+  const H = LABELS.ceoWeekly.headings;
+  expect(doc.sections.map((s) => [s.kind, s.heading])).toEqual([
+    ['metrics', H.kpi],
+    ['table', H.ranking],
+  ]);
 });
 
 test('ceoWeekly: không chứa tên nhân viên', () => {

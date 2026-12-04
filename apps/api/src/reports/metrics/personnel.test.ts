@@ -1,0 +1,26 @@
+import { expect, test } from 'vitest';
+import { parseLocalDate as d } from '../../shared/time.js';
+import { makeEmployee, makeFact } from '../testing/fixtures.js';
+import { personnelChanges } from './personnel.js';
+
+test('personnelChanges: vào làm, nghỉ việc và chuyển Unit trong tuần', () => {
+  const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'].map(d);
+  const employees = [
+    makeEmployee({ personnelId: 'J1', fullName: 'Vào làm', startDate: d('2026-12-09') }),
+    makeEmployee({ personnelId: 'J2', fullName: 'Vào cuối tuần', startDate: d('2026-12-12') }),
+    makeEmployee({ personnelId: 'J3', fullName: 'Vào tuần sau', startDate: d('2026-12-14') }),
+    makeEmployee({ personnelId: 'L1', fullName: 'Nghỉ việc', endDate: d('2026-12-10'), active: false }),
+    makeEmployee({ personnelId: 'L2', fullName: 'Nghỉ tuần trước', endDate: d('2026-12-04'), active: false }),
+    makeEmployee({ personnelId: 'N1', fullName: 'Không chấm công', startDate: d('2026-12-09'), attendanceRequired: false }),
+  ];
+  const facts = week.map((date, i) =>
+    makeFact({ personnelId: 'T1', fullName: 'Chuyển Unit', unit: i < 2 ? 'Mountain' : 'Ocean', date }),
+  );
+  const result = personnelChanges(facts, employees, week);
+  expect(result.joined.map((p) => p.personnelId)).toEqual(['J1', 'J2']);
+  expect(result.left.map((p) => p.personnelId)).toEqual(['L1']);
+  expect(result.transferred).toEqual([
+    { person: { personnelId: 'T1', fullName: 'Chuyển Unit', unit: 'Ocean' }, from: 'Mountain', to: 'Ocean' },
+  ]);
+  expect(personnelChanges([], employees, []).joined).toEqual([]);
+});

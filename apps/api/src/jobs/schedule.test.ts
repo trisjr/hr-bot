@@ -22,7 +22,7 @@ const fmt = (date: Date) => new Date(date.getTime() + 7 * 3_600_000).toISOString
 const table = (list: ReturnType<typeof slotsOf>) => list.map((s) => [s.kind, fmt(s.at), fmt(s.until)]);
 
 describe('daySlots', () => {
-  test('ngày làm việc: giờ ca lấy từ config, các mốc 18:00, 18:15, 23:59 cố định, không còn slot hạn giải trình 10:00, `until` theo design mục 8', () => {
+  test('ngày làm việc: giờ ca lấy từ config, các mốc 18:00, 23:59 cố định, không còn slot hạn giải trình 10:00, `until` theo design mục 8', () => {
     expect(table(slotsOf(d('2026-12-08')))).toEqual([
       ['CHECK_IN_AM', '2026-12-08 08:00', '2026-12-08 12:00'],
       ['ABSENT_AM', '2026-12-08 08:30', '2026-12-08 12:00'],
@@ -31,7 +31,6 @@ describe('daySlots', () => {
       ['ABSENT_PM', '2026-12-08 14:00', '2026-12-08 17:30'],
       ['CHECK_OUT_PM', '2026-12-08 17:30', '2026-12-08 23:59'],
       ['CHAIN_1800', '2026-12-08 18:00', '2026-12-08 23:59'],
-      ['CHAIN_1815', '2026-12-08 18:15', '2026-12-08 23:59'],
       ['END_OF_DAY', '2026-12-08 23:59', '2026-12-10 00:00'],
     ]);
   });

@@ -1,14 +1,14 @@
 // Người nhận thông báo của Admin (design Power Automate mục 5.4) và đường gửi thật qua `NotificationSender`:
-// báo cáo ngày, tuần chỉ tới Admin và owner; cảnh báo tới từng người một lần; email rỗng thì nhật ký `Lỗi` và owner được báo.
+// báo cáo ngày, tuần lúc 18:00 tới Admin, owner, Head và CEO; cảnh báo tới từng người một lần; email rỗng thì nhật ký `Lỗi` và owner được báo.
 import { describe, expect, test } from 'vitest';
 import { LoggingCardSender } from '../bot/logging-card-sender.js';
 import { FIXTURE_EMPLOYEES, vn } from '../bot/testing/fixtures.js';
 import { NotificationSender } from '../notify/notification-sender.js';
-import type { CardTarget } from '../shared/ports/card-sender.js';
+import { targetLabel, type CardTarget } from '../shared/ports/card-sender.js';
 import { parseLocalDate } from '../shared/time.js';
 import { createJobs } from './index.js';
 import { sendAdminAlert } from './send.js';
-import { runClock, sentCards } from './testing/day.js';
+import { runClock, sentCards, vnClock } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL } from './testing/harness.js';
 
 const FRIDAY = parseLocalDate('2026-12-11');
@@ -22,28 +22,72 @@ const reports = (h: ReturnType<typeof createHarness>, label: string) =>
   sentCards(h).filter(([, , l]) => l === label).map(([time, who]) => `${time} ${who}`).sort();
 const at = (time: string, who: string[]) => who.map((w) => `${time} ${w}`).sort();
 
-describe('báo cáo chỉ tới Admin và owner', () => {
-  test('Thứ 6: báo cáo ngày 18:00 và báo cáo tuần 18:15 tới mỗi Admin Active và owner, không tới Head hay CEO', async () => {
+describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
+  const MONDAY = parseLocalDate('2026-12-07');
+  /** `HH:MM:SS người-nhận kỳ vai[ Unit]` của mọi thông báo REPORT, đã sắp xếp. */
+  const reportCards = (h: ReturnType<typeof createHarness>) =>
+    h.recorder.sent
+      .flatMap((s) =>
+        s.intent.kind === 'REPORT'
+          ? [
+              [
+                vnClock(s.at),
+                targetLabel(s.target),
+                s.intent.period,
+                s.intent.audience.role,
+                ...(s.intent.audience.role === 'Head' ? [s.intent.audience.unit] : []),
+              ].join(' '),
+            ]
+          : [],
+      )
+      .sort();
+  const everyone = (time: string, period: 'Ngày' | 'Tuần') => [
+    ...ADMIN_TARGETS.map((w) => `${time} ${w} ${period} Admin`),
+    `${time} TNM010 ${period} Head Ocean`,
+    `${time} TNM011 ${period} Head Pixel`,
+    `${time} TNM012 ${period} Head Pixel`,
+    `${time} TNM030 ${period} CEO`,
+  ];
+
+  test('Thứ 2: 18:00 gửi báo cáo ngày tới mỗi Admin, owner, mỗi Head theo Unit và CEO; 18:15 không gửi gì', async () => {
+    const h = createHarness({ now: vn(MONDAY, '17:55'), goLiveDate: MONDAY });
+    await h.jobs.bootstrap();
+    await runClock(h, vn(MONDAY, '18:30'));
+
+    expect(reportCards(h)).toEqual(everyone('18:00:00', 'Ngày').sort());
+    expect(sentCards(h).filter(([time]) => time > '18:00:00')).toEqual([]);
+  });
+
+  test('Thứ 6: báo cáo tuần cũng gửi lúc 18:00 cho đủ các vai', async () => {
     const h = createHarness({ now: vn(FRIDAY, '17:55'), goLiveDate: FRIDAY });
     await h.jobs.bootstrap();
-    await runClock(h, vn(FRIDAY, '18:16'));
+    await runClock(h, vn(FRIDAY, '18:30'));
 
-    expect(reports(h, 'REPORT Ngày Admin')).toEqual(at('18:00:00', ADMIN_TARGETS));
-    expect(reports(h, 'REPORT Tuần Admin')).toEqual(at('18:15:00', ADMIN_TARGETS));
-    const reportReceivers = sentCards(h).filter(([, , l]) => l.startsWith('REPORT')).map(([, who]) => who);
-    for (const other of ['TNM010', 'TNM011', 'TNM012', 'TNM030']) expect(reportReceivers).not.toContain(other);
+    expect(reportCards(h)).toEqual([...everyone('18:00:00', 'Ngày'), ...everyone('18:00:00', 'Tuần')].sort());
   });
 
-  test('Thứ 5 (không phải ngày làm việc cuối tuần): có báo cáo ngày, 18:15 không gửi gì', async () => {
+  test('Thứ 6 là ngày lễ: báo cáo tuần gửi lúc 18:00 Thứ 5', async () => {
     const h = createHarness({ now: vn(THURSDAY, '17:55'), goLiveDate: THURSDAY });
+    h.repos.holidays.seed([{ date: FRIDAY, name: 'Lễ thử' }]);
     await h.jobs.bootstrap();
-    await runClock(h, vn(THURSDAY, '18:16'));
+    await runClock(h, vn(THURSDAY, '18:30'));
 
-    expect(reports(h, 'REPORT Ngày Admin')).toHaveLength(ADMIN_TARGETS.length);
-    expect(sentCards(h).filter(([time]) => time >= '18:15:00')).toEqual([]);
+    expect(reportCards(h)).toEqual([...everyone('18:00:00', 'Ngày'), ...everyone('18:00:00', 'Tuần')].sort());
   });
 
-  test('owner trùng email với một Admin: chỉ 2 thông báo (không gửi hai lần cho cùng một người)', async () => {
+  test('Head không Active hoặc không có Unit không nhận báo cáo', async () => {
+    const employees = FIXTURE_EMPLOYEES.map((e) =>
+      e.personnelId === 'TNM010' ? { ...e, active: false } : e.personnelId === 'TNM011' ? { ...e, unit: null } : e,
+    );
+    const h = createHarness({ now: vn(MONDAY, '17:55'), goLiveDate: MONDAY, employees });
+    await h.jobs.bootstrap();
+    await runClock(h, vn(MONDAY, '18:01'));
+
+    const heads = reportCards(h).filter((c) => c.includes(' Head '));
+    expect(heads).toEqual(['18:00:00 TNM012 Ngày Head Pixel']);
+  });
+
+  test('owner trùng email với một Admin: chỉ 2 thông báo Admin (không gửi hai lần cho cùng một người)', async () => {
     const h = createHarness({ now: vn(FRIDAY, '17:55'), goLiveDate: FRIDAY, ownerEmail: 'TNM021@tenomad.test' });
     await h.jobs.bootstrap();
     await runClock(h, vn(FRIDAY, '18:01'));

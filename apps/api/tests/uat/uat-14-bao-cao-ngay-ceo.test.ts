@@ -7,6 +7,7 @@
  * Unit; "Chờ Admin" gồm đơn không có người duyệt; nơi nhận CEO: chat 1-1, thêm kênh BOM nếu cấu hình), mục 8 (18:15).
  * Spec khác design: Attendance Rate tính theo ca, không theo người (design 13 #4); "Pending HR" là "Chờ Admin" (design
  * 13 #11). Báo cáo CEO không có tên nhân viên (spec 2.3 phần 4). Dữ liệu: report-day.ts.
+ * Issue #39 thay spec gốc: CEO nhận link lúc 18:00 và báo cáo ngày chỉ còn 4 tỷ lệ (bỏ Personnel và các mục đơn chờ).
  *
  * Tính tay cho 08/12 lúc 18:15 (9 người phải chấm công):
  * - Attendance: ca hoàn thành TNM001 2 (sáng Muộn, ân hạn đang chờ vẫn là ca đã làm), TNM002 2, TNM010 1, TNM011 1,
@@ -23,38 +24,32 @@ import type { Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
 import { DAY2, reportDay } from './report-day.js';
-import { d, metricsOf, textOf } from './support.js';
+import { d, metricsOf, reportsSent, textOf } from './support.js';
 
 let h: Harness;
 let doc: ReportDocument;
 
 beforeAll(async () => {
   ({ h } = await reportDay());
-  // Design Power Automate mục 5.4, 7: CEO không nhận thông báo, tự mở trang báo cáo vai CEO. Nội dung dựng như trang
-  // đó, ở giờ 18:15 của bản tính tay.
+  // Nội dung dựng như trang báo cáo vai CEO, ở giờ 18:15 của bản tính tay.
   h.clock.set(vn(DAY2, '18:15'));
   doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'CEO' }, date: d(DAY2) });
 });
 
 describe('UAT #14: báo cáo ngày vai CEO', () => {
-  it('CEO không nhận thông báo báo cáo: jobs chỉ gửi link cho Admin và owner', () => {
-    const toCeo = h.recorder.sent.filter(
-      (s) => s.intent.kind === 'REPORT' && s.target.kind === 'person' && s.target.personnelId === 'TNM030',
-    );
-    expect(toCeo).toEqual([]);
-    expect(h.recorder.sent.some((s) => s.intent.kind === 'REPORT' && s.intent.audience.role === 'CEO')).toBe(false);
+  it('18:00 CEO nhận link báo cáo ngày vai CEO (issue #39)', () => {
+    const sent = reportsSent(h, 'Ngày', 'CEO').filter((r) => r.workDate === DAY2);
+    expect(sent.map((r) => [r.to, r.at])).toEqual([['TNM030', vn(DAY2, '18:00')]]);
   });
 
-  it('đủ 7 chỉ số, số liệu tính tay theo design mục 11', () => {
+  it('chỉ tỷ lệ toàn công ty (issue #39), số liệu tính tay theo design mục 11', () => {
+    expect(doc.sections.map((s) => s.heading)).toEqual(['Operational Metrics']);
     expect(metricsOf(doc, 'Operational Metrics')).toEqual({
-      'Total Active Personnel': '9',
       'Attendance Rate': expect.stringContaining('(10/15 shifts, 1 open)') as string,
       'On-time Rate': expect.stringContaining('(10/11)') as string,
       Absence: '7 shifts (4 people)',
       Exceptions: '0',
     });
-    // 1 đơn ân hạn và 10 ca vắng chưa quyết của hai ngày (issue #36).
-    expect(metricsOf(doc, 'Approval Bottlenecks')).toEqual({ 'Pending Head': '0', 'Pending Admin': '11' });
   });
 
   it('báo cáo CEO không có tên nhân viên', () => {

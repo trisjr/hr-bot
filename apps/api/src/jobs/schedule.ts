@@ -7,7 +7,6 @@ export type CalendarRules = Pick<AttendanceRules, 'isWorkingDay'>;
 
 /** Hằng số giờ của design mục 8, 11, 12. Giờ ca lấy từ `config.shifts`. */
 export const CHAIN_1800_AT = parseLocalTime('18:00');
-const CHAIN_1815_AT = parseLocalTime('18:15');
 /** Giờ kiểm ca vắng (issue #36). */
 const ABSENT_AM_AT = parseLocalTime('08:30');
 const ABSENT_PM_AT = parseLocalTime('14:00');
@@ -75,7 +74,6 @@ export function daySlots(i: DayScheduleInput): Slot[] {
     slotOf('ABSENT_PM', d, at(ABSENT_PM_AT), at(afternoon.end)),
     slotOf('CHECK_OUT_PM', d, at(afternoon.end), eod),
     slotOf('CHAIN_1800', d, at(CHAIN_1800_AT), eod),
-    slotOf('CHAIN_1815', d, at(CHAIN_1815_AT), eod),
     // Mở tới hết ngày hôm sau: bot chết lúc 23:59 thì lần khởi động sau vẫn chạy bù.
     slotOf('END_OF_DAY', d, eod, endOfDay(addDays(d, 1))),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());

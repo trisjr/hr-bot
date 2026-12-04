@@ -403,16 +403,13 @@ describe('attendanceRules thật', () => {
       expect(missing?.missingPunches).toEqual([LABELS.common.punch('Out', LABELS.common.afternoon)]);
     });
 
-    test('CEO 18:00: Attendance, On-time, Absence, ngoại lệ và hàng chờ', () => {
+    test('CEO 18:00: Attendance, On-time, Absence và ngoại lệ', () => {
       const data = ceoDailyData(input('CEO', '2026-12-08T11:00:00Z'), d(day));
-      expect(data.personnel).toBe(7);
       // 14 ca − 1 ca nghỉ P − 1 ca đang mở = 12 ca phải làm; đã hoàn thành 11 (Yến ca sáng Ro).
       expect([data.attendance.numerator, data.attendance.denominator, data.attendance.openShifts]).toEqual([11, 12, 1]);
       expect([data.onTime.numerator, data.onTime.denominator]).toEqual([11, 12]);
       expect(data.absence).toEqual({ shifts: 2, people: 2 }); // Thảo nghỉ P, Yến Ro
       expect(data.exceptions).toBe(1); // Bích muộn không ân hạn; ca Ro của Yến không phải vi phạm
-      expect(data.pendingHead).toEqual({ total: 1, byUnit: { Mountain: 1 } });
-      expect(data.pendingAdmin).toBe(1);
     });
   });
 });

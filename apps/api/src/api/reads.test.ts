@@ -620,9 +620,9 @@ describe('GET /api/reports/:period/:date', () => {
       expect(weekly.title).toContain('Executive');
       expect(headings(weekly)).toEqual(expect.arrayContaining([LABELS.ceoWeekly.headings.kpi, LABELS.ceoWeekly.headings.ranking]));
       expect(headings(weekly)).not.toContain(LABELS.adminWeekly.headings.personnel);
-      // CEO giữ đầu ra cũ: chỉ metrics, list, table.
+      // CEO chỉ có tỷ lệ (metrics) và xếp hạng Unit (table).
       expect(kinds(daily)).toEqual(new Set(['metrics']));
-      expect(kinds(weekly)).toEqual(new Set(['metrics', 'table', 'list']));
+      expect(kinds(weekly)).toEqual(new Set(['metrics', 'table']));
       // phạm vi toàn công ty: xếp hạng có cả hai Unit
       const text = JSON.stringify(weekly);
       expect(text).toContain('Ocean');

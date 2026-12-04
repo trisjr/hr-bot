@@ -5,7 +5,7 @@ import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { violationsOf } from '../metrics/violations.js';
 import { buildFacts } from '../facts.js';
-import { makeLogworkLine, makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { makeLogworkLine, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from '../testing/matrix.js';
 import { SHIFT, scriptedDay } from '../testing/scripted-rules.js';
 import { ceoDailyData, renderCeoDaily } from './ceo.js';
@@ -221,9 +221,8 @@ test('headDaily: audience không phải Head thì ném lỗi rõ ràng', () => {
   expect(() => headDailyData(input({ role: 'Admin' }), MATRIX_DATE)).toThrow();
 });
 
-test('ceoDaily: 7 chỉ số đúng giá trị của ma trận', () => {
+test('ceoDaily: 4 chỉ số đúng giá trị của ma trận', () => {
   const data = ceoDailyData(input({ role: 'CEO' }), MATRIX_DATE);
-  expect(data.personnel).toBe(6);
   expect(formatPercent(data.attendance.value)).toBe('60.0%');
   expect(data.attendance.openShifts).toBe(1);
   expect(formatPercent(data.onTime.value)).toBe('75.0%');
@@ -237,41 +236,19 @@ test('ceoDaily: 7 chỉ số đúng giá trị của ma trận', () => {
   });
   expect(data.exceptions).toBe(violationsOf(facts).length);
   expect(data.exceptions).toBe(0); // ca Ro của Chương và Yến không phải vi phạm (ADR 0001)
-  expect(data.pendingHead).toEqual({ total: 2, byUnit: { Mountain: 1, Ocean: 1 } });
-  expect(data.pendingAdmin).toBe(1);
 
   const doc = renderCeoDaily(data);
   const json = JSON.stringify(doc);
   expect(json).toContain('60.0%');
   expect(json).toContain('75.0%');
-  expect(json).toContain(LABELS.ceoDaily.unitCount('Mountain', 1));
-  expect(json).toContain(LABELS.ceoDaily.unitCount('Ocean', 1));
 });
 
-test('ceoDaily: đơn không có người duyệt được đếm vào Chờ Admin, không vào Chờ Head', () => {
-  const dataset = matrixDataset();
-  dataset.requests.push(
-    makeRequest({
-      personnelId: id('an'),
-      type: 'NO_LOGWORK',
-      shift: null,
-      approver: null,
-      createdAt: new Date('2026-12-08T05:30:00Z'),
-    }),
-  );
-  const data = ceoDailyData(input({ role: 'CEO' }, { dataset }), MATRIX_DATE);
-  expect(data.pendingAdmin).toBe(2);
-  expect(data.pendingHead).toEqual({ total: 2, byUnit: { Mountain: 1, Ocean: 1 } });
-  expect(JSON.stringify(renderCeoDaily(data))).toContain(
-    JSON.stringify({ label: LABELS.ceoDaily.metric.pendingAdmin, value: '2' }),
-  );
-});
-
-test('ceoDaily: nhãn đơn chờ Admin là "Pending Admin", không dùng "HR" (design 13 #11)', () => {
-  const json = JSON.stringify(renderCeoDaily(ceoDailyData(input({ role: 'CEO' }), MATRIX_DATE)));
-  expect(LABELS.ceoDaily.metric.pendingAdmin).toBe(LABELS.ceoWeekly.metric.pendingAdmin);
-  expect(json).toContain('"label":"Pending Admin"');
-  expect(json).not.toContain('Pending HR');
+test('ceoDaily: chỉ có khối tỷ lệ công ty, không có mục đơn chờ', () => {
+  const doc = renderCeoDaily(ceoDailyData(input({ role: 'CEO' }), MATRIX_DATE));
+  const M = LABELS.ceoDaily.metric;
+  expect(doc.sections.map((s) => [s.kind, s.heading])).toEqual([['metrics', LABELS.ceoDaily.headings.kpi]]);
+  const kpi = doc.sections[0];
+  expect(kpi?.kind === 'metrics' && kpi.items.map((i) => i.label)).toEqual([M.attendance, M.onTime, M.absence, M.exceptions]);
 });
 
 test('ceoDaily: không chứa tên nhân viên', () => {

@@ -9,8 +9,9 @@ import { daySlots } from './schedule.js';
 import { punch, runClock, sentCards, type ClockEvent } from './testing/day.js';
 import { createHarness, HARNESS_OWNER_EMAIL, type Harness } from './testing/harness.js';
 
-/** Báo cáo chỉ gửi tới Admin `Active` và owner; Head, CEO tự mở site. */
+/** Báo cáo vai Admin gửi tới Admin `Active` và owner. */
 const ADMIN_TARGETS = ['TNM020', 'TNM021', HARNESS_OWNER_EMAIL];
+const HEADS = ['TNM010', 'TNM011', 'TNM012'];
 /** Người phải chấm công trong fixture (CEO có `AttendanceRequired = Không`). */
 const REQUIRED = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012', 'TNM020', 'TNM021'];
 
@@ -19,6 +20,12 @@ type Row = [string, string, string];
 const rows = (time: string, label: string, who: string[]): Row[] => who.map((w) => [`${time}:00`, w, label]);
 const sorted = (list: Row[]) => [...list].sort((a, b) => a.join('|').localeCompare(b.join('|')));
 const except = (list: string[], ...out: string[]) => list.filter((p) => !out.includes(p));
+/** Báo cáo kỳ `period` tới Admin và owner, mỗi Head và CEO. */
+const reports = (time: string, period: 'Ngày' | 'Tuần'): Row[] => [
+  ...rows(time, `REPORT ${period} Admin`, ADMIN_TARGETS),
+  ...rows(time, `REPORT ${period} Head`, HEADS),
+  ...rows(time, `REPORT ${period} CEO`, ['TNM030']),
+];
 
 /** Một ngày làm việc bình thường của người `who`, theo giờ ca mặc định. */
 function fullDay(h: Harness, date: string, who: string[], times = ['08:02', '12:01', '13:32', '17:35']): ClockEvent[] {
@@ -88,7 +95,7 @@ describe('D1: kịch bản ngày', () => {
         ...rows('14:00', 'ABSENT_SHIFT Chiều TNM003', ['ADMIN_CHAT']),
         ...rows('14:00', 'ABSENT_DIGEST Chiều 1', ['TNM011', 'TNM012']),
         ...rows('17:30', 'CHECK_OUT Chiều', afternoon),
-        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
+        ...reports('18:00', 'Ngày'),
         ...rows('23:59', 'APPROVAL', MISSING_LOGWORK.map(() => 'ADMIN_CHAT')),
       ]),
     );
@@ -100,7 +107,7 @@ describe('D1: kịch bản ngày', () => {
     await expectNoMoreCards(h, vn('2026-12-08', '07:55'));
   });
 
-  test('ngày làm việc cuối tuần ISO (Thứ 6): thêm báo cáo tuần cho Admin và owner lúc 18:15, không gửi Head, CEO', async () => {
+  test('ngày làm việc cuối tuần ISO (Thứ 6): báo cáo tuần cũng gửi lúc 18:00 cho Admin, owner, Head và CEO', async () => {
     const D = parseLocalDate('2026-12-11');
     const h = createHarness({ now: vn(D, '07:55'), goLiveDate: D });
     await logworkOk(h, D);
@@ -113,8 +120,8 @@ describe('D1: kịch bản ngày', () => {
         ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
         ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
         ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
-        ...rows('18:15', 'REPORT Tuần Admin', ADMIN_TARGETS),
+        ...reports('18:00', 'Ngày'),
+        ...reports('18:00', 'Tuần'),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-12', '07:55'));
@@ -130,16 +137,16 @@ describe('D1: kịch bản ngày', () => {
     await runClock(h, vn('2026-12-12', '00:00'), fullDay(h, thu, REQUIRED));
 
     const cards = sentCards(h);
-    // 2 Admin Active và owner.
-    expect(cards.filter(([, , label]) => label.includes('Tuần')).length).toBe(3);
+    // 2 Admin Active, owner, 3 Head và CEO.
+    expect(cards.filter(([, , label]) => label.includes('Tuần')).length).toBe(7);
     expect(cards).toEqual(
       sorted([
         ...rows('08:00', 'CHECK_IN Sáng', REQUIRED),
         ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
         ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
         ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
-        ...rows('18:15', 'REPORT Tuần Admin', ADMIN_TARGETS),
+        ...reports('18:00', 'Ngày'),
+        ...reports('18:00', 'Tuần'),
       ]),
     );
     expect(h.recorder.sent.every((s) => s.intent.workDate === thu)).toBe(true);
@@ -164,13 +171,13 @@ describe('D1: kịch bản ngày', () => {
         ...rows('12:00', 'CHECK_OUT Sáng', REQUIRED),
         ...rows('13:30', 'CHECK_IN Chiều', REQUIRED),
         ...rows('17:30', 'CHECK_OUT Chiều', REQUIRED),
-        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
+        ...reports('18:00', 'Ngày'),
       ]),
     );
     expect(new Set(h.recorder.sent.map((s) => s.intent.kind))).toEqual(new Set(['CHECK_IN', 'CHECK_OUT', 'REPORT']));
     const slotKinds = daySlots({ date: D, holidays: [], shifts: SHIFTS, goLiveDate: D, rules: attendanceRules }).map((s) => s.kind);
     expect(slotKinds.sort()).toEqual(
-      ['ABSENT_AM', 'ABSENT_PM', 'CHAIN_1800', 'CHAIN_1815', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'END_OF_DAY'],
+      ['ABSENT_AM', 'ABSENT_PM', 'CHAIN_1800', 'CHECK_IN_AM', 'CHECK_IN_PM', 'CHECK_OUT_AM', 'CHECK_OUT_PM', 'END_OF_DAY'],
     );
     const record = await h.repos.attendance.get(recordIdOf(D, 'TNM001'));
     expect(record).toMatchObject({ outAfternoon: vn(D, '19:30'), dailyCode: 'X', shortfallMinutes: 0 });
@@ -178,7 +185,7 @@ describe('D1: kịch bản ngày', () => {
     await expectNoMoreCards(h, vn('2026-12-09', '07:55'));
   });
 
-  test('bộ ca khác (07:30–11:30, 13:00–17:00): giờ thẻ theo `config.shifts`, giờ báo cáo giữ 18:00 và 18:15', async () => {
+  test('bộ ca khác (07:30–11:30, 13:00–17:00): giờ thẻ theo `config.shifts`, giờ báo cáo giữ 18:00', async () => {
     const D = parseLocalDate('2026-12-08');
     const shifts = {
       morning: { start: parseLocalTime('07:30'), end: parseLocalTime('11:30') },
@@ -196,7 +203,7 @@ describe('D1: kịch bản ngày', () => {
         ...rows('11:30', 'CHECK_OUT Sáng', REQUIRED),
         ...rows('13:00', 'CHECK_IN Chiều', REQUIRED),
         ...rows('17:00', 'CHECK_OUT Chiều', REQUIRED),
-        ...rows('18:00', 'REPORT Ngày Admin', ADMIN_TARGETS),
+        ...reports('18:00', 'Ngày'),
       ]),
     );
     await expectNoMoreCards(h, vn('2026-12-09', '07:25'));
