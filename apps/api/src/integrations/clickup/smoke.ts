@@ -26,6 +26,8 @@ async function main(): Promise<number> {
     apiToken: process.env.CLICKUP_API_TOKEN!,
     teamId: process.env.CLICKUP_TEAM_ID!,
     clock: systemClock,
+    // Không có danh sách nhân viên ở đây: dùng chính ClickUp user id làm mã nhân sự.
+    employees: { list: () => Promise.resolve([{ personnelId: userId, clickUpUserId: userId }]) },
     onWarning: (message) => console.warn(`[cảnh báo] ${message}`),
   });
   const result = await source.getDailyLogwork(userId, date);

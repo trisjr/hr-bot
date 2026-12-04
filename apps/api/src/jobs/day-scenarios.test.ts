@@ -32,7 +32,7 @@ function fullDay(h: Harness, date: string, who: string[], times = ['08:02', '12:
 }
 
 const logworkOk = (h: Harness, date: LocalDate) =>
-  h.logwork.setDaily('cu1', date, {
+  h.logwork.setDaily('TNM001', date, {
     status: 'Có',
     lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'Làm job', status: 'Done' }],
     error: null,

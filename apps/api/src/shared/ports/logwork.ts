@@ -19,8 +19,9 @@ export interface DailyLogwork {
 
 export type WeeklyTaskCounts = Record<string, { done: number; inProgress: number }>;
 
+/** Nhận người theo `personnelId`. Nguồn logwork tự đổi sang mã riêng của nó (ClickUp user id...). */
 export interface LogworkSource {
-  getDailyLogwork(clickUpUserId: string, date: LocalDate): Promise<DailyLogwork>;
-  /** Khóa của kết quả là `clickUpUserId`. Gọi ClickUp lỗi thì reject, không trả số 0. */
-  getWeeklyTaskCounts(clickUpUserIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts>;
+  getDailyLogwork(personnelId: string, date: LocalDate): Promise<DailyLogwork>;
+  /** Khóa của kết quả là `personnelId`. Đọc nguồn lỗi thì reject, không trả số 0. */
+  getWeeklyTaskCounts(personnelIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts>;
 }

@@ -48,7 +48,7 @@ export async function reportDay() {
   await h.repos.notifications.enqueue({ ...note, key: `NOTI-${DAY2}-OUT`, kind: 'CHECK_OUT' });
   h.repos.leaves.seed([{ personnelId: 'TNM003', date: d(DAY2), type: 'P', half: 'Cả ngày' }]);
   for (const day of [DAY1, DAY2]) {
-    h.logwork.setDaily('cu1', d(day), {
+    h.logwork.setDaily('TNM001', d(day), {
       status: 'Có',
       lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'Làm API', status: 'Done' }],
       error: null,

@@ -1,3 +1,4 @@
+import type { Employee } from '../../shared/model/employee.js';
 import type { Clock } from '../../shared/ports/clock.js';
 import type { DailyLogwork, LogworkSource, WeeklyTaskCounts } from '../../shared/ports/logwork.js';
 import { isoWeekOf } from '../../shared/time.js';
@@ -17,6 +18,8 @@ export interface ClickUpLogworkOptions {
   apiToken: string;
   teamId: string;
   clock: Clock;
+  /** Đổi `personnelId` sang `clickUpUserId`. */
+  employees: { list(): Promise<Pick<Employee, 'personnelId' | 'clickUpUserId'>[]> };
   /** Mặc định: `fetch` toàn cục. */
   fetch?: typeof fetch;
   /** Mặc định: `setTimeout`. */
@@ -81,15 +84,17 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
     return mergeReadings(readings, failure);
   }
 
+  async function clickUpUserIdsOf(personnelIds: string[]): Promise<Map<string, string | null>> {
+    const byPersonnelId = new Map((await opts.employees.list()).map((e) => [e.personnelId, e.clickUpUserId]));
+    return new Map(personnelIds.map((id) => [id, byPersonnelId.get(id) ?? null]));
+  }
+
   const inFlight = new Map<string, Promise<DailyLogwork>>();
 
-  function getDailyLogwork(clickUpUserId: string, date: LocalDate): Promise<DailyLogwork> {
-    if (!USER_ID_RE.test(clickUpUserId)) {
-      return Promise.resolve({
-        status: 'Lỗi đọc',
-        lines: [],
-        error: 'ClickUpUserId không hợp lệ (cần chuỗi số)',
-      });
+  async function getDailyLogwork(personnelId: string, date: LocalDate): Promise<DailyLogwork> {
+    const clickUpUserId = (await clickUpUserIdsOf([personnelId])).get(personnelId) ?? null;
+    if (clickUpUserId === null || !USER_ID_RE.test(clickUpUserId)) {
+      return { status: 'Lỗi đọc', lines: [], error: 'ClickUpUserId không hợp lệ (cần chuỗi số)' };
     }
     const key = `${clickUpUserId}|${date}`;
     const existing = inFlight.get(key);
@@ -109,13 +114,15 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
     return p;
   }
 
-  async function getWeeklyTaskCounts(clickUpUserIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts> {
+  async function getWeeklyTaskCounts(personnelIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts> {
+    const clickUpIdByPersonnel = await clickUpUserIdsOf(personnelIds);
     const result: WeeklyTaskCounts = {};
+    for (const personnelId of personnelIds) result[personnelId] = { done: 0, inProgress: 0 };
     const valid = new Set<string>();
-    for (const id of clickUpUserIds) {
-      result[id] = { done: 0, inProgress: 0 };
-      if (USER_ID_RE.test(id)) valid.add(id);
-      else warn(`Bỏ qua ClickUpUserId không hợp lệ: "${id}"`);
+    for (const clickUpId of new Set(clickUpIdByPersonnel.values())) {
+      if (clickUpId === null) continue;
+      if (USER_ID_RE.test(clickUpId)) valid.add(clickUpId);
+      else warn(`Bỏ qua ClickUpUserId không hợp lệ: "${clickUpId}"`);
     }
     if (valid.size === 0) return result;
 
@@ -156,7 +163,9 @@ export function createClickUpLogworkSource(opts: ClickUpLogworkOptions): Logwork
       for (const owner of owners) linesByUser.set(owner, [...(linesByUser.get(owner) ?? []), ...lines]);
     }
 
-    for (const id of valid) result[id] = countLatest(linesByUser.get(id) ?? []);
+    for (const [personnelId, clickUpId] of clickUpIdByPersonnel) {
+      if (clickUpId !== null && valid.has(clickUpId)) result[personnelId] = countLatest(linesByUser.get(clickUpId) ?? []);
+    }
     return result;
   }
 

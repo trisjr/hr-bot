@@ -34,10 +34,21 @@ function expectedOf(file: string): NonNullable<FixtureTask['expected']> {
   return expected;
 }
 
+/** Mã nhân sự của người được giao task trong mẫu. */
+const PERSON = 'TNM001';
+
 function sourceFor(task: FixtureTask) {
   const vt = createVirtualTime(new Date('2026-11-25T10:30:00Z'));
   const fakeFetch = (() => Promise.resolve(new Response(JSON.stringify({ tasks: [task] }), { status: 200 }))) as typeof fetch;
-  const source = createClickUpLogworkSource({ apiToken: 'pk_test', teamId: 'T1', clock: vt.clock, fetch: fakeFetch, sleep: vt.sleep });
+  const employees = { list: () => Promise.resolve([{ personnelId: PERSON, clickUpUserId: String(task.assignees[0]!.id) }]) };
+  const source = createClickUpLogworkSource({
+    apiToken: 'pk_test',
+    teamId: 'T1',
+    clock: vt.clock,
+    fetch: fakeFetch,
+    sleep: vt.sleep,
+    employees,
+  });
   return { vt, source };
 }
 
@@ -73,7 +84,6 @@ describe('mẫu thật', () => {
     });
 
     it('getDailyLogwork: ngày có dòng → Có, ngày có tiêu đề không dòng hoặc không có tiêu đề → Không', async () => {
-      const userId = String(task.assignees[0]!.id);
       const monday = mondayOfIsoWeek(expected.isoWeek);
       const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
       for (const date of week) expect(isoWeekOf(date)).toEqual(expected.isoWeek);
@@ -82,7 +92,7 @@ describe('mẫu thật', () => {
       for (const date of week) {
         const lines = byDate.get(date) ?? [];
         const { vt, source } = sourceFor(task);
-        const result = await vt.run(source.getDailyLogwork(userId, date));
+        const result = await vt.run(source.getDailyLogwork(PERSON, date));
         expect(result, date).toEqual(
           lines.length > 0 ? { status: 'Có', lines, error: null } : { status: 'Không', lines: [], error: null },
         );
@@ -91,10 +101,9 @@ describe('mẫu thật', () => {
 
     if (expected.weekly) {
       it('getWeeklyTaskCounts khớp expected.weekly', async () => {
-        const userId = String(task.assignees[0]!.id);
         const { vt, source } = sourceFor(task);
-        const counts = await vt.run(source.getWeeklyTaskCounts([userId], expected.isoWeek));
-        expect(counts[userId]).toEqual(expected.weekly);
+        const counts = await vt.run(source.getWeeklyTaskCounts([PERSON], expected.isoWeek));
+        expect(counts[PERSON]).toEqual(expected.weekly);
       });
     }
   });

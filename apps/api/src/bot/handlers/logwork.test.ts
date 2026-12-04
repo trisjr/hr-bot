@@ -12,11 +12,11 @@ const checkOut = async (t: ReturnType<typeof makeTestDeps>) =>
 describe('handleRecheckLogwork', () => {
   test('Kiểm tra lại: đọc lại LogworkSource, trả view mới, không ghi bản ghi', async () => {
     const t = makeTestDeps(at('17:40'));
-    t.logwork.setDaily('cu1', D, { status: 'Không', lines: [], error: null });
+    t.logwork.setDaily('TNM001', D, { status: 'Không', lines: [], error: null });
     const before = await checkOut(t);
     expect(before.logwork?.status).toBe('Không');
 
-    t.logwork.setDaily('cu1', D, {
+    t.logwork.setDaily('TNM001', D, {
       status: 'Có',
       lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Sửa lỗi', status: 'Done' }],
       error: null,
@@ -30,7 +30,7 @@ describe('handleRecheckLogwork', () => {
 
   test('Kiểm tra lại trước 18:00 khi đã Check-out: view done, đọc lại và hiện logwork', async () => {
     const t = makeTestDeps(at('17:50'));
-    t.logwork.setDaily('cu1', D, {
+    t.logwork.setDaily('TNM001', D, {
       status: 'Có',
       lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Sửa lỗi', status: 'Done' }],
       error: null,
@@ -44,7 +44,7 @@ describe('handleRecheckLogwork', () => {
 
   test('Kiểm tra lại sau 18:00 khi đã Check-out: view done, không đọc, không hiện logwork', async () => {
     const t = makeTestDeps(at('18:30'));
-    t.logwork.setDaily('cu1', D, { status: 'Không', lines: [], error: null });
+    t.logwork.setDaily('TNM001', D, { status: 'Không', lines: [], error: null });
     await seedRecord(t, 'TNM001', { outAfternoon: at('17:40') });
     const v = await checkOut(t);
     expect(v.state).toEqual({ kind: 'done', outAt: at('17:40') });
@@ -54,7 +54,7 @@ describe('handleRecheckLogwork', () => {
 
   test('Kiểm tra lại sau 18:00 chưa có Out: thẻ vẫn mở, không hiện logwork', async () => {
     const t = makeTestDeps(at('18:30'));
-    t.logwork.setDaily('cu1', D, { status: 'Không', lines: [], error: null });
+    t.logwork.setDaily('TNM001', D, { status: 'Không', lines: [], error: null });
     const v = await checkOut(t);
     expect(v.state).toEqual({ kind: 'open' });
     expect(v.logwork).toBeNull();

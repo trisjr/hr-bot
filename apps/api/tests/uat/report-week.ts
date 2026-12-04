@@ -16,13 +16,13 @@ export async function reportWeek() {
   const h = createHarness({ now: vn(WEEK[0]!, '07:55'), goLiveDate: d(WEEK[0]!) });
   const sim = new SiteSim(h);
   for (const day of WEEK) {
-    h.logwork.setDaily('cu1', d(day), {
+    h.logwork.setDaily('TNM001', d(day), {
       status: 'Có',
       lines: [{ time: parseLocalTime('09:00'), category: 'Dev', content: 'Làm API', status: 'Done' }],
       error: null,
     });
   }
-  h.logwork.setWeekly({ year: 2026, week: 50 }, { cu1: { done: 3, inProgress: 1 } });
+  h.logwork.setWeekly({ year: 2026, week: 50 }, { TNM001: { done: 3, inProgress: 1 } });
   const events: ClockEvent[] = WEEK.flatMap((day) =>
     REQUIRED.flatMap((p): ClockEvent[] => [
       { at: vn(day, LATE[`${p} ${day}`] ?? '08:02'), run: () => sim.pressSent(p, 'CHECK_IN', 'Sáng') },

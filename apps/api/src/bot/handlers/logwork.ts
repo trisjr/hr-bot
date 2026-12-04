@@ -1,5 +1,5 @@
 import { recordIdOf } from '../../shared/model/attendance.js';
-import type { Employee } from '../../shared/model/employee.js';
+import { logworkApplies, type Employee } from '../../shared/model/employee.js';
 import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
 import { instantAt, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
@@ -8,13 +8,13 @@ import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
 
 /**
- * Đọc logwork trong ngày. `null`: người đó không phải logwork hoặc chưa có ClickUp user.
+ * Đọc logwork trong ngày. `null`: logwork không áp dụng cho người đó (`logworkApplies`).
  * Source lỗi thì trả `Lỗi đọc`; Admin được báo gộp lúc 18:00 bởi jobs (G4), handler không báo.
  */
 export async function readLogwork(deps: BotDeps, employee: Employee, workDate: LocalDate): Promise<DailyLogwork | null> {
-  if (!employee.logworkRequired || employee.clickUpUserId === null) return null;
+  if (!logworkApplies(employee)) return null;
   try {
-    return await deps.logwork.getDailyLogwork(employee.clickUpUserId, workDate);
+    return await deps.logwork.getDailyLogwork(employee.personnelId, workDate);
   } catch (e) {
     deps.logger.error('Không đọc được logwork', { personnelId: employee.personnelId, workDate, error: String(e) });
     return { status: 'Lỗi đọc', lines: [], error: String(e) };

@@ -89,14 +89,14 @@ test('rankUnits: số task cộng theo Unit, taskCounts null cho null', () => {
     unit('Ocean', 'U4', null),
   ];
   const facts = [...rateFacts('Mountain', 10, 10, 10), ...rateFacts('Ocean', 10, 5, 5)];
-  const counts = { 'cu-1': { done: 5, inProgress: 1 }, 'cu-2': { done: 3, inProgress: 2 }, 'cu-3': { done: 7, inProgress: 0 } };
+  const counts = { U1: { done: 5, inProgress: 1 }, U2: { done: 3, inProgress: 2 }, U3: { done: 7, inProgress: 0 } };
   const withTasks = rankUnits(facts, employees, counts);
   expect(withTasks.map((r) => [r.unit, r.tasksDone, r.tasksInProgress])).toEqual([
     ['Mountain', 8, 3],
     ['Ocean', 7, 0],
   ]);
   // Task chỉ hiển thị: đổi số task không đổi thứ hạng.
-  const swapped = rankUnits(facts, employees, { 'cu-1': { done: 0, inProgress: 0 }, 'cu-3': { done: 99, inProgress: 0 } });
+  const swapped = rankUnits(facts, employees, { U1: { done: 0, inProgress: 0 }, U3: { done: 99, inProgress: 0 } });
   expect(swapped.map((r) => r.unit)).toEqual(['Mountain', 'Ocean']);
   const unavailable = rankUnits(facts, employees, null);
   expect(unavailable.every((r) => r.tasksDone === null && r.tasksInProgress === null)).toBe(true);

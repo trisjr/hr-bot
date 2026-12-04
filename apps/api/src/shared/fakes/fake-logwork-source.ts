@@ -8,24 +8,24 @@ export class FakeLogworkSource implements LogworkSource {
   private readonly daily = new Map<string, DailyLogwork>();
   private readonly weekly = new Map<string, WeeklyTaskCounts>();
 
-  setDaily(clickUpUserId: string, date: LocalDate, result: DailyLogwork): void {
-    this.daily.set(`${clickUpUserId}|${date}`, structuredClone(result));
+  setDaily(personnelId: string, date: LocalDate, result: DailyLogwork): void {
+    this.daily.set(`${personnelId}|${date}`, structuredClone(result));
   }
 
   setWeekly(week: IsoWeek, counts: WeeklyTaskCounts): void {
     this.weekly.set(`${week.year}-W${week.week}`, structuredClone(counts));
   }
 
-  getDailyLogwork(clickUpUserId: string, date: LocalDate): Promise<DailyLogwork> {
-    this.calls.push({ method: 'getDailyLogwork', args: [clickUpUserId, date] });
-    return Promise.resolve(structuredClone(this.daily.get(`${clickUpUserId}|${date}`) ?? NONE));
+  getDailyLogwork(personnelId: string, date: LocalDate): Promise<DailyLogwork> {
+    this.calls.push({ method: 'getDailyLogwork', args: [personnelId, date] });
+    return Promise.resolve(structuredClone(this.daily.get(`${personnelId}|${date}`) ?? NONE));
   }
 
-  getWeeklyTaskCounts(clickUpUserIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts> {
-    this.calls.push({ method: 'getWeeklyTaskCounts', args: [[...clickUpUserIds], week] });
+  getWeeklyTaskCounts(personnelIds: string[], week: IsoWeek): Promise<WeeklyTaskCounts> {
+    this.calls.push({ method: 'getWeeklyTaskCounts', args: [[...personnelIds], week] });
     const all = this.weekly.get(`${week.year}-W${week.week}`) ?? {};
     const result: WeeklyTaskCounts = {};
-    for (const id of clickUpUserIds) result[id] = all[id] ?? { done: 0, inProgress: 0 };
+    for (const id of personnelIds) result[id] = all[id] ?? { done: 0, inProgress: 0 };
     return Promise.resolve(structuredClone(result));
   }
 }

@@ -274,7 +274,7 @@ describe('Check-out', () => {
 
   test('Check-out chiều 17:45: Out 17:45, LogworkStatus từ logworkStatusOf, ClickUpTasks', async () => {
     const t = makeTestDeps(at('17:45'));
-    t.logwork.setDaily('cu1', D, LOGWORK);
+    t.logwork.setDaily('TNM001', D, LOGWORK);
     t.rules.logworkStatus = 'Có';
     const v = await pressOut(t, at('17:45'), action('CHECK_OUT', 'Chiều'));
     const r = await recordOf(t, 'TNM001');
@@ -296,7 +296,7 @@ describe('Check-out', () => {
 
   test('Check-out sau 18:00: ghi Out bằng giờ bấm, vẫn đọc lại logwork, view không mang danh sách logwork', async () => {
     const t = makeTestDeps(at('19:00'));
-    t.logwork.setDaily('cu1', D, LOGWORK);
+    t.logwork.setDaily('TNM001', D, LOGWORK);
     t.rules.logworkStatus = 'Có';
     const v = await pressOut(t, at('19:00'), action('CHECK_OUT', 'Chiều'));
     expect(await recordOf(t, 'TNM001')).toMatchObject({

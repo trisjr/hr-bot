@@ -190,7 +190,7 @@ describe('refreshLogwork (Q17)', () => {
     await seed(h, 'TNM003', D, { logworkStatus: 'Đã giải trình' });
     // TNM010 chưa có trạng thái.
     const line = { time: '17:40', category: 'Dev', content: 'Viết job', status: 'Done' } as const;
-    for (const id of ['1', '2', '3', '4']) {
+    for (const id of ['TNM001', 'TNM002', 'TNM003', 'TNM010']) {
       h.logwork.setDaily(id, D, { status: 'Có', lines: [{ ...line, time: line.time as never }], error: null });
     }
 
@@ -202,7 +202,7 @@ describe('refreshLogwork (Q17)', () => {
     expect(await status('TNM003')).toBe('Đã giải trình');
     expect(await status('TNM010')).toBe('Có');
     expect((await h.repos.attendance.get(recordIdOf(D, 'TNM001')))?.clickUpTasks).toBe('[17:40] Dev — Viết job (Status: Done)');
-    expect(h.logwork.calls.map((c) => c.args[0]).sort()).toEqual(['1', '4']);
+    expect(h.logwork.calls.map((c) => c.args[0]).sort()).toEqual(['TNM001', 'TNM010']);
   });
 
   test('ClickUp lỗi: Lỗi đọc, không ném; ngày không làm việc thì không đọc ClickUp', async () => {

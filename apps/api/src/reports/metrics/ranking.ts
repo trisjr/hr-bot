@@ -44,8 +44,8 @@ export function rankUnits(
       done = 0;
       inProgress = 0;
       for (const e of employees) {
-        if (e.unit !== unit || e.clickUpUserId === null) continue;
-        const counts = taskCounts[e.clickUpUserId];
+        if (e.unit !== unit) continue;
+        const counts = taskCounts[e.personnelId];
         done += counts?.done ?? 0;
         inProgress += counts?.inProgress ?? 0;
       }

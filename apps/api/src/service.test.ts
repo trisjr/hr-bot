@@ -146,7 +146,7 @@ test('sau slot CHECK_IN_AM, dispatcher.drain() POST đúng một lần mỗi dò
 test('buildService chạy trọn một ngày trên Postgres: thông báo đúng giờ, nhật ký CARD, notifications và bản ghi chấm công đọc lại được', async () => {
   const { clock, pg, ports } = await pgWithPeople();
   const logwork = new FakeLogworkSource();
-  logwork.setDaily('101', D, {
+  logwork.setDaily('TNM001', D, {
     status: 'Có',
     lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Ghép service', status: 'Done' }],
     error: null,

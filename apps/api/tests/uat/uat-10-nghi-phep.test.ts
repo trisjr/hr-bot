@@ -24,7 +24,7 @@ const D = d(DAY);
 function setup() {
   const h = createHarness({ now: vn(DAY, '07:55'), goLiveDate: D });
   // TNM001 có ClickUp: có logwork để không lẫn thông báo giải trình NO_LOGWORK vào kịch bản nghỉ phép.
-  h.logwork.setDaily('cu1', D, {
+  h.logwork.setDaily('TNM001', D, {
     status: 'Có',
     lines: [{ time: parseLocalTime('16:00'), category: 'Dev', content: 'Việc chiều', status: 'Done' }],
     error: null,

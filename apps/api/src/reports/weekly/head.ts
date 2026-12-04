@@ -77,9 +77,9 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
   if (taskCounts !== null) {
     tasks = { done: 0, inProgress: 0 };
     for (const e of dataset.employees) {
-      if (e.unit !== unit || e.clickUpUserId === null) continue;
-      tasks.done += taskCounts[e.clickUpUserId]?.done ?? 0;
-      tasks.inProgress += taskCounts[e.clickUpUserId]?.inProgress ?? 0;
+      if (e.unit !== unit) continue;
+      tasks.done += taskCounts[e.personnelId]?.done ?? 0;
+      tasks.inProgress += taskCounts[e.personnelId]?.inProgress ?? 0;
     }
   }
 

@@ -20,3 +20,8 @@ export interface Employee {
   endDate: LocalDate | null;
   unitHistory: string | null;
 }
+
+/** Người có logwork để đọc. Đổi nguồn logwork thì chỉ sửa điều kiện ở đây. */
+export function logworkApplies(employee: Employee): boolean {
+  return employee.logworkRequired && employee.clickUpUserId !== null;
+}
