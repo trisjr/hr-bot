@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { vn } from '../bot/testing/fixtures.js';
 import { loadReport } from '../site/reports.js';
 import { parseLocalDate } from '../shared/time.js';
+import { LABELS } from '../reports/labels.js';
 import { rankingOf } from '../../tests/uat/support.js';
 import { punch, runClock } from './testing/day.js';
 import { createHarness } from './testing/harness.js';
@@ -21,8 +22,10 @@ test('In sáng muộn 20 phút, không xin ân hạn: không thẻ nào về ng�
   ]);
 
   const subjects: string[] = [];
-  for (const s of h.recorder.sent) {
-    if (s.target.kind !== 'adminChat') continue;
+  const adminCards = h.recorder.sent.filter((s) => s.target.kind === 'adminChat');
+  // Nhóm Admin chỉ có thẻ ca vắng của người khác (không bấm In); không có thẻ nào khác, kể cả cảnh báo.
+  expect([...new Set(adminCards.map((s) => s.intent.kind))]).toEqual(['ABSENT_SHIFT']);
+  for (const s of adminCards) {
     const requestId = 'requestId' in s.intent ? s.intent.requestId : null;
     const r = requestId === null ? null : await h.repos.requests.get(requestId);
     subjects.push(r?.personnelId ?? s.intent.kind);
@@ -34,7 +37,7 @@ test('In sáng muộn 20 phút, không xin ân hạn: không thẻ nào về ng�
 
   h.clock.set(vn(DAY, '18:00'));
   const doc = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Admin' }, date: D });
-  expect(rankingOf(doc, 'Late')).toEqual([
-    expect.objectContaining({ label: 'Nguyễn Văn A', value: 20, note: 'morning shift' }),
+  expect(rankingOf(doc, LABELS.adminDaily.headings.late)).toEqual([
+    expect.objectContaining({ label: 'Nguyễn Văn A', value: 20, note: LABELS.charts.shiftNote('morning', false) }),
   ]);
 });

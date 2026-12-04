@@ -376,6 +376,39 @@ test('adminDaily: ca Ro thiếu Out vào Cần xử lý ngay với gợi ý ch�
   );
 });
 
+test('adminDaily: ca chiều thiếu Out của ngày làm việc trước (Ro lúc 23:59) vào Missing Data kèm ngày; ca sáng hôm trước thì không lặp lại', () => {
+  const monday = '2026-12-07';
+  const rules = matrixRules((input) =>
+    input.workDate === d(monday) && input.employee.personnelId === id('an') ? scriptedDay(SHIFT.absent, SHIFT.absent) : undefined,
+  );
+  const dataset = matrixDataset();
+  dataset.records.push(
+    makeRecord(id('an'), monday, { inMorning: punch(monday, '08:00'), inAfternoon: punch(monday, '13:30'), outAfternoon: null }),
+  );
+  const data = adminDailyData(matrixInput({ dataset, rules }), MATRIX_DATE);
+  const section = sectionOf(data, L.headings.missing);
+  if (section.kind !== 'list') throw new Error('Không phải list');
+  expect(section.items.map((i) => i.text)).toEqual([
+    L.missingLine(PEOPLE.an.fullName, [LABELS.common.punch('Out', LABELS.common.afternoon)], '07/12/2026'),
+    L.missingLine(PEOPLE.chi.fullName, [LABELS.common.punch('Out', LABELS.common.morning)], '08/12/2026'),
+    L.missingLine(
+      PEOPLE.em.fullName,
+      [LABELS.common.punch('In', LABELS.common.morning), LABELS.common.punch('Out', LABELS.common.morning)],
+      '08/12/2026',
+    ),
+  ]);
+  expect(L.missingLine('A', ['afternoon Check-out'], '07/12/2026')).toBe('A: missing afternoon Check-out on 07/12/2026');
+});
+
+test('adminDaily: ca vắng và ngày thiếu logwork chờ Admin vẫn vào Cần xử lý ngay', () => {
+  const dataset = matrixDataset();
+  dataset.requests.push(
+    makeRequest({ personnelId: id('em'), type: 'ABSENT_SHIFT', shift: 'Sáng', createdAt: new Date('2026-12-08T01:30:00Z') }),
+  );
+  const data = adminDailyData(matrixInput({ dataset }), MATRIX_DATE);
+  expect(data.actionItems).toContain(L.actionPending(PEOPLE.em.fullName, LABELS.common.requestType.ABSENT_SHIFT));
+});
+
 /** Ca sáng Ro chưa In của Yến trong ma trận, kèm ca vắng `status` và quyết định `absence`. */
 function withAbsence(over: Partial<Parameters<typeof makeRequest>[0]>) {
   const dataset = matrixDataset();

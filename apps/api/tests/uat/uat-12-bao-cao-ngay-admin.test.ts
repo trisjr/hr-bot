@@ -72,8 +72,9 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
 
   // Issue #40: ca chưa In đã thành ca vắng (08:30, 14:00), nên nằm ở mục ca vắng chờ quyết, không ở Thiếu dữ liệu. Ca vắng
   // chưa quyết của ngày trước vẫn còn trong danh sách.
-  it('7. Thiếu dữ liệu: không ai thiếu Out; Phạm Head Ocean (chiều), Đỗ Head Pixel 2 và Đặng Văn E là ca vắng chờ quyết', () => {
-    expect(listOf(doc, 'Missing Data')).toEqual([]);
+  // Ca chiều thiếu Out thành Ro lúc 23:59, sau báo cáo 18:00 của ngày đó, nên báo ở báo cáo của ngày làm việc kế tiếp.
+  it('7. Thiếu dữ liệu: Nguyễn Văn A thiếu Out chiều 07/12; Phạm Head Ocean (chiều), Đỗ Head Pixel 2 và Đặng Văn E là ca vắng chờ quyết', () => {
+    expect(listOf(doc, 'Missing Data')).toEqual(['Nguyễn Văn A: missing afternoon Check-out on 07/12/2026']);
     expect(listOf(doc, 'Absent Shifts Awaiting Decision').filter((t) => t.includes('08/12/2026'))).toEqual([
       `${UNREACHED_NAME}: morning shift on 08/12/2026, undecided`,
       `${UNREACHED_NAME}: afternoon shift on 08/12/2026, undecided`,
@@ -92,10 +93,12 @@ describe('UAT #12: 18:00 báo cáo ngày cho Admin', () => {
     expect(Object.values(metricsOf(doc, 'Exceptions'))).toEqual(['1', '3']);
   });
 
-  it('10. Cần xử lý ngay: 1 đơn chờ Admin, 3 lỗi dữ liệu; ca vắng ở mục riêng', () => {
+  it('10. Cần xử lý ngay: 1 ca thiếu Out kèm gợi ý chấm hộ, 1 đơn chờ Admin, 10 ca vắng chờ quyết, 3 lỗi dữ liệu', () => {
     const actions = listOf(doc, 'Immediate Actions');
-    expect(actions).toHaveLength(4);
-    expect(actions[0]).toBe('Nguyễn Văn A: Late grace request pending Admin approval');
+    expect(actions).toHaveLength(15);
+    expect(actions[0]).toBe('Nguyễn Văn A: missing afternoon Check-out, add by proxy punch if there is a valid reason');
+    expect(actions).toContain('Nguyễn Văn A: Late grace request pending Admin approval');
+    expect(actions.filter((a) => a.endsWith('Absent shift pending Admin approval'))).toHaveLength(10);
   });
 
   it('Lỗi dữ liệu: Out không có In, Unit 2 Head, Member không có Unit', () => {

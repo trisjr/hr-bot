@@ -68,7 +68,8 @@ export const LABELS = {
     },
     checkCount: (done: number, total: number) => `${done}/${total}`,
     leaveLine: (name: string, type: string, half: string) => `${name}: ${type} (${half})`,
-    missingLine: (name: string, punches: string[]) => `${name}: missing ${punches.join(', ')}`,
+    missingLine: (name: string, punches: string[], workDate: string) =>
+      `${name}: missing ${punches.join(', ')} on ${workDate}`,
     actionMissing: (name: string, punches: string[]) =>
       `${name}: missing ${punches.join(', ')}, add by proxy punch if there is a valid reason`,
     actionPending: (name: string, type: string) => `${name}: ${type} pending Admin approval`,
