@@ -170,7 +170,7 @@ function EntryRow({
               <Trash2Icon aria-hidden="true" />
             </Button>
           </AlertDialogTrigger>
-          <AlertDialogContent className="rounded-md bg-popover shadow-none">
+          <AlertDialogContent className="bg-popover shadow-none">
             <AlertDialogHeader>
               <AlertDialogTitle className="font-display">Delete this logwork line?</AlertDialogTitle>
               <AlertDialogDescription className="break-words">
