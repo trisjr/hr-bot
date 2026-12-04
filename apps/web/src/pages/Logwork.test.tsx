@@ -1,4 +1,4 @@
-import type { ActionResultDto, LogworkMonthDto } from '@hr-bot/contract';
+import type { ActionResultDto, LogworkMonthDto, LogworkPersonDto, MeDto } from '@hr-bot/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -16,6 +16,7 @@ const DEC_7 = 'Monday, 07/12/2026';
 
 const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
   month: MONTH,
+  person: { personnelId: 'P1', fullName: 'Nguyễn Văn A' },
   required: true,
   cutoverDate: '2026-12-07',
   closesAt: '2027-01-01T03:30:00.000Z',
@@ -177,4 +178,57 @@ test('tháng sai định dạng: trang không tìm thấy, không gọi API', as
   setup();
   renderRoute('/logwork/2026-13');
   expect(await screen.findByText('Page not found.')).toBeInTheDocument();
+});
+
+const headMe: MeDto = {
+  upn: 'h@x.vn',
+  isOwner: false,
+  employee: { personnelId: 'H1', fullName: 'Phạm Head', role: 'Head', unit: 'Ocean' },
+};
+const PEOPLE: LogworkPersonDto[] = [
+  { personnelId: 'H1', label: 'H1 - Phạm Head (Ocean)' },
+  { personnelId: 'P1', label: 'P1 - Nguyễn Văn A (Ocean)' },
+];
+
+test('Member: không có bộ chọn người', async () => {
+  const mock = setup();
+  renderRoute(`/logwork/${MONTH}`);
+  await screen.findByRole('region', { name: DEC_9 });
+  expect(screen.queryByRole('combobox', { name: 'Person' })).not.toBeInTheDocument();
+  expect(callsTo(mock, 'GET /api/logwork-people')).toHaveLength(0);
+});
+
+test('Head chọn người cùng Unit: tải logwork người đó, chỉ xem, đổi tháng giữ người', async () => {
+  const mine = month({ person: { personnelId: 'H1', fullName: 'Phạm Head' } });
+  const theirs = `GET /api/logwork/${MONTH}?person=P1`;
+  const mock = mockApi({
+    'GET /api/me': () => json(headMe),
+    'GET /api/logwork-people': () => json(PEOPLE),
+    [PAGE]: () => json(mine),
+    [theirs]: () => json(month()),
+  });
+  renderRoute(`/logwork/${MONTH}`);
+  await screen.findByRole('region', { name: DEC_9 });
+  expect(within(day(DEC_9)).getByRole('button', { name: 'Add line' })).toBeEnabled();
+
+  fireEvent.keyDown(await screen.findByRole('combobox', { name: 'Person' }), { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'P1 - Nguyễn Văn A (Ocean)' }));
+  await waitFor(() => expect(callsTo(mock, theirs)).toHaveLength(1));
+  expect(await screen.findByText("Nguyễn Văn A's logwork. You can view it but not change it.")).toBeInTheDocument();
+  await screen.findByRole('region', { name: DEC_8 });
+  expect(within(day(DEC_8)).getByText('Build the logwork page')).toBeInTheDocument();
+  const main = within(screen.getByRole('main'));
+  for (const name of ['Add line', 'Edit line', 'Delete line']) expect(main.queryByRole('button', { name })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Previous month' })).toHaveAttribute('href', '/logwork/2026-11?person=P1');
+});
+
+test('person không được đọc: trang báo không có quyền với lời của server', async () => {
+  const text = "You do not have permission to view this person's logwork.";
+  mockApi({
+    'GET /api/me': () => json(headMe),
+    'GET /api/logwork-people': () => json(PEOPLE),
+    [`GET /api/logwork/${MONTH}?person=X9`]: () => json({ error: text }, 403),
+  });
+  renderRoute(`/logwork/${MONTH}?person=X9`);
+  expect(await screen.findByText(text)).toBeInTheDocument();
 });

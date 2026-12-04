@@ -23,7 +23,7 @@ import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { approvalDetailView } from './approvals.js';
-import { logworkMonth, parseMonth } from './logwork.js';
+import { canReadLogwork, logworkMonth, logworkPeople, parseMonth } from './logwork.js';
 import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
 import {
   addEmployee,
@@ -34,7 +34,14 @@ import {
   MAX_IMPORT_BYTES,
   updateEmployee,
 } from './employees.js';
-import { ACTION_FAILED, PHASE1_VERBS, REPORT_FORBIDDEN, UNKNOWN_ACTION, UNKNOWN_VIEWER } from './messages.js';
+import {
+  ACTION_FAILED,
+  LOGWORK_FORBIDDEN,
+  PHASE1_VERBS,
+  REPORT_FORBIDDEN,
+  UNKNOWN_ACTION,
+  UNKNOWN_VIEWER,
+} from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
 
@@ -162,13 +169,27 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     return c.json(report);
   });
 
-  // Trang Logwork của chính người xem (#59).
+  // Bộ chọn người của trang Logwork (#60).
+  app.get('/api/logwork-people', async (c) => {
+    const { employee } = c.get('viewer');
+    if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
+    return c.json(await logworkPeople(deps, employee));
+  });
+
+  // Trang Logwork (#59): của người xem, hoặc `?person=` là người người xem được đọc (#60).
   app.get('/api/logwork/:month', async (c) => {
     const { employee } = c.get('viewer');
     if (employee === null) return c.json({ error: UNKNOWN_VIEWER } satisfies ApiError, 403);
     const month = parseMonth(c.req.param('month'));
     if (month === null) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
-    const page: LogworkMonthDto = await logworkMonth(deps, employee, month, deps.clock.now());
+    const personnelId = c.req.query('person') ?? employee.personnelId;
+    const target =
+      personnelId === employee.personnelId
+        ? employee
+        : (await deps.employees.list()).find((e) => e.personnelId === personnelId);
+    if (target === undefined) return c.json({ error: NOT_FOUND } satisfies ApiError, 404);
+    if (!canReadLogwork(employee, target)) return c.json({ error: LOGWORK_FORBIDDEN } satisfies ApiError, 403);
+    const page: LogworkMonthDto = await logworkMonth(deps, target, month, deps.clock.now());
     return c.json(page);
   });
 

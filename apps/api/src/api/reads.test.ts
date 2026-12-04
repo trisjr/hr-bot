@@ -2,6 +2,8 @@ import type {
   AdminEmployeeOptionDto,
   ApprovalListDto,
   ApprovalViewDto,
+  LogworkMonthDto,
+  LogworkPersonDto,
   ReportDto,
   TodayDto,
   ViewDto,
@@ -75,6 +77,7 @@ describe('mọi route đọc yêu cầu phiên', () => {
     '/api/approvals/x',
     `/api/reports/ngay/${DAY}`,
     '/api/logwork/2026-12',
+    '/api/logwork-people',
     '/api/admin/employees',
   ])('%s không có phiên: 401', async (path) => {
     const { h } = setup();
@@ -92,6 +95,70 @@ describe('GET /api/logwork/:month', () => {
   test('người không nhận ra (owner, UPN lạ): 403', async () => {
     const { get } = setup();
     for (const upn of [OWNER_EMAIL, STRANGER]) expect((await get('/api/logwork/2026-12', upn)).status).toBe(403);
+  });
+
+  test('Member đọc logwork người khác: 403; đọc của chính mình qua person: 200', async () => {
+    const { get } = setup();
+    expect((await get('/api/logwork/2026-12?person=TNM003', MEMBER)).status).toBe(403);
+    const own = await get('/api/logwork/2026-12?person=TNM001', MEMBER);
+    expect(own.status).toBe(200);
+    expect(((await own.json()) as LogworkMonthDto).person).toEqual({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A' });
+  });
+
+  test('Head đọc người cùng Unit; người Unit khác hay không có Unit: 403', async () => {
+    const { get } = setup();
+    const same = await get('/api/logwork/2026-12?person=TNM001', HEAD);
+    expect(same.status).toBe(200);
+    expect(((await same.json()) as LogworkMonthDto).person.personnelId).toBe('TNM001');
+    for (const id of ['TNM003', 'TNM011', 'TNM002', 'TNM020']) {
+      const res = await get(`/api/logwork/2026-12?person=${id}`, HEAD);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "You do not have permission to view this person's logwork." });
+    }
+  });
+
+  test('Admin và CEO đọc bất kỳ ai', async () => {
+    const { get } = setup();
+    for (const upn of [ADMIN, CEO]) {
+      for (const id of ['TNM001', 'TNM003', 'TNM010', 'TNM021']) {
+        const res = await get(`/api/logwork/2026-12?person=${id}`, upn);
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as LogworkMonthDto).person.personnelId).toBe(id);
+      }
+    }
+  });
+
+  test('person không có trong danh sách nhân viên: 404', async () => {
+    const { get } = setup();
+    expect((await get('/api/logwork/2026-12?person=TNM999', ADMIN)).status).toBe(404);
+  });
+});
+
+describe('GET /api/logwork-people', () => {
+  // Mọi người đều có ClickUp để `logworkApplies`, trừ Admin và CEO (không phải logwork).
+  const withClickUp = FIXTURE_EMPLOYEES.map((e) => ({ ...e, clickUpUserId: `cu-${e.personnelId}` }));
+  const ids = async (res: Response) => ((await res.json()) as LogworkPersonDto[]).map((p) => p.personnelId);
+
+  test('người được đọc, đang làm và phải logwork, kèm chính người xem; sắp theo mã', async () => {
+    const { get } = setup('09:00', withClickUp);
+    expect(await ids(await get('/api/logwork-people', MEMBER))).toEqual(['TNM001']);
+    expect(await ids(await get('/api/logwork-people', HEAD))).toEqual(['TNM001', 'TNM010']);
+    const everyone = ['TNM001', 'TNM002', 'TNM003', 'TNM010', 'TNM011', 'TNM012'];
+    expect(await ids(await get('/api/logwork-people', ADMIN))).toEqual([...everyone, 'TNM020']);
+    expect(await ids(await get('/api/logwork-people', CEO))).toEqual([...everyone, 'TNM030']);
+  });
+
+  test('nhãn có mã, tên và Unit', async () => {
+    const { get } = setup('09:00', withClickUp);
+    expect(await (await get('/api/logwork-people', HEAD)).json()).toEqual([
+      { personnelId: 'TNM001', label: 'TNM001 - Nguyễn Văn A (Ocean)' },
+      { personnelId: 'TNM010', label: 'TNM010 - Phạm Head Ocean (Ocean)' },
+    ]);
+  });
+
+  test('người không nhận ra: 403', async () => {
+    const { get } = setup();
+    expect((await get('/api/logwork-people', STRANGER)).status).toBe(403);
   });
 });
 

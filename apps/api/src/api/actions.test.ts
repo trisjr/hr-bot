@@ -229,6 +229,29 @@ describe('POST /api/actions: logwork (#58)', () => {
   });
 });
 
+describe('POST /api/actions: logwork của người khác (#60)', () => {
+  // Thành viên khác Unit, Head cùng Unit, Admin, CEO: không ai ghi được logwork của TNM001.
+  test.each(['tnm003@tenomad.test', 'tnm010@tenomad.test', ADMIN, 'tnm030@tenomad.test'])(
+    '%s thêm, sửa, xóa dòng của TNM001: từ chối, dòng không đổi',
+    async (upn) => {
+      const { h, post } = setup('17:40', { logworkCutover: D });
+      await h.repos.logworkCategories.add('HR Bot');
+      await h.repos.logworkEntries.add({ personnelId: 'TNM001', workDate: D, category: 'HR Bot', content: 'Gốc', status: 'Done' });
+      const before = await h.repos.logworkEntries.listDay('TNM001', D);
+      const line = { personnelId: 'TNM001', workDate: DAY, lineId: before[0]!.lineId };
+      const fields = { category: 'HR Bot', content: 'Ghi đè', status: 'Done' };
+      for (const body of [
+        { verb: 'addLogwork', personnelId: 'TNM001', workDate: DAY, ...fields },
+        { verb: 'editLogwork', ...line, ...fields },
+        { verb: 'deleteLogwork', ...line },
+      ]) {
+        expect(await (await post(body, { upn })).json()).toEqual({ kind: 'message', text: 'This card does not belong to you.' });
+      }
+      expect(await h.repos.logworkEntries.listDay('TNM001', D)).toEqual(before);
+    },
+  );
+});
+
 describe('POST /api/admin/export', () => {
   test('Admin, 2026-12: view exportReady với url của file đã tạo', async () => {
     const { h, postTo } = setup();

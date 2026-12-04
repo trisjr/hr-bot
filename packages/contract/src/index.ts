@@ -90,6 +90,13 @@ export interface LogworkEditorDto {
   suggestion: LogworkSuggestionDto | null;
 }
 
+/** Một người trong bộ chọn người của trang Logwork (`GET /api/logwork-people`, #60). */
+export interface LogworkPersonDto {
+  personnelId: string;
+  /** `Mã - Tên (Unit)`. */
+  label: string;
+}
+
 /** Một ngày nhập logwork trên trang Logwork (`GET /api/logwork/:month`). */
 export interface LogworkDayDto {
   date: LocalDateStr;
@@ -108,6 +115,8 @@ export interface LogworkDayDto {
 export interface LogworkMonthDto {
   /** `YYYY-MM`. */
   month: string;
+  /** Người có logwork trên trang: người xem, hoặc người người xem được đọc (#60). Khác người xem thì trang chỉ xem. */
+  person: { personnelId: string; fullName: string };
   /** `false`: người xem không phải logwork; `days` rỗng. */
   required: boolean;
   /** Thứ 2 bắt đầu nhập logwork trên site; ngày trước đó đọc từ ClickUp. `null`: chưa bắt đầu. */

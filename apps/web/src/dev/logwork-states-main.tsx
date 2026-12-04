@@ -71,7 +71,10 @@ function withSuggestions(list: LogworkDayDto[]): LogworkDayDto[] {
 const page = (): LogworkMonthDto => {
   const [y, mo] = month.split('-').map(Number) as [number, number];
   const closesAt = new Date(`${new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10)}T10:30:00+07:00`).toISOString();
-  const base = { month, cutoverDate: `${LAST_MONTH}-01`, closesAt, closed: state === 'closed', categories: CATEGORIES };
+  const base = {
+    month,
+    person: { personnelId: 'TNM001', fullName: 'Nguyễn Văn Ánh' },
+    cutoverDate: `${LAST_MONTH}-01`, closesAt, closed: state === 'closed', categories: CATEGORIES };
   if (state === 'not-required') return { ...base, required: false, categories: [], days: [] };
   if (state === 'empty') return { ...base, required: true, cutoverDate: `${THIS_MONTH}-01`, days: [] };
   return { ...base, required: true, days: withSuggestions(days).reverse() };
