@@ -4,6 +4,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
 } from '../shared/ports/repos.js';
@@ -18,6 +19,7 @@ export interface LoaderRepos {
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
   notifications: NotificationRepo;
+  logworkEntries: Pick<LogworkEntryRepo, 'listInRange'>;
 }
 
 /**
@@ -28,7 +30,7 @@ export interface LoaderRepos {
 export function createReportDatasetLoader(repos: LoaderRepos): ReportDatasetLoader {
   return {
     async load(from: LocalDate, to: LocalDate): Promise<ReportDataset> {
-      const [employees, records, leaves, holidays, requests, logs, notifications] = await Promise.all([
+      const [employees, records, leaves, holidays, requests, logs, notifications, logwork] = await Promise.all([
         repos.employees.list(),
         repos.attendance.listInRange(from, to),
         repos.leaves.listInRange(from, to),
@@ -36,8 +38,9 @@ export function createReportDatasetLoader(repos: LoaderRepos): ReportDatasetLoad
         repos.requests.listInRange(from, to),
         repos.logs.listInRange(from, to),
         repos.notifications.listInRange(from, to),
+        repos.logworkEntries.listInRange(from, to),
       ]);
-      return { from, to, employees, records, leaves, holidays, requests, logs, notifications };
+      return { from, to, employees, records, leaves, holidays, requests, logs, notifications, logwork };
     },
   };
 }

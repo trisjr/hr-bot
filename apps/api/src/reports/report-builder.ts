@@ -1,5 +1,4 @@
 import type { AttendanceRules, ShiftConfig } from '../shared/ports/attendance-rules.js';
-import type { WeeklyTaskCounts } from '../shared/ports/logwork.js';
 import type {
   ReportAudience,
   ReportBuilder,
@@ -46,9 +45,8 @@ export function createReportBuilder(deps: ReportBuilderDeps): ReportBuilder {
       dataset: ReportDataset,
       week: IsoWeek,
       ctx: ReportContext,
-      taskCounts: WeeklyTaskCounts | null,
     ): ReportDocument {
-      const input: WeeklyInput = { audience, dataset, ctx, rules, shifts, week, taskCounts };
+      const input: WeeklyInput = { audience, dataset, ctx, rules, shifts, week };
       switch (audience.role) {
         case 'Admin':
           return renderAdminWeekly(adminWeeklyData(input));

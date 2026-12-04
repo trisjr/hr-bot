@@ -48,6 +48,8 @@ export interface LogworkEntryRepo {
   listRange(personnelId: string, from: LocalDate, to: LocalDate): Promise<LogworkEntry[]>;
   /** Mọi dòng của ngày gần nhất trước `date` mà người đó có logwork, theo thứ tự thêm; `[]` khi chưa có ngày nào. */
   lastDayBefore(personnelId: string, date: LocalDate): Promise<LogworkEntry[]>;
+  /** Dòng của mọi người trong [`from`, `to`], cho báo cáo. Không hứa thứ tự. */
+  listInRange(from: LocalDate, to: LocalDate): Promise<LogworkEntry[]>;
   /** Thêm vào cuối ngày; `lineId` do nơi lưu cấp. */
   add(entry: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry>;
   /** Sửa dòng `key`, giữ thứ tự. `null` khi người đó không có dòng này vào ngày đó. */

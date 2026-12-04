@@ -2,10 +2,10 @@ import type { AdjustmentLog } from '../model/adjustment-log.js';
 import type { AttendanceRecord } from '../model/attendance.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
+import type { LogworkEntry } from '../model/logwork.js';
 import type { NotificationEntry } from '../model/notification.js';
 import type { HrRequest } from '../model/request.js';
 import type { IsoWeek, LocalDate } from '../time.js';
-import type { WeeklyTaskCounts } from './logwork.js';
 
 /** Cấu trúc chung của mọi báo cáo; trang báo cáo trên site dựng từ cấu trúc này. */
 export interface ReportDocument {
@@ -89,6 +89,8 @@ export interface ReportDataset {
   requests: HrRequest[];
   logs: AdjustmentLog[];
   notifications: NotificationEntry[];
+  /** Các dòng logwork nhập trên site trong [`from`, `to`] (ADR 0003). Báo cáo không đọc ClickUp. */
+  logwork: LogworkEntry[];
 }
 
 export interface ReportContext {
@@ -106,15 +108,13 @@ export interface ReportBuilder {
   ): ReportDocument;
   /**
    * `dataset` phải phủ tuần đang báo cáo và 2 tuần liền trước. Phần trước `goLiveDate`
-   * coi là chưa có dữ liệu. `taskCounts = null` khi đọc ClickUp lỗi: báo cáo hiện
-   * "không đọc được ClickUp", không hiện 0.
+   * coi là chưa có dữ liệu.
    */
   weekly(
     audience: ReportAudience,
     dataset: ReportDataset,
     week: IsoWeek,
     ctx: ReportContext,
-    taskCounts: WeeklyTaskCounts | null,
   ): ReportDocument;
 }
 

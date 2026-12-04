@@ -1,3 +1,4 @@
+import { logworkApplies } from '../../shared/model/employee.js';
 import type { ReportAudience, ReportDocument } from '../../shared/ports/reports.js';
 import type { LocalDate } from '../../shared/time.js';
 import { buildFacts, type PersonRef } from '../facts.js';
@@ -16,7 +17,7 @@ import {
   type MemberMix,
   type RatePeriod,
 } from '../metrics/charts.js';
-import { checkInStatus, checkOutStatus, leaveEntries } from '../metrics/day-status.js';
+import { checkInStatus, checkOutStatus, leaveEntries, personOf } from '../metrics/day-status.js';
 import { pendingApprovals, pendingFor, type PendingItem } from '../metrics/pending.js';
 import { onTimeRate, type RateValue } from '../metrics/rates.js';
 import { lateItems, type LateItem } from '../metrics/violations.js';
@@ -31,6 +32,8 @@ export interface HeadDailyData {
   present: number;
   checkIn: { done: number; notYet: PersonRef[] };
   checkOut: { done: number; notYet: PersonRef[] };
+  /** Người phải logwork (không nghỉ cả ngày) mà chưa có dòng logwork nào trong ngày. */
+  noLogwork: PersonRef[];
   onTime: RateValue;
   /** 5 ngày làm việc kết thúc ở `date`, cũ trước, trên fact của Unit. */
   onTimeTrend: RatePeriod<LocalDate>[];
@@ -68,6 +71,16 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
     }
   }
 
+  const employees = new Map(dataset.employees.map((e) => [e.personnelId, e]));
+  const logged = new Set(dataset.logwork.filter((l) => l.workDate === date).map((l) => l.personnelId));
+  const onFullDayLeave = new Set(leaves.filter((l) => l.half === 'Cả ngày').map((l) => l.person.personnelId));
+  const noLogwork = facts
+    .filter((f) => {
+      const e = employees.get(f.personnelId);
+      return e !== undefined && logworkApplies(e) && !onFullDayLeave.has(f.personnelId) && !logged.has(f.personnelId);
+    })
+    .map(personOf);
+
   const exceptions: string[] = [];
   for (const f of facts) {
     if (f.isCompensated) exceptions.push(L.compensated(f.fullName));
@@ -85,6 +98,7 @@ export function headDailyData(input: ReportInput, date: LocalDate): HeadDailyDat
     present: facts.filter((f) => f.shifts.some((s) => s.status === 'Đúng giờ' || s.status === 'Muộn')).length,
     checkIn,
     checkOut: checkOutStatus(facts),
+    noLogwork,
     onTime: onTimeRate(facts),
     onTimeTrend: ratePeriods(periods, onTimeRate),
     memberMix: memberMix(facts),
@@ -154,6 +168,12 @@ export function renderHeadDaily(data: HeadDailyData): ReportDocument {
         heading: H.notCheckedOut,
         emptyText: noMembers ? L.emptyText.noMembers : L.emptyText.notCheckedOut,
         items: data.checkOut.notYet.map((p) => item(p.fullName)),
+      },
+      {
+        kind: 'list',
+        heading: H.noLogwork,
+        emptyText: noMembers ? L.emptyText.noMembers : L.emptyText.noLogwork,
+        items: data.noLogwork.map((p) => item(p.fullName)),
       },
       {
         kind: 'list',

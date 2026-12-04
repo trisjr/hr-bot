@@ -3,7 +3,7 @@ import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
 import { isoWeekDates } from '../weeks.js';
-import { ctxAt, makeDataset, makeEmployee, makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { ctxAt, makeDataset, makeEmployee, makeLogworkLine, makeRequest, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../testing/scripted-rules.js';
 import { punchRecords, WEEK, WEEK_NOW, weeklyInput } from '../testing/week.js';
 import { ceoWeeklyData, renderCeoWeekly } from './ceo.js';
@@ -80,36 +80,30 @@ function fourUnits() {
   return { dataset, rules };
 }
 
-test('ceoWeekly: bảng xếp hạng 4 Unit, task Done chỉ hiển thị', () => {
+test('ceoWeekly: bảng xếp hạng 4 Unit, số dòng logwork của tuần chỉ hiển thị', () => {
   const { dataset, rules } = fourUnits();
-  const counts = {
-    TNM900: { done: 1, inProgress: 0 },
-    TNM901: { done: 2, inProgress: 0 },
-    TNM902: { done: 3, inProgress: 0 },
-    TNM903: { done: 99, inProgress: 5 },
-  };
-  const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules, taskCounts: counts }));
-  expect(data.ranking.map((r) => [r.unit, r.rank, r.tasksDone])).toEqual([
+  const lines = (personnelId: string, n: number, date = '2026-12-08') =>
+    Array.from({ length: n }, () => makeLogworkLine(personnelId, date));
+  dataset.logwork = [
+    ...lines('TNM900', 1),
+    ...lines('TNM901', 2),
+    // Moon: 3 dòng thứ 2 + 2 dòng thứ 5 = 5.
+    ...lines('TNM902', 3, '2026-12-07'),
+    ...lines('TNM902', 2, '2026-12-10'),
+    // Tuần trước: không đếm, Ocean là 0.
+    ...lines('TNM903', 4, '2026-12-01'),
+  ];
+  const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules }));
+  expect(data.ranking.map((r) => [r.unit, r.rank, r.logworkLines])).toEqual([
     ['Mountain', 1, 1],
     ['Pixel', 2, 2],
-    ['Moon', 3, 3],
-    ['Ocean', 4, 99],
+    ['Moon', 3, 5],
+    ['Ocean', 4, 0],
   ]);
-  const swapped = ceoWeeklyData(
-    weeklyInput({ audience: ceo, dataset, rules, taskCounts: { ...counts, TNM900: { done: 0, inProgress: 0 } } }),
-  );
-  expect(swapped.ranking.map((r) => r.unit)).toEqual(['Mountain', 'Pixel', 'Moon', 'Ocean']);
-  const table = renderCeoWeekly(data).sections.find((s) => s.kind === 'table');
-  expect(table?.kind === 'table' && table.rows).toHaveLength(4);
-});
-
-test('ceoWeekly: taskCounts null hiện không đọc được ClickUp, không hiện 0', () => {
-  const { dataset, rules } = fourUnits();
-  const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules, taskCounts: null }));
-  expect(data.tasksAvailable).toBe(false);
   const table = renderCeoWeekly(data).sections.find((s) => s.kind === 'table');
   if (table?.kind !== 'table') throw new Error('Thiếu bảng xếp hạng');
-  expect(table.rows.map((r) => r[4])).toEqual(Array(4).fill(LABELS.ceoWeekly.clickUpUnavailable));
+  expect(table.columns[4]).toBe('Logwork Lines');
+  expect(table.rows.map((r) => r[4])).toEqual(['1', '2', '5', '0']);
 });
 
 test('ceoWeekly: không chứa tên nhân viên', () => {
@@ -151,7 +145,7 @@ test('createReportBuilder: daily và weekly trả đúng báo cáo theo audience
   const ctx = ctxAt(WEEK_NOW);
   const audiences = [{ role: 'Admin' }, { role: 'Head', unit: 'Mountain' }, { role: 'CEO' }] as const;
   const daily = audiences.map((a) => builder.daily(a, dataset, d('2026-12-11'), ctx));
-  const weekly = audiences.map((a) => builder.weekly(a, dataset, WEEK, ctx, null));
+  const weekly = audiences.map((a) => builder.weekly(a, dataset, WEEK, ctx));
   const all = [...daily, ...weekly];
   expect(new Set(all.map((doc) => doc.title)).size).toBe(6);
   for (const doc of all) expect(doc.sections.length).toBeGreaterThan(0);
@@ -165,7 +159,7 @@ test('createReportBuilder: Head có Unit lạ trả báo cáo rỗng có emptyTe
   const ctx = ctxAt(WEEK_NOW);
   const head = { role: 'Head', unit: 'Không có Unit này' } as const;
   const daily = builder.daily(head, dataset, d('2026-12-11'), ctx);
-  const weekly = builder.weekly(head, dataset, WEEK, ctx, null);
+  const weekly = builder.weekly(head, dataset, WEEK, ctx);
   for (const doc of [daily, weekly]) {
     const lists = doc.sections.filter((s) => s.kind === 'list');
     expect(lists.length).toBeGreaterThan(0);

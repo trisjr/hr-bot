@@ -5,7 +5,7 @@ import type { LocalDate } from '../shared/time.js';
 
 /**
  * Nguồn logwork theo mốc cutover (ADR 0003): ngày từ `cutoverDate` đọc các dòng nhập trên site, không gọi ClickUp và
- * không bao giờ trả `Lỗi đọc`; ngày trước đó vẫn đọc `clickUp`. Đếm task theo tuần vẫn đọc ClickUp (#62 chuyển).
+ * không bao giờ trả `Lỗi đọc`; ngày trước đó vẫn đọc `clickUp`. Báo cáo không còn gọi `getWeeklyTaskCounts` (#62; #63 bỏ hẳn).
  * `cutoverDate = null` thì trả nguyên `clickUp`.
  */
 export function withLogworkCutover(o: {
