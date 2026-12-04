@@ -4,6 +4,7 @@ import { cardKey, targetLabel } from '../shared/ports/card-sender.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import { absentShiftItems } from './absent.js';
 import { alertLogworkErrors, punchCardItems } from './cards.js';
+import { missingLogworkItems } from './missing-logwork.js';
 import { closeMonth } from './month-close.js';
 import { refreshLogwork, refreshRecords } from './refresh.js';
 import { reportItems } from './reports.js';
@@ -164,6 +165,8 @@ export function createScheduler(deps: JobDeps, options: SchedulerOptions = DEFAU
         await refreshCacheSafe();
         await refreshDay();
         await refreshLogwork(ctx, d, now);
+        // Tạo ngày thiếu logwork là ghi dữ liệu, nên không nằm trong `plannedItems` (như ca vắng).
+        await send(await missingLogworkItems(ctx, d));
         break;
       case 'MONTH_CLOSE':
         return closeMonth(ctx, slot, mode, () => runRescan(false));

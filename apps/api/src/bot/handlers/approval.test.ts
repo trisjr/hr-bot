@@ -136,13 +136,14 @@ describe('duyệt NO_LOGWORK', () => {
     expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('Đã duyệt');
   });
 
-  test('từ chối NO_LOGWORK: không đổi LogworkStatus', async () => {
+  test('từ chối NO_LOGWORK: LogworkStatus lấy từ logworkStatusOf, requests truyền vào có đơn Từ chối (#61)', async () => {
     const { t, requestId } = await setup({ type: 'NO_LOGWORK', shift: null });
-    await seedRecord(t, 'TNM001', { logworkStatus: 'Không' });
-    t.rules.logworkStatus = 'Lỗi đọc';
+    await seedRecord(t, 'TNM001', { logworkStatus: 'Có' });
+    t.rules.logworkStatus = 'Không';
     await decide(t, 'TNM020', requestId, { decision: 'reject' });
     expect((await recordOf(t, 'TNM001'))?.logworkStatus).toBe('Không');
-    expect(t.rules.callsOf('logworkStatusOf')).toEqual([]);
+    const input = t.rules.callsOf('logworkStatusOf')[0] as LogworkStatusInput;
+    expect(input.requests.find((r) => r.requestId === requestId)?.status).toBe('Từ chối');
   });
 });
 

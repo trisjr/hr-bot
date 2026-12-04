@@ -4,16 +4,18 @@ import { KeyedQueue } from '../../shared/keyed-queue.js';
 import { recordIdOf } from '../../shared/model/attendance.js';
 import { logworkApplies, type Employee } from '../../shared/model/employee.js';
 import { activeCategoryNames, logworkEnteredOnSite } from '../../shared/model/logwork.js';
+import { isOpenRequest, requestIdOf, type RequestStatus } from '../../shared/model/request.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { DailyLogwork, LogworkLine } from '../../shared/ports/logwork.js';
 import { instantAt, localDateOf, type LocalDate } from '../../shared/time.js';
 import type { ActionData } from '../action-data.js';
-import { writeDay } from '../day-write.js';
+import { alertAdmin, writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { emptyRecord } from '../punches.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
 import { logworkEditorOf, viewOfIntent } from '../views.js';
 import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
+import { appendStatusLog, groupCardIntent, updateGroupCard } from './approval.js';
 
 /**
  * Đọc logwork trong ngày. `null`: logwork không áp dụng cho người đó (`logworkApplies`).
@@ -137,6 +139,54 @@ async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite):
 }
 
 /**
+ * Giữ ngày thiếu logwork của người đó ngày `workDate` khớp với dòng logwork khi Admin chưa quyết (#61): việc còn mở xong
+ * là "has logwork" khi ngày đó có dòng; xóa hết dòng thì việc đó mở lại để Admin quyết. Mỗi lần đổi có một dòng log và
+ * thẻ trong Nhóm Admin cập nhật. Việc đã Accept, Reject thì giữ nguyên. Lỗi thì báo Admin, dòng logwork vẫn giữ.
+ */
+async function syncMissingLogwork(deps: BotDeps, person: Employee, workDate: LocalDate, hasLines: boolean, now: Date): Promise<void> {
+  const requestId = requestIdOf('NO_LOGWORK', workDate, person.personnelId, null);
+  const affected = (s: RequestStatus) => (hasLines ? isOpenRequest(s) : s === 'Đã có logwork');
+  try {
+    const request = await deps.requests.get(requestId);
+    if (request === null || !affected(request.status)) return;
+    let previous = request.status;
+    let changed = false;
+    // Admin quyết cùng lúc thì quyết định thắng: chỉ đổi khi việc vẫn ở trạng thái đã đọc.
+    const updated = await deps.requests.mutate(requestId, (current) => {
+      if (!affected(current.status)) return current;
+      previous = current.status;
+      changed = true;
+      return hasLines
+        ? { ...current, status: 'Đã có logwork', decidedBy: person.personnelId, decidedAt: now, version: current.version + 1 }
+        : { ...current, status: 'Chờ duyệt', decidedBy: null, decidedAt: null, version: current.version + 1 };
+    });
+    if (!changed) return;
+    await appendStatusLog(deps, {
+      at: now,
+      actor: person.personnelId,
+      subject: person.personnelId,
+      source: 'Có logwork',
+      recordId: requestId,
+      field: 'Status',
+      oldValue: previous,
+      newValue: updated.status,
+      reason: null,
+    });
+    const employees = await deps.employees.list();
+    const outcome = { status: hasLines ? ('Has logwork' as const) : ('Reopened' as const), by: null, at: now };
+    await updateGroupCard(deps, updated, groupCardIntent(updated, employees, outcome), outcome.status, now);
+  } catch (e) {
+    deps.logger.error('Không cập nhật được ngày thiếu logwork sau dòng logwork', { requestId, error: String(e) });
+    await alertAdmin(
+      deps,
+      `LOGWORK-SYNC-${requestId}-${now.getTime()}`,
+      `${person.fullName} changed logwork, but updating missing logwork item ${requestId} failed: ${String(e)}`,
+      now,
+    );
+  }
+}
+
+/**
  * Thêm, sửa, xóa dòng logwork của một ngày nhập logwork (`logworkDayBlock`) trong tháng chưa chốt, từ màn Check-out chiều
  * hay trang Logwork (ADR 0003, #59), rồi tính lại `LogworkStatus` và `ClickUpTasks` của ngày đó qua `writeDay`. Trả màn
  * Check-out chiều của ngày đó.
@@ -153,6 +203,7 @@ export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: Logw
 
   await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
     const daily = await deps.logwork.getDailyLogwork(actor, a.workDate);
+    await syncMissingLogwork(deps, actor, a.workDate, daily.lines.length > 0, now);
     await writeDay(deps, {
       employee: actor,
       workDate: a.workDate,

@@ -28,6 +28,10 @@ describe('logworkStatusOf', () => {
     expect(status({ daily: daily('Không'), requests: [request('NO_LOGWORK', 'Từ chối')] })).toBe('Không');
   });
 
+  it('ngày thiếu logwork bị Reject giữ Không dù sau đó có dòng (#61)', () => {
+    expect(status({ daily: daily('Có'), requests: [request('NO_LOGWORK', 'Từ chối')] })).toBe('Không');
+  });
+
   it('R38 theo ClickUp', () => {
     expect(status({ daily: daily('Có') })).toBe('Có');
     expect(status({ daily: daily('Không') })).toBe('Không');
