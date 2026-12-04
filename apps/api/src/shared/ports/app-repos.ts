@@ -6,6 +6,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
 } from './repos.js';
@@ -18,6 +19,7 @@ export interface AppRepos {
   attendance: AttendanceRepo;
   requests: RequestRepo;
   logs: AdjustmentLogRepo;
+  logworkEntries: LogworkEntryRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   exportStore: ExportStore;

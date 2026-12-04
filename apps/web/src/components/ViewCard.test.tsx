@@ -40,7 +40,7 @@ const checkIn = (state: CheckInViewDto['state'], over: Partial<CheckInViewDto> =
 
 const checkOut = (state: CheckOutViewDto['state'], over: Partial<CheckOutViewDto> = {}): ViewDto => ({
   kind: 'checkOut',
-  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'Chiều', logwork: null, state, ...over },
+  view: { personnelId: 'P1', workDate: '2026-11-30', shift: 'Chiều', logwork: null, logworkEditor: null, state, ...over },
 });
 
 // 01:05Z = 08:05 giờ VN
@@ -184,6 +184,16 @@ test('check-out chiều hiện logwork', () => {
   expect(screen.getByText("Today's logwork:")).toBeInTheDocument();
   expect(screen.getByText('[09:00] Dev — Sửa lỗi (Done)')).toBeInTheDocument();
   expect(screen.getByText('[14:30] Họp — Planning')).toBeInTheDocument();
+});
+
+test('dòng logwork không có giờ (nhập trên site) không hiện ngoặc giờ', () => {
+  renderCard(
+    checkOut(
+      { kind: 'done', outAt: OUT_AT },
+      { logwork: { status: 'Có', lines: [{ time: null, category: 'Dev', content: 'Sửa lỗi', status: 'Done' }], error: null } },
+    ),
+  );
+  expect(screen.getByText('Dev — Sửa lỗi (Done)')).toBeInTheDocument();
 });
 
 test('logwork ca sáng không hiện', () => {

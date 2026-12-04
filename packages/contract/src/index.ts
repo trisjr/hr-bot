@@ -49,11 +49,31 @@ export interface HrRequestDto {
   absence: AbsenceDecisionDto | null;
 }
 
-/** Bản JSON của `DailyLogwork` (`shared/ports/logwork.ts`); `time` là `HH:MM`. */
+/** Bản JSON của `DailyLogwork` (`shared/ports/logwork.ts`); `time` là `HH:MM`, `null` với dòng nhập trên site. */
 export interface DailyLogworkDto {
   status: 'Có' | 'Không' | 'Lỗi đọc';
-  lines: { time: string; category: string; content: string; status: string }[];
+  lines: { time: string | null; category: string; content: string; status: string }[];
   error: string | null;
+}
+
+export type LogworkEntryStatus = 'Done' | 'In Progress';
+
+/** Bản JSON của `LogworkEntry` (`shared/model/logwork.ts`), bỏ người và ngày vì màn đã có. */
+export interface LogworkEntryDto {
+  lineId: string;
+  category: string;
+  content: string;
+  status: LogworkEntryStatus;
+}
+
+/**
+ * Bản JSON của `LogworkEditor` (`apps/api/src/bot/view.ts`): logwork người xem nhập trên màn Check-out chiều.
+ * Thêm, sửa, xóa qua `POST /api/actions` với verb `addLogwork`, `editLogwork`, `deleteLogwork`.
+ */
+export interface LogworkEditorDto {
+  categories: string[];
+  /** Theo thứ tự thêm; rỗng thì hiện cảnh báo chưa có logwork. */
+  entries: LogworkEntryDto[];
 }
 
 /** Bốn mốc bấm của `AttendanceRecord` mà thẻ duyệt đơn hiển thị. */
@@ -85,7 +105,10 @@ export interface CheckOutViewDto {
   personnelId: string;
   workDate: LocalDateStr;
   shift: ShiftName;
+  /** Kết quả đọc ClickUp, chỉ cho ngày trước cutover; luôn `null` khi có `logworkEditor`. */
   logwork: DailyLogworkDto | null;
+  /** Ca chiều, ngày từ cutover, người phải logwork: dòng sửa được ngay trên màn. `null`: không có form, không cảnh báo. */
+  logworkEditor: LogworkEditorDto | null;
   state:
     | { kind: 'open' }
     | { kind: 'expired'; outAt: IsoDateTime | null }

@@ -11,6 +11,7 @@ import { PgBotStateRepo } from './bot-state-repo.js';
 import type { Database } from './db.js';
 import { PgExportStore } from './export-store.js';
 import { PgLoginStore } from './login-store.js';
+import { PgLogworkEntryRepo } from './logwork-entry-repo.js';
 import { migrate } from './migrations.js';
 import { PgNotificationRepo } from './notification-repo.js';
 import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo } from './reference-repos.js';
@@ -47,6 +48,7 @@ export async function createPgRepos(o: {
       attendance: new PgAttendanceRepo(db),
       requests: new PgRequestRepo(db, o.clock),
       logs: new PgAdjustmentLogRepo(db),
+      logworkEntries: new PgLogworkEntryRepo(db),
       botState: new PgBotStateRepo(db, o.clock),
       notifications,
       exportStore,

@@ -6,4 +6,15 @@ export const UNKNOWN_ACTION = 'This card is invalid or no longer usable.';
 export const REPORT_FORBIDDEN = 'You do not have permission to view this report.';
 
 /** Các verb mà trang gửi lên. */
-export const PHASE1_VERBS = new Set(['punch', 'lateReason', 'recheckLogwork', 'decide', 'decideAbsence', 'reopen', 'proxy']);
+export const PHASE1_VERBS = new Set([
+  'punch',
+  'lateReason',
+  'recheckLogwork',
+  'addLogwork',
+  'editLogwork',
+  'deleteLogwork',
+  'decide',
+  'decideAbsence',
+  'reopen',
+  'proxy',
+]);

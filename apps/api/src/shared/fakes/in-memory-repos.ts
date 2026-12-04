@@ -4,6 +4,7 @@ import type { AttendanceRecord } from '../model/attendance.js';
 import type { CardLogEntry } from '../model/bot-state.js';
 import type { Employee } from '../model/employee.js';
 import type { Holiday, Leave } from '../model/leave.js';
+import type { LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import { requestIdOf, type HrRequest, type NewHrRequest } from '../model/request.js';
 import type { Clock } from '../ports/clock.js';
@@ -14,6 +15,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
 } from '../ports/repos.js';
@@ -195,6 +197,41 @@ export class InMemoryBotStateRepo implements BotStateRepo {
   }
 }
 
+export class InMemoryLogworkEntryRepo implements LogworkEntryRepo {
+  private readonly entries: LogworkEntry[] = [];
+  private seq = 0;
+
+  listDay(personnelId: string, workDate: LocalDate): Promise<LogworkEntry[]> {
+    return Promise.resolve(this.entries.filter((e) => e.personnelId === personnelId && e.workDate === workDate).map(copy));
+  }
+
+  add(entry: Omit<LogworkEntry, 'lineId'>): Promise<LogworkEntry> {
+    const created = { ...copy(entry), lineId: String(++this.seq) };
+    this.entries.push(created);
+    return Promise.resolve(copy(created));
+  }
+
+  update(key: LogworkEntryKey, fields: LogworkEntryFields): Promise<LogworkEntry | null> {
+    const i = this.indexOf(key);
+    if (i < 0) return Promise.resolve(null);
+    const next = { ...this.entries[i]!, category: fields.category, content: fields.content, status: fields.status };
+    this.entries[i] = next;
+    return Promise.resolve(copy(next));
+  }
+
+  remove(key: LogworkEntryKey): Promise<boolean> {
+    const i = this.indexOf(key);
+    if (i >= 0) this.entries.splice(i, 1);
+    return Promise.resolve(i >= 0);
+  }
+
+  private indexOf(key: LogworkEntryKey): number {
+    return this.entries.findIndex(
+      (e) => e.lineId === key.lineId && e.personnelId === key.personnelId && e.workDate === key.workDate,
+    );
+  }
+}
+
 /** `markSent`, `markFailed` giả lập flow Power Automate cập nhật item. */
 export class InMemoryNotificationRepo implements NotificationRepo {
   private readonly items = new Map<string, NotificationEntry>();
@@ -244,6 +281,7 @@ export function createInMemoryRepos(clock: Clock) {
     logs: new InMemoryAdjustmentLogRepo(),
     botState: new InMemoryBotStateRepo(clock),
     notifications: new InMemoryNotificationRepo(clock),
+    logworkEntries: new InMemoryLogworkEntryRepo(),
   };
 }
 

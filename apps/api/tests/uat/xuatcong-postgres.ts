@@ -63,6 +63,7 @@ export async function xuatcongOnPostgres() {
     attendance: db.attendance,
     requests: db.requests,
     logs: db.logs,
+    logworkEntries: db.logworkEntries,
     botState: cache.botState,
   };
   const loader = createReportDatasetLoader({ ...data, notifications: db.notifications });
@@ -73,6 +74,7 @@ export async function xuatcongOnPostgres() {
     goLiveDate: GO_LIVE,
     site: { baseUrl: 'https://hr.example.com', sessionSecret: 'uat-session-secret-0123456789abcdef' },
     ownerEmail: 'owner@tenomad.test',
+    logwork: { cutoverDate: null, categories: [] },
   };
   const cards = new LoggingCardSender(new RecordingCardSender(clock), data.botState);
   const logwork = new FakeLogworkSource();

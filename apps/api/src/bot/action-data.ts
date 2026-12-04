@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ShiftName } from '../shared/model/attendance.js';
+import { LOGWORK_ENTRY_STATUSES, type LogworkEntryStatus } from '../shared/model/logwork.js';
 import { parseLocalDate, parseLocalTime, type LocalDate, type LocalTime } from '../shared/time.js';
 
 export type PunchSlot = 'inMorning' | 'outMorning' | 'inAfternoon' | 'outAfternoon';
@@ -15,6 +16,24 @@ export type ActionData =
     }
   | { verb: 'lateReason'; personnelId: string; workDate: LocalDate; shift: ShiftName; reason: string }
   | { verb: 'recheckLogwork'; personnelId: string; workDate: LocalDate }
+  | {
+      verb: 'addLogwork';
+      personnelId: string;
+      workDate: LocalDate;
+      category: string;
+      content: string;
+      status: LogworkEntryStatus;
+    }
+  | {
+      verb: 'editLogwork';
+      personnelId: string;
+      workDate: LocalDate;
+      lineId: string;
+      category: string;
+      content: string;
+      status: LogworkEntryStatus;
+    }
+  | { verb: 'deleteLogwork'; personnelId: string; workDate: LocalDate; lineId: string }
   | {
       verb: 'decide';
       requestId: string;
@@ -75,6 +94,9 @@ const id = z.string().min(1);
 const input = z.string().default('');
 const version = z.string().regex(/^\d+$/).transform(Number);
 const flag = z.enum(['true', 'false']).default('false').transform((s) => s === 'true');
+/** Nội dung một dòng logwork, đã bỏ khoảng trắng hai đầu. */
+const logworkContent = z.string().trim().min(1).max(500);
+const logworkStatus = z.enum(LOGWORK_ENTRY_STATUSES);
 const optionalId = z.preprocess((v) => (v === '' || v === undefined ? null : v), id.nullable());
 
 const schema = z.discriminatedUnion('verb', [
@@ -88,6 +110,24 @@ const schema = z.discriminatedUnion('verb', [
   }),
   z.object({ verb: z.literal('lateReason'), personnelId: id, workDate: localDate, shift, reason: input }),
   z.object({ verb: z.literal('recheckLogwork'), personnelId: id, workDate: localDate }),
+  z.object({
+    verb: z.literal('addLogwork'),
+    personnelId: id,
+    workDate: localDate,
+    category: id,
+    content: logworkContent,
+    status: logworkStatus,
+  }),
+  z.object({
+    verb: z.literal('editLogwork'),
+    personnelId: id,
+    workDate: localDate,
+    lineId: id,
+    category: id,
+    content: logworkContent,
+    status: logworkStatus,
+  }),
+  z.object({ verb: z.literal('deleteLogwork'), personnelId: id, workDate: localDate, lineId: id }),
   z.object({
     verb: z.literal('decide'),
     requestId: id,

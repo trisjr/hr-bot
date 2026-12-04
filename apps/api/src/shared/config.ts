@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ShiftConfig } from './ports/attendance-rules.js';
-import { parseLocalDate, parseLocalTime, type LocalDate } from './time.js';
+import { dayOfWeek, parseLocalDate, parseLocalTime, type LocalDate } from './time.js';
 
 export interface Config {
   appEnv: 'development' | 'production';
@@ -19,6 +19,11 @@ export interface Config {
    */
   notify: { flowUrls: string[]; flowSecret: string | null; adminChatId: string | null };
   clickup: { apiToken: string; teamId: string };
+  /**
+   * Logwork nhập trên site (ADR 0003). `cutoverDate`: Thứ 2 đầu tiên đọc logwork từ dòng nhập trên site thay vì ClickUp;
+   * `null` là chưa cutover. `categories`: danh sách hạng mục, không rỗng khi có `cutoverDate`.
+   */
+  logwork: { cutoverDate: LocalDate | null; categories: string[] };
   /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
   devClockStart: Date | null;
 }
@@ -97,7 +102,7 @@ const siteBaseUrl = parsed((s) => {
   return url.origin;
 }, 'phải là URL http hoặc https gốc (không path, query, hash), ví dụ https://hr.example.com');
 
-const flowUrls = z.string().transform((s) => s.split(',').map((u) => u.trim()).filter((u) => u !== ''));
+const commaList = z.string().transform((s) => s.split(',').map((u) => u.trim()).filter((u) => u !== ''));
 
 const schema = z
   .object({
@@ -118,11 +123,17 @@ const schema = z
       if (!/^postgres(ql)?:$/.test(new URL(s).protocol)) throw new Error('bad protocol');
       return s;
     }, 'phải là URL postgres://user:pass@host:5432/db'),
-    NOTIFY_FLOW_URLS: flowUrls.optional(),
+    NOTIFY_FLOW_URLS: commaList.optional(),
     NOTIFY_FLOW_SECRET: required.optional(),
     NOTIFY_ADMIN_CHAT_ID: required.optional(),
     CLICKUP_API_TOKEN: required,
     CLICKUP_TEAM_ID: required,
+    LOGWORK_CUTOVER_DATE: parsed((s) => {
+      const date = parseLocalDate(s);
+      if (dayOfWeek(date) !== 1) throw new Error('not a Monday');
+      return date;
+    }, 'phải là một ngày Thứ 2 dạng YYYY-MM-DD').optional(),
+    LOGWORK_CATEGORIES: commaList.optional(),
     DEV_CLOCK_START: parsed(
       parseIsoInstant,
       'phải là thời điểm ISO có múi giờ và có thật, ví dụ 2026-12-07T07:55:00+07:00',
@@ -170,6 +181,9 @@ const schema = z
       if (v.NOTIFY_ADMIN_CHAT_ID === undefined) {
         ctx.addIssue({ code: 'custom', path: ['NOTIFY_ADMIN_CHAT_ID'], message: 'bắt buộc khi APP_ENV=production' });
       }
+    }
+    if (v.LOGWORK_CUTOVER_DATE !== undefined && (v.LOGWORK_CATEGORIES ?? []).length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['LOGWORK_CATEGORIES'], message: 'bắt buộc khi có LOGWORK_CUTOVER_DATE' });
     }
     if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
       ctx.addIssue({
@@ -221,6 +235,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       adminChatId: v.NOTIFY_ADMIN_CHAT_ID ?? null,
     },
     clickup: { apiToken: v.CLICKUP_API_TOKEN, teamId: v.CLICKUP_TEAM_ID },
+    logwork: { cutoverDate: v.LOGWORK_CUTOVER_DATE ?? null, categories: [...new Set(v.LOGWORK_CATEGORIES ?? [])] },
     devClockStart: v.DEV_CLOCK_START ?? null,
   };
 }

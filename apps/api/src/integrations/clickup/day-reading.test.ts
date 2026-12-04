@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { LogworkLine } from '../../shared/ports/logwork.js';
 import type { LocalDate, LocalTime } from '../../shared/time.js';
 import { mergeReadings, readTaskForDate } from './day-reading.js';
 import type { TaskReading } from './day-reading.js';
 import { LogworkReadError } from './errors.js';
 import { loadFixture } from './fixtures.js';
+import type { ClickUpLine } from './parser.js';
 
 const d = (s: string) => s as LocalDate;
 const read = (fixture: string, date: string) => readTaskForDate(loadFixture(fixture).markdown_description, d(date));
-const line = (time: string, content: string): LogworkLine => ({
+const line = (time: string, content: string): ClickUpLine => ({
   time: time as LocalTime,
   category: 'Dev',
   content,

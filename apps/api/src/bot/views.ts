@@ -1,12 +1,14 @@
-import { recordIdOf } from '../shared/model/attendance.js';
+import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
+import { logworkApplies, type Employee } from '../shared/model/employee.js';
+import { logworkEnteredOnSite } from '../shared/model/logwork.js';
 import type { CardIntent } from '../shared/ports/card-sender.js';
 import type { DailyLogwork } from '../shared/ports/logwork.js';
-import { instantAt } from '../shared/time.js';
+import { instantAt, type LocalDate } from '../shared/time.js';
 import type { BotDeps } from './deps.js';
 import { approvalStateOf, approvalView } from './handlers/approval.js';
 import { assessLate, checkInDoneView } from './handlers/late.js';
 import { slotOf } from './punches.js';
-import type { CheckOutView, View } from './view.js';
+import type { CheckOutView, LogworkEditor, View } from './view.js';
 import { LOGWORK_SHOWN_UNTIL, punchWindow } from './windows.js';
 
 /** Phần `BotDeps` đủ để dựng view; không gửi thông báo, không xuất file. */
@@ -18,6 +20,21 @@ export type ViewIntent = Extract<CardIntent, { kind: 'CHECK_IN' | 'CHECK_OUT' | 
 function requirePerson(personnelId: string | null, kind: ViewIntent['kind']): string {
   if (personnelId === null) throw new Error(`Màn ${kind} phải dành cho một người`);
   return personnelId;
+}
+
+/**
+ * Khối nhập logwork của màn Check-out (ADR 0003): ca chiều, người phải logwork, ngày từ cutover; còn lại `null`.
+ * Mọi nơi dựng `CheckOutView` lấy khối này từ đây, ở mọi trạng thái của màn và mọi giờ trong ngày.
+ */
+export async function logworkEditorOf(
+  deps: Pick<ViewDeps, 'config' | 'logworkEntries'>,
+  employee: Employee,
+  workDate: LocalDate,
+  shift: ShiftName,
+): Promise<LogworkEditor | null> {
+  const { cutoverDate, categories } = deps.config.logwork;
+  if (shift !== 'Chiều' || !logworkApplies(employee) || !logworkEnteredOnSite(cutoverDate, workDate)) return null;
+  return { categories, entries: await deps.logworkEntries.listDay(employee.personnelId, workDate) };
 }
 
 /** Dựng view của một intent từ dữ liệu hiện tại; chỉ đọc. */
@@ -41,10 +58,19 @@ export async function viewOfIntent(deps: ViewDeps, personnelId: string | null, i
     }
     case 'CHECK_OUT': {
       const pid = requirePerson(personnelId, intent.kind);
-      // Logwork chỉ hiện khi màn còn mở trước 18:00 (design mục 8).
+      const employee = (await deps.employees.list()).find((e) => e.personnelId === pid);
+      const editor = employee === undefined ? null : await logworkEditorOf(deps, employee, intent.workDate, intent.shift);
+      // Logwork ClickUp chỉ hiện khi màn còn mở trước 18:00 (design mục 8) và không có khối nhập logwork.
       const checkOut = (state: CheckOutView['state'], logwork: DailyLogwork | null = null): View => ({
         kind: 'checkOut',
-        view: { personnelId: pid, workDate: intent.workDate, shift: intent.shift, logwork, state },
+        view: {
+          personnelId: pid,
+          workDate: intent.workDate,
+          shift: intent.shift,
+          logwork: editor === null ? logwork : null,
+          logworkEditor: editor,
+          state,
+        },
       });
       const record = await deps.attendance.get(recordIdOf(intent.workDate, pid));
       const outAt = record?.[slotOf('CHECK_OUT', intent.shift)] ?? null;

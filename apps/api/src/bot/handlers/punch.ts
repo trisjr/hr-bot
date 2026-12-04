@@ -8,6 +8,7 @@ import { writeDay } from '../day-write.js';
 import { notice, type BotDeps } from '../deps.js';
 import { applyPunch, slotOf } from '../punches.js';
 import { viewResult, type ActionResult, type CheckOutView } from '../view.js';
+import { logworkEditorOf } from '../views.js';
 import { isOpen, LOGWORK_SHOWN_UNTIL, punchWindow } from '../windows.js';
 import { voidAbsentShift } from './absence.js';
 import { assessLate, checkInDoneView, expiredCheckInView } from './late.js';
@@ -72,11 +73,15 @@ async function handleCheckIn(deps: BotDeps, actor: Employee, a: PunchAction, now
 /** Check-out chỉ mở từ giờ kết thúc ca; về trước giờ thì Admin chấm hộ (ADR 0001). */
 async function handleCheckOut(deps: BotDeps, actor: Employee, a: PunchAction, now: Date): Promise<ActionResult> {
   const base = { personnelId: actor.personnelId, workDate: a.workDate, shift: a.shift };
-  const checkOut = (view: Pick<CheckOutView, 'logwork' | 'state'>) =>
-    viewResult({ kind: 'checkOut', view: { ...base, ...view } });
   const slot = slotOf('CHECK_OUT', a.shift);
   const window = punchWindow(a.workDate, 'CHECK_OUT', a.shift, deps.config.shifts);
   if (now < window.start) return notice(`Check-out opens at ${formatTime(window.start)}.`);
+  const editor = await logworkEditorOf(deps, actor, a.workDate, a.shift);
+  const checkOut = (view: Pick<CheckOutView, 'logwork' | 'state'>) =>
+    viewResult({
+      kind: 'checkOut',
+      view: { ...base, ...view, logwork: editor === null ? view.logwork : null, logworkEditor: editor },
+    });
   const existing = await deps.attendance.get(recordIdOf(a.workDate, actor.personnelId));
   const existingOut = existing?.[slot] ?? null;
   if (!isOpen(window, now)) {
