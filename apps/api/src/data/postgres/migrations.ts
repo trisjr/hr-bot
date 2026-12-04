@@ -184,6 +184,16 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX logwork_entries_person_date ON logwork_entries (personnel_id, work_date);
   `,
+  // Hạng mục logwork do Admin quản lý trên site, thay biến LOGWORK_CATEGORIES (issue #67).
+  `
+  CREATE TABLE logwork_categories (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name text NOT NULL,
+    active boolean NOT NULL,
+    position integer NOT NULL
+  );
+  CREATE UNIQUE INDEX logwork_categories_name ON logwork_categories (lower(name));
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

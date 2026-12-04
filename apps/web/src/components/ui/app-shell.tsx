@@ -10,6 +10,7 @@ import {
   MonitorIcon,
   MoonIcon,
   SunIcon,
+  TagsIcon,
   UserCheckIcon,
   UsersIcon,
   type LucideIcon,
@@ -101,6 +102,9 @@ export function navItemsFor(me: MeDto): NavItem[] {
   if (me.isOwner || role === 'Admin') {
     items.push({ to: '/admin/nhan-vien', label: 'Employees', shortLabel: 'Employees', group: 'HR Admin', Icon: UsersIcon });
   }
+  if (role === 'Admin') {
+    items.push({ to: '/admin/hang-muc-logwork', label: 'Logwork categories', shortLabel: 'Categories', group: 'HR Admin', Icon: TagsIcon });
+  }
   if (canSeeReports(me)) {
     items.push({ to: '/bao-cao', label: 'Reports', shortLabel: 'Reports', group: 'Analytics', Icon: BarChart3Icon });
   }
@@ -119,6 +123,7 @@ function breadcrumbsFor(pathname: string): Crumb[] {
   if (pathname === '/admin/cham-ho') return [{ label: 'HR Admin' }, { label: 'Proxy punch' }];
   if (pathname === '/admin/xuat-cong') return [{ label: 'HR Admin' }, { label: 'Export timesheet' }];
   if (pathname === '/admin/nhan-vien') return [{ label: 'HR Admin' }, { label: 'Employees' }];
+  if (pathname === '/admin/hang-muc-logwork') return [{ label: 'HR Admin' }, { label: 'Logwork categories' }];
   if (pathname.startsWith('/bao-cao/ngay')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Daily report' }];
   if (pathname.startsWith('/bao-cao/tuan')) return [{ label: 'Reports', to: '/bao-cao' }, { label: 'Weekly report' }];
   if (pathname.startsWith('/bao-cao')) return [{ label: 'Reports' }];

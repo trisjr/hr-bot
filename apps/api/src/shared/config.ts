@@ -21,9 +21,9 @@ export interface Config {
   clickup: { apiToken: string; teamId: string };
   /**
    * Logwork nhập trên site (ADR 0003). `cutoverDate`: Thứ 2 đầu tiên đọc logwork từ dòng nhập trên site thay vì ClickUp;
-   * `null` là chưa cutover. `categories`: danh sách hạng mục, không rỗng khi có `cutoverDate`.
+   * `null` là chưa cutover. Hạng mục do Admin quản lý trong DB (`LogworkCategoryRepo`).
    */
-  logwork: { cutoverDate: LocalDate | null; categories: string[] };
+  logwork: { cutoverDate: LocalDate | null };
   /** Chỉ dùng ở dev: service coi như khởi động tại mốc này rồi chạy tiếp với tốc độ thật. */
   devClockStart: Date | null;
 }
@@ -133,7 +133,6 @@ const schema = z
       if (dayOfWeek(date) !== 1) throw new Error('not a Monday');
       return date;
     }, 'phải là một ngày Thứ 2 dạng YYYY-MM-DD').optional(),
-    LOGWORK_CATEGORIES: commaList.optional(),
     DEV_CLOCK_START: parsed(
       parseIsoInstant,
       'phải là thời điểm ISO có múi giờ và có thật, ví dụ 2026-12-07T07:55:00+07:00',
@@ -181,9 +180,6 @@ const schema = z
       if (v.NOTIFY_ADMIN_CHAT_ID === undefined) {
         ctx.addIssue({ code: 'custom', path: ['NOTIFY_ADMIN_CHAT_ID'], message: 'bắt buộc khi APP_ENV=production' });
       }
-    }
-    if (v.LOGWORK_CUTOVER_DATE !== undefined && (v.LOGWORK_CATEGORIES ?? []).length === 0) {
-      ctx.addIssue({ code: 'custom', path: ['LOGWORK_CATEGORIES'], message: 'bắt buộc khi có LOGWORK_CUTOVER_DATE' });
     }
     if (v.APP_ENV === 'production' && v.DEV_CLOCK_START !== undefined) {
       ctx.addIssue({
@@ -235,7 +231,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       adminChatId: v.NOTIFY_ADMIN_CHAT_ID ?? null,
     },
     clickup: { apiToken: v.CLICKUP_API_TOKEN, teamId: v.CLICKUP_TEAM_ID },
-    logwork: { cutoverDate: v.LOGWORK_CUTOVER_DATE ?? null, categories: [...new Set(v.LOGWORK_CATEGORIES ?? [])] },
+    logwork: { cutoverDate: v.LOGWORK_CUTOVER_DATE ?? null },
     devClockStart: v.DEV_CLOCK_START ?? null,
   };
 }

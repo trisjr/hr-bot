@@ -91,6 +91,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     requests: repos.requests,
     logs: repos.logs,
     logworkEntries: repos.logworkEntries,
+    logworkCategories: repos.logworkCategories,
     botState: cache.botState,
   };
   const loader = createReportDatasetLoader({ ...data, notifications: repos.notifications });

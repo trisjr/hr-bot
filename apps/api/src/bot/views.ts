@@ -27,14 +27,19 @@ function requirePerson(personnelId: string | null, kind: ViewIntent['kind']): st
  * Mọi nơi dựng `CheckOutView` lấy khối này từ đây, ở mọi trạng thái của màn và mọi giờ trong ngày.
  */
 export async function logworkEditorOf(
-  deps: Pick<ViewDeps, 'config' | 'logworkEntries'>,
+  deps: Pick<ViewDeps, 'config' | 'logworkEntries' | 'logworkCategories'>,
   employee: Employee,
   workDate: LocalDate,
   shift: ShiftName,
 ): Promise<LogworkEditor | null> {
-  const { cutoverDate, categories } = deps.config.logwork;
-  if (shift !== 'Chiều' || !logworkApplies(employee) || !logworkEnteredOnSite(cutoverDate, workDate)) return null;
-  return { categories, entries: await deps.logworkEntries.listDay(employee.personnelId, workDate) };
+  if (shift !== 'Chiều' || !logworkApplies(employee) || !logworkEnteredOnSite(deps.config.logwork.cutoverDate, workDate)) {
+    return null;
+  }
+  const [categories, entries] = await Promise.all([
+    deps.logworkCategories.list(),
+    deps.logworkEntries.listDay(employee.personnelId, workDate),
+  ]);
+  return { categories: categories.filter((c) => c.active).map((c) => c.name), entries };
 }
 
 /** Dựng view của một intent từ dữ liệu hiện tại; chỉ đọc. */

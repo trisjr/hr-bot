@@ -9,7 +9,10 @@ export interface LogworkEntry {
   lineId: string;
   personnelId: string;
   workDate: LocalDate;
-  /** Hạng mục, một giá trị của `config.logwork.categories`. */
+  /**
+   * Tên hạng mục lúc ghi dòng (`LogworkCategory.name`). Lưu chữ, không lưu id: đổi tên hay ngừng dùng hạng mục
+   * không đổi các dòng đã có.
+   */
   category: string;
   content: string;
   status: LogworkEntryStatus;
@@ -20,6 +23,13 @@ export type LogworkEntryFields = Pick<LogworkEntry, 'category' | 'content' | 'st
 
 /** Khóa một dòng: chỉ khớp dòng của đúng người, đúng ngày. */
 export type LogworkEntryKey = Pick<LogworkEntry, 'lineId' | 'personnelId' | 'workDate'>;
+
+/** Hạng mục logwork, Admin quản lý trên site (issue #67). Ngừng dùng thì `active = false`, không bao giờ xóa. */
+export interface LogworkCategory {
+  id: string;
+  name: string;
+  active: boolean;
+}
 
 /** Logwork ngày `workDate` là các dòng nhập trên site, không đọc ClickUp: từ ngày cutover (ADR 0003). */
 export function logworkEnteredOnSite(cutoverDate: LocalDate | null, workDate: LocalDate): boolean {

@@ -16,6 +16,7 @@ import type {
   EmployeeRepo,
   HolidayRepo,
   LeaveRepo,
+  LogworkCategoryRepo,
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
@@ -35,6 +36,7 @@ export interface ContractHarness {
   botState: BotStateRepo;
   notifications: NotificationRepo;
   logworkEntries: LogworkEntryRepo;
+  logworkCategories: LogworkCategoryRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
@@ -54,6 +56,7 @@ export type ContractGroup =
   | 'botState'
   | 'notifications'
   | 'logwork'
+  | 'logworkCategories'
   | 'exports';
 
 export const employee: Omit<Employee, 'id'> = {
@@ -481,6 +484,65 @@ export function describeRepoContract(
       expect(await logworkEntries.remove(first)).toBe(true);
       expect(await logworkEntries.listDay('TNM001', day)).toEqual([second]);
       expect(await logworkEntries.remove(first)).toBe(false);
+    });
+  });
+
+  group('logworkCategories', `${label}: logwork categories`, () => {
+    test('add thêm vào cuối, đang dùng; list theo thứ tự hiển thị', async () => {
+      const { logworkCategories } = await make();
+      expect(await logworkCategories.list()).toEqual([]);
+      const a = await logworkCategories.add('HR Bot');
+      const b = await logworkCategories.add('Internal');
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Bot', active: true });
+      expect(b!.id).not.toBe(a!.id);
+      expect(await logworkCategories.list()).toEqual([a, b]);
+    });
+
+    test('add tên đã có (không phân biệt hoa thường, kể cả hạng mục ngừng dùng): null, không thêm', async () => {
+      const { logworkCategories } = await make();
+      const a = await logworkCategories.add('HR Bot');
+      await logworkCategories.update(a!.id, { active: false });
+      expect(await logworkCategories.add('hr bot')).toBeNull();
+      expect(await logworkCategories.list()).toEqual([{ ...a, active: false }]);
+    });
+
+    test('update đổi tên, ngừng dùng, dùng lại; giữ thứ tự', async () => {
+      const { logworkCategories } = await make();
+      const a = await logworkCategories.add('HR Bot');
+      const b = await logworkCategories.add('Internal');
+      expect(await logworkCategories.update(a!.id, { name: 'HR Portal' })).toEqual({ ...a, name: 'HR Portal' });
+      expect(await logworkCategories.update(a!.id, { active: false })).toEqual({ ...a, name: 'HR Portal', active: false });
+      expect(await logworkCategories.list()).toEqual([{ ...a, name: 'HR Portal', active: false }, b]);
+      expect(await logworkCategories.update(a!.id, { active: true })).toEqual({ ...a, name: 'HR Portal', active: true });
+      expect(await logworkCategories.update(b!.id, { name: 'INTERNAL' })).toEqual({ ...b, name: 'INTERNAL' });
+    });
+
+    test('update tên của hạng mục khác: duplicate; id không có: not-found; không đổi gì', async () => {
+      const { logworkCategories } = await make();
+      const a = await logworkCategories.add('HR Bot');
+      const b = await logworkCategories.add('Internal');
+      expect(await logworkCategories.update(b!.id, { name: 'hr bot' })).toBe('duplicate');
+      for (const id of ['999999', 'abc', '', '99999999999']) {
+        expect(await logworkCategories.update(id, { name: 'Khác' })).toBe('not-found');
+      }
+      expect(await logworkCategories.list()).toEqual([a, b]);
+    });
+
+    test('reorder đặt thứ tự theo ids; ids không đúng tập mọi hạng mục: false, không đổi gì', async () => {
+      const { logworkCategories } = await make();
+      const a = (await logworkCategories.add('A'))!;
+      const b = (await logworkCategories.add('B'))!;
+      const c = (await logworkCategories.add('C'))!;
+      await logworkCategories.update(b.id, { active: false });
+      const inactiveB = { ...b, active: false };
+      expect(await logworkCategories.reorder([c.id, a.id, b.id])).toBe(true);
+      expect(await logworkCategories.list()).toEqual([c, a, inactiveB]);
+      for (const ids of [[a.id, b.id], [a.id, b.id, c.id, '999'], [a.id, a.id, b.id], [a.id, b.id, 'abc']]) {
+        expect(await logworkCategories.reorder(ids)).toBe(false);
+      }
+      expect(await logworkCategories.list()).toEqual([c, a, inactiveB]);
+      const d = (await logworkCategories.add('D'))!;
+      expect(await logworkCategories.list()).toEqual([c, a, inactiveB, d]);
     });
   });
 

@@ -26,7 +26,7 @@ function toEntry(r: Row): LogworkEntry {
 const MAX_INTEGER = 2_147_483_647;
 
 /** `lineId` là cột `id` (integer). Chuỗi không phải số hoặc vượt integer thì không khớp dòng nào, không gửi xuống DB. */
-function idOf(lineId: string): number | null {
+export function idOf(lineId: string): number | null {
   if (!/^\d{1,10}$/.test(lineId)) return null;
   const id = Number(lineId);
   return id <= MAX_INTEGER ? id : null;

@@ -25,9 +25,17 @@ const EMPLOYEES = FIXTURE_EMPLOYEES.map((e) =>
   e.personnelId === 'TNM002' ? { ...e, clickUpUserId: 'cu2', logworkRequired: false } : e,
 );
 
-function setup(date = DAY) {
-  const h = createHarness({ now: vn(date, '07:55'), employees: EMPLOYEES, logworkCutover: d(DAY), logworkCategories: CATEGORIES });
+/** Hạng mục `categories` do Admin thêm sẵn trong DB (#67). */
+async function setup(date = DAY, categories = CATEGORIES) {
+  const h = createHarness({ now: vn(date, '07:55'), employees: EMPLOYEES, logworkCutover: d(DAY) });
+  for (const name of categories) await h.repos.logworkCategories.add(name);
   return { h, sim: new SiteSim(h) };
+}
+
+/** Admin ngừng dùng hạng mục `name`. */
+async function deactivate(h: Awaited<ReturnType<typeof setup>>['h'], name: string) {
+  const category = (await h.repos.logworkCategories.list()).find((c) => c.name === name)!;
+  await h.repos.logworkCategories.update(category.id, { active: false });
 }
 
 /** Sáng đủ, vào ca chiều đúng giờ; trả màn Check-out chiều nhận lúc 17:30. */
@@ -39,7 +47,7 @@ async function untilCheckOut(sim: SiteSim, personnelId = 'TNM001', date = DAY) {
 }
 
 /** Chạy các job theo lịch tới `time` của ngày `date` (18:00 và 23:59 đọc lại logwork). */
-async function runJobsAt(h: ReturnType<typeof setup>['h'], date: string, time: string) {
+async function runJobsAt(h: Awaited<ReturnType<typeof setup>>['h'], date: string, time: string) {
   h.clock.set(vn(date, time));
   await h.jobs.tick();
 }
@@ -49,7 +57,7 @@ const entriesOf = (v: Parameters<typeof checkOutOf>[0]) =>
 
 describe('Logwork trên màn Check-out chiều (#58)', () => {
   it('thêm dòng: LogworkStatus Có, ClickUpTasks là nội dung dòng (không có giờ), màn trả về liệt kê dòng; sửa cập nhật; xóa dòng cuối về Không', async () => {
-    const { sim } = setup();
+    const { sim } = await setup();
     const shown = await untilCheckOut(sim);
     expect(checkOutOf(shown).logworkEditor).toEqual({ categories: CATEGORIES, entries: [] });
 
@@ -85,7 +93,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('check-out 17:45 khi chưa có logwork vẫn ghi Out, LogworkStatus Không, màn done mang form rỗng (cảnh báo)', async () => {
-    const { sim } = setup();
+    const { sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:45');
     const after = checkOutOf(await sim.pressPunch('TNM001', shown));
@@ -96,7 +104,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('có dòng trước khi check-out: check-out đặt Có, màn done liệt kê dòng', async () => {
-    const { sim } = setup();
+    const { sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
@@ -112,7 +120,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('18:40 sau check-out: màn vẫn có form, dòng thêm lúc 18:40 được lưu và tính Có; job 18:00 và 23:59 giữ Có; không đọc ClickUp', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:45');
     await sim.pressPunch('TNM001', shown);
@@ -136,7 +144,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('màn hết hạn (23:59, chưa check-out) vẫn có form và thêm được dòng; sang ngày sau thì không sửa được ngày cũ', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     await untilCheckOut(sim);
     sim.at(DAY, '23:59');
     const expired = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
@@ -155,7 +163,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('xóa dòng cuối trong lúc check-out đang ghi: LogworkStatus cuối là Không', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
@@ -190,7 +198,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('hạng mục ngoài danh sách bị từ chối: không lưu dòng, bản ghi không đổi', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     const before = await sim.record('TNM001', DAY);
@@ -202,7 +210,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('LogworkRequired = No: màn không có form, thêm dòng bị từ chối', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     const shown = await untilCheckOut(sim, 'TNM002');
     expect(checkOutOf(shown).logworkEditor).toBeNull();
     sim.at(DAY, '17:35');
@@ -213,7 +221,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('dữ liệu mang personnelId của người khác bị từ chối', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     const before = await sim.record('TNM001', DAY);
@@ -224,7 +232,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('sửa, xóa dòng không có của người đó ngày đó bị từ chối', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
@@ -237,7 +245,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('ngày trước cutover: giữ LogworkStatus và ClickUpTasks đã lưu từ ClickUp, không có form, thêm dòng bị từ chối', async () => {
-    const { h, sim } = setup(BEFORE);
+    const { h, sim } = await setup(BEFORE);
     const clickUp: DailyLogwork = {
       status: 'Có',
       lines: [{ time: parseLocalTime('09:00'), category: 'HR Bot', content: 'Soát design', status: 'Done' }],
@@ -265,7 +273,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
   });
 
   it('cả ngày sau cutover (check-out, thêm dòng, job 18:00 và 23:59) không đọc ClickUp', async () => {
-    const { h, sim } = setup();
+    const { h, sim } = await setup();
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
@@ -276,5 +284,61 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     await runJobsAt(h, DAY, '23:59');
     expect((await sim.record('TNM001', DAY))?.logworkStatus).toBe('Có');
     expect(h.logwork.calls).toEqual([]);
+  });
+});
+
+describe('Hạng mục logwork do Admin quản lý (#67)', () => {
+  it('hạng mục ngừng dùng: biến mất khỏi form thêm, dòng mới với nó bị từ chối, dòng đã có vẫn tính LogworkStatus', async () => {
+    const { h, sim } = await setup();
+    const shown = await untilCheckOut(sim);
+    sim.at(DAY, '17:35');
+    viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
+    await deactivate(h, 'HR Bot');
+
+    const view = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
+    expect(checkOutOf(view).logworkEditor?.categories).toEqual(['Internal']);
+    expect(entriesOf(view)).toEqual([LINE]);
+    expect(messageIn(await sim.pressAddLogwork('TNM001', view, { ...LINE, content: 'Dòng mới' }))).toBe(
+      'Choose a category from the list.',
+    );
+    expect((await h.repos.logworkEntries.listDay('TNM001', d(DAY))).map((e) => e.content)).toEqual([LINE.content]);
+
+    sim.at(DAY, '17:40');
+    await sim.pressPunch('TNM001', view);
+    await runJobsAt(h, DAY, '23:59');
+    expect(await sim.record('TNM001', DAY)).toMatchObject({
+      logworkStatus: 'Có',
+      clickUpTasks: 'HR Bot — Viết API logwork (Status: In Progress)',
+    });
+  });
+
+  it('sửa dòng có hạng mục ngừng dùng: giữ hạng mục đó và lưu được; đổi sang hạng mục ngừng dùng khác bị từ chối', async () => {
+    const { h, sim } = await setup(DAY, ['HR Bot', 'Internal', 'Meeting']);
+    const shown = await untilCheckOut(sim);
+    sim.at(DAY, '17:35');
+    const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
+    const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
+    await deactivate(h, 'HR Bot');
+    await deactivate(h, 'Meeting');
+
+    const edited = viewIn(await sim.pressEditLogwork('TNM001', added, lineId, { ...LINE, content: 'Xong API', status: 'Done' }));
+    expect(entriesOf(edited)).toEqual([{ category: 'HR Bot', content: 'Xong API', status: 'Done' }]);
+    expect((await sim.record('TNM001', DAY))?.clickUpTasks).toBe('HR Bot — Xong API (Status: Done)');
+
+    expect(messageIn(await sim.pressEditLogwork('TNM001', edited, lineId, { ...LINE, category: 'Meeting' }))).toBe(
+      'Choose a category from the list.',
+    );
+    expect(entriesOf(await sim.viewFor('TNM001', CHECK_OUT_PM(DAY)))).toEqual([
+      { category: 'HR Bot', content: 'Xong API', status: 'Done' },
+    ]);
+  });
+
+  it('không có hạng mục đang dùng: màn Check-out vẫn có form với danh sách rỗng, thêm dòng bị từ chối', async () => {
+    const { h, sim } = await setup(DAY, []);
+    const shown = await untilCheckOut(sim);
+    expect(checkOutOf(shown).logworkEditor).toEqual({ categories: [], entries: [] });
+    sim.at(DAY, '17:35');
+    expect(messageIn(await sim.pressAddLogwork('TNM001', shown, LINE))).toBe('Choose a category from the list.');
+    expect(await h.repos.logworkEntries.listDay('TNM001', d(DAY))).toEqual([]);
   });
 });

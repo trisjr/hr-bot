@@ -38,7 +38,7 @@ test('Head không có Unit không có Reports (khớp quyền của API)', async
 });
 
 test('Admin thấy đủ bảy mục', async () => {
-  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Overview', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Reports']);
+  expect(await renderShell(employee('Admin'))).toEqual(['Today', 'Overview', 'Approvals', 'Proxy punch', 'Export timesheet', 'Employees', 'Logwork categories', 'Reports']);
 });
 
 test('CEO không có Unit thấy Reports, không thấy Approvals hay trang Admin', async () => {

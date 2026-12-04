@@ -8,7 +8,7 @@ import type {
   ReportDto,
   TodayDto,
 } from '@hr-bot/contract';
-import { Hono, type HonoRequest } from 'hono';
+import { Hono, type Context, type HonoRequest } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { exportMonth } from '../bot/commands/export.js';
 import { REMOVED_VERB_MESSAGE, REMOVED_VERBS } from '../bot/action-data.js';
@@ -22,6 +22,7 @@ import { readSessionAndRenew } from '../site/session.js';
 import { resolveViewer, type Viewer } from '../site/viewer.js';
 import { ADMIN_ONLY, proxyOptions } from './admin.js';
 import { approvalDetailView } from './approvals.js';
+import { addCategory, categoryList, reorderCategories, updateCategory, type CategoryWrite } from './logwork-categories.js';
 import {
   addEmployee,
   canManageEmployees,
@@ -43,6 +44,7 @@ const BAD_MONTH = 'Month must be in YYYY-MM format, e.g. 2026-11.';
 const NO_FILE = 'No file selected.';
 const FILE_TOO_LARGE = 'File exceeds 2 MB.';
 const EMPLOYEE_NOT_FOUND = 'Employee not found.';
+const CATEGORY_NOT_FOUND = 'Category not found.';
 
 const invalid = (errors: string[]): EmployeeErrorDto => ({
   error: errors.length === 1 ? errors[0]! : `${errors.length} errors found, nothing was saved.`,
@@ -242,6 +244,38 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
     // Admin đã được middleware `/api/admin/*` bảo đảm; `exportMonth` nhận `MM/YYYY`.
     const result = await exportMonth(deps, c.get('viewer').employee!, `${match[2]}/${match[1]}`);
     return c.json(toActionDto(result));
+  });
+
+  // Hạng mục logwork (#67): chỉ Admin, qua middleware `/api/admin/*`.
+  const categoryReply = <T,>(c: Context<ApiEnv>, result: CategoryWrite<T>) => {
+    switch (result.kind) {
+      case 'ok':
+        return c.json(result.value as object);
+      case 'invalid':
+        return c.json({ error: result.error } satisfies ApiError, 400);
+      case 'not-found':
+        return c.json({ error: CATEGORY_NOT_FOUND } satisfies ApiError, 404);
+    }
+  };
+
+  app.get('/api/admin/logwork-categories', async (c) => c.json(await categoryList(deps)));
+
+  app.post('/api/admin/logwork-categories', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    return categoryReply(c, await addCategory(deps, body));
+  });
+
+  app.post('/api/admin/logwork-categories/reorder', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    return categoryReply(c, await reorderCategories(deps, body));
+  });
+
+  app.put('/api/admin/logwork-categories/:id', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    return categoryReply(c, await updateCategory(deps, c.req.param('id'), body));
   });
 
   // Đường dẫn /api lạ (sau lớp phiên): 404 JSON, không để rơi sang fallback của SPA.

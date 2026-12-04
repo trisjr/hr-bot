@@ -33,12 +33,9 @@ export interface HarnessOptions {
   ownerEmail?: string;
   /** Thứ 2 cutover logwork (ADR 0003). Mặc định `null`: mọi ngày đọc ClickUp (`logwork`). */
   logworkCutover?: LocalDate;
-  /** Hạng mục logwork. Mặc định `HARNESS_LOGWORK_CATEGORIES`. */
-  logworkCategories?: string[];
 }
 
 export const HARNESS_OWNER_EMAIL = 'owner@tenomad.com';
-export const HARNESS_LOGWORK_CATEGORIES = ['HR Bot', 'Internal'];
 
 /**
  * Dựng cả hệ thống trên bộ nhớ, dùng domain, báo cáo và exporter **thật**. `cards` là `LoggingCardSender`
@@ -76,10 +73,7 @@ export function createHarness(options: HarnessOptions) {
     goLiveDate,
     site: { baseUrl: 'https://hr.example.com', sessionSecret: 'harness-session-secret-0123456789ab' },
     ownerEmail: options.ownerEmail ?? HARNESS_OWNER_EMAIL,
-    logwork: {
-      cutoverDate: options.logworkCutover ?? null,
-      categories: options.logworkCategories ?? HARNESS_LOGWORK_CATEGORIES,
-    },
+    logwork: { cutoverDate: options.logworkCutover ?? null },
   };
   const dataRepos = {
     ...repos,
@@ -105,6 +99,7 @@ export function createHarness(options: HarnessOptions) {
     requests: dataRepos.requests,
     logs: dataRepos.logs,
     logworkEntries: dataRepos.logworkEntries,
+    logworkCategories: dataRepos.logworkCategories,
     botState: dataRepos.botState,
     config,
     refreshCache: () => cache.refresh(),

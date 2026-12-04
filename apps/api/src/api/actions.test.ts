@@ -2,7 +2,7 @@ import type { ActionResultDto, ViewDto } from '@hr-bot/contract';
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';
-import { createHarness, HARNESS_LOGWORK_CATEGORIES, type HarnessOptions } from '../jobs/testing/harness.js';
+import { createHarness, type HarnessOptions } from '../jobs/testing/harness.js';
 import { recordIdOf, type AttendanceRecord } from '../shared/model/attendance.js';
 import { parseLocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -198,6 +198,8 @@ describe('POST /api/actions', () => {
 describe('POST /api/actions: logwork (#58)', () => {
   test('addLogwork gửi JSON: trả màn Check-out chiều liệt kê dòng, không kèm người và ngày của dòng', async () => {
     const { h, post } = setup('17:40', { logworkCutover: D });
+    await h.repos.logworkCategories.add('HR Bot');
+    await h.repos.logworkCategories.add('Internal');
     const res = await post({
       verb: 'addLogwork',
       personnelId: 'TNM001',
@@ -216,7 +218,7 @@ describe('POST /api/actions: logwork (#58)', () => {
         shift: 'Chiều',
         logwork: null,
         logworkEditor: {
-          categories: HARNESS_LOGWORK_CATEGORIES,
+          categories: ['HR Bot', 'Internal'],
           entries: [{ lineId: expect.any(String) as string, category: 'HR Bot', content: 'Viết API logwork', status: 'In Progress' }],
         },
         state: { kind: 'open' },

@@ -87,16 +87,29 @@ async function writeEntry(deps: BotDeps, actor: Employee, a: LogworkWrite): Prom
 }
 
 /**
+ * Hạng mục ghi được: hạng mục đang dùng (`LogworkCategoryRepo`), hoặc khi sửa thì hạng mục hiện tại của dòng đó dù đã
+ * ngừng dùng hay đổi tên (#67). Xóa thì không kiểm tra.
+ */
+async function categoryAllowed(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<boolean> {
+  if (a.verb === 'deleteLogwork') return true;
+  const active = (await deps.logworkCategories.list()).filter((c) => c.active).map((c) => c.name);
+  if (active.includes(a.category)) return true;
+  if (a.verb !== 'editLogwork') return false;
+  const current = (await deps.logworkEntries.listDay(actor.personnelId, a.workDate)).find((e) => e.lineId === a.lineId);
+  return current?.category === a.category;
+}
+
+/**
  * Thêm, sửa, xóa dòng logwork của hôm nay trên màn Check-out chiều (ADR 0003), rồi tính lại `LogworkStatus` và
  * `ClickUpTasks` của ngày đó qua `writeDay`. Trả màn Check-out chiều của ngày đó.
  */
 export async function handleLogworkWrite(deps: BotDeps, actor: Employee, a: LogworkWrite): Promise<ActionResult> {
   const now = deps.clock.now();
-  const { cutoverDate, categories } = deps.config.logwork;
+  const { cutoverDate } = deps.config.logwork;
   if (!logworkApplies(actor)) return notice('You do not need to log work.');
   if (!logworkEnteredOnSite(cutoverDate, a.workDate)) return notice('Logwork for this day is read from ClickUp.');
   if (a.workDate !== localDateOf(now)) return notice('You can only change logwork for today.');
-  if (a.verb !== 'deleteLogwork' && !categories.includes(a.category)) return notice('Choose a category from the list.');
+  if (!(await categoryAllowed(deps, actor, a))) return notice('Choose a category from the list.');
   if (!(await writeEntry(deps, actor, a))) return notice('This logwork line no longer exists.');
 
   await logworkTurns.run(recordIdOf(a.workDate, actor.personnelId), async () => {
