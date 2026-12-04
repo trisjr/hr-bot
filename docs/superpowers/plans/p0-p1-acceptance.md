@@ -1,6 +1,6 @@
 # Nghiệm thu P0 và P1
 
-Người nghiệm thu: lead (Claude), ngày 26/11/2026. Nguồn DoD: [roadmap](2026-11-25-hr-bot-roadmap.md) mục 3–5.
+Người nghiệm thu: lead (Claude), ngày 26/11/2026. Nguồn DoD: [roadmap](2026-11-25-hr-portal-roadmap.md) mục 3–5.
 
 ## Kết luận
 

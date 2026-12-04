@@ -15,7 +15,7 @@ const MIN = 60_000;
 
 async function setup() {
   const clock = new FakeClock(T0);
-  const s = await createPgRepos({ db: await openTestDatabase(), exportsDir: mkdtempSync(join(tmpdir(), 'hr-bot-login-')), baseUrl: BASE, clock });
+  const s = await createPgRepos({ db: await openTestDatabase(), exportsDir: mkdtempSync(join(tmpdir(), 'hr-portal-login-')), baseUrl: BASE, clock });
   await s.writer.upsertEmployee(employee);
   await s.writer.upsertEmployee({ ...employee, personnelId: 'TNM002', email: 'off@tenomad.com', active: false });
   const kick = vi.fn();

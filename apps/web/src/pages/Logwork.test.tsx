@@ -1,4 +1,4 @@
-import type { ActionResultDto, LogworkMonthDto, LogworkPersonDto, MeDto } from '@hr-bot/contract';
+import type { ActionResultDto, LogworkMonthDto, LogworkPersonDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -32,7 +32,7 @@ const month = (over: Partial<LogworkMonthDto> = {}): LogworkMonthDto => ({
           addedAt: '2026-12-08T02:10:00.000Z',
           category: 'Dev',
           content: 'Build the logwork page',
-          links: ['https://github.com/tenomad/hr-bot/pull/1118'],
+          links: ['https://github.com/tenomad/hr-portal/pull/1118'],
         },
         {
           lineId: 'L2',
@@ -105,7 +105,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
   fireEvent.click(await screen.findByRole('option', { name: 'Review' }));
   fireEvent.change(within(form).getByRole('textbox', { name: 'Content' }), { target: { value: '  Review the leave flow  ' } });
   fireEvent.change(within(form).getByRole('textbox', { name: 'Links' }), {
-    target: { value: ' https://github.com/tenomad/hr-bot/pull/7 \n\nhttps://docs.example.com/a\n' },
+    target: { value: ' https://github.com/tenomad/hr-portal/pull/7 \n\nhttps://docs.example.com/a\n' },
   });
   fireEvent.click(within(form).getByRole('button', { name: 'Add line' }));
   await waitFor(() => expect(callsTo(mock, PAGE)).toHaveLength(2));
@@ -117,7 +117,7 @@ test('thêm dòng cho một ngày: gửi addLogwork với ngày đó rồi tải
     workDate: '2026-12-07',
     category: 'Review',
     content: 'Review the leave flow',
-    links: 'https://github.com/tenomad/hr-bot/pull/7\nhttps://docs.example.com/a',
+    links: 'https://github.com/tenomad/hr-portal/pull/7\nhttps://docs.example.com/a',
   });
 });
 
@@ -127,7 +127,7 @@ test('mỗi dòng hiện giờ thêm (dòng ghi bù kèm ngày) và link rút g�
   const lines = within(await screen.findByRole('list', { name: 'Logwork on 08/12/2026' })).getAllByRole('listitem');
   const [first, second] = lines.map((l) => within(l));
   expect(first!.getByText('09:10')).toBeInTheDocument();
-  expect(first!.getByRole('link', { name: 'PR #1118' })).toHaveAttribute('href', 'https://github.com/tenomad/hr-bot/pull/1118');
+  expect(first!.getByRole('link', { name: 'PR #1118' })).toHaveAttribute('href', 'https://github.com/tenomad/hr-portal/pull/1118');
   expect(second!.getByText('10/12 08:30')).toBeInTheDocument();
   expect(second!.getByRole('link', { name: 'docs.example.com/…/final-design-notes' })).toHaveAttribute(
     'href',

@@ -3,7 +3,7 @@
  * Không có `--apply` thì chỉ kiểm file và in tóm tắt, không mở DB.
  * Có `--apply` thì kết nối `DATABASE_URL` và chạy migration (tạo schema nếu chưa có).
  *
- *   pnpm --filter @hr-bot/api import:hr --employees nv.csv --leaves nghi.csv --holidays le.csv --apply
+ *   pnpm --filter @hr-portal/api import:hr --employees nv.csv --leaves nghi.csv --holidays le.csv --apply
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

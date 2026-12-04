@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node ≥ 24, TypeScript, Vitest, zod, `hono` 4, `@hono/node-server` 1, `openid-client` 6, Microsoft Graph, Power Automate.
 
-**Spec:** [2026-11-30-power-automate-site-design.md](../specs/2026-11-30-power-automate-site-design.md). Mọi quy tắc không nhắc tới ở đó lấy theo [design gốc](../specs/2026-11-25-hr-bot-design.md).
+**Spec:** [2026-11-30-power-automate-site-design.md](../specs/2026-11-30-power-automate-site-design.md). Mọi quy tắc không nhắc tới ở đó lấy theo [design gốc](../specs/2026-11-25-hr-portal-design.md).
 
 ## Global Constraints
 
@@ -20,7 +20,7 @@
 - Mọi chuỗi đưa vào HTML đều phải được escape (dùng `html` của `hono/html`, không ghép chuỗi tay).
 - Câu chữ hiển thị viết bằng tiếng Việt. Giờ hiển thị theo GMT+7, định dạng bằng `formatTime`, `formatDate`, `formatDateTime`.
 - Giữ giá trị `SourceAudit` `Tự bấm Teams` (đây là Choice đã có trên site; đổi tên phải migrate dữ liệu). Mốc bấm trên site vẫn ghi giá trị này.
-- Giữ nguyên các cột của `HR_Bot_State` trên SharePoint; chỉ bỏ phần code đọc ghi `CONVERSATION`.
+- Giữ nguyên các cột của `HR_Portal_State` trên SharePoint; chỉ bỏ phần code đọc ghi `CONVERSATION`.
 - Giai đoạn 1 không có giao diện cho `/baomuon`, `/dangkyot` và thẻ OT. Code nghiệp vụ của chúng vẫn giữ.
 - Mỗi task phải để build xanh: không được để code dang dở chờ task sau mới chạy được.
 
@@ -92,16 +92,16 @@
 
 Không có code. Đây là bước go/no-go thay cho spike Teams cũ.
 
-- [ ] **Step 1:** Chạy provisioning trên `HR-Bot-Dev` theo `scripts/provision/README.md`. Phải thấy list `HR_Notifications`.
+- [ ] **Step 1:** Chạy provisioning trên `HR-Portal-Dev` theo `scripts/provision/README.md`. Phải thấy list `HR_Notifications`.
 - [ ] **Step 2:** Tạo flow trên tài khoản của anh, đúng theo design mục 5.1:
-  - Trigger "When an item is created", site `HR-Bot-Dev`, list `HR_Notifications`.
+  - Trigger "When an item is created", site `HR-Portal-Dev`, list `HR_Notifications`.
   - Action "Post card in a chat or channel": Post as `Flow bot`, Post in `Chat with Flow bot`, Recipient = `Recipient`, Adaptive Card = `Card`.
   - "Update item": `Status = Đã gửi`.
   - Nhánh song song có *Configure run after = has failed* trên action gửi: "Update item" với `Status = Lỗi`, `Error` = `outputs` của action gửi.
 - [ ] **Step 3:** Tạo tay một item với `Recipient` là UPN của anh và `Card` là thẻ mẫu dưới đây. Kết quả cần thấy: tin nhắn từ "Workflows" đến, nút mở đúng link, item chuyển `Đã gửi`. Ghi lại số phút từ lúc tạo item tới lúc tin nhắn đến.
   ```json
   {"type":"AdaptiveCard","$schema":"http://adaptivecards.io/schemas/adaptive-card.json","version":"1.4",
-   "body":[{"type":"TextBlock","text":"HR Bot: thử thông báo","weight":"Bolder","wrap":true}],
+   "body":[{"type":"TextBlock","text":"HR Portal: thử thông báo","weight":"Bolder","wrap":true}],
    "actions":[{"type":"Action.OpenUrl","title":"Mở trang","url":"https://example.com/"}]}
   ```
 - [ ] **Step 4:** Tạo item với `Recipient = khong-ton-tai@tenomad.com`. Kết quả cần thấy: item chuyển `Lỗi` và `Error` có nội dung.
@@ -155,7 +155,7 @@ Không có code. Đây là bước go/no-go thay cho spike Teams cũ.
     - `REPORT` → `${base}/bao-cao/ngay/${workDate}` hoặc `${base}/bao-cao/tuan/${workDate}`
     - `EXPORT_READY` → `url` giữ nguyên
     - `ADMIN_ALERT` → `${base}/bao-cao/ngay/${workDate}`
-  - `notificationCard`: TextBlock đầu đậm, có tiền tố `HR Bot: `, và đúng một nút `Action.OpenUrl` trỏ tới `linkFor`. Câu chữ:
+  - `notificationCard`: TextBlock đầu đậm, có tiền tố `HR Portal: `, và đúng một nút `Action.OpenUrl` trỏ tới `linkFor`. Câu chữ:
 
     | Kind | Tiêu đề | Dòng nội dung | Nút |
     | :--- | :--- | :--- | :--- |
@@ -457,7 +457,7 @@ Không có code. Đây là bước go/no-go thay cho spike Teams cũ.
   - UAT #7: 25 `POST /action` `punch confirm` song song qua `createSite(...).request` → đúng 25 bản ghi, không lượt nào lỗi.
   - `src/service.test.ts`: `buildService` trên fake site, chạy slot `CHECK_IN_AM` → `HR_Notifications` có đúng một item cho mỗi người nhận, `Recipient` là email của họ.
 - [ ] **Step 3:** Chạy `TZ=UTC pnpm test`, `pnpm typecheck`, `pnpm lint`. Trên site dev chạy `pnpm stress`.
-- [ ] **Step 4: Chạy tay trên `HR-Bot-Dev` và VPS** (Caddy: `reverse_proxy 127.0.0.1:<PORT>`). Ghi lại từng mục:
+- [ ] **Step 4: Chạy tay trên `HR-Portal-Dev` và VPS** (Caddy: `reverse_proxy 127.0.0.1:<PORT>`). Ghi lại từng mục:
   - 08:00 thông báo tới điện thoại, link mở đúng trang Hôm nay sau khi đăng nhập.
   - Check-in trên điện thoại.
   - 18:00 có thông báo giải trình; nộp giải trình; Head nhận thông báo và duyệt trên site.
@@ -474,11 +474,11 @@ Ngày 30/11/2026: Task 1, 3–11 do subagent làm, mỗi task có review riêng.
 
 ### Chờ anh làm tay
 
-- Task 2: provisioning `HR_Notifications` trên `HR-Bot-Dev`, dựng flow, đo độ trễ.
+- Task 2: provisioning `HR_Notifications` trên `HR-Portal-Dev`, dựng flow, đo độ trễ.
 - Task 6 Step 6: đăng nhập Entra thật.
 - Task 11 Step 3 (`pnpm stress` trên site dev) và Step 4 (chạy tay trên VPS).
 
-Task 11 Step 4, chạy trên `HR-Bot-Dev` và VPS (Caddy: `reverse_proxy 127.0.0.1:<PORT>`), ghi kết quả từng mục:
+Task 11 Step 4, chạy trên `HR-Portal-Dev` và VPS (Caddy: `reverse_proxy 127.0.0.1:<PORT>`), ghi kết quả từng mục:
 
 - [ ] 08:00 thông báo tới điện thoại, link mở đúng trang Hôm nay sau khi đăng nhập.
 - [ ] Check-in trên điện thoại.

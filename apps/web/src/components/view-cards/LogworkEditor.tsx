@@ -1,4 +1,4 @@
-import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto } from '@hr-bot/contract';
+import type { CheckOutViewDto, LogworkEditorDto, LogworkEntryDto } from '@hr-portal/contract';
 import { AlertTriangleIcon, ClipboardListIcon, LinkIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 

@@ -8,7 +8,7 @@ import type {
   MeDto,
   ReportDto,
   TodayDto,
-} from '@hr-bot/contract';
+} from '@hr-portal/contract';
 import { Hono, type Context, type HonoRequest } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { exportMonth } from '../bot/commands/export.js';

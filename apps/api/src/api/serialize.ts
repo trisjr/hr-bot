@@ -8,7 +8,7 @@ import type {
   LogworkEditorDto,
   LogworkEntryDto,
   ViewDto,
-} from '@hr-bot/contract';
+} from '@hr-portal/contract';
 import type {
   ActionResult,
   ApprovalPunches,

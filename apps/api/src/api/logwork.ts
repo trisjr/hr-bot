@@ -1,4 +1,4 @@
-import type { LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-bot/contract';
+import type { LogworkDayDto, LogworkMonthDto, LogworkPersonDto } from '@hr-portal/contract';
 import { logworkDayBlock } from '../bot/handlers/logwork.js';
 import { leaveFor } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';

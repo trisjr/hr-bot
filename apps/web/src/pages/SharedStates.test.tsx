@@ -1,4 +1,4 @@
-import type { MeDto } from '@hr-bot/contract';
+import type { MeDto } from '@hr-portal/contract';
 import { screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { json, memberMe, mockApi, renderRoute } from '@/test-utils';

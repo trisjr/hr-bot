@@ -1,4 +1,4 @@
-import type { ActionResultDto } from '@hr-bot/contract';
+import type { ActionResultDto } from '@hr-portal/contract';
 import { AlertTriangleIcon, CalendarIcon, DownloadIcon, FileSpreadsheetIcon, Loader2Icon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';

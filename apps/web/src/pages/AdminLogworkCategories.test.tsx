@@ -1,4 +1,4 @@
-import type { LogworkCategoryDto, MeDto } from '@hr-bot/contract';
+import type { LogworkCategoryDto, MeDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -24,11 +24,11 @@ const table = () => screen.findByRole('region', { name: 'Logwork categories' });
 const rowOf = async (name: string) => within(await table()).getByRole('row', { name: new RegExp(`^${name}\\b`) });
 
 test('hiện hạng mục theo thứ tự với trạng thái', async () => {
-  setup([cat('1', 'HR Bot'), cat('2', 'Internal', false)]);
+  setup([cat('1', 'HR Portal'), cat('2', 'Internal', false)]);
   renderRoute(PATH);
   const rows = within(await table()).getAllByRole('row');
   expect(rows).toHaveLength(3);
-  expect(within(rows[1]!).getByText('HR Bot')).toBeInTheDocument();
+  expect(within(rows[1]!).getByText('HR Portal')).toBeInTheDocument();
   expect(within(rows[1]!).getByText('Active')).toBeInTheDocument();
   expect(within(rows[2]!).getByText('Internal')).toBeInTheDocument();
   expect(within(rows[2]!).getByText('Inactive')).toBeInTheDocument();
@@ -51,7 +51,7 @@ test('danh sách rỗng hiện hướng dẫn', async () => {
 });
 
 test('thêm hạng mục: gửi tên, đóng dialog, danh sách tải lại', async () => {
-  const s = setup([cat('1', 'HR Bot')], adminMe, {
+  const s = setup([cat('1', 'HR Portal')], adminMe, {
     [`POST ${API}`]: () => {
       s.set([...s.current(), cat('2', 'Internal')]);
       return json(cat('2', 'Internal'));
@@ -70,43 +70,43 @@ test('thêm hạng mục: gửi tên, đóng dialog, danh sách tải lại', as
 });
 
 test('thêm hạng mục trùng: hiện lỗi server trong dialog', async () => {
-  setup([cat('1', 'HR Bot')], adminMe, {
-    [`POST ${API}`]: () => json({ error: 'Category "hr bot" already exists.' }, 400),
+  setup([cat('1', 'HR Portal')], adminMe, {
+    [`POST ${API}`]: () => json({ error: 'Category "hr portal" already exists.' }, 400),
   });
   renderRoute(PATH);
   fireEvent.click(await screen.findByRole('button', { name: 'Add category' }));
   const dialog = await screen.findByRole('dialog', { name: 'Add category' });
-  fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'hr bot' } });
+  fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'hr portal' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save category' }));
-  expect(await within(dialog).findByText('Category "hr bot" already exists.')).toBeInTheDocument();
+  expect(await within(dialog).findByText('Category "hr portal" already exists.')).toBeInTheDocument();
 });
 
 test('đổi tên: dialog điền sẵn tên, gửi PUT với tên mới', async () => {
-  const s = setup([cat('1', 'HR Bot')], adminMe, {
+  const s = setup([cat('1', 'HR Portal')], adminMe, {
     [`PUT ${API}/1`]: () => {
-      s.set([cat('1', 'HR Portal')]);
-      return json(cat('1', 'HR Portal'));
+      s.set([cat('1', 'Payroll')]);
+      return json(cat('1', 'Payroll'));
     },
   });
   renderRoute(PATH);
-  fireEvent.click(within(await rowOf('HR Bot')).getByRole('button', { name: 'Rename HR Bot' }));
+  fireEvent.click(within(await rowOf('HR Portal')).getByRole('button', { name: 'Rename HR Portal' }));
   const dialog = await screen.findByRole('dialog', { name: 'Rename category' });
   const input = within(dialog).getByLabelText('Name');
-  expect(input).toHaveValue('HR Bot');
-  fireEvent.change(input, { target: { value: 'HR Portal' } });
+  expect(input).toHaveValue('HR Portal');
+  fireEvent.change(input, { target: { value: 'Payroll' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'HR Portal' });
-  expect(await within(await table()).findByText('HR Portal')).toBeInTheDocument();
+  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Payroll' });
+  expect(await within(await table()).findByText('Payroll')).toBeInTheDocument();
 });
 
 test('ngừng dùng và dùng lại gửi PUT active', async () => {
-  const s = setup([cat('1', 'HR Bot'), cat('2', 'Internal', false)], adminMe, {
-    [`PUT ${API}/1`]: () => json(cat('1', 'HR Bot', false)),
+  const s = setup([cat('1', 'HR Portal'), cat('2', 'Internal', false)], adminMe, {
+    [`PUT ${API}/1`]: () => json(cat('1', 'HR Portal', false)),
     [`PUT ${API}/2`]: () => json(cat('2', 'Internal')),
   });
   renderRoute(PATH);
-  fireEvent.click(within(await rowOf('HR Bot')).getByRole('button', { name: 'Deactivate HR Bot' }));
+  fireEvent.click(within(await rowOf('HR Portal')).getByRole('button', { name: 'Deactivate HR Portal' }));
   await waitFor(() => expect(callsTo(s.mock, `PUT ${API}/1`)).toHaveLength(1));
   expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ active: false });
   fireEvent.click(within(await rowOf('Internal')).getByRole('button', { name: 'Reactivate Internal' }));

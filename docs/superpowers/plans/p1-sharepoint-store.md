@@ -2,7 +2,7 @@
 
 > Lead duyệt plan rồi em mới code. Các bước dùng checkbox (`- [ ]`) để đánh dấu tiến độ.
 
-**Goal:** Cài 7 repo và `ExportStore` trên Microsoft Graph, đúng hành vi của fake trong `src/shared/fakes/`. Không mất lượt bấm khi 25 lượt ghi chạy song song. Có script provisioning idempotent cho `HR-Bot-Dev`.
+**Goal:** Cài 7 repo và `ExportStore` trên Microsoft Graph, đúng hành vi của fake trong `src/shared/fakes/`. Không mất lượt bấm khi 25 lượt ghi chạy song song. Có script provisioning idempotent cho `HR-Portal-Dev`.
 
 **Architecture:**
 - Một bảng schema khai báo (`src/data/schema.ts`) là nguồn duy nhất cho tên cột, kiểu cột, index, unique, codec. Provisioning và repo đều đọc bảng này.
@@ -13,8 +13,8 @@
 **Tech Stack:** TypeScript, vitest, zod (validate item đọc về), `@azure/identity` (`ClientSecretCredential`), `fetch` của Node 24. Không dùng Graph SDK.
 
 **Spec:**
-- [design](../specs/2026-11-25-hr-bot-design.md): mục 3; mục 5 (Ghi đồng thời, Ghi log điều chỉnh, Thẻ không thiếu không trùng, Dữ liệu nền); mục 6 (toàn bộ, gồm Cột chung, Quy mô, Cột ngày); mục 14 (E1b).
-- [roadmap](2026-11-25-hr-bot-roadmap.md) mục 5, phần `sharepoint-store`.
+- [design](../specs/2026-11-25-hr-portal-design.md): mục 3; mục 5 (Ghi đồng thời, Ghi log điều chỉnh, Thẻ không thiếu không trùng, Dữ liệu nền); mục 6 (toàn bộ, gồm Cột chung, Quy mô, Cột ngày); mục 14 (E1b).
+- [roadmap](2026-11-25-hr-portal-roadmap.md) mục 5, phần `sharepoint-store`.
 - [Quyết định vòng 1](p1-decisions.md): B1, B13, B14, C23, D7, D9, D10, G2.
 
 ## Global Constraints
@@ -25,7 +25,7 @@
   - comment của `ExportStore.save`: "trùng tên thì ném lỗi";
   - `createdAt` lấy từ cột `CreatedAt`, `updatedAt` lấy từ cột `UpdatedAt`.
 - Dependency lead thêm: `@azure/identity`. Không thêm biến môi trường mới; dùng `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `SHAREPOINT_SITE_ID` đã có.
-- Repo thật nhận `Clock` và ghi cột `CreatedAt`/`UpdatedAt` cho mọi list do bot ghi (`HR_Attendance_Records`, `HR_Requests`, `HR_Adjustment_Logs`, `HR_Bot_State`). Không đọc `Created`/`Modified`.
+- Repo thật nhận `Clock` và ghi cột `CreatedAt`/`UpdatedAt` cho mọi list do bot ghi (`HR_Attendance_Records`, `HR_Requests`, `HR_Adjustment_Logs`, `HR_Portal_State`). Không đọc `Created`/`Modified`.
 - **Không cache gì**, kể cả dữ liệu nền (G2). Riêng ID của list và drive được tra 1 lần lúc khởi tạo: đó là cấu hình, không phải dữ liệu.
 - Truy vấn chỉ lọc trên cột đã index. Không bao giờ gửi `Prefer: HonorNonIndexedQueriesWarningMayFailRandomly`.
 - Cột Date-only:
@@ -59,8 +59,8 @@ Năm tình huống dưới đây dễ hỏng nhất và chưa có ở DoD. Mỗi
 | 25 lượt ghi song song, cùng 1 bản ghi và 25 bản ghi khác nhau, không mất và không ghi đè | 6 | `src/data/concurrency.test.ts`: `25 lượt vào 1 bản ghi qua 2 instance giữ đủ 25 marker (seed %i)`, `tranh nhau tạo mới và tranh nhau cập nhật đều được giải quyết`, `25 lượt vào 25 bản ghi khi bị 429 dồn dập (seed %i)`, `bỏ If-Match thì kịch bản 2 instance mất marker (chứng minh test bắt được lỗi thật)` |
 | Tạo mới bị lỗi trùng `Title`; cập nhật bị lỗi 412; gặp 429 có `Retry-After` | 2, 4, 5 | `tạo mới bị trùng Title thì đọc lại rồi cập nhật (status 400)` và `(status 409)`, `412 thì chạy lại fn với dữ liệu của writer kia`, `chờ đúng số giây của Retry-After rồi thành công` |
 | Mỗi dòng `HR_Adjustment_Logs` có đủ trường, gồm giá trị cũ và mới | 7 | `append ghi đủ 9 cột rồi đọc lại đúng` |
-| Provisioning chạy 2 lần trên `HR-Bot-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | 12 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `chạy lần hai không ghi gì; schema đủ list, index và unique`, `--check báo lệch, trả 1 và không ghi gì`. Trên site thật: các bước ở Task 14 |
-| Smoke test trên `HR-Bot-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | 13 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `smoke chạy đạt trên FakeGraph và dọn sạch dữ liệu thử`. Trên site thật: Task 14 |
+| Provisioning chạy 2 lần trên `HR-Portal-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | 12 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `chạy lần hai không ghi gì; schema đủ list, index và unique`, `--check báo lệch, trả 1 và không ghi gì`. Trên site thật: các bước ở Task 14 |
+| Smoke test trên `HR-Portal-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | 13 (code và test trên FakeGraph), 14 (chạy thật) | **Treo.** Trên FakeGraph: `smoke chạy đạt trên FakeGraph và dọn sạch dữ liệu thử`. Trên site thật: Task 14 |
 
 ## Cây file
 
@@ -99,7 +99,7 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `type ColumnType = 'text' | 'note' | 'number' | 'boolean' | 'dateOnly' | 'dateTime' | 'choice' | 'multiChoice' | 'json'`
   - `interface ColumnSpec { name: string; field: string | null; type: ColumnType; choices?: readonly string[]; indexed?: boolean; unique?: boolean; required?: boolean }`. `field = null` nghĩa là cột chỉ để ghi, không ánh xạ vào trường của model (ví dụ `CreatedAt` của attendance, `Kind`).
   - `interface ListSpec { name: ListName; template: 'genericList' | 'documentLibrary'; title: { indexed: boolean; unique: boolean; required: boolean }; columns: readonly ColumnSpec[] }`
-  - `type ListName = 'HR_Employees' | 'HR_Leaves' | 'HR_Holidays' | 'HR_Attendance_Records' | 'HR_Requests' | 'HR_Adjustment_Logs' | 'HR_Bot_State' | 'HR_Exports'`
+  - `type ListName = 'HR_Employees' | 'HR_Leaves' | 'HR_Holidays' | 'HR_Attendance_Records' | 'HR_Requests' | 'HR_Adjustment_Logs' | 'HR_Portal_State' | 'HR_Exports'`
   - `const SCHEMA: Record<ListName, ListSpec>`
   - `encodeField(col: ColumnSpec, value: unknown): unknown` (`null` vẫn giữ là `null` để xóa), `decodeField(col: ColumnSpec, raw: unknown): unknown` (`undefined` thành `null`/`0`/`false`/`[]`)
   - `encodeJson(value: unknown): string`, `decodeJson(text: string): unknown`, cùng `PAYLOAD_MAX_CHARS = 60_000`
@@ -108,7 +108,7 @@ Test đặt cạnh file nguồn (`*.test.ts`).
   - `HR_Requests`: `Title` (unique), `WorkDate`, `PersonnelID`.
   - `HR_Adjustment_Logs`: `At`.
   - `HR_Leaves`: `Date`, `PersonnelID`. `HR_Holidays`: `Date`.
-  - `HR_Bot_State`: `Title` (unique), `Kind`, `WorkDate`.
+  - `HR_Portal_State`: `Title` (unique), `Kind`, `WorkDate`.
   - `HR_Employees`: `PersonnelID` và `Email` unique.
   - `Title` không bắt buộc ở 3 list HR nhập. `Unit` là `text`. `SourceAudit`, `Flags` là `multiChoice`. `Payload` là `json`. 4 list do bot ghi có thêm `CreatedAt` và `UpdatedAt`.
 
@@ -449,9 +449,9 @@ Test đặt cạnh file nguồn (`*.test.ts`).
 - [x] **Step 3:** Chạy `pnpm test scripts/provision/smoke.test.ts`. Kỳ vọng PASS.
 - [x] **Step 4:** Commit `feat(provision): add sharepoint smoke test script`.
 
-### Task 14: Chạy trên `HR-Bot-Dev` *(cần E1b)*
+### Task 14: Chạy trên `HR-Portal-Dev` *(cần E1b)*
 
-Treo cho tới khi IT đã consent, cấp `Sites.Selected` role `fullcontrol` trên `HR-Bot-Dev`, và đặt Regional Settings là UTC+07:00.
+Treo cho tới khi IT đã consent, cấp `Sites.Selected` role `fullcontrol` trên `HR-Portal-Dev`, và đặt Regional Settings là UTC+07:00.
 
 - [ ] **Step 1:** Điền `.env` (không commit). Chạy `tsx scripts/provision/provision.ts`.
   - Trả 2 thì nhờ chủ site làm các bước `manual` trong README, rồi chạy lại.
@@ -487,7 +487,7 @@ Treo cho tới khi IT đã consent, cấp `Sites.Selected` role `fullcontrol` tr
 - `AdjustmentLogRepo.listInRange` lọc theo `At` như contract. Sheet `Nhat_Ky_Dieu_Chinh` cần lọc theo ngày của RecordID (design mục 12), nên `reports-export` phải gọi với khoảng `At` rộng hơn (từ đầu tháng tới hiện tại) rồi tự lọc.
 - `HR_Exports` dùng drive của chính thư viện đó; file nằm ở thư mục gốc.
 - Lần ghi đã vào SharePoint nhưng response trả 429/503 rồi được thử lại: POST trùng thì bị coi là trùng `Title`, PATCH thì nhận 412. Cả hai trường hợp đều đọc lại và chạy `fn` trên chính kết quả của mình. Với `fn` đặt giá trị tuyệt đối (ghi mốc giờ) thì không sao. Với `fn` cộng dồn thì bị cộng 2 lần. Hai mã này thường có nghĩa là request bị từ chối trước khi xử lý, nên em chấp nhận rủi ro này. Nơi gọi nên viết `fn` dạng đặt giá trị.
-- Mặc định của cột Yes/No gửi qua Graph là `defaultValue: { value: '1' }` (SharePoint lưu Yes/No là `1`/`0`). Chưa xác minh Graph nhận `'1'` hay `'true'`; smoke không kiểm, phải kiểm tay trên site thật (bước 3 của "Việc còn phải chạy trên `HR-Bot-Dev`").
+- Mặc định của cột Yes/No gửi qua Graph là `defaultValue: { value: '1' }` (SharePoint lưu Yes/No là `1`/`0`). Chưa xác minh Graph nhận `'1'` hay `'true'`; smoke không kiểm, phải kiểm tay trên site thật (bước 3 của "Việc còn phải chạy trên `HR-Portal-Dev`").
 - Tên test viết tiếng Việt, thống nhất với `src/shared/` (lead chốt ở `p1-decisions.md` phần J). Bảng DoD ở trên dùng tên thật; tên tiếng Anh trong các task và Review Focus giữ nguyên để tra cứu.
 
 ## Kết quả DoD
@@ -510,8 +510,8 @@ Mọi bằng chứng bên dưới chạy trên FakeGraph. Chưa có lệnh nào 
 | 25 lượt ghi song song, cùng 1 bản ghi và 25 bản ghi khác nhau, không mất, không ghi đè | **Đạt** (trên FakeGraph) | `concurrency.test.ts`, 13 test: 2 instance (hàng đợi và GraphClient riêng) × 5 seed, mỗi seed khẳng định có xung đột thật (trùng `Title` hoặc 412) và đủ 25 marker; ca ép tranh tạo mới rồi tranh cập nhật (đúng 1 POST trùng, ≥1 lần 412); 25 bản ghi khác nhau dưới 10 lần 429 × 5 seed; ca đối chứng bỏ `If-Match` thì mất marker |
 | Tạo mới bị lỗi trùng `Title`; cập nhật bị lỗi 412; gặp 429 có `Retry-After` | **Đạt** (trên FakeGraph) | `list-store.test.ts` > `tạo mới bị trùng Title thì đọc lại rồi cập nhật (status 400)` và `(status 409)`; `attendance-repo.test.ts` > `412 thì chạy lại fn với dữ liệu của writer kia`; `request-repo.test.ts` > `mutate kèm If-Match và vượt qua 412`; `graph-client.test.ts` > `chờ đúng số giây của Retry-After rồi thành công`, `Retry-After dạng HTTP-date tính theo clock` |
 | Mỗi dòng `HR_Adjustment_Logs` có đủ trường, gồm giá trị cũ và mới | **Đạt** (trên FakeGraph) | `adjustment-log-repo.test.ts` > `append ghi đủ 9 cột rồi đọc lại đúng` (kể cả `oldValue = null`, `reason = null`), `append thử lại 429 nhưng không thử lại 503` |
-| Provisioning chạy 2 lần trên `HR-Bot-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | **Treo** (chờ E1b) | Code và test trên FakeGraph xong: `provision.test.ts`, 11 test, gồm `chạy lần hai không ghi gì; schema đủ list, index và unique` và `Graph nhận PATCH cột mà không áp dụng thì báo chưa áp dụng và trả 1`. Phần chạy thật là Task 14 bước 1–3 |
-| Smoke test trên `HR-Bot-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | **Treo** (chờ E1b) | `smoke.test.ts` > `smoke chạy đạt trên FakeGraph và dọn sạch dữ liệu thử` (12 bước đều đạt), `smoke báo lỗi khi Title chưa bật unique`. Phần chạy thật là Task 14 bước 4–6 |
+| Provisioning chạy 2 lần trên `HR-Portal-Dev` không lỗi; schema đủ, index và unique đúng *(cần E1b)* | **Treo** (chờ E1b) | Code và test trên FakeGraph xong: `provision.test.ts`, 11 test, gồm `chạy lần hai không ghi gì; schema đủ list, index và unique` và `Graph nhận PATCH cột mà không áp dụng thì báo chưa áp dụng và trả 1`. Phần chạy thật là Task 14 bước 1–3 |
+| Smoke test trên `HR-Portal-Dev`: tạo, đọc, cập nhật kèm ETag 1 bản ghi *(cần E1b)* | **Treo** (chờ E1b) | `smoke.test.ts` > `smoke chạy đạt trên FakeGraph và dọn sạch dữ liệu thử` (12 bước đều đạt), `smoke báo lỗi khi Title chưa bật unique`. Phần chạy thật là Task 14 bước 4–6 |
 
 ### Roadmap mục 3, DoD chung
 
@@ -571,9 +571,9 @@ Cần chạy lại `pnpm test`, `pnpm typecheck`, `pnpm lint` trên bản cài �
 - **Smoke bước 7** thêm việc xóa giá trị bằng `null` và `[]`. Bước 8 kiểm `listConversations` bằng truy vấn `Kind = CONVERSATION`.
 - **Lệnh chạy script:** dùng `node --env-file=.env --import tsx …` theo cách của `scripts/spike`, thay cho `tsx …`.
 
-### Việc còn phải chạy trên `HR-Bot-Dev` (Task 14, cần E1b)
+### Việc còn phải chạy trên `HR-Portal-Dev` (Task 14, cần E1b)
 
-1. IT consent `Sites.Selected`, cấp role `fullcontrol` trên `HR-Bot-Dev`, đặt Regional Settings là UTC+07:00.
+1. IT consent `Sites.Selected`, cấp role `fullcontrol` trên `HR-Portal-Dev`, đặt Regional Settings là UTC+07:00.
 2. Chạy `provision.ts` tới khi trả 0 (làm các bước `LÀM TAY` trong `scripts/provision/README.md` nếu có). Chạy lại thì phải trả 0 và chỉ có GET. Chạy `--check` thì phải trả 0, với từng list in đủ số cột, index và unique.
 3. Nhờ HR nhập 1 ngày lễ thử. Chạy `smoke.ts` và ghi lại:
    - status và body của lỗi trùng `Title`;

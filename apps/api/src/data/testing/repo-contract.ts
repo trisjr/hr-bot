@@ -429,10 +429,10 @@ export function describeRepoContract(
     const line = (patch: Partial<Omit<LogworkEntry, 'lineId'>> = {}): Omit<LogworkEntry, 'lineId'> => ({
       personnelId: 'TNM001',
       workDate: day,
-      category: 'HR Bot',
+      category: 'HR Portal',
       addedAt: new Date('2026-12-07T03:00:00Z'),
       content: 'Viết test',
-      links: ['https://github.com/tenomad/hr-bot/pull/1118'],
+      links: ['https://github.com/tenomad/hr-portal/pull/1118'],
       ...patch,
     });
 
@@ -524,24 +524,24 @@ export function describeRepoContract(
     test('add thêm vào cuối, đang dùng; list theo thứ tự hiển thị', async () => {
       const { logworkCategories } = await make();
       expect(await logworkCategories.list()).toEqual([]);
-      const a = await logworkCategories.add('HR Bot');
+      const a = await logworkCategories.add('HR Portal');
       const b = await logworkCategories.add('Internal');
-      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Bot', active: true });
+      expect(a).toEqual({ id: expect.any(String) as string, name: 'HR Portal', active: true });
       expect(b!.id).not.toBe(a!.id);
       expect(await logworkCategories.list()).toEqual([a, b]);
     });
 
     test('add tên đã có (không phân biệt hoa thường, kể cả hạng mục ngừng dùng): null, không thêm', async () => {
       const { logworkCategories } = await make();
-      const a = await logworkCategories.add('HR Bot');
+      const a = await logworkCategories.add('HR Portal');
       await logworkCategories.update(a!.id, { active: false });
-      expect(await logworkCategories.add('hr bot')).toBeNull();
+      expect(await logworkCategories.add('hr portal')).toBeNull();
       expect(await logworkCategories.list()).toEqual([{ ...a, active: false }]);
     });
 
     test('update đổi tên, ngừng dùng, dùng lại; giữ thứ tự', async () => {
       const { logworkCategories } = await make();
-      const a = await logworkCategories.add('HR Bot');
+      const a = await logworkCategories.add('HR Portal');
       const b = await logworkCategories.add('Internal');
       expect(await logworkCategories.update(a!.id, { name: 'HR Portal' })).toEqual({ ...a, name: 'HR Portal' });
       expect(await logworkCategories.update(a!.id, { active: false })).toEqual({ ...a, name: 'HR Portal', active: false });
@@ -552,9 +552,9 @@ export function describeRepoContract(
 
     test('update tên của hạng mục khác: duplicate; id không có: not-found; không đổi gì', async () => {
       const { logworkCategories } = await make();
-      const a = await logworkCategories.add('HR Bot');
+      const a = await logworkCategories.add('HR Portal');
       const b = await logworkCategories.add('Internal');
-      expect(await logworkCategories.update(b!.id, { name: 'hr bot' })).toBe('duplicate');
+      expect(await logworkCategories.update(b!.id, { name: 'hr portal' })).toBe('duplicate');
       for (const id of ['999999', 'abc', '', '99999999999']) {
         expect(await logworkCategories.update(id, { name: 'Khác' })).toBe('not-found');
       }

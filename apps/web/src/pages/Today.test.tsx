@@ -7,7 +7,7 @@ import type {
   MeDto,
   TodayDto,
   TodayPunchDto,
-} from '@hr-bot/contract';
+} from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, mainButtons, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -417,7 +417,7 @@ const LINE = {
   addedAt: '2026-12-01T02:10:00.000Z',
   category: 'Dev',
   content: 'Build the logwork form',
-  links: ['https://github.com/tenomad/hr-bot/pull/1118'],
+  links: ['https://github.com/tenomad/hr-portal/pull/1118'],
 };
 
 test('logwork trống: hiện cảnh báo, không có Check logwork, nút Check-out vẫn bấm được', async () => {
@@ -481,7 +481,7 @@ test('sửa dòng logwork gửi editLogwork với lineId và các trường mớ
   expect(content).toHaveValue('Build the logwork form');
   expect(within(form).getByRole('combobox', { name: 'Category' })).toHaveTextContent('Dev');
   const links = within(form).getByRole('textbox', { name: 'Links' });
-  expect(links).toHaveValue('https://github.com/tenomad/hr-bot/pull/1118');
+  expect(links).toHaveValue('https://github.com/tenomad/hr-portal/pull/1118');
   fireEvent.change(content, { target: { value: 'Build and test the logwork form' } });
   fireEvent.change(links, { target: { value: '' } });
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }));

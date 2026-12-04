@@ -13,25 +13,25 @@ Trên VPS (hoặc build ở nơi khác rồi chép `apps/web/dist` lên):
 ```bash
 git pull
 pnpm install --frozen-lockfile      # cài đủ, không dùng --prod: API chạy bằng tsx (devDependency)
-pnpm --filter @hr-bot/web build     # tạo apps/web/dist, gồm cả font self-hosted
+pnpm --filter @hr-portal/web build     # tạo apps/web/dist, gồm cả font self-hosted
 ```
 
 Dữ liệu nằm trong PostgreSQL, kết nối qua driver `pg` (thuần JS, không cần thư viện native). Cần một database rỗng và một user có quyền tạo bảng trong database đó, ví dụ trên chính VPS:
 
 ```bash
-sudo -u postgres createuser --pwprompt hrbot
-sudo -u postgres createdb --owner hrbot hr_bot
+sudo -u postgres createuser --pwprompt hrportal
+sudo -u postgres createdb --owner hrportal hr_portal
 ```
 
 Đã kiểm với PostgreSQL 17.
 
 `pnpm build` ở gốc repo là lệnh tương đương. Bản build chỉ có file tĩnh (không script inline; font nằm trong `dist/assets`, riêng subset cyrillic-ext đủ nhỏ nên Vite nhúng thành `data:` trong CSS), nên CSP chặt ở mục 6 dùng được.
 
-> **Không chạy `pnpm dev` trên VPS.** `dev-fake` nghe `127.0.0.1:3978`, đúng cổng Caddy proxy tới, và có `/dev-login` đăng nhập không cần mật khẩu. Script đã từ chối khi `APP_ENV` khác `development` hoặc `NODE_ENV=production`, nhưng đừng dựa vào đó: trên máy chủ chỉ chạy qua systemd (`hr-bot`).
+> **Không chạy `pnpm dev` trên VPS.** `dev-fake` nghe `127.0.0.1:3978`, đúng cổng Caddy proxy tới, và có `/dev-login` đăng nhập không cần mật khẩu. Script đã từ chối khi `APP_ENV` khác `development` hoặc `NODE_ENV=production`, nhưng đừng dựa vào đó: trên máy chủ chỉ chạy qua systemd (`hr-portal`).
 
 ## 2. Cấu hình và thư mục dữ liệu
 
-Đặt biến môi trường trong `/etc/hr-bot.env` (chủ `root`, quyền `600`, không commit). Đây là **chỗ duy nhất** giữ secret: service (systemd) và các script vận hành (mục 4) đều đọc file này, không tạo `apps/api/.env` trên VPS.
+Đặt biến môi trường trong `/etc/hr-portal.env` (chủ `root`, quyền `600`, không commit). Đây là **chỗ duy nhất** giữ secret: service (systemd) và các script vận hành (mục 4) đều đọc file này, không tạo `apps/api/.env` trên VPS.
 
 ```bash
 APP_ENV=production
@@ -39,8 +39,8 @@ GO_LIVE_DATE=2026-12-07
 SITE_BASE_URL=https://<subdomain>
 SESSION_SECRET=<openssl rand -hex 32>
 OWNER_EMAIL=<email Microsoft 365 của owner>
-DATABASE_URL=postgres://hrbot:<mật khẩu>@127.0.0.1:5432/hr_bot
-DATA_DIR=/var/lib/hr-bot
+DATABASE_URL=postgres://hrportal:<mật khẩu>@127.0.0.1:5432/hr_portal
+DATA_DIR=/var/lib/hr-portal
 NOTIFY_FLOW_URLS=<URL bản 1>,<URL bản 2>,...
 NOTIFY_FLOW_SECRET=<secret của flow>
 NOTIFY_ADMIN_CHAT_ID=<ID group chat Nhóm Admin>
@@ -51,28 +51,28 @@ Các biến còn lại (giờ ca, `PORT`, `WEB_DIST_DIR`) có mặc định, xem
 - `SITE_BASE_URL` phải trùng đúng origin người dùng gõ vào trình duyệt: mọi `POST` phải có `Origin` khớp nó, và link trong thông báo, link đăng nhập trỏ về đó.
 - `NOTIFY_FLOW_URLS`, `NOTIFY_FLOW_SECRET`, `NOTIFY_ADMIN_CHAT_ID`: cách dựng flow, lấy URL và ID group chat Nhóm Admin ở [power-automate-flow.md](power-automate-flow.md). URL flow là bí mật như secret.
 - `DATABASE_URL` dạng `postgres://user:pass@host:5432/db` (hoặc `postgresql://`). Mật khẩu có ký tự đặc biệt thì mã hóa URL (`@` thành `%40`).
-- **`DATA_DIR` dùng đường dẫn tuyệt đối, nằm trên đĩa bền** (không phải `/tmp`, không phải ổ tạm của nhà cung cấp). Mặc định `./data` tính từ thư mục chạy, mà `pnpm --filter @hr-bot/api ...` chạy trong `apps/api`, nên sẽ thành `/opt/hr-bot/apps/api/data`, lẫn với code. Thư mục chứa `exports/` (file xuất công).
-- Chỉ user `hrbot` đọc ghi được `DATA_DIR` (file xuất công có dữ liệu chấm công):
+- **`DATA_DIR` dùng đường dẫn tuyệt đối, nằm trên đĩa bền** (không phải `/tmp`, không phải ổ tạm của nhà cung cấp). Mặc định `./data` tính từ thư mục chạy, mà `pnpm --filter @hr-portal/api ...` chạy trong `apps/api`, nên sẽ thành `/opt/hr-portal/apps/api/data`, lẫn với code. Thư mục chứa `exports/` (file xuất công).
+- Chỉ user `hrportal` đọc ghi được `DATA_DIR` (file xuất công có dữ liệu chấm công):
 
 ```bash
-sudo install -d -o hrbot -g hrbot -m 700 /var/lib/hr-bot
+sudo install -d -o hrportal -g hrportal -m 700 /var/lib/hr-portal
 ```
 
 ## 3. Chạy API production
 
-Ví dụ unit systemd `/etc/systemd/system/hr-bot.service` (tự khởi động lại khi crash hoặc VPS reboot, log vào journal):
+Ví dụ unit systemd `/etc/systemd/system/hr-portal.service` (tự khởi động lại khi crash hoặc VPS reboot, log vào journal):
 
 ```ini
 [Unit]
-Description=HR bot
+Description=HR Portal
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=hrbot
-WorkingDirectory=/opt/hr-bot
-EnvironmentFile=/etc/hr-bot.env
-ExecStart=/usr/bin/pnpm --filter @hr-bot/api start
+User=hrportal
+WorkingDirectory=/opt/hr-portal
+EnvironmentFile=/etc/hr-portal.env
+ExecStart=/usr/bin/pnpm --filter @hr-portal/api start
 Restart=always
 RestartSec=5
 # API chờ tối đa 10 giây cho request đang chạy, rồi dừng jobs và dispatcher khi nhận SIGTERM.
@@ -83,8 +83,8 @@ WantedBy=multi-user.target
 ```
 
 ```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now hr-bot
-journalctl -u hr-bot -f
+sudo systemctl daemon-reload && sudo systemctl enable --now hr-portal
+journalctl -u hr-portal -f
 ```
 
 `pnpm start` chạy `NODE_ENV=production node --import tsx src/main.ts` trong `apps/api`. Service nghe `PORT` (mặc định 3978) trên mọi interface của máy; chặn cổng này ở firewall và chỉ mở 80/443 ra ngoài để Caddy là đường vào duy nhất.
@@ -95,22 +95,22 @@ journalctl -u hr-bot -f
 
 ## 4. Script vận hành
 
-Các script đọc cùng `/etc/hr-bot.env` với service và phải chạy dưới user `hrbot` (`DATA_DIR` thuộc `hrbot`). Cách gọn nhất là `systemd-run`, cho script đúng môi trường như service:
+Các script đọc cùng `/etc/hr-portal.env` với service và phải chạy dưới user `hrportal` (`DATA_DIR` thuộc `hrportal`). Cách gọn nhất là `systemd-run`, cho script đúng môi trường như service:
 
 ```bash
-hrbot() {  # hrbot <script> [tham số...]
-  sudo systemd-run --uid=hrbot --gid=hrbot --pty --wait --collect --quiet \
-    -p EnvironmentFile=/etc/hr-bot.env --working-directory=/opt/hr-bot \
-    /usr/bin/pnpm --filter @hr-bot/api "$@"
+hrportal() {  # hrportal <script> [tham số...]
+  sudo systemd-run --uid=hrportal --gid=hrportal --pty --wait --collect --quiet \
+    -p EnvironmentFile=/etc/hr-portal.env --working-directory=/opt/hr-portal \
+    /usr/bin/pnpm --filter @hr-portal/api "$@"
 }
 ```
 
-Script chạy trong `apps/api`, nên **đường dẫn file CSV phải là đường dẫn tuyệt đối**, và file phải đọc được bởi `hrbot` (ví dụ đặt ở `/var/lib/hr-bot/import/`). Dòng `.env not found. Continuing without it.` ở đầu là bình thường: trên VPS biến lấy từ `/etc/hr-bot.env`.
+Script chạy trong `apps/api`, nên **đường dẫn file CSV phải là đường dẫn tuyệt đối**, và file phải đọc được bởi `hrportal` (ví dụ đặt ở `/var/lib/hr-portal/import/`). Dòng `.env not found. Continuing without it.` ở đầu là bình thường: trên VPS biến lấy từ `/etc/hr-portal.env`.
 
 ### 4.1 Nạp dữ liệu lần đầu bằng `import:hr`
 
 ```
-pnpm --filter @hr-bot/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>]
+pnpm --filter @hr-portal/api import:hr [--employees <file>] [--leaves <file>] [--holidays <file>]
                                     [--delete-leaves <file>] [--delete-holidays <file>] [--apply]
 ```
 
@@ -151,11 +151,11 @@ Date,Name
 Lần đầu nên nạp trước khi bật service:
 
 ```bash
-hrbot import:hr --employees /var/lib/hr-bot/import/nhan-vien.csv --leaves /var/lib/hr-bot/import/nghi-phep.csv \
-  --holidays /var/lib/hr-bot/import/ngay-le.csv            # chạy thử, đọc tóm tắt
-hrbot import:hr --employees /var/lib/hr-bot/import/nhan-vien.csv --leaves /var/lib/hr-bot/import/nghi-phep.csv \
-  --holidays /var/lib/hr-bot/import/ngay-le.csv --apply    # ghi
-sudo systemctl enable --now hr-bot
+hrportal import:hr --employees /var/lib/hr-portal/import/nhan-vien.csv --leaves /var/lib/hr-portal/import/nghi-phep.csv \
+  --holidays /var/lib/hr-portal/import/ngay-le.csv            # chạy thử, đọc tóm tắt
+hrportal import:hr --employees /var/lib/hr-portal/import/nhan-vien.csv --leaves /var/lib/hr-portal/import/nghi-phep.csv \
+  --holidays /var/lib/hr-portal/import/ngay-le.csv --apply    # ghi
+sudo systemctl enable --now hr-portal
 ```
 
 Owner không cần có trong file nhân viên: `OWNER_EMAIL` luôn đăng nhập được.
@@ -176,17 +176,17 @@ Chưa có trang quản trị cho HR, nên sửa nhân viên, nghỉ phép, ngày
 Đăng nhập site phụ thuộc flow và Teams: flow lỗi thì người chưa có phiên không nhận được link (phiên còn hạn vẫn dùng bình thường). Owner có quyền SSH lấy link trực tiếp:
 
 ```
-pnpm --filter @hr-bot/api login-link <email>
+pnpm --filter @hr-portal/api login-link <email>
 ```
 
 ```bash
-hrbot login-link owner@congty.com
+hrportal login-link owner@congty.com
 ```
 
 - In ra một URL `<SITE_BASE_URL>/auth/verify?token=...`, **dùng một lần, hết hạn sau 10 phút**. Không gửi Teams, không tính giới hạn tốc độ. Link mới vô hiệu link cũ của cùng email.
 - Chỉ cấp cho nhân viên `Active` hoặc `OWNER_EMAIL`; email khác thì in lý do và thoát mã 1. Thiếu email: mã 2. Database chưa có schema: báo lỗi "Cơ sở dữ liệu chưa có schema".
 - Link là mật khẩu dùng một lần: chỉ đưa cho đúng người, qua kênh riêng.
-- Xem thông báo nào đang lỗi: mục "Thông báo gửi lỗi" trong báo cáo ngày của Admin, hoặc `journalctl -u hr-bot`.
+- Xem thông báo nào đang lỗi: mục "Thông báo gửi lỗi" trong báo cáo ngày của Admin, hoặc `journalctl -u hr-portal`.
 
 ## 5. Sao lưu
 
@@ -197,15 +197,15 @@ Service không tự sao lưu. Cần sao lưu hai thứ: database Postgres và th
 Ví dụ `pg_dump` mỗi ngày sau 01:00 giờ VN, giữ 30 bản, rồi `rclone` (remote `offsite` tới S3, Backblaze B2, Google Drive...) đẩy ra ngoài:
 
 ```bash
-# /etc/cron.d/hr-bot-backup  (giờ của cron theo múi giờ VPS; ví dụ VPS đặt Asia/Ho_Chi_Minh).
-# Chạy bằng root vì chỉ root đọc được /etc/hr-bot.env; tạo trước: sudo install -d -m 700 /var/lib/hr-bot-backups
-0 1 * * * root set -a; . /etc/hr-bot.env; pg_dump -Fc "$DATABASE_URL" -f /var/lib/hr-bot-backups/hr-bot-$(date +\%Y\%m\%d).dump && ls -1t /var/lib/hr-bot-backups/*.dump | tail -n +31 | xargs -r rm
-30 1 * * * root rclone copy /var/lib/hr-bot-backups offsite:hr-bot-backups && rclone copy /var/lib/hr-bot/exports offsite:hr-bot-exports
+# /etc/cron.d/hr-portal-backup  (giờ của cron theo múi giờ VPS; ví dụ VPS đặt Asia/Ho_Chi_Minh).
+# Chạy bằng root vì chỉ root đọc được /etc/hr-portal.env; tạo trước: sudo install -d -m 700 /var/lib/hr-portal-backups
+0 1 * * * root set -a; . /etc/hr-portal.env; pg_dump -Fc "$DATABASE_URL" -f /var/lib/hr-portal-backups/hr-portal-$(date +\%Y\%m\%d).dump && ls -1t /var/lib/hr-portal-backups/*.dump | tail -n +31 | xargs -r rm
+30 1 * * * root rclone copy /var/lib/hr-portal-backups offsite:hr-portal-backups && rclone copy /var/lib/hr-portal/exports offsite:hr-portal-exports
 ```
 
 `pg_dump` cho bản nhất quán khi service đang chạy. `rclone copy` không xóa ở đích, nên bản ngoài VPS giữ lâu hơn 30 ngày. Nếu dùng Postgres có sẵn sao lưu (dịch vụ managed, hoặc Dokploy), dùng sao lưu đó thay cho `pg_dump`.
 
-- **Khôi phục:** `sudo systemctl stop hr-bot`; `pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" <bản .dump>`; chép lại `exports/` nếu cần; `sudo systemctl start hr-bot`.
+- **Khôi phục:** `sudo systemctl stop hr-portal`; `pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" <bản .dump>`; chép lại `exports/` nếu cần; `sudo systemctl start hr-portal`.
 
 ## 6. Caddy: một origin, một cổng, header an toàn
 
@@ -255,8 +255,8 @@ Với monitor bên ngoài, đặt `GET /dang-nhap` mong đợi 200, hoặc `GET 
 ## 9. Cập nhật phiên bản
 
 ```bash
-cd /opt/hr-bot && git pull && pnpm install --frozen-lockfile && pnpm build
-sudo systemctl restart hr-bot
+cd /opt/hr-portal && git pull && pnpm install --frozen-lockfile && pnpm build
+sudo systemctl restart hr-portal
 ```
 
 Migration của DB chạy tự động khi khởi động. Phiên đăng nhập là cookie ký bằng `SESSION_SECRET`, nên giữ nguyên khóa này thì người dùng không bị đăng xuất khi restart. Thông báo đang `Chờ gửi` được gửi tiếp sau restart. API đọc `index.html` mỗi lần có request, nên bản build mới có hiệu lực ngay cả khi chưa restart; restart chỉ cần khi code API đổi.

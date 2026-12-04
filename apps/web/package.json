@@ -1,5 +1,5 @@
 {
-  "name": "@hr-bot/web",
+  "name": "@hr-portal/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/be-vietnam-pro": "^5.3.0",
     "@fontsource/chakra-petch": "^5.3.0",
-    "@hr-bot/contract": "workspace:*",
+    "@hr-portal/contract": "workspace:*",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.73.0",

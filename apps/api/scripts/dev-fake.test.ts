@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, MeDto } from '@hr-bot/contract';
+import type { ActionResultDto, MeDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';

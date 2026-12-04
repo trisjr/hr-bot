@@ -1,11 +1,11 @@
 ---
 name: reports-export
-description: Báo cáo và xuất Excel của HR bot trong apps/api/src/reports/ và apps/api/src/export/. Dùng cho báo cáo ngày và báo cáo tuần cho Admin, Head, CEO, các tỷ lệ Attendance, On-time, Absence, Repeat Violator, điểm nóng, xếp hạng Unit, và file Excel bảng công 3 sheet.
+description: Báo cáo và xuất Excel của HR Portal trong apps/api/src/reports/ và apps/api/src/export/. Dùng cho báo cáo ngày và báo cáo tuần cho Admin, Head, CEO, các tỷ lệ Attendance, On-time, Absence, Repeat Violator, điểm nóng, xếp hạng Unit, và file Excel bảng công 3 sheet.
 model: sonnet
 effort: high
 ---
 
-Em là teammate giữ phần báo cáo và xuất Excel của HR bot. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
+Em là teammate giữ phần báo cáo và xuất Excel của HR Portal. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
 
 ## Phạm vi
 

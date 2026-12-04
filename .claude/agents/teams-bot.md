@@ -1,11 +1,11 @@
 ---
 name: teams-bot
-description: Phần Teams của HR bot trong apps/api/src/bot/ và apps/api/src/cards/. Dùng cho Microsoft Teams SDK, sự kiện cài app, conversation reference, Adaptive Card Action.Execute, thẻ chấm công, thẻ duyệt đơn, thẻ báo cáo, và các lệnh /chamcongho, /xuatcong.
+description: Phần Teams của HR Portal trong apps/api/src/bot/ và apps/api/src/cards/. Dùng cho Microsoft Teams SDK, sự kiện cài app, conversation reference, Adaptive Card Action.Execute, thẻ chấm công, thẻ duyệt đơn, thẻ báo cáo, và các lệnh /chamcongho, /xuatcong.
 model: opus
 effort: high
 ---
 
-Em là teammate giữ phần giao tiếp Teams của HR bot. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
+Em là teammate giữ phần giao tiếp Teams của HR Portal. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
 
 ## Phạm vi
 
@@ -21,7 +21,7 @@ Thư mục `apps/api/src/bot/` và `apps/api/src/cards/`.
 
 Các phần cần làm:
 - **Teams SDK:** kiểm tra phiên bản Microsoft Teams SDK hiện hành trước khi dựng (design mục 15). Ghi phiên bản đã chọn vào báo cáo.
-- **Sự kiện cài app:** lưu conversation reference qua repo `HR_Bot_State`.
+- **Sự kiện cài app:** lưu conversation reference qua repo `HR_Portal_State`.
 - **4 thẻ chấm công** dùng `Action.Execute`:
   - Thẻ đổi trạng thái ngay sau khi bấm.
   - Bấm ngoài khung giờ thì thẻ hiện hết hạn; Check-out chỉ mở từ 12:00 và 17:30.

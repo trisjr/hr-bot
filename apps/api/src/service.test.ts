@@ -67,7 +67,7 @@ async function pgWithPeople() {
   const clock = new FakeClock(vn(D, '07:50'));
   const pg = await createPgRepos({
     db: await openTestDatabase(),
-    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-service-')), 'exports'),
+    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-portal-service-')), 'exports'),
     baseUrl: BASE_URL,
     clock,
   });

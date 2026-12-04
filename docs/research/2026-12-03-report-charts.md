@@ -35,7 +35,7 @@ Quy ước: **[đã kiểm]** là điều em đã đọc trong code hoặc ngu�
   - Attendance Rate đếm theo ca, bỏ P, Ô, L và ca đang mở khỏi mẫu số, trả kèm `openShifts` (`rates.ts:30-49`).
   - On-time Rate đếm theo mốc In (`rates.ts:51-55`).
   - Absence Rate: ca vắng P, KL, Ô, Ro trên ca theo lịch (`rates.ts:57-66`).
-- Design mục 11 không đặt mục tiêu (target) nào cho các tỷ lệ (`docs/superpowers/specs/2026-11-25-hr-bot-design.md:343-370`) **[đã kiểm]**. Bullet graph có vùng tốt/xấu cần anh cho ngưỡng (mục 9).
+- Design mục 11 không đặt mục tiêu (target) nào cho các tỷ lệ (`docs/superpowers/specs/2026-11-25-hr-portal-design.md:343-370`) **[đã kiểm]**. Bullet graph có vùng tốt/xấu cần anh cho ngưỡng (mục 9).
 
 ### 2.2 Báo cáo ngày
 
@@ -422,7 +422,7 @@ Desktop                                                       Mobile 390
 
 - **Lưới người × ngày** là thay đổi lớn nhất. Một màn thay cho list "Data Anomalies" và cho thấy ai lặp lại.
   - Mỗi ngày 2 ô (sáng, chiều), ghi mã `X`, `P`, `Ô`, `KL`, `L`, `Ro`, `Chờ`. Ca muộn là `X` với tone cảnh báo, ô bảng ghi "12 min". Ngày chưa tới để trống.
-  - Đây là bản rút gọn của sheet `Chi_Tiet_Thang` mà HR đã quen (design mục 12, `2026-11-25-hr-bot-design.md:406-408`).
+  - Đây là bản rút gọn của sheet `Chi_Tiet_Thang` mà HR đã quen (design mục 12, `2026-11-25-hr-portal-design.md:406-408`).
   - Lưới là `<table>` thật (hàng là người, cột là ngày/ca), nên tự nó là dạng thay thế cho trình đọc màn hình; màu chỉ là kênh phụ.
 - `breakdown` theo ngày: cột xếp chồng 4 phần; ngày còn ca mở có phần trống "open".
 - Leave theo loại chỉ có 3 số: đề xuất giữ ô số (mục 9).

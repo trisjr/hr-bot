@@ -1,5 +1,5 @@
 // Ca vắng lúc 08:30 và 14:00 (issue #36): thẻ vào Nhóm Admin, tin gộp cho Head, quyết định của Admin.
-import type { ActionResultDto, TodayDto, ViewDto } from '@hr-bot/contract';
+import type { ActionResultDto, TodayDto, ViewDto } from '@hr-portal/contract';
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { createApi } from '../api/app.js';

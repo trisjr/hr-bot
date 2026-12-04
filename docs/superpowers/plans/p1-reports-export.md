@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, vitest, `exceljs` (lead thêm vào `package.json`; Task 16 kiểm API của bản đã cài), date-fns qua `src/shared/time.ts`.
 
-**Spec:** [design](../specs/2026-11-25-hr-bot-design.md) (mục 6, 7, 11, 12 đã sửa theo quyết định vòng 1), [roadmap](2026-11-25-hr-bot-roadmap.md) (DoD `reports-export` ở mục 5), [spec gốc](../../requirements/HR-Bot-Dev-Spec-M365.md) mục 2.1–2.3 và 3.3, tổng hợp quyết định vòng 1 của lead ([p1-decisions.md](p1-decisions.md), các phần "Anh đã chốt", B, C, D, G, H).
+**Spec:** [design](../specs/2026-11-25-hr-portal-design.md) (mục 6, 7, 11, 12 đã sửa theo quyết định vòng 1), [roadmap](2026-11-25-hr-portal-roadmap.md) (DoD `reports-export` ở mục 5), [spec gốc](../../requirements/HR-Portal-Dev-Spec-M365.md) mục 2.1–2.3 và 3.3, tổng hợp quyết định vòng 1 của lead ([p1-decisions.md](p1-decisions.md), các phần "Anh đã chốt", B, C, D, G, H).
 
 ## Global Constraints
 

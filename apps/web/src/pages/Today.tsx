@@ -1,4 +1,4 @@
-import type { LeaveType, TodayDto, ViewDto } from '@hr-bot/contract';
+import type { LeaveType, TodayDto, ViewDto } from '@hr-portal/contract';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,

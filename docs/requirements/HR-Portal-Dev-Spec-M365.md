@@ -7,7 +7,7 @@
 | Thông tin tài liệu | Chi tiết |
 | :--- | :--- |
 | **Tên tài liệu** | **Yêu cầu Nghiệp vụ và Đặc tả Kỹ thuật Hệ thống HR Operations Bot – Tenomad (Dev Spec)** |
-| **Mã tài liệu** | `DEV-SPEC-TNM-HRBOT-2026-v1.0` |
+| **Mã tài liệu** | `DEV-SPEC-TNM-HRPORTAL-2026-v1.0` |
 | **Phiên bản** | **v1.0 (Official Technical Release - Pure Microsoft 365 & ClickUp)** |
 | **Ngày lập** | 25/11/2026 |
 | **Người đặt yêu cầu (Business Owner - BO)** | **Admin** (Bộ phận Quản trị / HR Admin Tenomad) |

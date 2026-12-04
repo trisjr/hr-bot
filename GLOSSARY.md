@@ -1,4 +1,4 @@
-# HR Bot
+# HR Portal
 
 Chấm công 2 ca mỗi ngày qua Teams, kiểm tra logwork, báo cáo và bảng công tháng cho Tenomad. Mỗi thuật ngữ ghi tên tiếng Việt dùng trong tài liệu, kèm tên tiếng Anh dùng trong code.
 

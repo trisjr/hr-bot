@@ -1,4 +1,4 @@
-import type { ApprovalViewDto } from '@hr-bot/contract';
+import type { ApprovalViewDto } from '@hr-portal/contract';
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,

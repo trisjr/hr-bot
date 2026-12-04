@@ -15,7 +15,7 @@ async function setup() {
   const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
   const s = await createPgRepos({
     db: await openTestDatabase(),
-    exportsDir: mkdtempSync(join(tmpdir(), 'hr-bot-login-link-')),
+    exportsDir: mkdtempSync(join(tmpdir(), 'hr-portal-login-link-')),
     baseUrl: BASE,
     clock,
   });

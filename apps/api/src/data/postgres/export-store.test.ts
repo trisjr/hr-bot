@@ -10,7 +10,7 @@ import { PgExportStore } from './export-store.js';
 const NAME = 'BangCong_2026-12_20261201-103000.xlsx';
 
 async function setup() {
-  const root = mkdtempSync(join(tmpdir(), 'hr-bot-exports-'));
+  const root = mkdtempSync(join(tmpdir(), 'hr-portal-exports-'));
   const dir = join(root, 'exports');
   mkdirSync(dir);
   const db = await openTestDatabase();

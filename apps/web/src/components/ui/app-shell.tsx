@@ -1,4 +1,4 @@
-import type { MeDto } from '@hr-bot/contract';
+import type { MeDto } from '@hr-portal/contract';
 import {
   BarChart3Icon,
   BuildingIcon,

@@ -356,7 +356,7 @@ describe('thiếu bản build', () => {
     const res = await get('/duyet');
     expect(res.status).toBe(503);
     expect(res.headers.get('Content-Type')).toContain('text/plain');
-    expect(await res.text()).toContain('pnpm --filter @hr-bot/web build');
+    expect(await res.text()).toContain('pnpm --filter @hr-portal/web build');
   });
 
   test('file tĩnh: 404', async () => {

@@ -52,7 +52,7 @@ Hai điểm hở nhỏ:
 
 **Tầng 3: cần truy vấn hoặc endpoint mới. Logic domain đã có, chủ yếu là gom và serialize.**
 
-- Phút thiếu hụt lũy kế tháng: tổng `shortfallMinutes` từ ngày 1 (glossary `MonthlyShortfall`, `GLOSSARY.md:55-57`). Cần đọc bản ghi từ đầu tháng. Quy ra công bằng `monthlyDeduction` (`apps/api/src/domain/deduction.ts:6-8`, design mục 7 `docs/superpowers/specs/2026-11-25-hr-bot-design.md:192`).
+- Phút thiếu hụt lũy kế tháng: tổng `shortfallMinutes` từ ngày 1 (glossary `MonthlyShortfall`, `GLOSSARY.md:55-57`). Cần đọc bản ghi từ đầu tháng. Quy ra công bằng `monthlyDeduction` (`apps/api/src/domain/deduction.ts:6-8`, design mục 7 `docs/superpowers/specs/2026-11-25-hr-portal-design.md:192`).
 - Ân hạn tuần này đã dùng chưa: theo định nghĩa "lần đầu trong tuần" là tuần chưa có đơn `LATE_GRACE` ở trạng thái Chờ duyệt hoặc Đã duyệt (design mục 7; hàm `isGraceEligible` ở `apps/api/src/domain/grace.ts:14-29`). Cần đọc đơn của tuần.
 - Ô từng ca và vi phạm của từng ngày trong tuần: `describeDay` (`apps/api/src/shared/ports/attendance-rules.ts:91`). Cần thêm nghỉ phép và đơn của tuần làm input.
 - Bức tranh vận hành trong ngày, dạng có cấu trúc:
@@ -77,7 +77,7 @@ Hai điểm hở nhỏ:
 ### 2.4 Ràng buộc mọi đề xuất phải giữ
 
 - Khung chưa mở không bao giờ có nút (`Today.tsx:60`; `docs/superpowers/specs/2026-11-30-power-automate-site-design.md:136`). Trang Hôm nay phải "mở thẳng đúng nút cần bấm" (`docs/superpowers/specs/2026-11-30-power-automate-site-design.md:163`). Vì vậy khối chấm công phải giữ vị trí đầu, nhất là trên điện thoại.
-- Mọi con số phút thiếu hụt hoặc công bị trừ trong tháng đang chạy phải ghi **tạm tính**. Ca đang mở, ca `Chờ giải trình` và đơn `LATE_GRACE` đang chờ đều được cộng tạm, rồi tính lại sau (`docs/superpowers/specs/2026-11-25-hr-bot-design.md:174`, mục "Đơn LATE_GRACE đang chờ duyệt").
+- Mọi con số phút thiếu hụt hoặc công bị trừ trong tháng đang chạy phải ghi **tạm tính**. Ca đang mở, ca `Chờ giải trình` và đơn `LATE_GRACE` đang chờ đều được cộng tạm, rồi tính lại sau (`docs/superpowers/specs/2026-11-25-hr-portal-design.md:174`, mục "Đơn LATE_GRACE đang chờ duyệt").
 - CEO không thấy tên. Head chỉ thấy Unit mình.
 - PA spec bảng 6.1 ghi Today có "logwork hôm nay" (`docs/superpowers/specs/2026-11-30-power-automate-site-design.md:122`). Hiện logwork chỉ nằm trong thẻ Check-out chiều, xem qua nút "Check logwork" (`apps/web/src/components/view-cards/PunchCards.tsx:289-399`), và `todayPage` gửi `logwork: null` (`today.ts:48`). Cần anh xác nhận cách hiểu (mục 7).
 - Giai đoạn 1 go-live 07/12. Chưa có `LATE_NOTICE` và OT, nên `OTMinutes` luôn bằng 0 (`docs/superpowers/specs/2026-11-30-power-automate-site-design.md:33-47`). Đề xuất về OT chưa có ý nghĩa ở giai đoạn này.

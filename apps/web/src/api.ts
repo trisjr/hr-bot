@@ -1,4 +1,4 @@
-import type { ApiError } from '@hr-bot/contract';
+import type { ApiError } from '@hr-portal/contract';
 
 /**
  * Lỗi HTTP của API: `message` là câu `error` server trả, `status` để trang phân biệt 403/404,

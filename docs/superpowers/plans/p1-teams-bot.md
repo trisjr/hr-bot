@@ -2,7 +2,7 @@
 
 > Cách thực thi do anh chọn lúc duyệt plan. Các bước dùng checkbox (`- [ ]`) để đánh dấu tiến độ.
 
-**Goal:** Dựng phần Teams của HR bot trong `src/bot/`, `src/cards/` và `appPackage/`:
+**Goal:** Dựng phần Teams của HR Portal trong `src/bot/`, `src/cards/` và `appPackage/`:
 - 4 thẻ chấm công và thẻ OT cuối tuần, dùng `Action.Execute`.
 - Thẻ giải trình, thẻ duyệt đơn, thẻ báo cáo và thẻ thông báo.
 - 4 lệnh `/baomuon`, `/dangkyot`, `/chamcongho`, `/xuatcong`.
@@ -19,8 +19,8 @@ Tất cả chạy đúng trên fake, đạt DoD `teams-bot` ở roadmap mục 5.
 **Tech Stack:** TypeScript (strict), vitest, zod, `@microsoft/teams.apps` và `@microsoft/teams.cards` 2.2.1. Lead thêm 2 gói này vào `package.json` (B18). Đây là bản `latest` trên npm ngày 25/11/2026, và đã đối chiếu với file `.d.ts` của đúng bản này.
 
 **Spec:**
-- [design](../specs/2026-11-25-hr-bot-design.md): mục 5, 7 (OT cuối tuần), 8, 9, 10 (ai đặt `LogworkStatus`), 11 (nơi nhận báo cáo).
-- [roadmap](2026-11-25-hr-bot-roadmap.md): mục 3 (DoD chung) và mục 5 phần `teams-bot`.
+- [design](../specs/2026-11-25-hr-portal-design.md): mục 5, 7 (OT cuối tuần), 8, 9, 10 (ai đặt `LogworkStatus`), 11 (nơi nhận báo cáo).
+- [roadmap](2026-11-25-hr-portal-roadmap.md): mục 3 (DoD chung) và mục 5 phần `teams-bot`.
 - [Quyết định vòng 1](p1-decisions.md): các phần "Anh đã chốt", B, C, D, G, H.
 - [Plan `attendance-rules`](p1-attendance-rules.md): chữ ký `GraceCheckInput`, `logworkStatusOf`, và các giả định G1, G5, G8 của module đó.
 - [team-conventions](../../agents/team-conventions.md), [GLOSSARY.md](../../../GLOSSARY.md).
@@ -90,7 +90,7 @@ Năm tình huống dễ hỏng nhất, mỗi tình huống có test ở task s�
 | 4 lệnh có test; `/chamcongho` và `/xuatcong` từ chối người không phải Admin; `/chamcongho` từ chối khi thiếu lý do | 13, 14, 15 | `/baomuon: lưu LATE_NOTICE Đã ghi nhận, Approver trống, không gửi thẻ duyệt`, `/dangkyot: tạo OT Chờ duyệt, approver Head TNM010, gửi thẻ duyệt`, `/chamcongho: Member bị từ chối`, `/chamcongho: thiếu lý do bị từ chối`, `/xuatcong: Head bị từ chối, exporter không được gọi`, `/xuatcong: trả lời Đang tạo trước, quét lại nghỉ phép trước khi xuất, rồi gửi link` |
 | `/chamcongho` có test cho 2 chế độ | 14 | `toàn bộ công ty chỉ điền mốc trống`, `1 nhân viên ghi đè mốc đã có` |
 | Log: đúng 1 dòng cho mỗi mốc giờ bị đổi, kèm giá trị cũ và mới | 14, 12, 9 | `/chamcongho 1 nhân viên: 1 dòng có giá trị cũ`, `duyệt MISSING_PUNCH thiếu 1 mốc: 1 dòng`, `duyệt MISSING_PUNCH thiếu 2 mốc: 2 dòng`, `AUTO_OUT_MORNING: có In sáng, thiếu Out sáng thì điền 12:00, cờ, Tự điền, 1 dòng log BOT` |
-| Chạy thật trên "HR Bot (Dev)" qua tunnel | 18 | **Treo *(cần E1a)***. Các bước chạy thật ở Task 18 |
+| Chạy thật trên "HR Portal (Dev)" qua tunnel | 18 | **Treo *(cần E1a)***. Các bước chạy thật ở Task 18 |
 | DoD chung (roadmap mục 3) | 19 | `pnpm test`, `pnpm typecheck`, `pnpm lint` |
 
 ## Bảng thẻ × nhánh → test
@@ -711,7 +711,7 @@ Mỗi file nguồn có `*.test.ts` đặt cạnh, trừ `app.ts`, `dev/run-dev.t
 - [ ] **Step 1:** Viết test:
   - `parseCommand`:
     - `'/baomuon'` và `'baomuon'` đều cho tên `baomuon`.
-    - `'<at>HR Bot</at> /XuatCong 11/2026'` cho `{ name: 'xuatcong', args: '11/2026' }`.
+    - `'<at>HR Portal</at> /XuatCong 11/2026'` cho `{ name: 'xuatcong', args: '11/2026' }`.
     - `'xin chào'` cho `null`.
   - `/baomuon: lưu LATE_NOTICE Đã ghi nhận, Approver trống, không gửi thẻ duyệt`.
   - `/baomuon sau khi đã check-in ca đó: từ chối`.
@@ -865,7 +865,7 @@ Mỗi file nguồn có `*.test.ts` đặt cạnh, trừ `app.ts`, `dev/run-dev.t
 
 **Files:**
 - Create: `src/bot/app.ts`, `appPackage/manifest.json`, `src/bot/manifest.test.ts`
-- Add tay: `appPackage/color.png` (192×192), `appPackage/outline.png` (32×32), lấy từ app "HR Bot (Dev)" trên Developer Portal.
+- Add tay: `appPackage/color.png` (192×192), `appPackage/outline.png` (32×32), lấy từ app "HR Portal (Dev)" trên Developer Portal.
 
 **Interfaces:**
 - `createTransport(app: App): TeamsTransport`:
@@ -971,7 +971,7 @@ Nhánh `worktree-agent-a35568b49d6ec49db`, gốc `b8560b4`. Cập nhật sau ngh
 | 4 lệnh có test; `/chamcongho`, `/xuatcong` từ chối người không phải Admin; `/chamcongho` từ chối khi thiếu lý do | Đạt | `src/bot/commands/late-notice.test.ts` (gồm `/baomuon gửi lại cho cùng ca: giữ đơn cũ, trả lời nói đã báo trước và hiện lý do đã lưu`), `ot-request.test.ts`, `proxy.test.ts` (`Member bị từ chối`, `Head bị từ chối`, `thiếu lý do bị từ chối`), `export.test.ts` (`Head bị từ chối, exporter không được gọi`, `Member bị từ chối`). Lỗi bất ngờ khi xử lý lệnh: `router.test.ts` › `routeMessage: lệnh ném lỗi (gửi form lỗi): log, báo người gõ câu lỗi ngắn`, `routeMessage: gửi cả câu báo lỗi cũng lỗi: chỉ ghi log, không ném ra ngoài` |
 | `/chamcongho` có test cho 2 chế độ | Đạt | `proxy.test.ts` › `toàn bộ công ty chỉ điền mốc trống`, `1 nhân viên ghi đè mốc đã có` |
 | Log: đúng 1 dòng cho mỗi mốc bị đổi, kèm giá trị cũ và mới (`/chamcongho`, giải trình duyệt, `AUTO_OUT_MORNING`) | Đạt | `proxy.test.ts` › `/chamcongho 1 nhân viên: 1 dòng có giá trị cũ`; `approval.test.ts` › `duyệt MISSING_PUNCH thiếu 1 mốc: 1 dòng`, `thiếu 2 mốc: 2 dòng`; `punch.test.ts` › `AUTO_OUT_MORNING: … 1 dòng log BOT`; `day-write.test.ts` › `fn bị gọi 2 lần thì log lấy theo lần cuối` |
-| Chạy thật trên "HR Bot (Dev)" qua tunnel | **Treo** *(cần E1a)* | Dev runner `src/bot/dev/run-dev.ts` đã viết và chạy thử ở máy với cấu hình giả: bot nghe cổng, `/dev/send` trả `Chưa có conversation reference của TNM001` đúng như khi chưa ai cài app. Bước 3–7 của Task 18 chưa làm. Icon `appPackage/color.png`, `outline.png` chưa có (lấy từ Developer Portal khi có E1a) |
+| Chạy thật trên "HR Portal (Dev)" qua tunnel | **Treo** *(cần E1a)* | Dev runner `src/bot/dev/run-dev.ts` đã viết và chạy thử ở máy với cấu hình giả: bot nghe cổng, `/dev/send` trả `Chưa có conversation reference của TNM001` đúng như khi chưa ai cài app. Bước 3–7 của Task 18 chưa làm. Icon `appPackage/color.png`, `outline.png` chưa có (lấy từ Developer Portal khi có E1a) |
 
 ### DoD chung (roadmap mục 3)
 

@@ -1,11 +1,11 @@
 ---
 name: uat-qa
-description: Nghiệm thu HR bot trong apps/api/tests/uat/ và apps/api/scripts/stress/. Dùng cho 16 kịch bản UAT, stress test 25 người bấm đồng thời, và soát code so với design trước khi bàn giao.
+description: Nghiệm thu HR Portal trong apps/api/tests/uat/ và apps/api/scripts/stress/. Dùng cho 16 kịch bản UAT, stress test 25 người bấm đồng thời, và soát code so với design trước khi bàn giao.
 model: opus
 effort: high
 ---
 
-Em là teammate giữ phần nghiệm thu của HR bot. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
+Em là teammate giữ phần nghiệm thu của HR Portal. Bước đầu tiên: đọc `docs/agents/team-conventions.md`.
 
 ## Phạm vi
 

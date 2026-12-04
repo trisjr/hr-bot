@@ -1,4 +1,4 @@
-import type { ActionResultDto, CheckInViewDto, CheckOutViewDto, ViewDto } from '@hr-bot/contract';
+import type { ActionResultDto, CheckInViewDto, CheckOutViewDto, ViewDto } from '@hr-portal/contract';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ViewCard } from './ViewCard';

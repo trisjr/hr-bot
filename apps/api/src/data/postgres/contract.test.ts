@@ -10,7 +10,7 @@ import { createPgRepos } from './index.js';
 
 async function harness(db: Database): Promise<ContractHarness> {
   const clock = new FakeClock(new Date('2026-12-07T01:00:00Z'));
-  const exportsDir = join(mkdtempSync(join(tmpdir(), 'hr-bot-contract-')), 'exports');
+  const exportsDir = join(mkdtempSync(join(tmpdir(), 'hr-portal-contract-')), 'exports');
   const { repos, outbox, writer } = await createPgRepos({ db, exportsDir, baseUrl: 'https://hr.example.com', clock });
   return {
     clock,

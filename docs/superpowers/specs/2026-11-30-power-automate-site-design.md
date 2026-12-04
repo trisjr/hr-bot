@@ -1,7 +1,7 @@
 # Chuyển từ Teams bot sang Power Automate + site HR: Design
 
 - Ngày: 30/11/2026
-- Tài liệu gốc: [2026-11-25-hr-bot-design.md](2026-11-25-hr-bot-design.md) (gọi tắt là "design gốc").
+- Tài liệu gốc: [2026-11-25-hr-portal-design.md](2026-11-25-hr-portal-design.md) (gọi tắt là "design gốc").
 - Tài liệu này **thay** các mục của design gốc liệt kê ở mục 2. Mọi mục khác của design gốc giữ nguyên, đặc biệt mục 6 (dữ liệu), 7 (quy tắc tính công), 10 (logwork), 11 (cách tính báo cáo) và 12 (Excel).
 - Ký hiệu: *(đề xuất)* là quyết định do người viết đưa ra; phần còn lại đã được chốt ngày 30/11/2026.
 
@@ -91,7 +91,7 @@ Thẻ chỉ có tiêu đề, 1–3 dòng nội dung và một nút `Action.OpenU
 
 ### 5.3 Chống trùng và gửi bù
 
-- Giữ nguyên nhật ký thẻ `CARD` trong `HR_Bot_State`, `sendOnce` và gửi bù khi khởi động của `src/jobs/`. `NotificationSender` thay `TeamsCardSender` ở dưới `LoggingCardSender`: "gửi" nghĩa là tạo được item `HR_Notifications`.
+- Giữ nguyên nhật ký thẻ `CARD` trong `HR_Portal_State`, `sendOnce` và gửi bù khi khởi động của `src/jobs/`. `NotificationSender` thay `TeamsCardSender` ở dưới `LoggingCardSender`: "gửi" nghĩa là tạo được item `HR_Notifications`.
 - `Title` unique nên một thông báo không bao giờ có hai item. Tạo item bị lỗi trùng thì coi là đã gửi.
 - **Bỏ** quy tắc gửi lại thẻ `Lỗi` khi conversation được lưu sau lúc lỗi (Q22), vì không còn conversation. Nhật ký `Lỗi` (không tạo được item) không tự gửi lại; lỗi được báo qua `ADMIN_ALERT` như cũ.
 - **Bỏ** `CardSender.update` và việc update message gốc: thông báo là tĩnh, trạng thái mới nhất luôn nằm trên site. Bấm vào một thông báo cũ thì site hiện trạng thái hiện tại (ví dụ "đã hết hạn, vui lòng giải trình").
@@ -157,7 +157,7 @@ Không còn lệnh gõ chữ. `/chamcongho` và `/xuatcong` thành trang (mục 
 | :--- | :--- |
 | Flow chạy bằng tài khoản cá nhân của owner: đổi mật khẩu, mất license hay nghỉ việc là flow dừng | Chấp nhận ở giai đoạn 1. Giai đoạn 2 chuyển sang tài khoản dịch vụ |
 | Trigger polling làm thông báo đến trễ | Đo ở spike. Chấm công không phụ thuộc thông báo |
-| Tin nhắn hiện dưới tên "Workflows", không phải "HR Bot" | Chấp nhận; tiêu đề thẻ ghi rõ "HR Bot" |
+| Tin nhắn hiện dưới tên "Workflows", không phải "HR Portal" | Chấp nhận; tiêu đề thẻ ghi rõ "HR Portal" |
 | Giới hạn số request Power Automate mỗi ngày của tài khoản M365 | Khoảng 120 thông báo/ngày, mỗi lần chạy vài action; kiểm lại ở spike |
 | `HR_Notifications` vượt 5.000 item sau khoảng 6 tuần | Truy vấn luôn lọc theo `WorkDate` đã index, giống các list khác |
 | Mất "1 chạm": bấm thông báo, mở site, rồi bấm nút | Chấp nhận. Trang Hôm nay mở thẳng đúng nút cần bấm |
@@ -169,7 +169,7 @@ Không còn lệnh gõ chữ. `/chamcongho` và `/xuatcong` thành trang (mục 
 - **Server:** VPS riêng đã có; Caddy cấp HTTPS cho subdomain của site.
 
 **Spike (thay go/no-go cũ):**
-1. Tạo 1 item trong `HR_Notifications` trên site `HR-Bot-Dev` → flow gửi thẻ có nút mở link tới đúng 1 tài khoản dev → flow ghi `Đã gửi`. Ghi lại độ trễ từ lúc tạo item tới lúc tin nhắn đến.
+1. Tạo 1 item trong `HR_Notifications` trên site `HR-Portal-Dev` → flow gửi thẻ có nút mở link tới đúng 1 tài khoản dev → flow ghi `Đã gửi`. Ghi lại độ trễ từ lúc tạo item tới lúc tin nhắn đến.
 2. Cho flow gửi tới UPN không tồn tại → item thành `Lỗi` kèm `Error`.
 3. Đăng nhập site trên VPS bằng tài khoản Entra → site đọc được UPN.
 
@@ -186,7 +186,7 @@ Không còn lệnh gõ chữ. `/chamcongho` và `/xuatcong` thành trang (mục 
 | :--- | :--- |
 | `src/domain/`, `src/integrations/clickup/`, `src/export/` | Không đổi |
 | `src/reports/` | Đổi mục "Chưa cài bot" (mục 7); thêm dựng HTML cho `ReportDocument` |
-| `src/data/`, `scripts/provision/` | Thêm list `HR_Notifications` và repo tạo item, đọc trạng thái. Bỏ loại `CONVERSATION` khỏi `HR_Bot_State` |
+| `src/data/`, `scripts/provision/` | Thêm list `HR_Notifications` và repo tạo item, đọc trạng thái. Bỏ loại `CONVERSATION` khỏi `HR_Portal_State` |
 | `src/jobs/` | Bỏ `resendAfterInstall` (Q22) và nhánh `Lỗi` của `shouldSend`. Thêm người nhận owner. Bỏ lịch thẻ OT cuối tuần ở giai đoạn 1 |
 | `src/bot/` handlers | Giữ logic ghi (`writeDay`, `applyPunch`, duyệt, giải trình, chấm hộ, xuất công). Handler trả kết quả nghiệp vụ, không trả Adaptive Card. `identity` nhận UPN từ phiên đăng nhập |
 | `src/bot/app.ts`, `card-sender.ts`, `appPackage/`, `scripts/spike/` | Bỏ. Thay bằng HTTP server của site và `NotificationSender` |

@@ -13,8 +13,8 @@ import { checkOutOf, d, SiteSim } from './support.js';
 
 const DAY = '2026-12-07';
 const LINES = [
-  { category: 'HR Bot', content: 'Viết test UAT', links: ['https://github.com/tenomad/hr-bot/pull/1118'] },
-  { category: 'HR Bot', content: 'Soát design', links: [] },
+  { category: 'HR Portal', content: 'Viết test UAT', links: ['https://github.com/tenomad/hr-portal/pull/1118'] },
+  { category: 'HR Portal', content: 'Soát design', links: [] },
 ];
 const ADDED = ['16:05', '17:10'];
 
@@ -58,7 +58,7 @@ describe('UAT #5: màn Check-out chiều 17:30 khi có logwork', () => {
       earlyMinutes: 0,
       shortfallMinutes: 0,
       logworkStatus: 'Có',
-      clickUpTasks: '[16:05] HR Bot — Viết test UAT\n  https://github.com/tenomad/hr-bot/pull/1118\n[17:10] HR Bot — Soát design',
+      clickUpTasks: '[16:05] HR Portal — Viết test UAT\n  https://github.com/tenomad/hr-portal/pull/1118\n[17:10] HR Portal — Soát design',
     });
   });
 });

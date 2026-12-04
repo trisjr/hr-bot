@@ -1,17 +1,17 @@
 # P2 Tích hợp: Plan
 
-> Nguồn DoD duy nhất: [roadmap](2026-11-25-hr-bot-roadmap.md) mục 6 (DoD chung ở mục 3). File này chỉ nói *làm thế nào* và ghi kết quả. Không định nghĩa DoD riêng.
+> Nguồn DoD duy nhất: [roadmap](2026-11-25-hr-portal-roadmap.md) mục 6 (DoD chung ở mục 3). File này chỉ nói *làm thế nào* và ghi kết quả. Không định nghĩa DoD riêng.
 
-**Goal:** Ghép 5 module P1 thành một service chạy theo lịch trong ngày (`src/jobs/`), viết 16 file UAT và script stress test, và chạy trọn một ngày trên `HR-Bot-Dev`.
+**Goal:** Ghép 5 module P1 thành một service chạy theo lịch trong ngày (`src/jobs/`), viết 16 file UAT và script stress test, và chạy trọn một ngày trên `HR-Portal-Dev`.
 
-**Spec:** [design](../specs/2026-11-25-hr-bot-design.md) mục 5, 8, 11, 12 · [p1-decisions](p1-decisions.md) · [p0-p1-acceptance](p0-p1-acceptance.md) · [team-conventions](../../agents/team-conventions.md) · [GLOSSARY](../../../GLOSSARY.md).
+**Spec:** [design](../specs/2026-11-25-hr-portal-design.md) mục 5, 8, 11, 12 · [p1-decisions](p1-decisions.md) · [p0-p1-acceptance](p0-p1-acceptance.md) · [team-conventions](../../agents/team-conventions.md) · [GLOSSARY](../../../GLOSSARY.md).
 
 ## 1. Hai giai đoạn
 
 | Giai đoạn | Chạy khi nào | Việc |
 | :--- | :--- | :--- |
 | **A** | Ngay, trên fake | `src/jobs/`, ghép `src/main.ts`, 16 file `tests/uat/`, `scripts/stress/` chạy được trên Graph giả, mọi DoD P2 không cần môi trường thật |
-| **B** | Chỉ khi anh xác nhận đã có **E1a** (go/no-go đạt), **E1b** (`Sites.Selected` trên `HR-Bot-Dev`), **E3** (token ClickUp) | Chạy trọn 1 ngày trên `HR-Bot-Dev`; stress test trên site thật; các mục treo của P1 (provisioning 2 lần, smoke SharePoint, smoke ClickUp) |
+| **B** | Chỉ khi anh xác nhận đã có **E1a** (go/no-go đạt), **E1b** (`Sites.Selected` trên `HR-Portal-Dev`), **E3** (token ClickUp) | Chạy trọn 1 ngày trên `HR-Portal-Dev`; stress test trên site thật; các mục treo của P1 (provisioning 2 lần, smoke SharePoint, smoke ClickUp) |
 
 Tiền đề (đã chạy ngày 29/11/2026 trên HEAD `d45d89b`, Node 26.11.1, pnpm 12.11.2):
 
@@ -123,7 +123,7 @@ Báo cáo tuần: `getWeeklyTaskCounts` reject thì truyền `null` (B11).
 
 ### Rủi ro cần đo, không tự sửa
 
-- **Kích thước nhật ký thẻ.** `CardIntent.REPORT` mang cả `document` vào `Payload` của `HR_Bot_State`, giới hạn `PAYLOAD_MAX_CHARS = 60_000` (`src/data/codecs.ts`); `LoggingCardSender` không gửi thẻ nếu không ghi được `Đang gửi`. Luồng 1 dựng báo cáo ngày và tuần của Admin với dữ liệu 25 người xấu nhất, đẩy qua codec thật, ghi kích thước vào mục 8. Vượt thì dừng, báo anh (đổi chỗ này đụng `teams-bot`, `sharepoint-store` và có thể cả `src/shared/`).
+- **Kích thước nhật ký thẻ.** `CardIntent.REPORT` mang cả `document` vào `Payload` của `HR_Portal_State`, giới hạn `PAYLOAD_MAX_CHARS = 60_000` (`src/data/codecs.ts`); `LoggingCardSender` không gửi thẻ nếu không ghi được `Đang gửi`. Luồng 1 dựng báo cáo ngày và tuần của Admin với dữ liệu 25 người xấu nhất, đẩy qua codec thật, ghi kích thước vào mục 8. Vượt thì dừng, báo anh (đổi chỗ này đụng `teams-bot`, `sharepoint-store` và có thể cả `src/shared/`).
 
 ## 4. Phân việc và thứ tự
 
@@ -151,10 +151,10 @@ Báo cáo tuần: `getWeeklyTaskCounts` reject thì truyền `null` (B11).
 | D3 | HR sửa `HR_Leaves` sau khi thẻ đã gửi thì bản ghi và báo cáo 18:00 phản ánh đúng | A | `rescan.ts`, vòng 5 phút, quét trước `CHAIN_1800` | `rescan.test.ts` **chạy qua cache thật** (thêm, sửa, xóa nghỉ phép; ngày lễ đổi; quét lỗi giữ snapshot cũ) · `tests/uat/uat-10-*` | luồng 1 · uat-qa |
 | D4 | Gửi thẻ lỗi thì Admin được báo | A | `send.ts` | `send.test.ts`: một người lỗi; nhiều người lỗi thành một cảnh báo; gửi cảnh báo lỗi thì chỉ ghi log; khởi động lại không báo lặp | luồng 1 |
 | D5 | Gửi bù: dừng process giữa khung giờ rồi khởi động lại; thẻ chưa gửi được gửi bù, thẻ đã gửi không gửi lại | A | `scheduler.ts`, Q5, Q9, Q13 | `catch-up.test.ts`: process 2 = `createJobs` mới trên cùng repo; gửi dở giữa chừng, `Đang gửi` còn sót (gửi lại), `Đang gửi` mới (chưa gửi lại), `Đã gửi` (không gửi lại), lỗ hổng cả khung (báo lỡ) | luồng 1 |
-| D6 | Chạy trọn 1 ngày 08:00–23:59 trên `HR-Bot-Dev` với ≥ 3 tài khoản | **B** | toàn bộ | mục 7 | lead + anh |
+| D6 | Chạy trọn 1 ngày 08:00–23:59 trên `HR-Portal-Dev` với ≥ 3 tài khoản | **B** | toàn bộ | mục 7 | lead + anh |
 | D7 | Chốt công tháng với dữ liệu mẫu 1 tháng: file trong `HR_Exports`, Admin nhận link | A | `month-close.ts` | `month-close.test.ts`: hạn chốt rơi vào ngày 1, Thứ 2, sau ngày lễ dài; chạy lại và khởi động lại không gửi 2 lần, không thêm file; `ExportNameConflictError`; tháng trước `GoLiveDate` bị bỏ | luồng 1 |
 | D8 | `/xuatcong` 25 người, 1 tháng ≤ 15 s (UAT #16) | A (fake) + B (thật) | `RescanLeaves` + `MonthlyExporter` | `tests/uat/uat-16-*`: đồng hồ thật `performance.now()`, ngưỡng 15 s; ghi số request Graph trên `fake-site` (Q1) | uat-qa |
-| D9 | Stress test trên `HR-Bot-Dev`: gọi thẳng handler bấm thẻ trong process, store SharePoint thật; 25 người cùng bấm, 25 lượt cùng 1 bản ghi; không mất lượt nào | A (Graph giả) + **B** (thật) | `handlePunch` | `scripts/stress/`: lõi chạy trên `fake-site` kèm chèn lỗi 412/429 như `src/data/concurrency.test.ts`, CLI chạy trên SharePoint thật · `tests/uat/uat-07-*`. **Thước đo:** 0 lượt bị reject, 0 `notice` lỗi, bản ghi cuối đủ mốc, đủ dòng log. `uat-qa` định nghĩa "lượt" của kịch bản 2 (các đường ghi cùng 1 bản ghi: bấm 4 mốc, tan ca sớm, chấm hộ, duyệt giải trình, làm mới của jobs) và ghi vào `tests/uat/README.md` | uat-qa |
+| D9 | Stress test trên `HR-Portal-Dev`: gọi thẳng handler bấm thẻ trong process, store SharePoint thật; 25 người cùng bấm, 25 lượt cùng 1 bản ghi; không mất lượt nào | A (Graph giả) + **B** (thật) | `handlePunch` | `scripts/stress/`: lõi chạy trên `fake-site` kèm chèn lỗi 412/429 như `src/data/concurrency.test.ts`, CLI chạy trên SharePoint thật · `tests/uat/uat-07-*`. **Thước đo:** 0 lượt bị reject, 0 `notice` lỗi, bản ghi cuối đủ mốc, đủ dòng log. `uat-qa` định nghĩa "lượt" của kịch bản 2 (các đường ghi cùng 1 bản ghi: bấm 4 mốc, tan ca sớm, chấm hộ, duyệt giải trình, làm mới của jobs) và ghi vào `tests/uat/README.md` | uat-qa |
 | D10 | `tests/uat/` đủ 16 file; xanh trừ test cần môi trường thật, liệt kê kèm lý do | A | – | mục 6 | uat-qa |
 
 DoD chung (roadmap mục 3) áp dụng cho P2: test/typecheck/lint sạch trên clone; `TZ=UTC`; không skip không lý do; không secret, biến mới có trong `.env.example`; code lệch design thì sửa design kèm lý do; mục 8 có bằng chứng.
@@ -184,11 +184,11 @@ Quy ước: `tests/uat/uat-NN-<slug>.test.ts`, dựng bằng `createHarness()`. 
 
 ## 7. Giai đoạn B: quy trình (chỉ khi anh xác nhận E1a, E1b, E3)
 
-1. Cấu hình `.env` dev: `APP_ENV=development`, `SHAREPOINT_SITE_ID` của `HR-Bot-Dev`, token ClickUp, `ADMIN_REPORT_CONVERSATION_ID`, `DEV_CLOCK_START` = 07:55 của một ngày làm việc. Giờ dev chạy tiếp với tốc độ thật nên một ngày 08:00–23:59 mất khoảng 16 giờ thật.
-2. `HR_Employees` trên `HR-Bot-Dev` có đúng các tài khoản test: Member (có `ClickUpUserId`, và task logwork tuần có dòng đúng ngày của `DEV_CLOCK_START` để thẻ 17:30 hiện logwork thật), Head, Admin, và **CEO** hoặc `CEO_REPORT_CONVERSATION_ID` trỏ tới một chat test (không có thì không kiểm được báo cáo 18:15 đến đúng nơi nhận). **Không gửi thẻ cho người thật** nếu anh chưa cho phép.
+1. Cấu hình `.env` dev: `APP_ENV=development`, `SHAREPOINT_SITE_ID` của `HR-Portal-Dev`, token ClickUp, `ADMIN_REPORT_CONVERSATION_ID`, `DEV_CLOCK_START` = 07:55 của một ngày làm việc. Giờ dev chạy tiếp với tốc độ thật nên một ngày 08:00–23:59 mất khoảng 16 giờ thật.
+2. `HR_Employees` trên `HR-Portal-Dev` có đúng các tài khoản test: Member (có `ClickUpUserId`, và task logwork tuần có dòng đúng ngày của `DEV_CLOCK_START` để thẻ 17:30 hiện logwork thật), Head, Admin, và **CEO** hoặc `CEO_REPORT_CONVERSATION_ID` trỏ tới một chat test (không có thì không kiểm được báo cáo 18:15 đến đúng nơi nhận). **Không gửi thẻ cho người thật** nếu anh chưa cho phép.
 3. Chạy provisioning 2 lần liên tiếp, smoke SharePoint, smoke ClickUp (mục treo P1 vì E1b, E3).
-4. Chạy service cả ngày; thu: nhật ký `CARD` trong `HR_Bot_State` (ai, thẻ gì, lúc nào), ảnh chụp thẻ 17:30 có logwork thật, báo cáo 18:00 và 18:15 ở đúng nơi nhận, và đối chiếu từng bản ghi `HR_Attendance_Records` với `computeDay` bằng một script chỉ đọc.
-5. Stress test: `scripts/stress/` trên `HR-Bot-Dev`. **Không tự xóa dữ liệu trên SharePoint**: script in danh sách RecordID đã tạo để anh quyết định xóa.
+4. Chạy service cả ngày; thu: nhật ký `CARD` trong `HR_Portal_State` (ai, thẻ gì, lúc nào), ảnh chụp thẻ 17:30 có logwork thật, báo cáo 18:00 và 18:15 ở đúng nơi nhận, và đối chiếu từng bản ghi `HR_Attendance_Records` với `computeDay` bằng một script chỉ đọc.
+5. Stress test: `scripts/stress/` trên `HR-Portal-Dev`. **Không tự xóa dữ liệu trên SharePoint**: script in danh sách RecordID đã tạo để anh quyết định xóa.
 
 ## 8. Kết quả DoD
 
@@ -210,11 +210,11 @@ Chạy kiểm chứng toàn bộ ngày 30/11/2026 (`Node v26.11.1`, `pnpm v12.11
 | D8 (A) | `/xuatcong` 25 người × 1 tháng ≤ 15 s (kể cả `rescanLeaves` thật) | Đạt *(fake)* | `tests/uat/uat-16-xuat-cong.test.ts` (6 pass, 2 skip): ~110–150 ms trên bộ nhớ; **13 request Graph** trên `fake-site` (`tests/uat/xuatcong-fake-site.ts`, `tests/uat/README.md` mục 4) |
 | D9 (A) | Stress 25 người / 25 lượt cùng 1 bản ghi | Đạt *(Graph giả + 412/429)* | `scripts/stress/stress.ts`, `scripts/stress/stress.test.ts`, `tests/uat/uat-07-stress-25-nguoi.test.ts` (5 seed pass, 1 skip E1b) |
 | D10 | 16 file `tests/uat/` đủ và xanh | Đạt | `TZ=UTC pnpm vitest run tests/uat/`: **16/16 file, 76 pass, 9 skip** có lý do (`tests/uat/README.md` mục 1–2) |
-| D6 | Chạy trọn 1 ngày 08:00–23:59 trên `HR-Bot-Dev` | Treo *(cần E1a, E1b, E3)* | Chờ Giai đoạn B (mục 7) |
+| D6 | Chạy trọn 1 ngày 08:00–23:59 trên `HR-Portal-Dev` | Treo *(cần E1a, E1b, E3)* | Chờ Giai đoạn B (mục 7) |
 | D8 (B), D9 (B) | Đo thời gian `/xuatcong` & stress trên SharePoint thật | Treo *(cần E1b)* | Chờ Giai đoạn B (mục 7) |
 
 Việc lead đã hoàn tất cuối giai đoạn A:
-- **Sửa design** (`docs/superpowers/specs/2026-11-25-hr-bot-design.md`): cập nhật mục 5, 6, 7, 8, 12 cho khớp Q2, Q4–Q6, Q8–Q9, Q11–Q22, Out chiều đóng `23:59`, tách hàng đợi `'rescan'`/`'jobs'` (4A), quy tắc duyệt giải trình ca `Out < In` (1A), và quy tắc ô `—` khi ngày lễ rơi ngoài `StartDate`–`EndDate`.
+- **Sửa design** (`docs/superpowers/specs/2026-11-25-hr-portal-design.md`): cập nhật mục 5, 6, 7, 8, 12 cho khớp Q2, Q4–Q6, Q8–Q9, Q11–Q22, Out chiều đóng `23:59`, tách hàng đợi `'rescan'`/`'jobs'` (4A), quy tắc duyệt giải trình ca `Out < In` (1A), và quy tắc ô `—` khi ngày lễ rơi ngoài `StartDate`–`EndDate`.
 - **Phát hiện lệch design và việc đã xử lý theo module:**
   - `teams-bot`: sửa khung Out chiều đóng lúc `23:59` thay vì `24:00` (`src/bot/windows.ts`); sửa race "ngữ cảnh cũ" trong `writeDay` (`src/bot/day-write.ts`); nhật ký thẻ `REPORT` không lưu `sections` để không vượt `PAYLOAD_MAX_CHARS` (`src/bot/logging-card-sender.ts`); mở đường giải trình & duyệt ghi đè 2 mốc về giờ chuẩn cho ca `Out < In` (`src/bot/punches.ts`, `explanation.ts`, `views.ts`, `approval.ts` — quyết định 1A).
   - `jobs`: sửa race trong `refreshRecords` khi ngữ cảnh thay đổi giữa batch write (`src/jobs/refresh.ts`); đọc lại conversation trước khi gắn `personnelId` trong `linkConversations` (`src/jobs/rescan.ts`); bổ sung báo lỡ khung cho ngày làm việc liền trước ở `bootstrap` (`src/jobs/scheduler.ts`); tách hàng đợi `'rescan'` khỏi `'jobs'` (`src/jobs/scheduler.ts` — quyết định 4A).

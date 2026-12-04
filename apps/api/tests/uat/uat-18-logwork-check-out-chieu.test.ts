@@ -14,9 +14,9 @@ import { checkOutOf, d, detailOf, messageIn, readWorkbook, SiteSim, viewIn } fro
 const DAY = '2026-12-07';
 /** Thứ 6 có `LogworkStatus = Lỗi đọc` đã lưu. */
 const READ_ERROR_DAY = '2026-12-04';
-const CATEGORIES = ['HR Bot', 'Internal'];
+const CATEGORIES = ['HR Portal', 'Internal'];
 
-const LINE = { category: 'HR Bot', content: 'Viết API logwork' };
+const LINE = { category: 'HR Portal', content: 'Viết API logwork' };
 
 const CHECK_OUT_PM = (date: string) => ({ kind: 'CHECK_OUT', workDate: d(date), shift: 'Chiều' }) as const;
 
@@ -65,20 +65,20 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(entriesOf(added)).toEqual([LINE]);
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       logworkStatus: 'Có',
-      clickUpTasks: '[17:32] HR Bot — Viết API logwork',
+      clickUpTasks: '[17:32] HR Portal — Viết API logwork',
     });
 
     sim.at(DAY, '17:33');
     const second = viewIn(await sim.pressAddLogwork('TNM001', added, { category: 'Internal', content: 'Họp' }));
     const [first] = checkOutOf(second).logworkEditor!.entries;
     const edited = viewIn(
-      await sim.pressEditLogwork('TNM001', second, first!.lineId, { category: 'HR Bot', content: 'Xong API logwork' }),
+      await sim.pressEditLogwork('TNM001', second, first!.lineId, { category: 'HR Portal', content: 'Xong API logwork' }),
     );
     expect(entriesOf(edited)).toEqual([
-      { category: 'HR Bot', content: 'Xong API logwork' },
+      { category: 'HR Portal', content: 'Xong API logwork' },
       { category: 'Internal', content: 'Họp' },
     ]);
-    expect((await sim.record('TNM001', DAY))?.clickUpTasks).toBe('[17:32] HR Bot — Xong API logwork\n[17:33] Internal — Họp');
+    expect((await sim.record('TNM001', DAY))?.clickUpTasks).toBe('[17:32] HR Portal — Xong API logwork\n[17:33] Internal — Họp');
 
     let view = edited;
     for (const line of checkOutOf(edited).logworkEditor!.entries) {
@@ -110,7 +110,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       outAfternoon: vn(DAY, '17:40'),
       logworkStatus: 'Có',
-      clickUpTasks: '[17:35] HR Bot — Viết API logwork',
+      clickUpTasks: '[17:35] HR Portal — Viết API logwork',
     });
   });
 
@@ -133,7 +133,7 @@ describe('Logwork trên màn Check-out chiều (#58)', () => {
     await runJobsAt(h, DAY, '23:59');
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       logworkStatus: 'Có',
-      clickUpTasks: '[18:40] HR Bot — Viết API logwork',
+      clickUpTasks: '[18:40] HR Portal — Viết API logwork',
     });
   });
 
@@ -266,7 +266,7 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
-    await deactivate(h, 'HR Bot');
+    await deactivate(h, 'HR Portal');
 
     const view = await sim.viewFor('TNM001', CHECK_OUT_PM(DAY));
     expect(checkOutOf(view).logworkEditor?.categories).toEqual(['Internal']);
@@ -281,28 +281,28 @@ describe('Hạng mục logwork do Admin quản lý (#67)', () => {
     await runJobsAt(h, DAY, '23:59');
     expect(await sim.record('TNM001', DAY)).toMatchObject({
       logworkStatus: 'Có',
-      clickUpTasks: '[17:35] HR Bot — Viết API logwork',
+      clickUpTasks: '[17:35] HR Portal — Viết API logwork',
     });
   });
 
   it('sửa dòng có hạng mục ngừng dùng: giữ hạng mục đó và lưu được; đổi sang hạng mục ngừng dùng khác bị từ chối', async () => {
-    const { h, sim } = await setup(DAY, ['HR Bot', 'Internal', 'Meeting']);
+    const { h, sim } = await setup(DAY, ['HR Portal', 'Internal', 'Meeting']);
     const shown = await untilCheckOut(sim);
     sim.at(DAY, '17:35');
     const added = viewIn(await sim.pressAddLogwork('TNM001', shown, LINE));
     const lineId = checkOutOf(added).logworkEditor!.entries[0]!.lineId;
-    await deactivate(h, 'HR Bot');
+    await deactivate(h, 'HR Portal');
     await deactivate(h, 'Meeting');
 
     const edited = viewIn(await sim.pressEditLogwork('TNM001', added, lineId, { ...LINE, content: 'Xong API' }));
-    expect(entriesOf(edited)).toEqual([{ category: 'HR Bot', content: 'Xong API' }]);
-    expect((await sim.record('TNM001', DAY))?.clickUpTasks).toBe('[17:35] HR Bot — Xong API');
+    expect(entriesOf(edited)).toEqual([{ category: 'HR Portal', content: 'Xong API' }]);
+    expect((await sim.record('TNM001', DAY))?.clickUpTasks).toBe('[17:35] HR Portal — Xong API');
 
     expect(messageIn(await sim.pressEditLogwork('TNM001', edited, lineId, { ...LINE, category: 'Meeting' }))).toBe(
       'Choose a category from the list.',
     );
     expect(messageIn(await sim.pressEditLogwork('TNM001', edited, '999', LINE))).toBe('This logwork line no longer exists.');
-    expect(entriesOf(await sim.viewFor('TNM001', CHECK_OUT_PM(DAY)))).toEqual([{ category: 'HR Bot', content: 'Xong API' }]);
+    expect(entriesOf(await sim.viewFor('TNM001', CHECK_OUT_PM(DAY)))).toEqual([{ category: 'HR Portal', content: 'Xong API' }]);
   });
 
   it('không có hạng mục đang dùng: màn Check-out vẫn có form với danh sách rỗng, thêm dòng bị từ chối', async () => {

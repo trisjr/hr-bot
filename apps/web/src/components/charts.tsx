@@ -1,4 +1,4 @@
-import type { ReportTone } from '@hr-bot/contract';
+import type { ReportTone } from '@hr-portal/contract';
 
 import { cn } from '@/lib/utils';
 

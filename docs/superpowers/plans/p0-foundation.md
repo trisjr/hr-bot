@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 24 LTS, pnpm, TypeScript 6.0 (strict; chưa lên 7 vì typescript-eslint 8.74 chỉ hỗ trợ TypeScript dưới 6.1), vitest, eslint + typescript-eslint, zod, date-fns v4 + `@date-fns/tz`, tsx. Spike dùng Microsoft Teams SDK (`@microsoft/teams.apps`, kiểm tra bản mới nhất lúc dựng).
 
-**Spec:** [design](../specs/2026-11-25-hr-bot-design.md), [roadmap](2026-11-25-hr-bot-roadmap.md) (DoD P0 ở mục 4, DoD chung ở mục 3), [team-conventions](../../agents/team-conventions.md), [GLOSSARY.md](../../../GLOSSARY.md).
+**Spec:** [design](../specs/2026-11-25-hr-portal-design.md), [roadmap](2026-11-25-hr-portal-roadmap.md) (DoD P0 ở mục 4, DoD chung ở mục 3), [team-conventions](../../agents/team-conventions.md), [GLOSSARY.md](../../../GLOSSARY.md).
 
 ## Global Constraints
 
@@ -142,7 +142,7 @@ Cột nghiệp vụ nào ở design mục 6 cũng có đúng một trường. C�
 | `Reason` (lý do) | `reason` | `string \| null` |
 | `CreatedAt`, `UpdatedAt` | — (chỉ ghi) | — |
 
-**`HR_Bot_State`** là 1 list chứa 2 loại item, phân biệt bằng cột `Kind`:
+**`HR_Portal_State`** là 1 list chứa 2 loại item, phân biệt bằng cột `Kind`:
 
 | Cột | `ConversationEntry` (`Kind = CONVERSATION`) | `CardLogEntry` (`Kind = CARD`) |
 | :--- | :--- | :--- |
@@ -462,7 +462,7 @@ Spike chạy thủ công và không có unit test. Bằng chứng ghi vào "Kế
   - Đọc `ENTRA_*` từ env.
 - [ ] **Step 3:** README ghi các bước thủ công:
   - `devtunnel` với tunnel cố định.
-  - Đăng ký bot và app "HR Bot (Dev)" trong Developer Portal, messaging endpoint trỏ về tunnel.
+  - Đăng ký bot và app "HR Portal (Dev)" trong Developer Portal, messaging endpoint trỏ về tunnel.
   - Cài app cho 1 tài khoản dev, gọi `/spike/send`, rồi bấm nút.
 - [ ] **Step 4:** Chạy thử và chụp lại bằng chứng cho 3 điều: reference đã được lưu, thẻ đã đến, thẻ đổi nội dung sau khi bấm. Nếu thất bại thì ghi lỗi, báo anh để xin E8, rồi làm lại với Azure Bot F0.
 - [ ] **Step 5:** Commit `chore(spike): add teams go/no-go spike`.
@@ -499,7 +499,7 @@ Kiểm tra ngày 25/11/2026 ở commit `dc4931f`, trên bản clone mới (`git 
 - [x] **Đạt.** Không có secret: `git grep` theo mẫu ở Task 10 không ra dòng nào. Mọi biến trong `src/shared/config.ts` và spike đều có trong `.env.example`.
 - [x] **Đạt.** Design đã sửa ở mọi chỗ code làm khác:
   - Mục 5: hàng đợi và `mutate`, nhật ký thẻ, polling.
-  - Mục 6: `SourceAudit` multi-choice, `ShortfallMinutes` theo ngày, OT cuối tuần, các cột `DecidedBy`/`OTStart`/`OTEnd`/`RecordID`, `HR_Bot_State` theo `Kind`, định danh người, role và Unit.
+  - Mục 6: `SourceAudit` multi-choice, `ShortfallMinutes` theo ngày, OT cuối tuần, các cột `DecidedBy`/`OTStart`/`OTEnd`/`RecordID`, `HR_Portal_State` theo `Kind`, định danh người, role và Unit.
   - Mục 7: "lần đầu trong tuần", đơn `LATE_GRACE` đang chờ.
   - Mục 9: Unit không đủ Head, `/baomuon`, mã đơn trùng.
   - Mục 10: ranh giới module ClickUp.

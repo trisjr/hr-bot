@@ -7,7 +7,7 @@ import type {
   ReportDto,
   TodayDto,
   ViewDto,
-} from '@hr-bot/contract';
+} from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { emptyRecord } from '../bot/punches.js';
 import { FIXTURE_EMPLOYEES, OWNER_EMAIL, vn } from '../bot/testing/fixtures.js';

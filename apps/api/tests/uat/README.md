@@ -5,7 +5,7 @@
 repo trong bộ nhớ, `FakeClock`. Dữ liệu và kết quả mong đợi lấy từ design; chỗ spec gốc khác design ghi ở comment đầu file.
 
 Các đường dẫn `src/`, `scripts/`, `tests/` trong file này tính từ `apps/api/`, và mọi lệnh (`pnpm vitest`, `pnpm stress`) chạy từ thư mục đó
-(hoặc từ gốc repo với `pnpm --filter @hr-bot/api ...`).
+(hoặc từ gốc repo với `pnpm --filter @hr-portal/api ...`).
 
 - `support.ts`: giả lập phía người dùng site (`SiteSim`): dựng màn người nhận thấy bằng `viewOfIntent`, bấm nút
   với `data` như site gửi lên `POST /api/actions` (`routeAction`), xuất công qua `exportMonth`; đọc file Excel.
@@ -41,12 +41,12 @@ Chạy ngày 04/12/2026, từ `apps/api/`: `TZ=UTC pnpm vitest run tests/uat/`: 
 
 ## 2. Test cần môi trường thật
 
-Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 4 test). Phần kiểm tay trên `HR-Bot-Dev` và VPS (Power Automate gửi
+Ghi bằng `it.skip`, lý do nằm ngay trong tên test (tổng 4 test). Phần kiểm tay trên `HR-Portal-Dev` và VPS (Power Automate gửi
 thông báo tới điện thoại, link mở đúng trang, đăng nhập Entra thật) ghi ở mục "Kết quả DoD" của plan.
 
 | UAT | Test | Lý do | Cần |
 | :---: | :--- | :--- | :--- |
-| 1 | `cần E1a: thông báo 08:00 đến Teams thật của mọi người phải chấm công...` | Flow Power Automate gửi thông báo thật từ `HR_Notifications` và đối chiếu `HR_Bot_State` thật | E1a |
+| 1 | `cần E1a: thông báo 08:00 đến Teams thật của mọi người phải chấm công...` | Flow Power Automate gửi thông báo thật từ `HR_Notifications` và đối chiếu `HR_Portal_State` thật | E1a |
 | 2 | `cần E1a: trang chuyển trạng thái đúng trên điện thoại và desktop ...` | Giao diện trang sau khi bấm chỉ kiểm được trên trình duyệt thật, đăng nhập Entra thật | E1a |
 | 9 | `cần E5: cách gộp cột KL và Công bị trừ ...` | Cách gộp chờ file bảng công HR (design mục 12) | E5 |
 | 16 | `cần E5: tên và thứ tự cột của 3 sheet ...` | Chờ file bảng công HR | E5 |

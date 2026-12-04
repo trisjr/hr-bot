@@ -12,8 +12,8 @@
 **Tech Stack:** TypeScript strict, vitest, các hàm ngày giờ trong `src/shared/time.ts`. Không thêm dependency.
 
 **Spec:**
-- [design](../specs/2026-11-25-hr-bot-design.md): mục 7 (toàn bộ), mục 6 (`DailyCode`, cột `HR_Attendance_Records`), mục 8 (`AUTO_OUT_MORNING`, các nút sau 18:00), mục 12 (`Chờ`, `—`, `GoLiveDate`).
-- [roadmap](2026-11-25-hr-bot-roadmap.md): mục 5, phần `attendance-rules`.
+- [design](../specs/2026-11-25-hr-portal-design.md): mục 7 (toàn bộ), mục 6 (`DailyCode`, cột `HR_Attendance_Records`), mục 8 (`AUTO_OUT_MORNING`, các nút sau 18:00), mục 12 (`Chờ`, `—`, `GoLiveDate`).
+- [roadmap](2026-11-25-hr-portal-roadmap.md): mục 5, phần `attendance-rules`.
 - Tổng hợp quyết định vòng 1 (phần A, B, C, D, G, H): [p1-decisions.md](p1-decisions.md).
 - [team-conventions](../../agents/team-conventions.md), [GLOSSARY.md](../../../GLOSSARY.md).
 

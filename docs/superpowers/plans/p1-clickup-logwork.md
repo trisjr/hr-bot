@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 24 (`fetch` có sẵn), TypeScript, vitest, zod (kiểm tra hình dạng phản hồi API), `src/shared/time.ts`. Không thêm dependency.
 
-**Spec:** [design](../specs/2026-11-25-hr-bot-design.md) (mục 10, cộng mục 2, 8, 11, 14), [roadmap](2026-11-25-hr-bot-roadmap.md) (DoD `clickup-logwork` ở mục 5, DoD chung ở mục 3), [quyết định vòng 1](p1-decisions.md) (phần B, C, G), [team-conventions](../../agents/team-conventions.md), [GLOSSARY.md](../../../GLOSSARY.md).
+**Spec:** [design](../specs/2026-11-25-hr-portal-design.md) (mục 10, cộng mục 2, 8, 11, 14), [roadmap](2026-11-25-hr-portal-roadmap.md) (DoD `clickup-logwork` ở mục 5, DoD chung ở mục 3), [quyết định vòng 1](p1-decisions.md) (phần B, C, G), [team-conventions](../../agents/team-conventions.md), [GLOSSARY.md](../../../GLOSSARY.md).
 
 ## Global Constraints
 
@@ -56,7 +56,7 @@ src/integrations/clickup/
 - Nhiều `assignees[]` trong một truy vấn trả task của bất kỳ ai trong danh sách (OR).
 - `markdown_description` có trong phản hồi danh sách khi có `include_markdown_description=true`, và có escape kiểu `\[`, `\-`.
 - Công cụ sinh task đánh số tuần theo ISO-8601, tiêu đề Chủ nhật có dạng `Chủ nhật (YYYY-MM-DD)`, `CN` hoặc `Thứ 8`, và trạng thái viết `Done` / `In Progress`. Parser nhận cả ba dạng Chủ nhật và so trạng thái không phân biệt hoa thường; chỗ nào mẫu thật khác thì sửa parser và mục 10 của design.
-- Tài khoản `hr-bot` thấy được list private, và gói ClickUp là 100 request/phút.
+- Tài khoản `hr-portal` thấy được list private, và gói ClickUp là 100 request/phút.
 
 ## Bảng đối chiếu DoD → task
 
@@ -391,5 +391,5 @@ Lệnh đã chạy ở cuối (worktree của `clickup-logwork`, sau commit cu�
 - `scheduler.ts`: hạn chót giờ được kiểm cho mọi job trong hàng, có hẹn giờ đánh thức đúng mốc `deadlineAt`; từ chối khi `now >= deadlineAt` (trước là `>`). Job đứng đầu hàng mà biết chắc không kịp bắt đầu trước hạn vẫn bị từ chối sớm.
 - Test mẫu thật chuyển từ `parser.test.ts` sang `real-fixtures.test.ts`; `FixtureTask` có thêm trường `expected` (`fixtures.ts`).
 - Task 2 đã ghi bằng Bash heredoc ở lần đầu (trước khi có `EnterWorktree`); từ sau đó chỉ dùng Edit/Write.
-- Chưa kiểm chứng (chờ E3, E4): `date_updated` đổi khi sửa mô tả; nhiều `assignees[]` là OR; `markdown_description` có trong danh sách và có escape; công cụ sinh task đánh số tuần ISO và tiêu đề Chủ nhật; trạng thái viết `Done` / `In Progress`; tài khoản `hr-bot` thấy được list private; gói ClickUp 100 request/phút.
+- Chưa kiểm chứng (chờ E3, E4): `date_updated` đổi khi sửa mô tả; nhiều `assignees[]` là OR; `markdown_description` có trong danh sách và có escape; công cụ sinh task đánh số tuần ISO và tiêu đề Chủ nhật; trạng thái viết `Done` / `In Progress`; tài khoản `hr-portal` thấy được list private; gói ClickUp 100 request/phút.
 - Không có yêu cầu đổi contract `src/shared/`.

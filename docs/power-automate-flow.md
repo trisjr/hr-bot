@@ -1,6 +1,6 @@
 # Dựng flow Power Automate gửi thông báo Teams
 
-Tài liệu cho owner. HR bot không còn dùng App registration trong Entra ID, nên mọi thông báo Teams (nhắc chấm công, duyệt đơn, báo cáo, link đăng nhập site) đi qua một flow Power Automate do owner dựng:
+Tài liệu cho owner. HR Portal không còn dùng App registration trong Entra ID, nên mọi thông báo Teams (nhắc chấm công, duyệt đơn, báo cáo, link đăng nhập site) đi qua một flow Power Automate do owner dựng:
 
 1. Service gọi `POST` tới URL của flow, kèm header `X-HR-Secret` và body JSON `{ action, target, key, recipient, kind, card, messageId }`.
 2. Flow kiểm secret rồi làm một trong ba việc:
@@ -9,7 +9,7 @@ Tài liệu cho owner. HR bot không còn dùng App registration trong Entra ID,
    - `update` + `group`: thay nội dung tin `messageId` trong Nhóm Admin bằng `card` mới, sau khi Admin quyết trên site ("Accepted by Ngọc at 09:12").
 3. Flow trả mã HTTP cho service biết đã gửi được hay chưa (bảng ở mục 6).
 
-Mọi thẻ có dòng tiêu đề `[HR BOT - TENOMAD]`, vì tin đến từ "Workflows" chứ không mang tên bot.
+Mọi thẻ có dòng tiêu đề `[HR PORTAL - TENOMAD]`, vì tin đến từ "Workflows" chứ không mang tên bot.
 
 Flow quyết định cả hướng làm của bản này: nếu tenant chặn trigger HTTP hoặc chặn app Workflows thì cách gửi này không dùng được. Vì vậy owner làm theo thứ tự: hỏi quản trị tenant (mục 1), dựng flow (mục 2), lưu URL và secret (mục 3), chạy thử và gửi lại bảng kết quả (mục 4, 5).
 
@@ -69,12 +69,12 @@ Tạo một chuỗi ngẫu nhiên làm secret (trên VPS hoặc máy có `openss
 openssl rand -hex 32
 ```
 
-Giữ chuỗi này để dán vào bước 2.2 và vào `/etc/hr-bot.env` ở mục 3. Không gửi qua chat, email.
+Giữ chuỗi này để dán vào bước 2.2 và vào `/etc/hr-portal.env` ở mục 3. Không gửi qua chat, email.
 
 ### 2.1 Tạo flow và trigger HTTP
 
 1. Vào [make.powerautomate.com](https://make.powerautomate.com), chọn đúng môi trường (Environment) mà quản trị đã xác nhận ở mục 1.
-2. **Create** → **Instant cloud flow** → chọn **Skip** (bỏ qua chọn trigger) hoặc chọn thẳng trigger **"When an HTTP request is received"** nếu có trong danh sách. Đặt tên flow, ví dụ `HR Bot - Notify`.
+2. **Create** → **Instant cloud flow** → chọn **Skip** (bỏ qua chọn trigger) hoặc chọn thẳng trigger **"When an HTTP request is received"** nếu có trong danh sách. Đặt tên flow, ví dụ `HR Portal - Notify`.
 3. Bấm vào trigger **"When an HTTP request is received"** (connector **Request**). Trong phần tham số:
    - **Who can trigger the flow?**: chọn **Anyone**.
    - **Request Body JSON Schema**: dán schema dưới đây.
@@ -105,7 +105,7 @@ Giữ chuỗi này để dán vào bước 2.2 và vào `/etc/hr-bot.env` ở m�
 | `key` | Mã duy nhất của thông báo. Flow không bắt buộc dùng; có thể dùng để tự chống trùng nếu muốn. |
 | `recipient` | `target = user`: email (UPN) Microsoft 365 của người nhận. `target = group`: ID group chat Nhóm Admin (dạng `19:...@thread.v2`, lấy từ `NOTIFY_ADMIN_CHAT_ID`). |
 | `kind` | Loại thông báo (`CHECK_IN`, `APPROVAL`, `LOGIN_LINK`, ...). Chỉ để xem trong lịch sử chạy. |
-| `card` | Adaptive Card 1.4 hoàn chỉnh: dòng `[HR BOT - TENOMAD]`, tiêu đề, 1-3 dòng chữ và đúng một nút `Action.OpenUrl` mở trang trên site. |
+| `card` | Adaptive Card 1.4 hoàn chỉnh: dòng `[HR PORTAL - TENOMAD]`, tiêu đề, 1-3 dòng chữ và đúng một nút `Action.OpenUrl` mở trang trên site. |
 | `messageId` | Chỉ có khi `action = update`: ID tin Teams mà flow đã trả ở lần `post` + `group`. |
 
 URL của trigger chỉ hiện **sau khi lưu flow lần đầu** (mục 2.8).
@@ -285,7 +285,7 @@ Trong case **update-group** thêm action **Update an adaptive card in a chat or 
 Mỗi connection Teams gửi được khoảng 25 tin mỗi 5 phút. Cần khoảng **5 bản flow** để 120 tin lúc 08:00 đi hết trong khoảng 5 phút (ít bản hơn vẫn chạy, chỉ chậm hơn: 1 bản mất khoảng 24 phút).
 
 1. Dựng xong và chạy thử đạt bản đầu tiên (mục 4).
-2. Ở danh sách **My flows**, mở menu **...** của flow → **Save As** (tạo bản sao). Đặt tên `HR Bot - Notify 2`, `3`, ... **[cần kiểm]** tên lệnh; bản sao thường ở trạng thái tắt, bật lên (**Turn on**).
+2. Ở danh sách **My flows**, mở menu **...** của flow → **Save As** (tạo bản sao). Đặt tên `HR Portal - Notify 2`, `3`, ... **[cần kiểm]** tên lệnh; bản sao thường ở trạng thái tắt, bật lên (**Turn on**).
 3. Trong bản sao, mở từng action Teams (**Post card in a chat or channel**, **Post card to group**, **Update card in group**) → đổi connection (menu **...** của action hoặc mục **Connections** **[cần kiểm]**) sang **một connection Microsoft Teams mới**. Mỗi bản flow một connection riêng, không dùng chung.
    - Nên đăng nhập connection mới bằng **tài khoản khác** (ví dụ tài khoản dịch vụ hoặc của người khác trong công ty có Teams). Tin vẫn hiện là từ **Workflows**, người nhận không thấy khác biệt.
    - **[cần kiểm]** Chưa rõ giới hạn 25 tin tính theo connection hay theo tài khoản. Nếu tạo thêm connection bằng chính tài khoản owner, bài thử (f) ở mục 4 sẽ cho biết có tăng được tốc độ không.
@@ -306,7 +306,7 @@ Service gọi tối đa **5 request cùng lúc** (cộng mọi bản flow), chia
 
 **URL của trigger là bí mật.** Ai có URL và secret là gửi được tin Teams tới bất kỳ ai trong công ty dưới danh nghĩa Flow bot của owner.
 
-Chỉ lưu ở **một chỗ**: file `/etc/hr-bot.env` trên VPS (quyền `600`, như các biến khác trong [deploy.md](deploy.md)):
+Chỉ lưu ở **một chỗ**: file `/etc/hr-portal.env` trên VPS (quyền `600`, như các biến khác trong [deploy.md](deploy.md)):
 
 ```bash
 NOTIFY_FLOW_URLS=https://...bản 1...&sig=...,https://...bản 2...&sig=...
@@ -317,7 +317,7 @@ NOTIFY_ADMIN_CHAT_ID=19:...@thread.v2
 `NOTIFY_FLOW_URLS` là URL của các bản flow, cách nhau bằng dấu phẩy, không có dấu cách. `NOTIFY_ADMIN_CHAT_ID` là ID group chat Nhóm Admin (mục 2.6); không phải bí mật, nhưng sai ID thì mọi thẻ cần Admin quyết đều lỗi.
 
 - Không commit, không dán vào chat, email, ticket, log. Gửi bảng kết quả (mục 5) thì **không** kèm URL và secret.
-- Bị lộ: đổi secret ở Condition (mục 2.2) và trong `/etc/hr-bot.env`, rồi khởi động lại service. Nếu lộ URL, tạo lại URL bằng cách tạo lại trigger (xóa trigger, thêm lại, lưu). **[cần kiểm]** Microsoft có hướng dẫn "Regenerate the SAS key used in HTTP trigger flows", owner xem cách đó có làm được trên tenant không.
+- Bị lộ: đổi secret ở Condition (mục 2.2) và trong `/etc/hr-portal.env`, rồi khởi động lại service. Nếu lộ URL, tạo lại URL bằng cách tạo lại trigger (xóa trigger, thêm lại, lưu). **[cần kiểm]** Microsoft có hướng dẫn "Regenerate the SAS key used in HTTP trigger flows", owner xem cách đó có làm được trên tenant không.
 
 ## 4. Chạy thử
 
@@ -353,7 +353,7 @@ send() {  # send <recipient> <secret> <tiêu đề>
     "\$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
     "version": "1.4",
     "body": [
-      { "type": "TextBlock", "text": "[HR BOT - TENOMAD]", "weight": "Bolder", "size": "Medium", "wrap": true },
+      { "type": "TextBlock", "text": "[HR PORTAL - TENOMAD]", "weight": "Bolder", "size": "Medium", "wrap": true },
       { "type": "TextBlock", "text": "$3", "weight": "Bolder", "wrap": true },
       { "type": "TextBlock", "text": "Thẻ thử gửi lúc $now.", "wrap": true }
     ],
@@ -366,7 +366,7 @@ EOF
 }
 ```
 
-Thẻ trên có cùng dạng với thẻ service sẽ gửi (`apps/api/src/notify/notification-card.ts`): dòng `[HR BOT - TENOMAD]`, tiêu đề, một dòng chữ, đúng một nút `Action.OpenUrl`.
+Thẻ trên có cùng dạng với thẻ service sẽ gửi (`apps/api/src/notify/notification-card.ts`): dòng `[HR PORTAL - TENOMAD]`, tiêu đề, một dòng chữ, đúng một nút `Action.OpenUrl`.
 
 ### (a) Thẻ tới tài khoản owner
 
@@ -377,7 +377,7 @@ send "$OWNER" "$FLOW_SECRET" "Thử (a)"
 Mong đợi:
 
 - In ra `HTTP 200`, body `{"ok":true}`.
-- Trong Teams của owner, chat với **Workflows** (Flow bot) có thẻ "HR Bot: Thử (a)" và nút "Mở trang chấm công"; bấm nút mở `https://example.com/`.
+- Trong Teams của owner, chat với **Workflows** (Flow bot) có thẻ "HR Portal: Thử (a)" và nút "Mở trang chấm công"; bấm nút mở `https://example.com/`.
 
 ### (b) Recipient không tồn tại
 
@@ -451,7 +451,7 @@ group() {  # group <post|update> <dòng chữ> [messageId]
   "card": {
     "type": "AdaptiveCard", "\$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "version": "1.4",
     "body": [
-      { "type": "TextBlock", "text": "[HR BOT - TENOMAD]", "weight": "Bolder", "size": "Medium", "wrap": true },
+      { "type": "TextBlock", "text": "[HR PORTAL - TENOMAD]", "weight": "Bolder", "size": "Medium", "wrap": true },
       { "type": "TextBlock", "text": "Approval request", "weight": "Bolder", "wrap": true },
       { "type": "TextBlock", "text": "$2", "wrap": true }
     ],

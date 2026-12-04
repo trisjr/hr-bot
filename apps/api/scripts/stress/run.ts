@@ -57,7 +57,7 @@ async function main(dir: string): Promise<boolean> {
   }
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'hr-bot-stress-'));
+const dir = mkdtempSync(join(tmpdir(), 'hr-portal-stress-'));
 try {
   process.exitCode = (await main(dir)) ? 0 : 1;
 } catch (e) {

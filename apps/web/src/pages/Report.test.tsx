@@ -1,4 +1,4 @@
-import type { MeDto, ReportDto } from '@hr-bot/contract';
+import type { MeDto, ReportDto } from '@hr-portal/contract';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { todayVn } from '@/lib/format';

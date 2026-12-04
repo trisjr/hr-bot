@@ -3,7 +3,7 @@ import type { LocalDate } from '../time.js';
 
 export type CardStatus = 'Đang gửi' | 'Đã gửi' | 'Lỗi';
 
-/** Item `Kind = CARD` của `HR_Bot_State`, `Title = key`. */
+/** Item `Kind = CARD` của `HR_Portal_State`, `Title = key`. */
 export interface CardLogEntry {
   /** Xem `cardKey`. */
   key: string;

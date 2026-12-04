@@ -57,12 +57,12 @@ describe('notificationCard', () => {
   };
   const view = (key: string) => blocks(notificationCard(intents[key]!, BASE));
 
-  test('mọi thẻ có tiêu đề đậm [HR BOT - TENOMAD], kể cả thẻ đăng nhập', () => {
-    for (const key of Object.keys(intents)) expect(view(key)).toMatchObject({ heading: '[HR BOT - TENOMAD]', bold: 'Bolder' });
+  test('mọi thẻ có tiêu đề đậm [HR PORTAL - TENOMAD], kể cả thẻ đăng nhập', () => {
+    for (const key of Object.keys(intents)) expect(view(key)).toMatchObject({ heading: '[HR PORTAL - TENOMAD]', bold: 'Bolder' });
     expect(blocks(loginLinkCard('https://hr.example.com/login/x'))).toMatchObject({
-      heading: '[HR BOT - TENOMAD]',
+      heading: '[HR PORTAL - TENOMAD]',
       bold: 'Bolder',
-      title: 'Sign in to HR Bot',
+      title: 'Sign in to HR Portal',
       button: 'Sign in',
     });
   });

@@ -3,7 +3,7 @@ import { cardKey, type CardIntent, type CardSender, type CardTarget } from '../s
 import type { BotStateRepo } from '../shared/ports/repos.js';
 
 /**
- * Ghi nhật ký thẻ vào `HR_Bot_State` quanh mỗi lần gửi (B3): `Đang gửi`, rồi `Đã gửi` hoặc `Lỗi`.
+ * Ghi nhật ký thẻ vào `HR_Portal_State` quanh mỗi lần gửi (B3): `Đang gửi`, rồi `Đã gửi` hoặc `Lỗi`.
  * Không chống gửi trùng; việc đó và gửi bù nằm ở `src/jobs/`.
  */
 export class LoggingCardSender implements CardSender {

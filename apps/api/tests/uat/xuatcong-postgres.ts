@@ -33,7 +33,7 @@ export async function xuatcongOnPostgres() {
   const clock = new FakeClock(EXPORT_AT);
   const pg = await createPgRepos({
     db: await openTestDatabase(),
-    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-bot-uat16-')), 'exports'),
+    exportsDir: join(mkdtempSync(join(tmpdir(), 'hr-portal-uat16-')), 'exports'),
     baseUrl: 'https://hr.example.com',
     clock,
   });

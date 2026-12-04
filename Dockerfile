@@ -1,4 +1,4 @@
-# Image chạy HR bot trên Dokploy: một container, một tiến trình, dữ liệu trong PostgreSQL (DATABASE_URL), file xuất công trong volume /data. Xem docs/deploy-dokploy.md.
+# Image chạy HR Portal trên Dokploy: một container, một tiến trình, dữ liệu trong PostgreSQL (DATABASE_URL), file xuất công trong volume /data. Xem docs/deploy-dokploy.md.
 FROM node:24-slim
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN npm install -g pnpm@12.11.2
