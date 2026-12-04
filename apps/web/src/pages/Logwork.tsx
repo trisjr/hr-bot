@@ -419,7 +419,7 @@ function PersonSwitcher({ month, people, value }: { month: string; people: Logwo
 
   return (
     <div className="mb-4 flex items-center gap-3">
-      <label htmlFor={id} className="label-caps shrink-0 text-label">
+      <label htmlFor={id} className="shrink-0 text-sm font-medium">
         Person
       </label>
       <Select
