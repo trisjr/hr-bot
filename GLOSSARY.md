@@ -101,7 +101,8 @@ _Avoid_: duyệt ca vắng
 ## Logwork
 
 **Logwork** (`Logwork`):
-Các dòng công việc nhân viên tự khai cho một ngày làm việc. Mỗi dòng có hạng mục, nội dung và trạng thái (Done hoặc In Progress)._Avoid_: hoạt động ClickUp, task report, báo cáo ngày
+Các dòng công việc nhân viên tự khai cho một ngày làm việc, mỗi dòng nhập khi xong một việc. Mỗi dòng có giờ nhập, hạng mục, nội dung và có thể kèm một hoặc nhiều link (PR, tài liệu, ticket). Dòng không có trạng thái.
+_Avoid_: hoạt động ClickUp, task report, báo cáo ngày
 
 **Ngày thiếu logwork** (`MissingLogwork`):
 Ngày làm việc mà người phải logwork vẫn chưa có dòng logwork nào lúc cuối ngày. Admin Accept hoặc Reject trong Nhóm Admin; chỉ Reject mới là vi phạm.
