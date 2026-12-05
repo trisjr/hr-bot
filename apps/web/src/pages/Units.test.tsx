@@ -77,3 +77,37 @@ test('thêm Unit lỗi: hiện lỗi server ngay trên form', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add Unit' }));
   expect(await screen.findByText('Unit "ocean" already exists.')).toBeInTheDocument();
 });
+
+const rowOf = async (name: string) => within(await table()).getByRole('row', { name: new RegExp(`^${name}\\b`) });
+
+test('đổi tên Unit: dialog điền sẵn tên cũ, gửi PUT, danh sách tải lại', async () => {
+  const s = setup([unit('1', 'Ocean'), unit('2', 'Pixel')], adminMe, {
+    [`PUT ${API}/1`]: () => {
+      s.set([unit('1', 'Biển'), unit('2', 'Pixel')]);
+      return json(unit('1', 'Biển'));
+    },
+  });
+  renderRoute(PATH);
+  fireEvent.click(within(await rowOf('Ocean')).getByRole('button', { name: 'Rename Ocean' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
+  const input = within(dialog).getByLabelText('Name');
+  expect(input).toHaveValue('Ocean');
+  fireEvent.change(input, { target: { value: 'Biển' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(bodyOf(callsTo(s.mock, `PUT ${API}/1`)[0]!)).toEqual({ name: 'Biển' });
+  expect(await within(await table()).findByText('Biển')).toBeInTheDocument();
+});
+
+test('đổi tên trùng Unit khác: hiện lỗi server trong dialog, không đóng', async () => {
+  setup([unit('1', 'Ocean'), unit('2', 'Pixel')], adminMe, {
+    [`PUT ${API}/2`]: () => json({ error: 'Unit "ocean" already exists.' }, 400),
+  });
+  renderRoute(PATH);
+  fireEvent.click(within(await rowOf('Pixel')).getByRole('button', { name: 'Rename Pixel' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Rename Unit' });
+  fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'ocean' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+  expect(await within(dialog).findByText('Unit "ocean" already exists.')).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Rename Unit' })).toBeInTheDocument();
+});
