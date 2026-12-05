@@ -75,6 +75,8 @@ export interface UnitRepo {
   list(): Promise<CatalogUnit[]>;
   /** Thêm Unit đang dùng. `null` khi tên đã có. */
   add(name: string): Promise<CatalogUnit | null>;
+  /** Đổi tên, giữ id. Tên thuộc Unit khác thì `duplicate`; khi đó không đổi gì. */
+  rename(id: string, name: string): Promise<CatalogUnit | 'not-found' | 'duplicate'>;
 }
 
 export interface RequestRepo {

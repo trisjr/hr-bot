@@ -604,6 +604,36 @@ export function describeRepoContract(
       expect(await units.add('OCEAN')).toBeNull();
       expect(await units.list()).toEqual([ocean]);
     });
+
+    test('rename đổi tên, giữ id; nhân viên và bản ghi chấm công đọc ra tên mới', async () => {
+      const h = await make();
+      const ocean = (await h.units.add('Ocean'))!;
+      await h.seedEmployees([{ ...employee, unit: { id: ocean.id, name: 'Ocean' } }]);
+      const id = recordIdOf(d('2026-12-01'), 'TNM001');
+      await h.attendance.mutate(id, () => record(d('2026-12-01'), 'TNM001', { unit: { id: ocean.id, name: 'Ocean' } }));
+      expect(await h.units.rename(ocean.id, 'Deep Ocean')).toEqual({ ...ocean, name: 'Deep Ocean' });
+      expect(await h.units.list()).toEqual([{ ...ocean, name: 'Deep Ocean' }]);
+      expect((await h.employees.list())[0]!.unit).toEqual({ id: ocean.id, name: 'Deep Ocean' });
+      expect((await h.attendance.get(id))!.unit).toEqual({ id: ocean.id, name: 'Deep Ocean' });
+      expect((await h.attendance.listInRange(d('2026-12-01'), d('2026-12-01')))[0]!.unit!.name).toBe('Deep Ocean');
+    });
+
+    test('rename chỉ đổi hoa thường của chính Unit đó: được', async () => {
+      const { units } = await make();
+      const ocean = (await units.add('Ocean'))!;
+      expect(await units.rename(ocean.id, 'OCEAN')).toEqual({ ...ocean, name: 'OCEAN' });
+    });
+
+    test('rename sang tên Unit khác (không phân biệt hoa thường): duplicate; id không có: not-found; không đổi gì', async () => {
+      const { units } = await make();
+      const ocean = (await units.add('Ocean'))!;
+      const pixel = (await units.add('Pixel'))!;
+      expect(await units.rename(pixel.id, 'ocean')).toBe('duplicate');
+      for (const id of ['999999', 'abc', '', '99999999999']) {
+        expect(await units.rename(id, 'Khác')).toBe('not-found');
+      }
+      expect(await units.list()).toEqual([ocean, pixel]);
+    });
   });
 
   group('exports', `${label}: export store`, () => {

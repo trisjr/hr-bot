@@ -60,13 +60,19 @@ class HrEditableList<T extends { id: string }> {
   }
 }
 
+/** Tên hiện tại của Unit theo danh mục, như `LEFT JOIN units` của Postgres; Unit ngoài danh mục giữ tên đã lưu. */
+const withCatalogName = <T extends { unit: Unit | null }>(item: T, units: InMemoryUnitRepo | undefined): T =>
+  item.unit === null || units === undefined
+    ? item
+    : { ...item, unit: { ...item.unit, name: units.currentName(item.unit.id) ?? item.unit.name } };
+
 export class InMemoryEmployeeRepo extends HrEditableList<Employee> implements EmployeeRepo {
-  constructor() {
+  constructor(private readonly units?: InMemoryUnitRepo) {
     super('EMP');
   }
 
   list(): Promise<Employee[]> {
-    return Promise.resolve(this.all());
+    return Promise.resolve(this.all().map((e) => withCatalogName(e, this.units)));
   }
 }
 
@@ -94,14 +100,20 @@ export class InMemoryAttendanceRepo implements AttendanceRepo {
   private readonly records = new Map<string, AttendanceRecord>();
   private readonly queue = new KeyedQueue();
 
+  constructor(private readonly units?: InMemoryUnitRepo) {}
+
+  private read(r: AttendanceRecord): AttendanceRecord {
+    return withCatalogName(copy(r), this.units);
+  }
+
   get(recordId: string): Promise<AttendanceRecord | null> {
     const r = this.records.get(recordId);
-    return Promise.resolve(r ? copy(r) : null);
+    return Promise.resolve(r ? this.read(r) : null);
   }
 
   listInRange(from: LocalDate, to: LocalDate): Promise<AttendanceRecord[]> {
     return Promise.resolve(
-      [...this.records.values()].filter((r) => inRange(r.workDate, from, to)).map(copy),
+      [...this.records.values()].filter((r) => inRange(r.workDate, from, to)).map((r) => this.read(r)),
     );
   }
 
@@ -111,12 +123,12 @@ export class InMemoryAttendanceRepo implements AttendanceRepo {
   ): Promise<AttendanceRecord> {
     return this.queue.run(recordId, () => {
       const current = this.records.get(recordId);
-      const next = fn(current ? copy(current) : null);
+      const next = fn(current ? this.read(current) : null);
       if (next.recordId !== recordId) {
         throw new Error(`mutate(${recordId}) trả về bản ghi ${next.recordId}`);
       }
       this.records.set(recordId, copy(next));
-      return Promise.resolve(copy(next));
+      return Promise.resolve(this.read(next));
     });
   }
 }
@@ -316,6 +328,19 @@ export class InMemoryUnitRepo implements UnitRepo {
     this.units.push(created);
     return Promise.resolve(copy(created));
   }
+
+  rename(id: string, name: string): Promise<CatalogUnit | 'not-found' | 'duplicate'> {
+    const unit = this.units.find((u) => u.id === id);
+    if (unit === undefined) return Promise.resolve('not-found');
+    if (this.units.some((u) => u.id !== id && u.name.toLowerCase() === name.toLowerCase())) return Promise.resolve('duplicate');
+    unit.name = name;
+    return Promise.resolve(copy(unit));
+  }
+
+  /** Tên hiện tại của Unit `id`; `undefined` khi không có trong danh mục. */
+  currentName(id: string): string | undefined {
+    return this.units.find((u) => u.id === id)?.name;
+  }
 }
 
 /** `markSent`, `markFailed` giả lập flow Power Automate cập nhật item. */
@@ -358,18 +383,19 @@ export class InMemoryNotificationRepo implements NotificationRepo {
 }
 
 export function createInMemoryRepos(clock: Clock) {
+  const units = new InMemoryUnitRepo();
   return {
-    employees: new InMemoryEmployeeRepo(),
+    employees: new InMemoryEmployeeRepo(units),
     leaves: new InMemoryLeaveRepo(),
     holidays: new InMemoryHolidayRepo(),
-    attendance: new InMemoryAttendanceRepo(),
+    attendance: new InMemoryAttendanceRepo(units),
     requests: new InMemoryRequestRepo(clock),
     logs: new InMemoryAdjustmentLogRepo(),
     botState: new InMemoryBotStateRepo(clock),
     notifications: new InMemoryNotificationRepo(clock),
     logworkEntries: new InMemoryLogworkEntryRepo(),
     logworkCategories: new InMemoryLogworkCategoryRepo(),
-    units: new InMemoryUnitRepo(),
+    units,
   };
 }
 

@@ -44,7 +44,7 @@ import {
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
-import { addUnit, unitList } from './units.js';
+import { addUnit, renameUnit, unitList, type UnitWrite } from './units.js';
 
 const UNAUTHENTICATED = 'Not signed in.';
 const BAD_ORIGIN = 'Invalid request.';
@@ -55,6 +55,7 @@ const NO_FILE = 'No file selected.';
 const FILE_TOO_LARGE = 'File exceeds 2 MB.';
 const EMPLOYEE_NOT_FOUND = 'Employee not found.';
 const CATEGORY_NOT_FOUND = 'Category not found.';
+const UNIT_NOT_FOUND = 'Unit not found.';
 
 const invalid = (errors: string[]): EmployeeErrorDto => ({
   error: errors.length === 1 ? errors[0]! : `${errors.length} errors found, nothing was saved.`,
@@ -262,18 +263,35 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
   );
 
   // Danh mục Unit (ADR 0004): cùng quyền trang Nhân viên, nên owner không có hồ sơ cũng dùng được.
-  app.use('/api/units', async (c, next) => {
+  // `/api/units/*` của Hono khớp cả `/api/units` lẫn `/api/units/:id`.
+  app.use('/api/units/*', async (c, next) => {
     if (!canManageEmployees(c.get('viewer'))) return c.json({ error: EMPLOYEES_FORBIDDEN } satisfies ApiError, 403);
     await next();
   });
+
+  const unitReply = (c: Context<ApiEnv>, result: UnitWrite) => {
+    switch (result.kind) {
+      case 'ok':
+        return c.json(result.value);
+      case 'invalid':
+        return c.json({ error: result.error } satisfies ApiError, 400);
+      case 'not-found':
+        return c.json({ error: UNIT_NOT_FOUND } satisfies ApiError, 404);
+    }
+  };
 
   app.get('/api/units', async (c) => c.json(await unitList(deps)));
 
   app.post('/api/units', async (c) => {
     const body = await readJsonObject(c.req);
     if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
-    const result = await addUnit(deps, body);
-    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+    return unitReply(c, await addUnit(deps, body));
+  });
+
+  app.put('/api/units/:id', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    return unitReply(c, await renameUnit(deps, c.req.param('id'), body));
   });
 
   app.use('/api/admin/*', async (c, next) => {
