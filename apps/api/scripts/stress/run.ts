@@ -11,7 +11,7 @@ import { openMemoryDatabase } from '../../src/data/testing/pglite-database.js';
 import { systemClock } from '../../src/shared/clock.js';
 import { ConfigError, loadConfig } from '../../src/shared/config.js';
 import { addDays, localDateOf, parseLocalDate, type LocalDate } from '../../src/shared/time.js';
-import { findFreshWorkDate, formatReport, runStress, stressDeps, stressIdentities } from './stress.js';
+import { findFreshWorkDate, formatReport, runStress, stressDeps, stressIdentities, createStressUnit } from './stress.js';
 
 /** Không có `--date` thì tìm ngày làm việc trống từ khoảng 10 năm sau ngày chạy. */
 const DEFAULT_OFFSET_DAYS = 3653;
@@ -35,7 +35,7 @@ async function main(dir: string): Promise<boolean> {
       clock: systemClock,
       create: true,
     });
-    const shared = stressIdentities(systemClock, config.goLiveDate);
+    const shared = stressIdentities(systemClock, config.goLiveDate, await createStressUnit(pg.repos.units));
     const deps = stressDeps(pg.repos, shared, {
       clock: systemClock,
       config,

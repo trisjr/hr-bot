@@ -17,6 +17,7 @@ import { createJobs, createRepoCache } from '../../src/jobs/index.js';
 import { createReportDatasetLoader } from '../../src/reports/index.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sender.js';
+import type { Unit } from '../../src/shared/model/unit.js';
 import {
   ADMIN,
   EXPORT_AT,
@@ -41,7 +42,15 @@ export async function xuatcongOnPostgres() {
 
   // Dữ liệu nạp sẵn (như đã có trong DB), không tính vào thời gian của lệnh.
   const employees = [];
-  for (const e of sampleEmployees()) employees.push(await pg.writer.upsertEmployee(e));
+  // employees.unit_id có khóa ngoại tới units: tạo Unit trước, rồi thay id giả của mẫu bằng id thật.
+  const units = new Map<string, Unit>();
+  for (const e of sampleEmployees()) {
+    if (e.unit && !units.has(e.unit.name)) {
+      const added = await db.units.add(e.unit.name);
+      units.set(e.unit.name, { id: added!.id, name: added!.name });
+    }
+    employees.push(await pg.writer.upsertEmployee({ ...e, unit: e.unit ? units.get(e.unit.name)! : null }));
+  }
   for (const l of SAMPLE_LEAVES) await pg.writer.addLeave(l);
   for (const h of SAMPLE_HOLIDAYS) await pg.writer.addHoliday(h);
   const records = sampleRecords(employees);

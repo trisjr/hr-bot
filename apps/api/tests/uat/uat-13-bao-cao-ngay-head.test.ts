@@ -12,6 +12,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
+import { unitOf } from '../../src/reports/testing/fixtures.js';
 import type { Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportDocument } from '../../src/shared/ports/reports.js';
@@ -25,17 +26,17 @@ let pixel: ReportDocument;
 beforeAll(async () => {
   ({ h } = await reportDay());
   h.clock.set(vn(DAY2, '18:00'));
-  ocean = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Ocean' }, date: d(DAY2) });
-  pixel = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: 'Pixel' }, date: d(DAY2) });
+  ocean = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: unitOf('Ocean') }, date: d(DAY2) });
+  pixel = await loadReport(h.siteDeps, { period: 'Ngày', audience: { role: 'Head', unit: unitOf('Pixel') }, date: d(DAY2) });
 });
 
 describe('UAT #13: báo cáo ngày vai Head', () => {
   it('18:00 mỗi Head nhận link báo cáo ngày vai Head của Unit mình', () => {
     const sent = reportsSent(h, 'Ngày', 'Head').filter((r) => r.workDate === DAY2);
     expect(sent.map((r) => [r.to, r.audience, r.at])).toEqual([
-      ['TNM010', { role: 'Head', unit: 'Ocean' }, vn(DAY2, '18:00')],
-      ['TNM011', { role: 'Head', unit: 'Pixel' }, vn(DAY2, '18:00')],
-      ['TNM012', { role: 'Head', unit: 'Pixel' }, vn(DAY2, '18:00')],
+      ['TNM010', { role: 'Head', unit: unitOf('Ocean') }, vn(DAY2, '18:00')],
+      ['TNM011', { role: 'Head', unit: unitOf('Pixel') }, vn(DAY2, '18:00')],
+      ['TNM012', { role: 'Head', unit: unitOf('Pixel') }, vn(DAY2, '18:00')],
     ]);
   });
 

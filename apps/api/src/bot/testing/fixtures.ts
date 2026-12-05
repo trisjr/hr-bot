@@ -14,6 +14,7 @@ import type { BotDeps, BotLogger } from '../deps.js';
 import { emptyRecord } from '../punches.js';
 import type { ActionResult } from '../view.js';
 import { StubRules } from './stub-rules.js';
+import { unitOf } from '../../reports/testing/fixtures.js';
 
 /** Thời điểm theo giờ VN: `vn('2026-12-07', '08:05')`. */
 export function vn(date: string, time: string): Date {
@@ -32,12 +33,12 @@ export const SHIFTS: ShiftConfig = {
 /** Email owner trong test; owner không có trong `FIXTURE_EMPLOYEES`. */
 export const OWNER_EMAIL = 'owner@tenomad.test';
 
-function person(personnelId: string, fullName: string, role: Role, unit: string | null, patch: Partial<Employee> = {}) {
+function person(personnelId: string, fullName: string, role: Role, unitName: string | null, patch: Partial<Employee> = {}) {
   return {
     personnelId,
     fullName,
     email: `${personnelId.toLowerCase()}@tenomad.test`,
-    unit,
+    unit: unitName === null ? null : unitOf(unitName),
     role,
     attendanceRequired: true,
     logworkRequired: role === 'Member' || role === 'Head',

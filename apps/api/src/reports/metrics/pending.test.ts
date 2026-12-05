@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { makeDataset, makeRequest, PEOPLE, world } from '../testing/fixtures.js';
+import { makeDataset, makeRequest, PEOPLE, unitOf, world } from '../testing/fixtures.js';
 import { createdOnDate, pendingApprovals, pendingFor, waitsForAdmin } from './pending.js';
 
 const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;
@@ -24,9 +24,9 @@ test('pendingApprovals: chỉ Chờ duyệt', () => {
   expect(items.map((i) => i.request.type)).toEqual(['NO_LOGWORK']);
   expect(items[0]).toMatchObject({
     requesterName: PEOPLE.an.fullName,
-    requesterUnit: 'Mountain',
+    requesterUnit: unitOf('Mountain'),
     approverRole: 'Head',
-    approverUnit: 'Mountain',
+    approverUnit: unitOf('Mountain'),
   });
 });
 
@@ -53,12 +53,12 @@ test('pendingApprovals: đơn có workDate ngày trước vẫn có mặt, cũ t
 
 test('pendingFor Head: chỉ đơn có approver là Head của Unit, không có LATE_GRACE', () => {
   const items = pendingApprovals(dataset());
-  const ocean = pendingFor({ role: 'Head', unit: 'Ocean' }, items);
+  const ocean = pendingFor({ role: 'Head', unit: unitOf('Ocean') }, items);
   // Cùng Unit Ocean còn đơn LATE_GRACE của Head Ocean, nhưng approver là Admin nên không có.
   expect(ocean.map((i) => i.request.type)).toEqual(['MISSING_PUNCH']);
-  const mountain = pendingFor({ role: 'Head', unit: 'Mountain' }, items);
+  const mountain = pendingFor({ role: 'Head', unit: unitOf('Mountain') }, items);
   expect(mountain.map((i) => i.request.type)).toEqual(['NO_LOGWORK']);
-  expect(pendingFor({ role: 'Head', unit: 'Pixel' }, items)).toEqual([]);
+  expect(pendingFor({ role: 'Head', unit: unitOf('Pixel') }, items)).toEqual([]);
 });
 
 test('pendingFor Admin: gồm đơn chờ Admin và chờ Head, bỏ đơn chờ CEO', () => {
@@ -90,7 +90,7 @@ test('đơn không có người duyệt (approver trống hoặc không tìm th�
     PEOPLE.dung.fullName,
   ]);
   // Head không thấy đơn mồ côi; CEO thấy mọi đơn.
-  expect(pendingFor({ role: 'Head', unit: 'Mountain' }, items)).toEqual([]);
+  expect(pendingFor({ role: 'Head', unit: unitOf('Mountain') }, items)).toEqual([]);
   expect(pendingFor({ role: 'CEO' }, items)).toHaveLength(4);
 });
 

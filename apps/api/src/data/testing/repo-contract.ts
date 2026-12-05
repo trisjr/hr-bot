@@ -20,6 +20,7 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  UnitRepo,
 } from '../../shared/ports/repos.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 
@@ -37,6 +38,7 @@ export interface ContractHarness {
   notifications: NotificationRepo;
   logworkEntries: LogworkEntryRepo;
   logworkCategories: LogworkCategoryRepo;
+  units: UnitRepo;
   exportStore: ExportStore;
   /** Nội dung file trong `HR_Exports`, đọc thẳng từ nơi lưu. */
   readExport(fileName: string): Uint8Array | undefined;
@@ -57,13 +59,14 @@ export type ContractGroup =
   | 'notifications'
   | 'logwork'
   | 'logworkCategories'
+  | 'units'
   | 'exports';
 
 export const employee: Omit<Employee, 'id'> = {
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
-  unit: 'Ocean',
+  unit: null,
   role: 'Member',
   attendanceRequired: true,
   logworkRequired: true,
@@ -96,7 +99,7 @@ export function record(date: LocalDate, personnelId: string, patch: Partial<Atte
     workDate: date,
     personnelId,
     fullName: 'Nguyễn Văn A',
-    unit: 'Ocean',
+    unit: null,
     inMorning: null,
     outMorning: null,
     inAfternoon: null,
@@ -127,8 +130,11 @@ export function describeRepoContract(
   };
 
   group('reference', `${label}: employees, leaves, holidays`, () => {
+    const base = employee;
     test('đọc lại đúng dữ liệu HR đã nhập, kể cả người không Active', async () => {
       const h = await make();
+      const ocean = await h.units.add('Ocean');
+      const employee = { ...base, unit: { id: ocean!.id, name: 'Ocean' } };
       const inactive = { ...employee, personnelId: 'TNM002', email: 'b@tenomad.com', active: false, endDate: d('2026-11-30') };
       const noUnit = { ...employee, personnelId: 'TNM003', email: 'c@tenomad.com', role: 'CEO' as const, unit: null };
       await h.seedEmployees([employee, inactive, noUnit]);
@@ -165,8 +171,10 @@ export function describeRepoContract(
     const id = recordIdOf(date, 'TNM001');
 
     test('ghi rồi đọc lại đúng, kể cả Date và mảng', async () => {
-      const { attendance } = await make();
+      const { attendance, units } = await make();
+      const ocean = await units.add('Ocean');
       const r = record(date, 'TNM001', {
+        unit: { id: ocean!.id, name: 'Ocean' },
         inMorning: new Date('2026-12-07T01:03:00Z'),
         shift1Status: 'Muộn',
         dailyCode: '0.5X',
@@ -576,6 +584,25 @@ export function describeRepoContract(
       expect(await logworkCategories.list()).toEqual([c, a, inactiveB]);
       const d = (await logworkCategories.add('D'))!;
       expect(await logworkCategories.list()).toEqual([c, a, inactiveB, d]);
+    });
+  });
+
+  group('units', `${label}: units`, () => {
+    test('add trả Unit đang dùng; list theo tên', async () => {
+      const { units } = await make();
+      expect(await units.list()).toEqual([]);
+      const ocean = await units.add('Ocean');
+      const mountain = await units.add('Mountain');
+      expect(ocean).toEqual({ id: expect.any(String) as string, name: 'Ocean', active: true });
+      expect(mountain!.id).not.toBe(ocean!.id);
+      expect(await units.list()).toEqual([mountain, ocean]);
+    });
+
+    test('add tên đã có (không phân biệt hoa thường): null, không thêm', async () => {
+      const { units } = await make();
+      const ocean = await units.add('Ocean');
+      expect(await units.add('OCEAN')).toBeNull();
+      expect(await units.list()).toEqual([ocean]);
     });
   });
 

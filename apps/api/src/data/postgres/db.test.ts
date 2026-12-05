@@ -19,12 +19,13 @@ const TABLES = [
   'notifications',
   'requests',
   'schema_version',
+  'units',
 ];
 
 const maxVersion = async (db: Awaited<ReturnType<typeof openTestDatabase>>) =>
   (await db.query<{ v: number }>('SELECT MAX(version) AS v FROM schema_version')).rows[0]!.v;
 
-test('migrate tạo đủ 14 bảng', async () => {
+test('migrate tạo đủ 15 bảng', async () => {
   const db = await openMemoryDatabase();
   await migrate(db);
   const { rows } = await db.query<{ name: string }>(

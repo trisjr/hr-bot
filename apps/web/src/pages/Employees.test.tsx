@@ -1,4 +1,4 @@
-import type { EmployeeDto, MeDto } from '@hr-portal/contract';
+import type { EmployeeDto, MeDto, UnitDto } from '@hr-portal/contract';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { bodyOf, callsTo, json, memberMe, mockApi, renderRoute } from '@/test-utils';
@@ -8,11 +8,14 @@ afterEach(() => vi.unstubAllGlobals());
 const adminMe: MeDto = { upn: 'a@x.vn', isOwner: false, employee: { personnelId: 'A1', fullName: 'Admin', role: 'Admin', unit: null } };
 const ownerMe: MeDto = { upn: 'o@x.vn', isOwner: true, employee: null };
 
+const unit = (id: string, name: string, active = true): UnitDto => ({ id, name, active });
+const UNITS = [unit('u1', 'Ocean'), unit('u2', 'Pixel'), unit('u3', 'Old', false)];
+
 const person = (personnelId: string, patch: Partial<EmployeeDto> = {}): EmployeeDto => ({
   personnelId,
   fullName: `Người ${personnelId}`,
   email: `${personnelId.toLowerCase()}@x.vn`,
-  unit: 'Ocean',
+  unit: { id: 'u1', name: 'Ocean' },
   role: 'Member',
   attendanceRequired: true,
   logworkRequired: true,
@@ -23,7 +26,7 @@ const person = (personnelId: string, patch: Partial<EmployeeDto> = {}): Employee
 });
 
 const setup = (people: EmployeeDto[], extra: Parameters<typeof mockApi>[0] = {}, me: MeDto = adminMe) =>
-  mockApi({ 'GET /api/me': () => json(me), 'GET /api/employees': () => json(people), ...extra });
+  mockApi({ 'GET /api/me': () => json(me), 'GET /api/employees': () => json(people), 'GET /api/units': () => json(UNITS), ...extra });
 
 const table = () => screen.findByRole('region', { name: 'Employee list' });
 
@@ -106,7 +109,7 @@ test('thêm nhân viên: gửi đủ body, đóng dialog và tải lại danh s�
     personnelId: 'P9',
     fullName: 'Người Mới',
     email: 'moi@x.vn',
-    unit: '',
+    unitId: '',
     role: 'Member',
     attendanceRequired: true,
     logworkRequired: false,
@@ -133,11 +136,31 @@ test('sửa nhân viên: dialog điền sẵn, mã nhân viên khóa', async () 
   expect(within(dialog).getByLabelText('Employee ID')).toHaveValue('P2');
   expect(within(dialog).getByLabelText('Employee ID')).toBeDisabled();
   expect(within(dialog).getByLabelText('Full name')).toHaveValue('Người P2');
-  expect(within(dialog).getByLabelText('Unit')).toHaveValue('');
+  expect(within(dialog).getByLabelText('Unit')).toHaveTextContent('No Unit');
   expect(within(dialog).queryByLabelText(/ClickUp/)).not.toBeInTheDocument();
   expect(within(dialog).getByLabelText('End date')).toHaveValue('2026-12-31');
   expect(within(dialog).getByRole('checkbox', { name: 'Logwork required' })).not.toBeChecked();
   expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+});
+
+test('sửa nhân viên: Unit hiện tại được chọn sẵn', async () => {
+  setup([person('P1')]);
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Người P1' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit employee' });
+  expect(within(dialog).getByLabelText('Unit')).toHaveTextContent('Ocean');
+});
+
+test('dropdown Unit chỉ liệt kê Unit đang dùng, kèm No Unit', async () => {
+  setup([]);
+  renderRoute('/admin/nhan-vien');
+  fireEvent.click(await screen.findByRole('button', { name: 'Add employee' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add employee' });
+  const trigger = within(dialog).getByLabelText('Unit');
+  await waitFor(() => expect(trigger).toBeEnabled());
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
+  expect(options).toEqual(['No Unit', 'Ocean', 'Pixel']);
 });
 
 test('sửa nhân viên: gửi PUT không kèm mã, đóng dialog và tải lại danh sách', async () => {
@@ -158,7 +181,7 @@ test('sửa nhân viên: gửi PUT không kèm mã, đóng dialog và tải lạ
   expect(bodyOf(callsTo(mock, 'PUT /api/employees/P2')[0]!)).toEqual({
     fullName: 'Tên Mới',
     email: 'p2@x.vn',
-    unit: 'Ocean',
+    unitId: 'u1',
     role: 'Member',
     attendanceRequired: true,
     logworkRequired: true,

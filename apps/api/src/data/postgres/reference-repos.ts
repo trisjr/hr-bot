@@ -3,14 +3,16 @@ import type { Holiday, Leave, LeaveHalf, LeaveType } from '../../shared/model/le
 import type { HrDataWriter } from '../../shared/ports/hr-writer.js';
 import type { EmployeeRepo, HolidayRepo, LeaveRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
-import type { Database } from './db.js';
+import { unitIdColumn } from './codec.js';
+import type { Database, Queryable } from './db.js';
 
 interface EmployeeRow {
   id: number;
   personnel_id: string;
   full_name: string;
   email: string;
-  unit: string | null;
+  unit_id: number | null;
+  unit_name: string | null;
   role: string;
   attendance_required: boolean;
   logwork_required: boolean;
@@ -40,7 +42,7 @@ function toEmployee(r: EmployeeRow): Employee {
     personnelId: r.personnel_id,
     fullName: r.full_name,
     email: r.email,
-    unit: r.unit,
+    unit: r.unit_id === null ? null : { id: String(r.unit_id), name: r.unit_name! },
     role: r.role as Role,
     attendanceRequired: r.attendance_required,
     logworkRequired: r.logwork_required,
@@ -49,6 +51,14 @@ function toEmployee(r: EmployeeRow): Employee {
     endDate: r.end_date as LocalDate | null,
     unitHistory: r.unit_history,
   };
+}
+
+/** Nhân viên kèm tên Unit; điều kiện viết trên `e`. */
+const SELECT_EMPLOYEES = 'SELECT e.*, u.name AS unit_name FROM employees e LEFT JOIN units u ON u.id = e.unit_id';
+
+async function readEmployee(q: Queryable, personnelId: string): Promise<Employee> {
+  const { rows } = await q.query<EmployeeRow>(`${SELECT_EMPLOYEES} WHERE e.personnel_id = $1`, [personnelId]);
+  return toEmployee(rows[0]!);
 }
 
 function toLeave(r: LeaveRow): Leave {
@@ -70,7 +80,7 @@ export class PgEmployeeRepo implements EmployeeRepo {
 
   /** Trả cả người không `Active`. */
   async list(): Promise<Employee[]> {
-    const { rows } = await this.db.query<EmployeeRow>('SELECT * FROM employees ORDER BY id');
+    const { rows } = await this.db.query<EmployeeRow>(`${SELECT_EMPLOYEES} ORDER BY e.id`);
     return rows.map(toEmployee);
   }
 }
@@ -109,23 +119,22 @@ export class PgHrDataWriter implements HrDataWriter {
         [e.email, e.personnelId],
       );
       if (owner.rows[0]) throw new Error(`Email đã thuộc về ${owner.rows[0].personnel_id}`);
-      const { rows } = await tx.query<EmployeeRow>(
-        `INSERT INTO employees (personnel_id, full_name, email, unit, role,
+      await tx.query(
+        `INSERT INTO employees (personnel_id, full_name, email, unit_id, role,
            attendance_required, logwork_required, active, start_date, end_date, unit_history)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (personnel_id) DO UPDATE SET
-           full_name = EXCLUDED.full_name, email = EXCLUDED.email, unit = EXCLUDED.unit,
+           full_name = EXCLUDED.full_name, email = EXCLUDED.email, unit_id = EXCLUDED.unit_id,
            role = EXCLUDED.role,
            attendance_required = EXCLUDED.attendance_required,
            logwork_required = EXCLUDED.logwork_required, active = EXCLUDED.active,
            start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date,
-           unit_history = EXCLUDED.unit_history
-         RETURNING *`,
+           unit_history = EXCLUDED.unit_history`,
         [
           e.personnelId,
           e.fullName,
           e.email,
-          e.unit,
+          unitIdColumn(e.unit),
           e.role,
           e.attendanceRequired,
           e.logworkRequired,
@@ -135,7 +144,7 @@ export class PgHrDataWriter implements HrDataWriter {
           e.unitHistory,
         ],
       );
-      return toEmployee(rows[0]!);
+      return readEmployee(tx, e.personnelId);
     });
   }
 

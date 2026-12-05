@@ -26,6 +26,7 @@ export interface AbsenceDecisionDto {
 export interface MeDto {
   upn: string;
   isOwner: boolean;
+  /** `unit` là tên Unit. */
   employee: { personnelId: string; fullName: string; role: Role; unit: string | null } | null;
 }
 
@@ -150,6 +151,7 @@ export interface CheckOutViewDto {
 
 export interface ApprovalViewDto {
   request: HrRequestDto;
+  /** `unit` là tên Unit. */
   requester: { personnelId: string; fullName: string; unit: string | null };
   punches: ApprovalPunchesDto | null;
   state:
@@ -296,7 +298,7 @@ export interface EmployeeDto {
   personnelId: string;
   fullName: string;
   email: string;
-  unit: string | null;
+  unit: { id: string; name: string } | null;
   role: Role;
   attendanceRequired: boolean;
   logworkRequired: boolean;
@@ -310,7 +312,8 @@ export interface NewEmployeeDto {
   personnelId: string;
   fullName: string;
   email: string;
-  unit: string;
+  /** Id của một Unit đang dùng; chuỗi rỗng là không thuộc Unit nào. */
+  unitId: string;
   role: Role;
   attendanceRequired: boolean;
   logworkRequired: boolean;
@@ -338,6 +341,16 @@ export interface EmployeeErrorDto extends ApiError {
  * `active = false`: ngừng dùng, không hiện trên form thêm dòng nhưng các dòng đã có vẫn giữ tên và vẫn tính.
  */
 export interface LogworkCategoryDto {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+/**
+ * Một Unit trong danh mục (`/api/units`, owner và Admin), theo tên. `active = false`: Unit ngừng dùng, không gán được
+ * cho nhân viên nhưng vẫn hiện trong báo cáo các ngày cũ.
+ */
+export interface UnitDto {
   id: string;
   name: string;
   active: boolean;

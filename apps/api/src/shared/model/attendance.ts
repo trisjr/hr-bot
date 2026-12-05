@@ -1,4 +1,5 @@
 import type { LocalDate } from '../time.js';
+import type { Unit } from './unit.js';
 
 export type ShiftName = 'Sáng' | 'Chiều';
 
@@ -24,7 +25,8 @@ export interface AttendanceRecord {
   workDate: LocalDate;
   personnelId: string;
   fullName: string;
-  unit: string | null;
+  /** Unit của người đó tại ngày này. */
+  unit: Unit | null;
   inMorning: Date | null;
   outMorning: Date | null;
   inAfternoon: Date | null;

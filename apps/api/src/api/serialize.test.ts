@@ -121,7 +121,7 @@ test('approval: requester là Employee đầy đủ (handler đưa nguyên objec
     personnelId: 'TNM001',
     fullName: 'A',
     email: 'tnm001@tenomad.test',
-    unit: 'Ocean',
+    unit: { id: 'UNIT-Ocean', name: 'Ocean' },
     role: 'Member',
     attendanceRequired: true,
     logworkRequired: true,

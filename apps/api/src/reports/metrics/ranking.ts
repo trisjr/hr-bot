@@ -1,9 +1,10 @@
 import type { Employee } from '../../shared/model/employee.js';
+import { sameUnit, type Unit } from '../../shared/model/unit.js';
 import type { DayFact } from '../facts.js';
 import { attendanceRate, onTimeRate, type RateValue } from './rates.js';
 
 export interface UnitRank {
-  unit: string;
+  unit: Unit;
   rank: number;
   attendance: RateValue;
   onTime: RateValue;
@@ -21,7 +22,8 @@ function compareDesc(a: number | null, b: number | null): number {
 
 /**
  * Xếp hạng Unit theo Attendance Rate, bằng nhau thì On-time Rate; đồng hạng cùng số hạng (1, 2, 2, 4).
- * Danh sách Unit lấy từ `employees` (không viết cứng). Người không có Unit không vào xếp hạng.
+ * Danh sách Unit là Unit của người đang `Active` trong `employees` (không viết cứng): Unit không còn ai `Active` thì
+ * không có dòng. Người không có Unit không vào xếp hạng.
  */
 export function rankUnits(
   facts: DayFact[],
@@ -29,16 +31,14 @@ export function rankUnits(
   logworkLines: Map<string, number>,
 ): UnitRank[] {
   const units = [
-    ...new Set(
-      [...employees.map((e) => e.unit), ...facts.map((f) => f.unit)].filter((u): u is string => u !== null),
-    ),
+    ...new Map(employees.flatMap((e) => (e.active && e.unit !== null ? [[e.unit.id, e.unit] as const] : []))).values(),
   ];
 
   const rows = units.map((unit) => {
-    const unitFacts = facts.filter((f) => f.unit === unit);
+    const unitFacts = facts.filter((f) => sameUnit(f.unit, unit));
     let lines = 0;
     for (const e of employees) {
-      if (e.unit === unit) lines += logworkLines.get(e.personnelId) ?? 0;
+      if (sameUnit(e.unit, unit)) lines += logworkLines.get(e.personnelId) ?? 0;
     }
     return {
       unit,
@@ -52,7 +52,7 @@ export function rankUnits(
     (a, b) =>
       compareDesc(a.attendance.value, b.attendance.value) ||
       compareDesc(a.onTime.value, b.onTime.value) ||
-      a.unit.localeCompare(b.unit),
+      a.unit.name.localeCompare(b.unit.name),
   );
 
   const ranked: UnitRank[] = [];

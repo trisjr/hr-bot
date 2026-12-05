@@ -1,5 +1,5 @@
 import type { DayFact } from '../facts.js';
-import { makeFact } from './fixtures.js';
+import { makeFact, unitOf } from './fixtures.js';
 
 /**
  * `n` fact của một Unit, mỗi fact chỉ có ca sáng tính vào tỷ lệ (ca chiều đang mở nên bị loại):
@@ -10,7 +10,7 @@ export function rateFacts(unit: string | null, n: number, attended: number, onTi
     makeFact({
       personnelId: `${prefix}-${i}`,
       fullName: `${prefix} ${i}`,
-      unit,
+      unit: unit === null ? null : unitOf(unit),
       shifts: [
         {
           status: i < attended ? 'Đúng giờ' : 'Vắng (Ro)',

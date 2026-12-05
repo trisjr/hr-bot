@@ -4,6 +4,7 @@ import { leaveFor } from '../jobs/recipients.js';
 import { firstDayOf, lastDayOf, monthClosesAt } from '../jobs/schedule.js';
 import type { MonthRef } from '../jobs/types.js';
 import { logworkApplies, type Employee } from '../shared/model/employee.js';
+import { sameUnit } from '../shared/model/unit.js';
 import { activeCategoryNames, type LogworkEntry } from '../shared/model/logwork.js';
 import { addDays, localDateOf, type LocalDate } from '../shared/time.js';
 import type { SiteDeps } from '../site/deps.js';
@@ -25,7 +26,7 @@ export function parseMonth(s: string): MonthRef | null {
 export function canReadLogwork(viewer: Employee, target: Employee): boolean {
   if (viewer.personnelId === target.personnelId) return true;
   if (viewer.role === 'Admin' || viewer.role === 'CEO') return true;
-  return viewer.role === 'Head' && viewer.unit !== null && target.unit === viewer.unit;
+  return viewer.role === 'Head' && viewer.unit !== null && sameUnit(target.unit, viewer.unit);
 }
 
 /** Bộ chọn người của trang Logwork: chính `viewer` và người `Active` phải logwork mà `viewer` đọc được, sắp theo mã. */

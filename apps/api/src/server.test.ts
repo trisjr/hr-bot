@@ -56,6 +56,7 @@ async function setup(distDir = dist) {
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
+    units: repos.units,
     refreshCache: () => Promise.resolve(),
   };
   const pg = await createPgRepos({

@@ -5,6 +5,7 @@ import type { Holiday, Leave } from '../model/leave.js';
 import type { LogworkEntry } from '../model/logwork.js';
 import type { NotificationEntry } from '../model/notification.js';
 import type { HrRequest } from '../model/request.js';
+import type { Unit } from '../model/unit.js';
 import type { IsoWeek, LocalDate } from '../time.js';
 
 /** Cấu trúc chung của mọi báo cáo; trang báo cáo trên site dựng từ cấu trúc này. */
@@ -77,7 +78,7 @@ export type ReportSection =
       legend: { code: string; label: string; tone: ReportTone }[];
     };
 
-export type ReportAudience = { role: 'Admin' } | { role: 'Head'; unit: string } | { role: 'CEO' };
+export type ReportAudience = { role: 'Admin' } | { role: 'Head'; unit: Unit } | { role: 'CEO' };
 
 export interface ReportDataset {
   from: LocalDate;

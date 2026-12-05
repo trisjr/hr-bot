@@ -7,6 +7,7 @@ import type { Holiday, Leave } from '../model/leave.js';
 import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import { requestIdOf, type HrRequest, type NewHrRequest } from '../model/request.js';
+import type { CatalogUnit, Unit } from '../model/unit.js';
 import type { Clock } from '../ports/clock.js';
 import type {
   AdjustmentLogRepo,
@@ -19,6 +20,7 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  UnitRepo,
 } from '../ports/repos.js';
 import { localDateOf, type LocalDate } from '../time.js';
 
@@ -290,6 +292,32 @@ export class InMemoryLogworkCategoryRepo implements LogworkCategoryRepo {
   }
 }
 
+export class InMemoryUnitRepo implements UnitRepo {
+  private readonly units: CatalogUnit[] = [];
+  private seq = 0;
+
+  /** Nạp sẵn các Unit mà `employees` tham chiếu, giữ id, đang dùng (dữ liệu mẫu của test và `pnpm dev`). */
+  seedFromEmployees(employees: { unit: Unit | null }[]): void {
+    for (const { unit } of employees) {
+      if (unit !== null && !this.units.some((u) => u.id === unit.id)) this.units.push({ ...copy(unit), active: true });
+    }
+    this.seq = Math.max(this.seq, ...this.units.map((u) => Number(u.id)).filter(Number.isInteger));
+  }
+
+  list(): Promise<CatalogUnit[]> {
+    // Như `ORDER BY lower(name) COLLATE "C"` của Postgres.
+    const key = (u: CatalogUnit) => u.name.toLowerCase();
+    return Promise.resolve([...this.units].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)).map(copy));
+  }
+
+  add(name: string): Promise<CatalogUnit | null> {
+    if (this.units.some((u) => u.name.toLowerCase() === name.toLowerCase())) return Promise.resolve(null);
+    const created = { id: String(++this.seq), name, active: true };
+    this.units.push(created);
+    return Promise.resolve(copy(created));
+  }
+}
+
 /** `markSent`, `markFailed` giả lập flow Power Automate cập nhật item. */
 export class InMemoryNotificationRepo implements NotificationRepo {
   private readonly items = new Map<string, NotificationEntry>();
@@ -341,6 +369,7 @@ export function createInMemoryRepos(clock: Clock) {
     notifications: new InMemoryNotificationRepo(clock),
     logworkEntries: new InMemoryLogworkEntryRepo(),
     logworkCategories: new InMemoryLogworkCategoryRepo(),
+    units: new InMemoryUnitRepo(),
   };
 }
 

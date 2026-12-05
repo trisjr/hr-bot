@@ -1,4 +1,5 @@
 import { logworkApplies } from '../../shared/model/employee.js';
+import type { Unit } from '../../shared/model/unit.js';
 import type { ReportAudience, ReportDocument } from '../../shared/ports/reports.js';
 import type { LocalDate } from '../../shared/time.js';
 import { buildFacts, type PersonRef } from '../facts.js';
@@ -27,7 +28,7 @@ const L = LABELS.headDaily;
 
 export interface HeadDailyData {
   date: LocalDate;
-  unit: string;
+  unit: Unit;
   members: number;
   present: number;
   checkIn: { done: number; notYet: PersonRef[] };
@@ -44,7 +45,7 @@ export interface HeadDailyData {
   exceptions: string[];
 }
 
-export function headUnitOf(audience: ReportAudience): string {
+export function headUnitOf(audience: ReportAudience): Unit {
   if (audience.role !== 'Head') throw new Error(`Báo cáo Head cần audience.role = Head, nhận ${audience.role}`);
   return audience.unit;
 }
@@ -114,7 +115,7 @@ export function renderHeadDaily(data: HeadDailyData): ReportDocument {
   const H = L.headings;
   const noMembers = data.members === 0;
   return {
-    title: L.title(data.unit, formatDate(data.date)),
+    title: L.title(data.unit.name, formatDate(data.date)),
     sections: [
       {
         kind: 'metrics',

@@ -13,6 +13,7 @@ import { RecordingCardSender } from '../../src/shared/fakes/recording-card-sende
 import type { Clock } from '../../src/shared/ports/clock.js';
 import { recordIdOf, type AttendanceRecord } from '../../src/shared/model/attendance.js';
 import type { Employee } from '../../src/shared/model/employee.js';
+import type { Unit } from '../../src/shared/model/unit.js';
 import type {
   AdjustmentLogRepo,
   AttendanceRepo,
@@ -21,6 +22,7 @@ import type {
   LogworkCategoryRepo,
   LogworkEntryRepo,
   RequestRepo,
+  UnitRepo,
 } from '../../src/shared/ports/repos.js';
 import { addDays, instantAt, parseLocalTime, type LocalDate } from '../../src/shared/time.js';
 
@@ -40,12 +42,12 @@ export const STRESS_IDS: string[] = Array.from({ length: STRESS_SIZE }, (_, i) =
  * 25 nhân viên giả, chỉ dùng trong repo nhân viên trong bộ nhớ (không ghi `HR_Employees` thật).
  * STRESS-01..23 là Member của Unit STRESS, STRESS-24 là Head, STRESS-25 là Admin.
  */
-export function stressEmployees(startDate: LocalDate): Omit<Employee, 'id'>[] {
+export function stressEmployees(startDate: LocalDate, unit: Unit): Omit<Employee, 'id'>[] {
   return STRESS_IDS.map((personnelId) => ({
     personnelId,
     fullName: `Stress ${personnelId.slice(-2)}`,
     email: `${personnelId.toLowerCase()}@stress.invalid`,
-    unit: personnelId === STRESS_ADMIN ? null : STRESS_UNIT,
+    unit: personnelId === STRESS_ADMIN ? null : unit,
     role: personnelId === STRESS_HEAD ? 'Head' : personnelId === STRESS_ADMIN ? 'Admin' : 'Member',
     attendanceRequired: true,
     logworkRequired: false,
@@ -97,10 +99,17 @@ export function stressDeps(
   };
 }
 
+/** Tạo Unit STRESS trong catalogue Postgres: bản ghi chấm công có khóa ngoại `unit_id` tới `units`. */
+export async function createStressUnit(units: UnitRepo): Promise<Unit> {
+  const added = await units.add(STRESS_UNIT);
+  if (!added) throw new Error(`Unit ${STRESS_UNIT} đã tồn tại`);
+  return { id: added.id, name: added.name };
+}
+
 /** Repo nhân viên và nhật ký thẻ trong bộ nhớ, đã có 25 người STRESS. */
-export function stressIdentities(clock: Clock, startDate: LocalDate) {
+export function stressIdentities(clock: Clock, startDate: LocalDate, unit: Unit) {
   const employees = new InMemoryEmployeeRepo();
-  employees.seed(stressEmployees(startDate));
+  employees.seed(stressEmployees(startDate, unit));
   return { employees, botState: new InMemoryBotStateRepo(clock) };
 }
 

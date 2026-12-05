@@ -17,6 +17,7 @@ import { migrate } from './migrations.js';
 import { PgNotificationRepo } from './notification-repo.js';
 import { PgEmployeeRepo, PgHolidayRepo, PgHrDataWriter, PgLeaveRepo } from './reference-repos.js';
 import { PgRequestRepo } from './request-repo.js';
+import { PgUnitRepo } from './unit-repo.js';
 
 export interface PgRepos {
   db: Database;
@@ -51,6 +52,7 @@ export async function createPgRepos(o: {
       logs: new PgAdjustmentLogRepo(db),
       logworkEntries: new PgLogworkEntryRepo(db),
       logworkCategories: new PgLogworkCategoryRepo(db),
+      units: new PgUnitRepo(db),
       botState: new PgBotStateRepo(db, o.clock),
       notifications,
       exportStore,

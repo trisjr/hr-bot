@@ -3,7 +3,7 @@
 // Dựng một server giả dữ liệu cho FE chạy thử khi chưa có `.env` thật (Entra, SharePoint): repo trong bộ nhớ
 // của `makeTestDeps`, đăng nhập giả bằng `/dev-login`. Từ chối chạy khi `APP_ENV` khác `development`.
 import { Hono } from 'hono';
-import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
+import { FIXTURE_EMPLOYEES, makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
 import { createServer, webDistDir } from '../src/server.js';
 import { InMemoryEmployeeWriter } from '../src/shared/fakes/in-memory-employee-writer.js';
@@ -45,6 +45,8 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
 
   const t = makeTestDeps(start);
   const { deps } = t;
+  // Danh mục Unit gồm các Unit người giả đang thuộc, để trang Units và form Nhân viên có dữ liệu.
+  t.repos.units.seedFromEmployees(FIXTURE_EMPLOYEES);
   const siteDeps: SiteDeps = {
     ...deps,
     config: { ...deps.config, site: { ...deps.config.site, baseUrl } },
@@ -52,6 +54,7 @@ export function createDevFakeApp(env: Record<string, string | undefined>): { app
     loader: createReportDatasetLoader(t.repos),
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
+    units: t.repos.units,
     // Repo trong bộ nhớ không qua cache: ghi xong là đọc thấy ngay.
     refreshCache: () => Promise.resolve(),
   };

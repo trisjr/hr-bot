@@ -3,6 +3,7 @@ import { resolveApprover } from '../bot/approver.js';
 import { absentCardIntent } from '../bot/handlers/approval.js';
 import { recordIdOf, type ShiftName } from '../shared/model/attendance.js';
 import type { Employee } from '../shared/model/employee.js';
+import { sameUnit } from '../shared/model/unit.js';
 import { isFullDayAbsence, type HrRequest } from '../shared/model/request.js';
 import type { LocalDate } from '../shared/time.js';
 import { isScheduled, leaveFor } from './recipients.js';
@@ -59,11 +60,11 @@ export async function absentShiftItems(ctx: JobContext, date: LocalDate, shift: 
 
   const heads = employees.filter((e) => e.active && e.role === 'Head' && e.unit !== null);
   for (const head of heads.sort((a, b) => a.personnelId.localeCompare(b.personnelId))) {
-    const names = absent.filter((e) => e.unit === head.unit).map((e) => e.fullName);
+    const names = absent.filter((e) => sameUnit(e.unit, head.unit)).map((e) => e.fullName);
     if (names.length === 0) continue;
     items.push({
       target: { kind: 'person', personnelId: head.personnelId },
-      intent: { kind: 'ABSENT_DIGEST', workDate: date, shift, unit: head.unit!, names },
+      intent: { kind: 'ABSENT_DIGEST', workDate: date, shift, unit: head.unit!.name, names },
     });
   }
   return items;

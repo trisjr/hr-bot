@@ -1,3 +1,4 @@
+import { sameUnit } from '../shared/model/unit.js';
 import type { ReportAudience } from '../shared/ports/reports.js';
 import type { DayFact } from './facts.js';
 
@@ -8,5 +9,5 @@ import type { DayFact } from './facts.js';
  */
 export function scopeFacts(audience: ReportAudience, facts: DayFact[]): DayFact[] {
   if (audience.role !== 'Head') return facts;
-  return facts.filter((f) => f.unit === audience.unit);
+  return facts.filter((f) => sameUnit(f.unit, audience.unit));
 }

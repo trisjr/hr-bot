@@ -15,7 +15,7 @@ function record(date: LocalDate, personnelId: string, patch: Partial<AttendanceR
     workDate: date,
     personnelId,
     fullName: 'Nguyễn Văn A',
-    unit: 'Ocean',
+    unit: { id: 'UNIT-Ocean', name: 'Ocean' },
     inMorning: null,
     outMorning: null,
     inAfternoon: null,
@@ -56,7 +56,7 @@ const employee: Omit<Employee, 'id'> = {
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
-  unit: 'Ocean',
+  unit: { id: 'UNIT-Ocean', name: 'Ocean' },
   role: 'Member',
   attendanceRequired: true,
   logworkRequired: true,
@@ -79,8 +79,8 @@ describe('employees, leaves, holidays', () => {
     const [created] = repos.employees.seed([employee]);
     expect(await repos.employees.list()).toEqual([{ ...employee, id: created!.id }]);
 
-    repos.employees.update(created!.id, { unit: 'Pixel' });
-    expect((await repos.employees.list())[0]!.unit).toBe('Pixel');
+    repos.employees.update(created!.id, { unit: { id: 'UNIT-Pixel', name: 'Pixel' } });
+    expect((await repos.employees.list())[0]!.unit).toEqual({ id: 'UNIT-Pixel', name: 'Pixel' });
 
     repos.employees.remove(created!.id);
     expect(await repos.employees.list()).toEqual([]);

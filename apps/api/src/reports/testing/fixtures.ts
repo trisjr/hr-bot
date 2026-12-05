@@ -4,6 +4,7 @@ import type { DayFact, ShiftFact } from '../facts.js';
 import type { Employee, Role } from '../../shared/model/employee.js';
 import type { LogworkEntry } from '../../shared/model/logwork.js';
 import type { HrRequest } from '../../shared/model/request.js';
+import type { Unit } from '../../shared/model/unit.js';
 import { requestIdOf } from '../../shared/model/request.js';
 import type { ShiftConfig } from '../../shared/ports/attendance-rules.js';
 import type { ReportContext, ReportDataset } from '../../shared/ports/reports.js';
@@ -16,6 +17,14 @@ export const SHIFTS: ShiftConfig = {
   afternoon: { start: parseLocalTime('13:30'), end: parseLocalTime('17:30') },
   onTimeWindowMinutes: 15,
 };
+
+/**
+ * Unit theo tên, id suy từ tên. Mỗi lần gọi trả object mới, để code so Unit theo tham chiếu thay vì theo id thì test đỏ.
+ */
+export const unitOf = (name: string): Unit => ({ id: `UNIT-${name}`, name });
+
+/** `unitOf`, giữ `null`. */
+const unitOrNull = (name: string | null): Unit | null => (name === null ? null : unitOf(name));
 
 interface PersonDef {
   personnelId: string;
@@ -51,7 +60,7 @@ export function makeEmployee(over: Partial<Employee> = {}): Employee {
     personnelId,
     fullName: `Người thử ${personnelId}`,
     email: `${personnelId.toLowerCase()}@example.test`,
-    unit: 'Mountain',
+    unit: unitOf('Mountain'),
     role: 'Member',
     attendanceRequired: true,
     logworkRequired: true,
@@ -80,7 +89,7 @@ export function makeRecord(
     workDate,
     personnelId,
     fullName: known?.fullName ?? `Người thử ${personnelId}`,
-    unit: known?.unit ?? 'Mountain',
+    unit: unitOf(known?.unit ?? 'Mountain'),
     inMorning: null,
     outMorning: null,
     inAfternoon: null,
@@ -181,7 +190,7 @@ export function makeFact(
     personnelId: 'TNM001',
     fullName: PEOPLE.an.fullName,
     role: 'Member',
-    unit: 'Mountain',
+    unit: unitOf('Mountain'),
     date: parseLocalDate('2026-12-08'),
     eligible: true,
     shifts: [makeShiftFact('Sáng', shifts?.[0]), makeShiftFact('Chiều', shifts?.[1])],
@@ -210,7 +219,7 @@ export function world(): ReportDataset {
       makeEmployee({
         personnelId: p.personnelId,
         fullName: p.fullName,
-        unit: p.unit,
+        unit: unitOrNull(p.unit),
         role: p.role,
         attendanceRequired: p.attendanceRequired,
       }),

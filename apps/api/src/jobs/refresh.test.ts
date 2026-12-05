@@ -174,7 +174,7 @@ describe('refreshLogwork (Q17)', () => {
         personnelId: p,
         fullName: p,
         email: `${p.toLowerCase()}@tenomad.test`,
-        unit: 'Ocean',
+        unit: { id: 'UNIT-Ocean', name: 'Ocean' },
         role: 'Member' as const,
         attendanceRequired: true,
         logworkRequired: true,

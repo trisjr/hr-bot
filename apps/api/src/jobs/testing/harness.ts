@@ -47,6 +47,7 @@ export function createHarness(options: HarnessOptions) {
   const clock = new FakeClock(options.now);
   const repos = createInMemoryRepos(clock);
   const people = repos.employees.seed(options.employees ?? FIXTURE_EMPLOYEES);
+  repos.units.seedFromEmployees(people);
   const cache = createRepoCache(
     { employees: repos.employees, leaves: repos.leaves, holidays: repos.holidays, botState: repos.botState },
     clock,
@@ -136,6 +137,7 @@ export function createHarness(options: HarnessOptions) {
     loader,
     exportReader: exportStore,
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
+    units: repos.units,
     refreshCache: () => cache.refresh(),
   };
   return harness;

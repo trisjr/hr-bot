@@ -34,7 +34,7 @@ describe('UAT #2: bấm Check-in sáng lúc 08:05', () => {
     expect(records[0]).toMatchObject({
       recordId: recordIdOf(d(DAY), 'TNM001'),
       personnelId: 'TNM001',
-      unit: 'Ocean',
+      unit: { id: 'UNIT-Ocean', name: 'Ocean' },
       inMorning: vn(DAY, '08:05'),
       outMorning: null,
       inAfternoon: null,

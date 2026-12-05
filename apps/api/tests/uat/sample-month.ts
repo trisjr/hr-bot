@@ -4,6 +4,7 @@
 // Bản ghi chấm công là bản jobs sẽ ghi: mốc giờ cộng cột tính toán của `computeDay` thật.
 import { emptyRecord } from '../../src/bot/punches.js';
 import { SHIFTS, vn } from '../../src/bot/testing/fixtures.js';
+import { unitOf } from '../../src/reports/testing/fixtures.js';
 import { attendanceRules } from '../../src/domain/index.js';
 import type { AdjustmentLog } from '../../src/shared/model/adjustment-log.js';
 import type { AttendanceRecord } from '../../src/shared/model/attendance.js';
@@ -21,12 +22,12 @@ export const ADMIN = 'TNM501';
 
 type Person = Omit<Employee, 'id'>;
 
-function person(personnelId: string, fullName: string, role: Role, unit: string | null, patch: Partial<Person> = {}): Person {
+function person(personnelId: string, fullName: string, role: Role, unitName: string | null, patch: Partial<Person> = {}): Person {
   return {
     personnelId,
     fullName,
     email: `${personnelId.toLowerCase()}@tenomad.test`,
-    unit,
+    unit: unitName === null ? null : unitOf(unitName),
     role,
     attendanceRequired: true,
     logworkRequired: false,

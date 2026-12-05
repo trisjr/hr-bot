@@ -1,11 +1,12 @@
 import type { Employee } from '../../shared/model/employee.js';
+import { sameUnit, type Unit } from '../../shared/model/unit.js';
 import { addDays, type LocalDate } from '../../shared/time.js';
 import { isCounted, type DayFact, type PersonRef } from '../facts.js';
 
 export interface PersonnelChange {
   joined: PersonRef[];
   left: PersonRef[];
-  transferred: { person: PersonRef; from: string | null; to: string | null }[];
+  transferred: { person: PersonRef; from: Unit | null; to: Unit | null }[];
 }
 
 const refOf = (e: Employee): PersonRef => ({
@@ -40,7 +41,7 @@ export function personnelChanges(
     const days = [...list].sort((a, b) => a.date.localeCompare(b.date));
     const from = days[0]!.unit;
     const to = days[days.length - 1]!.unit;
-    if (from !== to) {
+    if (!sameUnit(from, to)) {
       transferred.push({
         person: { personnelId: days[0]!.personnelId, fullName: days[0]!.fullName, unit: to },
         from,

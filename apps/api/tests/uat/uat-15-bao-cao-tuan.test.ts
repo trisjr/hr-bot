@@ -15,6 +15,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
+import { unitOf } from '../../src/reports/testing/fixtures.js';
 import { HARNESS_OWNER_EMAIL, type Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
 import type { ReportAudience, ReportDocument } from '../../src/shared/ports/reports.js';
@@ -45,9 +46,9 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
       [HARNESS_OWNER_EMAIL, at],
     ]);
     expect(weekly('Head').map((r) => [r.to, r.audience, r.at])).toEqual([
-      ['TNM010', { role: 'Head', unit: 'Ocean' }, at],
-      ['TNM011', { role: 'Head', unit: 'Pixel' }, at],
-      ['TNM012', { role: 'Head', unit: 'Pixel' }, at],
+      ['TNM010', { role: 'Head', unit: unitOf('Ocean') }, at],
+      ['TNM011', { role: 'Head', unit: unitOf('Pixel') }, at],
+      ['TNM012', { role: 'Head', unit: unitOf('Pixel') }, at],
     ]);
     expect(weekly('CEO').map((r) => [r.to, r.at])).toEqual([['TNM030', at]]);
   });
@@ -68,7 +69,7 @@ describe('UAT #15: Thứ 6 báo cáo tuần', () => {
   });
 
   it('Head Ocean: kỷ luật Unit, đi muộn từng thành viên, vi phạm lặp lại, số dòng logwork', async () => {
-    const doc = await weeklyDoc({ role: 'Head', unit: 'Ocean' });
+    const doc = await weeklyDoc({ role: 'Head', unit: unitOf('Ocean') });
     expect(metricsOf(doc, 'Headcount')).toEqual({ Members: '2' });
     expect(metricsOf(doc, 'Attendance')['Attendance Rate']).toMatch(/^100/);
     expect(metricsOf(doc, 'Attendance')['On-time Rate']).toMatch(/^90/);

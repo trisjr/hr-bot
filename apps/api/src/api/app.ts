@@ -44,6 +44,7 @@ import {
 } from './messages.js';
 import { toActionDto, toDto } from './serialize.js';
 import { punchOpensAt, todayPage } from './today.js';
+import { addUnit, unitList } from './units.js';
 
 const UNAUTHENTICATED = 'Not signed in.';
 const BAD_ORIGIN = 'Invalid request.';
@@ -109,7 +110,7 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
         personnelId: employee.personnelId,
         fullName: employee.fullName,
         role: employee.role,
-        unit: employee.unit,
+        unit: employee.unit?.name ?? null,
       },
     };
     return c.json(me);
@@ -259,6 +260,21 @@ export function createApi(deps: SiteDeps): Hono<ApiEnv> {
       return result.kind === 'ok' ? c.json(result.value) : c.json(invalid(result.errors), 400);
     },
   );
+
+  // Danh mục Unit (ADR 0004): cùng quyền trang Nhân viên, nên owner không có hồ sơ cũng dùng được.
+  app.use('/api/units', async (c, next) => {
+    if (!canManageEmployees(c.get('viewer'))) return c.json({ error: EMPLOYEES_FORBIDDEN } satisfies ApiError, 403);
+    await next();
+  });
+
+  app.get('/api/units', async (c) => c.json(await unitList(deps)));
+
+  app.post('/api/units', async (c) => {
+    const body = await readJsonObject(c.req);
+    if (body === null) return c.json({ error: BAD_BODY } satisfies ApiError, 400);
+    const result = await addUnit(deps, body);
+    return result.kind === 'ok' ? c.json(result.value) : c.json({ error: result.error } satisfies ApiError, 400);
+  });
 
   app.use('/api/admin/*', async (c, next) => {
     if (c.get('viewer').employee?.role !== 'Admin') return c.json({ error: ADMIN_ONLY } satisfies ApiError, 403);

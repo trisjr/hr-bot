@@ -19,6 +19,7 @@ function setup() {
     loader: createReportDatasetLoader(repos),
     exportReader: new InMemoryExportStore(),
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
+    units: repos.units,
     refreshCache: () => Promise.resolve(),
   };
   return { t, deps: siteDeps, app: createApi(siteDeps) };

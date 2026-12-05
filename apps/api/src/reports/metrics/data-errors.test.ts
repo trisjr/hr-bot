@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { NotificationEntry } from '../../shared/model/notification.js';
 import { instantAt, parseLocalDate as d, parseLocalTime } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
-import { makeDataset, makeEmployee, makeRecord, PEOPLE, punch, world } from '../testing/fixtures.js';
+import { makeDataset, makeEmployee, makeRecord, PEOPLE, punch, unitOf, world } from '../testing/fixtures.js';
 import { scriptedRules } from '../testing/scripted-rules.js';
 import { dataErrors, notificationFailures } from './data-errors.js';
 
@@ -63,10 +63,16 @@ test('dataErrors: chỉ xét bản ghi của đúng ngày báo cáo', () => {
 
 test('dataErrors: Unit có 0 Head và Unit có 2 Head', () => {
   const ds = world();
-  ds.employees.push(makeEmployee({ personnelId: 'TNM810', unit: 'Pixel', role: 'Member' }));
-  ds.employees.push(makeEmployee({ personnelId: 'TNM811', unit: 'Ocean', role: 'Head' }));
+  ds.employees.push(makeEmployee({ personnelId: 'TNM810', unit: unitOf('Pixel'), role: 'Member' }));
+  ds.employees.push(makeEmployee({ personnelId: 'TNM811', unit: unitOf('Ocean'), role: 'Head' }));
   const errors = dataErrors(ds, DAY, rules).filter((e) => e.kind === 'UNIT_HEAD_COUNT');
   expect(errors.map((e) => e.text)).toEqual([L.unitHeadCount('Ocean', 2), L.unitHeadCount('Pixel', 0)]);
+});
+
+test('dataErrors: Unit không còn người Active không bị báo số Head', () => {
+  const ds = world();
+  ds.employees.push(makeEmployee({ personnelId: 'TNM814', unit: unitOf('Pixel'), active: false, endDate: d('2026-11-30') }));
+  expect(dataErrors(ds, DAY, rules)).toEqual([]);
 });
 
 test('dataErrors: Member không có Unit', () => {

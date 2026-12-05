@@ -3,11 +3,13 @@ import ExcelJS from 'exceljs';
 import { parseCsv } from '../data/import/csv.js';
 import { parseEmployeeRows } from '../data/import/hr-csv.js';
 import type { Employee } from '../shared/model/employee.js';
+import type { CatalogUnit, Unit } from '../shared/model/unit.js';
 import type { SiteDeps } from '../site/deps.js';
 import type { Viewer } from '../site/viewer.js';
 
 export const EMPLOYEES_FORBIDDEN = 'Only owner and Admin can access this page.';
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const UNIT_NOT_FOUND = 'Unit not found.';
 
 /** Cột của file import, cũng là thứ tự cột của file mẫu. */
 const COLUMNS = [
@@ -67,17 +69,29 @@ function emailConflicts(rows: NewEmployee[], existing: Employee[]): string[] {
   });
 }
 
-/** Đọc body JSON của form thành một hàng, cùng kiểm tra với import. */
-function parseFormBody(body: Record<string, unknown>): EmployeeWrite<NewEmployee> {
+/**
+ * Đọc body JSON của form thành một hàng, cùng kiểm tra với import. `unitId` là id một Unit đang dùng trong danh mục
+ * (chuỗi rỗng: không có Unit); Unit ngừng dùng chỉ được giữ khi đó là `current`, Unit hiện tại của người được sửa.
+ */
+function parseFormBody(
+  body: Record<string, unknown>,
+  units: CatalogUnit[],
+  current: Unit | null = null,
+): EmployeeWrite<NewEmployee> {
   const cell = (key: string) => {
     const v = body[key];
     return typeof v === 'string' ? v : typeof v === 'boolean' ? String(v) : '';
   };
-  const keys = ['personnelId', 'fullName', 'email', 'unit', 'role', 'attendanceRequired', 'logworkRequired', 'active', 'startDate', 'endDate'];
-  const parsed = parseEmployeeRows([[...COLUMNS], keys.map(cell)]);
+  // Cột Unit để trống: Unit lấy theo `unitId` bên dưới, không theo tên.
+  const keys = ['personnelId', 'fullName', 'email', null, 'role', 'attendanceRequired', 'logworkRequired', 'active', 'startDate', 'endDate'];
+  const parsed = parseEmployeeRows([[...COLUMNS], keys.map((k) => (k === null ? '' : cell(k)))], null);
   // Một hàng duy nhất: bỏ tiền tố số dòng ("2: ").
-  if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors.map((e) => e.replace(/^\d+: /, '')) };
-  return { kind: 'ok', value: parsed.rows[0]! };
+  const errors = parsed.errors.map((e) => e.replace(/^\d+: /, ''));
+  const unitId = cell('unitId');
+  const unit = unitId === '' ? null : units.find((u) => u.id === unitId && (u.active || u.id === current?.id));
+  if (unit === undefined) return { kind: 'invalid', errors: [...errors, UNIT_NOT_FOUND] };
+  if (errors.length > 0) return { kind: 'invalid', errors };
+  return { kind: 'ok', value: { ...parsed.rows[0]!, unit: unit && { id: unit.id, name: unit.name } } };
 }
 
 /** Ghi một hàng từ form nếu email không thuộc người khác, rồi trả bản mới qua cache. */
@@ -91,7 +105,7 @@ async function saveFormRow(deps: SiteDeps, row: NewEmployee, existing: Employee[
 
 /** Thêm một người từ form. Mã đã có thì báo lỗi, không ghi đè (ghi đè dùng import). */
 export async function addEmployee(deps: SiteDeps, body: Record<string, unknown>): Promise<EmployeeWrite<EmployeeDto>> {
-  const parsed = parseFormBody(body);
+  const parsed = parseFormBody(body, await deps.units.list());
   if (parsed.kind === 'invalid') return parsed;
   const row = parsed.value;
   const existing = await deps.employees.list();
@@ -113,7 +127,7 @@ export async function updateEmployee(
   const existing = await deps.employees.list();
   const current = existing.find((e) => e.personnelId === personnelId);
   if (current === undefined) return { kind: 'not-found' };
-  const parsed = parseFormBody({ ...body, personnelId });
+  const parsed = parseFormBody({ ...body, personnelId }, await deps.units.list(), current.unit);
   if (parsed.kind === 'invalid') return parsed;
   return saveFormRow(deps, { ...parsed.value, unitHistory: current.unitHistory }, existing);
 }
@@ -159,7 +173,7 @@ export async function importEmployees(deps: SiteDeps, file: File): Promise<Emplo
   } catch {
     return { kind: 'invalid', errors: ['Could not read file. Please check that it is a valid .csv or .xlsx file.'] };
   }
-  const parsed = parseEmployeeRows(table);
+  const parsed = parseEmployeeRows(table, await deps.units.list());
   if (parsed.errors.length > 0) return { kind: 'invalid', errors: parsed.errors };
   if (parsed.rows.length === 0) return { kind: 'invalid', errors: ['File contains no employee rows.'] };
   const existing = await deps.employees.list();

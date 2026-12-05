@@ -10,6 +10,7 @@ import type {
   LogworkEntryRepo,
   NotificationRepo,
   RequestRepo,
+  UnitRepo,
 } from './repos.js';
 
 /** Mọi repo service dùng, không phụ thuộc nơi lưu. */
@@ -22,6 +23,7 @@ export interface AppRepos {
   logs: AdjustmentLogRepo;
   logworkEntries: LogworkEntryRepo;
   logworkCategories: LogworkCategoryRepo;
+  units: UnitRepo;
   botState: BotStateRepo;
   notifications: NotificationRepo;
   exportStore: ExportStore;

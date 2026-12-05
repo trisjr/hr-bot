@@ -15,7 +15,7 @@ test('world: 7 người, CEO không phải chấm công, mỗi Unit có đúng 1
   expect(employees).toHaveLength(7);
   expect(employees.filter((e) => !e.attendanceRequired).map((e) => e.role)).toEqual(['CEO']);
   for (const unit of ['Mountain', 'Ocean']) {
-    expect(employees.filter((e) => e.unit === unit && e.role === 'Head')).toHaveLength(1);
+    expect(employees.filter((e) => e.unit?.name === unit && e.role === 'Head')).toHaveLength(1);
   }
 });
 

@@ -3,7 +3,7 @@ import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../../shared/time.js';
 import { LABELS } from '../labels.js';
 import { isoWeekDates } from '../weeks.js';
-import { ctxAt, makeDataset, makeEmployee, makeLogworkLine, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { ctxAt, makeDataset, makeEmployee, makeLogworkLine, PEOPLE, SHIFTS, unitOf, world } from '../testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../testing/scripted-rules.js';
 import { punchRecords, WEEK, WEEK_NOW, weeklyInput } from '../testing/week.js';
 import { ceoWeeklyData, renderCeoWeekly } from './ceo.js';
@@ -49,14 +49,14 @@ function fourUnits() {
     makeEmployee({
       personnelId: `TNM90${i}`,
       fullName: `Người của ${unit}`,
-      unit,
+      unit: unitOf(unit),
       role: 'Member',
     }),
   );
   // Số ca sáng thiếu dữ liệu trong tuần: Mountain 0, Pixel 1, Moon 2, Ocean 3.
   const missingDays: Record<string, number> = { Mountain: 0, Pixel: 1, Moon: 2, Ocean: 3 };
   const rules: AttendanceRules = scriptedRules((input) => {
-    const n = missingDays[input.employee.unit ?? ''] ?? 0;
+    const n = missingDays[input.employee.unit?.name ?? ''] ?? 0;
     const index = dates(WEEK).indexOf(input.workDate);
     return index >= 0 && index < n ? scriptedDay(SHIFT.absent, SHIFT.onTime) : undefined;
   });
@@ -79,7 +79,7 @@ test('ceoWeekly: bảng xếp hạng 4 Unit, số dòng logwork của tuần ch�
     ...lines('TNM903', 4, '2026-12-01'),
   ];
   const data = ceoWeeklyData(weeklyInput({ audience: ceo, dataset, rules }));
-  expect(data.ranking.map((r) => [r.unit, r.rank, r.logworkLines])).toEqual([
+  expect(data.ranking.map((r) => [r.unit.name, r.rank, r.logworkLines])).toEqual([
     ['Mountain', 1, 1],
     ['Pixel', 2, 2],
     ['Moon', 3, 5],
@@ -139,7 +139,7 @@ test('createReportBuilder: daily và weekly trả đúng báo cáo theo audience
   dataset.records = punchRecords(dataset.employees, dates(WEEK));
   const builder = createReportBuilder({ rules: scriptedRules(), shifts: SHIFTS });
   const ctx = ctxAt(WEEK_NOW);
-  const audiences = [{ role: 'Admin' }, { role: 'Head', unit: 'Mountain' }, { role: 'CEO' }] as const;
+  const audiences = [{ role: 'Admin' }, { role: 'Head', unit: unitOf('Mountain') }, { role: 'CEO' }] as const;
   const daily = audiences.map((a) => builder.daily(a, dataset, d('2026-12-11'), ctx));
   const weekly = audiences.map((a) => builder.weekly(a, dataset, WEEK, ctx));
   const all = [...daily, ...weekly];
@@ -153,7 +153,7 @@ test('createReportBuilder: Head có Unit lạ trả báo cáo rỗng có emptyTe
   const dataset = world();
   const builder = createReportBuilder({ rules: scriptedRules(), shifts: SHIFTS });
   const ctx = ctxAt(WEEK_NOW);
-  const head = { role: 'Head', unit: 'Không có Unit này' } as const;
+  const head = { role: 'Head', unit: unitOf('Không có Unit này') } as const;
   const daily = builder.daily(head, dataset, d('2026-12-11'), ctx);
   const weekly = builder.weekly(head, dataset, WEEK, ctx);
   for (const doc of [daily, weekly]) {
