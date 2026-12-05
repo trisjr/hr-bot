@@ -16,18 +16,20 @@ async function setup() {
   const app = createApi(deps);
   const origin = new URL(deps.config.site.baseUrl).origin;
   const cookie = (upn: string) => sessionCookie(deps, upn);
+  /** Id của Unit trong danh mục của harness. */
+  const unitId = async (name: string) => (await h.repos.units.list()).find((u) => u.name === name)!.id;
   const get = async (upn = ADMIN) => app.request('/api/employees', { headers: { Cookie: await cookie(upn) } });
   const add = async (body: Partial<NewEmployeeDto>, upn = ADMIN) =>
     app.request('/api/employees', {
       method: 'POST',
       headers: { Cookie: await cookie(upn), Origin: origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...NEW, ...body }),
+      body: JSON.stringify({ ...NEW, unitId: await unitId('Ocean'), ...body }),
     });
   const edit = async (personnelId: string, body: Partial<EmployeeUpdateDto>, upn = ADMIN) =>
     app.request(`/api/employees/${personnelId}`, {
       method: 'PUT',
       headers: { Cookie: await cookie(upn), Origin: origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...EDIT, ...body }),
+      body: JSON.stringify({ ...EDIT, unitId: await unitId('Ocean'), ...body }),
     });
   const upload = async (file: File | null, upn = ADMIN) => {
     const form = new FormData();
@@ -40,14 +42,14 @@ async function setup() {
   };
   /** Danh sách bot đang thấy (qua cache). */
   const cached = async () => (await deps.employees.list()).map((e) => e.personnelId).sort();
-  return { h, get, add, edit, upload, cached };
+  return { h, get, add, edit, upload, cached, unitId };
 }
 
-const NEW: NewEmployeeDto = {
+/** `unitId` mặc định là Ocean, do `add` điền vì id do danh mục cấp. */
+const NEW: Omit<NewEmployeeDto, 'unitId'> = {
   personnelId: 'TNM100',
   fullName: 'Người Mới',
   email: 'moi@tenomad.test',
-  unit: 'Ocean',
   role: 'Member',
   attendanceRequired: true,
   logworkRequired: true,
@@ -57,10 +59,9 @@ const NEW: NewEmployeeDto = {
 };
 
 /** Form sửa TNM001 như đang có (fixture), trừ khi test đổi trường. */
-const EDIT: EmployeeUpdateDto = {
+const EDIT: Omit<EmployeeUpdateDto, 'unitId'> = {
   fullName: 'Nguyễn Văn A',
   email: 'tnm001@tenomad.test',
-  unit: 'Ocean',
   role: 'Member',
   attendanceRequired: true,
   logworkRequired: true,
@@ -120,8 +121,23 @@ describe('POST /api/employees', () => {
     const { add, cached } = await setup();
     const res = await add({});
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ personnelId: 'TNM100', unit: 'Ocean', endDate: null, active: true });
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM100', unit: { name: 'Ocean' }, endDate: null, active: true });
     expect(await cached()).toContain('TNM100');
+  });
+
+  test('Unit không có trong danh mục: 400, không ghi', async () => {
+    const { add, cached } = await setup();
+    const res = await add({ unitId: '999' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['Unit not found.']);
+    expect(await cached()).not.toContain('TNM100');
+  });
+
+  test.each(['Admin', 'CEO'] as const)('%s không thuộc Unit nào vẫn thêm được', async (role) => {
+    const { add } = await setup();
+    const res = await add({ role, unitId: '' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM100', role, unit: null });
   });
 
   test('owner thêm được', async () => {
@@ -171,25 +187,25 @@ describe('POST /api/employees', () => {
 
 describe('PUT /api/employees/:personnelId', () => {
   test('sửa: lưu mọi trường của form, giữ lịch sử Unit, bot thấy ngay qua cache', async () => {
-    const { h, edit } = await setup();
+    const { h, edit, unitId } = await setup();
     h.repos.employees.update(h.people.find((p) => p.personnelId === 'TNM001')!.id, { unitHistory: 'Pixel→Ocean' });
     await h.cache.refresh();
     const res = await edit('TNM001', {
       fullName: 'Nguyễn Văn A (đổi)',
       email: 'A.Moi@tenomad.test',
-      unit: 'Pixel',
+      unitId: await unitId('Pixel'),
       role: 'Head',
       logworkRequired: false,
       active: false,
       endDate: '2026-11-30',
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A (đổi)', unit: 'Pixel' });
+    expect(await res.json()).toMatchObject({ personnelId: 'TNM001', fullName: 'Nguyễn Văn A (đổi)', unit: { name: 'Pixel' } });
     const after = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
     expect(after).toMatchObject({
       fullName: 'Nguyễn Văn A (đổi)',
       email: 'A.Moi@tenomad.test',
-      unit: 'Pixel',
+      unit: { name: 'Pixel' },
       role: 'Head',
       logworkRequired: false,
       active: false,
@@ -251,7 +267,27 @@ describe('POST /api/employees/import', () => {
     expect((await res.json()) as EmployeeImportResultDto).toEqual({ created: 1, updated: 1 });
     expect(await cached()).toContain('TNM100');
     const a = (await h.siteDeps.employees.list()).find((e) => e.personnelId === 'TNM001')!;
-    expect(a).toMatchObject({ fullName: 'Nguyễn Văn A (đổi)', unit: 'Pixel', logworkRequired: false });
+    expect(a).toMatchObject({ fullName: 'Nguyễn Văn A (đổi)', unit: { name: 'Pixel' }, logworkRequired: false });
+  });
+
+  test('cột Unit là tên, không phân biệt hoa thường; lấy Unit trong danh mục', async () => {
+    const { h, upload, unitId } = await setup();
+    const res = await upload(csv('TNM100,Người Mới,moi@tenomad.test,ocean,Member,true,true,true,2026-12-01'));
+    expect(res.status).toBe(200);
+    const e = (await h.siteDeps.employees.list()).find((x) => x.personnelId === 'TNM100')!;
+    expect(e.unit).toEqual({ id: await unitId('Ocean'), name: 'Ocean' });
+  });
+
+  test('tên Unit không có trong danh mục: lỗi theo dòng, không ghi, không tạo Unit', async () => {
+    const { h, upload, cached } = await setup();
+    const before = await cached();
+    const res = await upload(
+      csv('TNM100,Người Mới,moi@tenomad.test,Ocean,Member,true,true,true,2026-12-01', 'TNM101,Người Hai,hai@tenomad.test,Moon,Member,true,true,true,2026-12-01'),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as EmployeeErrorDto).errors).toEqual(['3: Unit "Moon" không có trong danh mục']);
+    expect(await cached()).toEqual(before);
+    expect((await h.repos.units.list()).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
   });
 
   test('ghi đè chỉ theo cột có trong file: cột thiếu giữ giá trị cũ, ô trống ở cột có mặt thì xóa', async () => {
@@ -285,7 +321,7 @@ describe('POST /api/employees/import', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ created: 1, updated: 0 });
     const e = (await h.siteDeps.employees.list()).find((x) => x.personnelId === 'TNM100')!;
-    expect(e).toMatchObject({ unit: 'Ocean', logworkRequired: false, startDate: '2026-12-01' });
+    expect(e).toMatchObject({ unit: { name: 'Ocean' }, logworkRequired: false, startDate: '2026-12-01' });
     expect(e).not.toHaveProperty('clickUpUserId');
   });
 

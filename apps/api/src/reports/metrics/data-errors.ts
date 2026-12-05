@@ -1,4 +1,5 @@
 import type { AttendanceRecord } from '../../shared/model/attendance.js';
+import { sameUnit } from '../../shared/model/unit.js';
 import type { AttendanceRules } from '../../shared/ports/attendance-rules.js';
 import type { CardIntent } from '../../shared/ports/card-sender.js';
 import type { ReportDataset } from '../../shared/ports/reports.js';
@@ -52,10 +53,13 @@ export function dataErrors(dataset: ReportDataset, date: LocalDate, rules: Atten
   }
 
   const active = dataset.employees.filter((e) => e.active);
-  const units = [...new Set(active.map((e) => e.unit).filter((u): u is string => u !== null))].sort();
+  // Chỉ Unit còn người `Active`; gộp theo id, xếp theo tên.
+  const units = [...new Map(active.flatMap((e) => (e.unit === null ? [] : [[e.unit.id, e.unit] as const]))).values()].sort(
+    (a, b) => a.name.localeCompare(b.name),
+  );
   for (const unit of units) {
-    const heads = active.filter((e) => e.unit === unit && e.role === 'Head').length;
-    if (heads !== 1) errors.push({ kind: 'UNIT_HEAD_COUNT', text: L.unitHeadCount(unit, heads) });
+    const heads = active.filter((e) => sameUnit(e.unit, unit) && e.role === 'Head').length;
+    if (heads !== 1) errors.push({ kind: 'UNIT_HEAD_COUNT', text: L.unitHeadCount(unit.name, heads) });
   }
 
   for (const e of active) {

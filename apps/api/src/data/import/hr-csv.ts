@@ -1,6 +1,7 @@
 import type { Employee, Role } from '../../shared/model/employee.js';
 import { LEAVE_HALVES, LEAVE_TYPES, ROLES } from '../../shared/model/enums.js';
 import type { Holiday, Leave, LeaveHalf, LeaveType } from '../../shared/model/leave.js';
+import type { CatalogUnit, Unit } from '../../shared/model/unit.js';
 import { parseLocalDate, type LocalDate } from '../../shared/time.js';
 import { parseCsv } from './csv.js';
 
@@ -58,6 +59,19 @@ class Row {
     return false;
   }
 
+  /**
+   * Ô tên Unit tra trong danh mục, không phân biệt hoa thường; trống là không có Unit. Tên lạ hoặc Unit ngừng dùng
+   * thì lỗi, không tạo Unit (ADR 0004). `units = null`: không tra, luôn `null`.
+   */
+  unit(col: string, units: CatalogUnit[] | null): Unit | null {
+    const v = this.optional(col);
+    if (v === null || units === null) return null;
+    const found = units.find((u) => u.name.toLowerCase() === v.toLowerCase());
+    if (found === undefined) this.errors.push(`${col} "${v}" không có trong danh mục`);
+    else if (!found.active) this.errors.push(`${col} "${v}" đã ngừng dùng`);
+    return found ? { id: found.id, name: found.name } : null;
+  }
+
   oneOf<T extends string>(col: string, values: readonly T[]): T {
     const v = this.required(col);
     if (v !== '' && !(values as readonly string[]).includes(v)) {
@@ -99,12 +113,16 @@ function parseTable<T>(table: string[][], requiredCols: string[], read: (r: Row,
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
 
-export function parseEmployees(text: string): ParseResult<Omit<Employee, 'id'>> {
-  return parseEmployeeRows(parseCsv(text));
+/**
+ * Cột `Unit` là tên Unit, tra trong `units` (danh mục). `units = null`: chưa có danh mục để tra (chạy thử `import:hr`
+ * chưa mở DB); mọi hàng có `unit = null`.
+ */
+export function parseEmployees(text: string, units: CatalogUnit[] | null): ParseResult<Omit<Employee, 'id'>> {
+  return parseEmployeeRows(parseCsv(text), units);
 }
 
 /** Như `parseEmployees` nhưng nhận bảng đã tách ô (hàng đầu là tiêu đề), ví dụ đọc từ file Excel. */
-export function parseEmployeeRows(table: string[][]): ParseResult<Omit<Employee, 'id'>> {
+export function parseEmployeeRows(table: string[][], units: CatalogUnit[] | null): ParseResult<Omit<Employee, 'id'>> {
   const seen = new Map<string, number>();
   const seenEmail = new Map<string, number>();
   return parseTable(table, ['PersonnelID', 'FullName', 'Email', 'Role', 'StartDate'], (r, line) => {
@@ -115,7 +133,7 @@ export function parseEmployeeRows(table: string[][]): ParseResult<Omit<Employee,
       personnelId,
       fullName: r.required('FullName'),
       email,
-      unit: r.optional('Unit'),
+      unit: r.unit('Unit', units),
       role: r.oneOf<Role>('Role', ROLES),
       attendanceRequired: r.bool('AttendanceRequired'),
       logworkRequired: r.bool('LogworkRequired'),

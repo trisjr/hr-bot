@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import type { AdjustmentLog } from '../shared/model/adjustment-log.js';
 import type { DayInput } from '../shared/ports/attendance-rules.js';
 import { parseLocalDate as d } from '../shared/time.js';
-import { makeEmployee, makeRequest, PEOPLE, SHIFTS, world } from '../reports/testing/fixtures.js';
+import { makeEmployee, makeRequest, PEOPLE, SHIFTS, unitOf, world } from '../reports/testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../reports/testing/scripted-rules.js';
 import {
   detailColumns,
@@ -36,7 +36,7 @@ const log = (logId: string, recordId: string): AdjustmentLog => ({
 
 function sampleRows(): MonthRows {
   const dataset = world();
-  dataset.employees.push(makeEmployee({ personnelId: 'TNM902', fullName: 'Bùi Tiến Dũng', unit: 'Ocean' }));
+  dataset.employees.push(makeEmployee({ personnelId: 'TNM902', fullName: 'Bùi Tiến Dũng', unit: unitOf('Ocean') }));
   dataset.logs = [
     log('a', 'ATT-20261209-TNM001'),
     log('b', 'ATT-20261210-TNM002'),

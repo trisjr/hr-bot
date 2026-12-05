@@ -12,6 +12,14 @@ export function integerIdOf(id: string): number | null {
   return n <= MAX_INTEGER ? n : null;
 }
 
+/** Id Unit cho cột `unit_id`: id không phải số thì lỗi, để không ghi nhầm thành người không có Unit. */
+export function unitIdColumn(unit: { id: string } | null): number | null {
+  if (unit === null) return null;
+  const id = integerIdOf(unit.id);
+  if (id === null) throw new Error(`Unit id không hợp lệ: ${unit.id}`);
+  return id;
+}
+
 /** `Date` lồng trong giá trị được ghi thành `{"$date": iso}` để `decodeJson` khôi phục. */
 export function encodeJson(v: unknown): string {
   return JSON.stringify(v, function (this: Record<string, unknown>, key: string, value: unknown) {

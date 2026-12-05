@@ -8,7 +8,7 @@ import { createPgRepos } from '../../src/data/postgres/index.js';
 import { openTestDatabase } from '../../src/data/testing/pglite.js';
 import { FakeClock } from '../../src/shared/fakes/fake-clock.js';
 import { parseLocalDate } from '../../src/shared/time.js';
-import { stressDeps, stressIdentities } from './stress.js';
+import { createStressUnit, stressDeps, stressIdentities } from './stress.js';
 
 export const FAKE_WORK_DATE = parseLocalDate('2026-12-08'); // Thứ 3
 
@@ -24,7 +24,7 @@ export async function pgStressWorld() {
     baseUrl: 'https://stress.example.com',
     clock,
   });
-  const shared = stressIdentities(clock, parseLocalDate('2026-01-01'));
+  const shared = stressIdentities(clock, parseLocalDate('2026-01-01'), await createStressUnit(pg.repos.units));
   const lines: string[] = [];
   const logger: BotDeps['logger'] = {
     info: (msg, meta) => lines.push(`INFO ${msg} ${JSON.stringify(meta ?? {})}`),

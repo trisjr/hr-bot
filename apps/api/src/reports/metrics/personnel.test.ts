@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../shared/time.js';
-import { makeEmployee, makeFact } from '../testing/fixtures.js';
+import { makeEmployee, makeFact, unitOf } from '../testing/fixtures.js';
 import { personnelChanges } from './personnel.js';
 
 test('personnelChanges: vào làm, nghỉ việc và chuyển Unit trong tuần', () => {
@@ -14,13 +14,13 @@ test('personnelChanges: vào làm, nghỉ việc và chuyển Unit trong tuần'
     makeEmployee({ personnelId: 'N1', fullName: 'Không chấm công', startDate: d('2026-12-09'), attendanceRequired: false }),
   ];
   const facts = week.map((date, i) =>
-    makeFact({ personnelId: 'T1', fullName: 'Chuyển Unit', unit: i < 2 ? 'Mountain' : 'Ocean', date }),
+    makeFact({ personnelId: 'T1', fullName: 'Chuyển Unit', unit: unitOf(i < 2 ? 'Mountain' : 'Ocean'), date }),
   );
   const result = personnelChanges(facts, employees, week);
   expect(result.joined.map((p) => p.personnelId)).toEqual(['J1', 'J2']);
   expect(result.left.map((p) => p.personnelId)).toEqual(['L1']);
   expect(result.transferred).toEqual([
-    { person: { personnelId: 'T1', fullName: 'Chuyển Unit', unit: 'Ocean' }, from: 'Mountain', to: 'Ocean' },
+    { person: { personnelId: 'T1', fullName: 'Chuyển Unit', unit: unitOf('Ocean') }, from: unitOf('Mountain'), to: unitOf('Ocean') },
   ]);
   expect(personnelChanges([], employees, []).joined).toEqual([]);
 });

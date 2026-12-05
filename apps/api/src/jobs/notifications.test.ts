@@ -35,7 +35,7 @@ describe('báo cáo 18:00 tới Admin, owner, Head và CEO', () => {
                 targetLabel(s.target),
                 s.intent.period,
                 s.intent.audience.role,
-                ...(s.intent.audience.role === 'Head' ? [s.intent.audience.unit] : []),
+                ...(s.intent.audience.role === 'Head' ? [s.intent.audience.unit.name] : []),
               ].join(' '),
             ]
           : [],

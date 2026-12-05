@@ -12,6 +12,7 @@ import {
   PEOPLE,
   punch,
   SHIFTS,
+  unitOf,
   world,
 } from './testing/fixtures.js';
 import { scriptedRules } from './testing/scripted-rules.js';
@@ -41,10 +42,10 @@ test('buildFacts: người không có bản ghi vẫn có fact, chưa có mốc 
 
 test('buildFacts: Unit theo record.unit, ngày không có bản ghi theo Employee.unit', () => {
   const dataset = world();
-  dataset.records = [makeRecord(PEOPLE.an.personnelId, '2026-12-08', { unit: 'Ocean' })];
+  dataset.records = [makeRecord(PEOPLE.an.personnelId, '2026-12-08', { unit: unitOf('Ocean') })];
   const facts = buildFacts(input({ dataset, dates: [d('2026-12-08'), d('2026-12-09')] }));
   const unitOn = (date: string) =>
-    facts.find((f) => f.personnelId === PEOPLE.an.personnelId && f.date === d(date))!.unit;
+    facts.find((f) => f.personnelId === PEOPLE.an.personnelId && f.date === d(date))!.unit?.name;
   expect(unitOn('2026-12-08')).toBe('Ocean');
   expect(unitOn('2026-12-09')).toBe('Mountain');
 });

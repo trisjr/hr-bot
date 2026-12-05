@@ -88,8 +88,8 @@ async function cleanup() {
 }
 
 const PEOPLE = [
-  { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', email: MEMBER, unit: 'Ocean', role: 'Member' as const },
-  { personnelId: 'TNM020', fullName: 'Hoàng Admin', email: ADMIN, unit: null, role: 'Admin' as const },
+  { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', email: MEMBER, unit: 'Ocean' as string | null, role: 'Member' as const },
+  { personnelId: 'TNM020', fullName: 'Hoàng Admin', email: ADMIN, unit: null as string | null, role: 'Admin' as const },
 ];
 
 /**
@@ -107,9 +107,12 @@ async function startService(dir: string, flowUrl: string, clock: FakeClock, exis
     create: !existing,
   });
   if (!existing) {
+    // employees.unit_id có khóa ngoại tới units: tạo Unit trước rồi dùng id thật.
+    const ocean = await pg.repos.units.add('Ocean');
     for (const p of PEOPLE) {
       await pg.writer.upsertEmployee({
         ...p,
+        unit: p.unit === null ? null : { id: ocean!.id, name: ocean!.name },
         attendanceRequired: true,
         logworkRequired: false,
         active: true,

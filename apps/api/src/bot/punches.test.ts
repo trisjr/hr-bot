@@ -11,7 +11,7 @@ const EMP: Employee = {
   personnelId: 'TNM001',
   fullName: 'Nguyễn Văn A',
   email: 'a@tenomad.com',
-  unit: 'Ocean',
+  unit: { id: 'UNIT-Ocean', name: 'Ocean' },
   role: 'Member',
   attendanceRequired: true,
   logworkRequired: true,
@@ -53,7 +53,7 @@ describe('applyPunch', () => {
     expect(record).toMatchObject({
       recordId: 'ATT-20261207-TNM001',
       fullName: 'Nguyễn Văn A',
-      unit: 'Ocean',
+      unit: { id: 'UNIT-Ocean', name: 'Ocean' },
       inMorning: at('08:05'),
     });
   });

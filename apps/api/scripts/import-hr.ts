@@ -1,7 +1,8 @@
 /**
  * Nạp nhân viên, nghỉ phép, ngày lễ từ CSV vào DB; xóa nghỉ phép, ngày lễ theo CSV.
- * Không có `--apply` thì chỉ kiểm file và in tóm tắt, không mở DB.
- * Có `--apply` thì kết nối `DATABASE_URL` và chạy migration (tạo schema nếu chưa có).
+ * Không có `--apply` thì chỉ kiểm file và in tóm tắt, không mở DB, nên chưa kiểm cột Unit.
+ * Có `--apply` thì kết nối `DATABASE_URL`, chạy migration (tạo schema nếu chưa có), rồi kiểm cột Unit theo danh mục Unit
+ * trong DB trước khi ghi: tên Unit lạ hoặc ngừng dùng thì không ghi gì, không tự tạo Unit.
  *
  *   pnpm --filter @hr-portal/api import:hr --employees nv.csv --leaves nghi.csv --holidays le.csv --apply
  */
@@ -57,7 +58,7 @@ function load<T>(label: string, file: string | undefined, parse: (text: string) 
   return result.rows;
 }
 
-const employees = load('Nhân viên', opts.employees, parseEmployees);
+const employees = load('Nhân viên', opts.employees, (text) => parseEmployees(text, null));
 const leaves = load('Nghỉ phép', opts.leaves, parseLeaves);
 const holidays = load('Ngày lễ', opts.holidays, parseHolidays);
 const deleteLeaves = load('Xóa nghỉ phép', opts['delete-leaves'], parseLeaves);
@@ -81,14 +82,17 @@ if (!opts.apply) {
 const config = loadConfig(process.env);
 const db = connectPostgres(config.data.databaseUrl);
 try {
-  const { writer: w } = await createPgRepos({
+  const { writer: w, repos } = await createPgRepos({
     db,
     exportsDir: path.join(config.data.dir, 'exports'),
     baseUrl: config.site.baseUrl,
     clock: systemClock,
     create: true,
   });
-  for (const e of employees) await w.upsertEmployee(e);
+  const units = await repos.units.list();
+  const withUnits = load('Nhân viên', opts.employees, (text) => parseEmployees(text, units));
+  if (failed) throw new Error('cột Unit có tên không dùng được, không ghi gì. Tạo Unit trên trang Units rồi chạy lại.');
+  for (const e of withUnits) await w.upsertEmployee(e);
   for (const l of leaves) await w.addLeave(l);
   for (const h of holidays) await w.addHoliday(h);
   let leavesRemoved = 0;

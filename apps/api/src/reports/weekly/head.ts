@@ -1,4 +1,5 @@
 import type { LeaveType } from '../../shared/model/leave.js';
+import { sameUnit, type Unit } from '../../shared/model/unit.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import type { IsoWeek, LocalDate } from '../../shared/time.js';
 import { headUnitOf } from '../daily/head.js';
@@ -31,7 +32,7 @@ const L = LABELS.headWeekly;
 
 export interface HeadWeeklyData {
   week: IsoWeek;
-  unit: string;
+  unit: Unit;
   members: number;
   attendance: RateValue;
   onTime: RateValue;
@@ -77,7 +78,7 @@ export function headWeeklyData(input: WeeklyInput): HeadWeeklyData {
   const linesByPerson = logworkLinesByPerson(dataset.logwork, week);
   let logworkLines = 0;
   for (const e of dataset.employees) {
-    if (e.unit === unit) logworkLines += linesByPerson.get(e.personnelId) ?? 0;
+    if (sameUnit(e.unit, unit)) logworkLines += linesByPerson.get(e.personnelId) ?? 0;
   }
 
   const repeat = repeatViolators(facts);
@@ -113,7 +114,7 @@ export function renderHeadWeekly(data: HeadWeeklyData): ReportDocument {
   const M = L.metric;
   const T = LABELS.common.leaveType;
   return {
-    title: L.title(data.unit, formatWeek(data.week)),
+    title: L.title(data.unit.name, formatWeek(data.week)),
     sections: [
       {
         kind: 'metrics',

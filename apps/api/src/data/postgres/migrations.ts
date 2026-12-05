@@ -205,6 +205,19 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE logwork_entries ALTER COLUMN added_at DROP DEFAULT;
   ALTER TABLE logwork_entries ADD COLUMN links jsonb NOT NULL DEFAULT '[]';
   `,
+  // Danh mục Unit; nhân viên và chấm công tham chiếu bằng id (ADR 0004, issue #87). Production chưa có dữ liệu.
+  `
+  CREATE TABLE units (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name text NOT NULL,
+    active boolean NOT NULL
+  );
+  CREATE UNIQUE INDEX units_name ON units (lower(name));
+  ALTER TABLE employees DROP COLUMN unit;
+  ALTER TABLE employees ADD COLUMN unit_id integer REFERENCES units (id);
+  ALTER TABLE attendance_records DROP COLUMN unit;
+  ALTER TABLE attendance_records ADD COLUMN unit_id integer REFERENCES units (id);
+  `,
 ];
 
 /** Khóa advisory để hai tiến trình không cùng chạy migration. */

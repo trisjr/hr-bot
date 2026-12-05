@@ -1,12 +1,13 @@
 import type { ShiftName } from '../../shared/model/attendance.js';
 import type { Violation } from '../../shared/ports/attendance-rules.js';
+import type { Unit } from '../../shared/model/unit.js';
 import type { LocalDate } from '../../shared/time.js';
 import type { DayFact } from '../facts.js';
 
 export interface ViolationItem {
   personnelId: string;
   fullName: string;
-  unit: string | null;
+  unit: Unit | null;
   date: LocalDate;
   /** `null` với vi phạm của cả ngày (`NO_LOGWORK`). */
   shift: ShiftName | null;
@@ -47,7 +48,7 @@ export function roShiftsOf(facts: DayFact[]): RoShiftItem[] {
 export interface RepeatViolator {
   personnelId: string;
   fullName: string;
-  unit: string | null;
+  unit: Unit | null;
   count: number;
 }
 

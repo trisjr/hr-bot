@@ -41,7 +41,7 @@ export type CardIntent =
       shift: ShiftName;
       outcome: AbsentOutcome | null;
     }>
-  /** Tin gộp gửi Head: ca vắng của Unit mình ở một lần kiểm (08:30 hoặc 14:00). */
+  /** Tin gộp gửi Head: ca vắng của Unit mình ở một lần kiểm (08:30 hoặc 14:00). `unit` là tên Unit. */
   | WithDate<{ kind: 'ABSENT_DIGEST'; shift: ShiftName; unit: string; names: string[] }>;
 
 export interface CardSender {
@@ -63,7 +63,7 @@ function discriminator(intent: CardIntent): string[] {
       return [intent.shift];
     case 'REPORT':
       return intent.audience.role === 'Head'
-        ? [intent.period, intent.audience.role, intent.audience.unit]
+        ? [intent.period, intent.audience.role, intent.audience.unit.id]
         : [intent.period, intent.audience.role];
     case 'EXPORT_READY':
       return [intent.month];

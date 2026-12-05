@@ -40,6 +40,7 @@ describe('UAT #7: 25 người bấm đồng thời, store Postgres', () => {
       loader: {} as ReportDatasetLoader,
       exportReader: {} as ExportReader,
       hrWriter: {} as SiteDeps['hrWriter'],
+      units: {} as SiteDeps['units'],
       refreshCache: () => Promise.resolve(),
     };
     const app = createApi(deps);

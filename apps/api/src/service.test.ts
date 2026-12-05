@@ -14,6 +14,7 @@ import { buildService } from './service.js';
 import { FakeClock } from './shared/fakes/fake-clock.js';
 import type { Config } from './shared/config.js';
 import type { Employee } from './shared/model/employee.js';
+import type { Unit } from './shared/model/unit.js';
 import { recordIdOf } from './shared/model/attendance.js';
 import { parseLocalDate } from './shared/time.js';
 import { cardLabel, vnClock } from './jobs/testing/day.js';
@@ -35,7 +36,7 @@ const config: Config = {
   devClockStart: null,
 };
 
-const PEOPLE: Partial<Omit<Employee, 'id'>>[] = [
+const PEOPLE: (Partial<Omit<Employee, 'id' | 'unit'>> & { unit?: string })[] = [
   { personnelId: 'TNM001', fullName: 'Nguyễn Văn A', unit: 'Ocean', role: 'Member' },
   { personnelId: 'TNM002', fullName: 'Trần Thị B', unit: 'Ocean', role: 'Member' },
   { personnelId: 'TNM010', fullName: 'Phạm Head Ocean', unit: 'Ocean', role: 'Head' },
@@ -71,12 +72,18 @@ async function pgWithPeople() {
     baseUrl: BASE_URL,
     clock,
   });
+  // Employee.unit_id có khóa ngoại tới units, nên tạo Unit trước rồi dùng id thật.
+  const units = new Map<string, Unit>();
+  for (const name of new Set(PEOPLE.flatMap((p) => (p.unit ? [p.unit] : [])))) {
+    const added = await pg.repos.units.add(name);
+    units.set(name, { id: added!.id, name: added!.name });
+  }
   for (const p of PEOPLE) {
     await pg.writer.upsertEmployee({
       personnelId: p.personnelId!,
       fullName: p.fullName!,
       email: `${p.personnelId!.toLowerCase()}@tenomad.test`,
-      unit: p.unit ?? null,
+      unit: p.unit ? units.get(p.unit)! : null,
       role: p.role!,
       attendanceRequired: p.attendanceRequired ?? true,
       logworkRequired: p.logworkRequired ?? true,

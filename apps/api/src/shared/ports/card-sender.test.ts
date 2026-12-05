@@ -25,13 +25,13 @@ describe('cardKey', () => {
       kind: 'REPORT',
       workDate,
       period: 'Ngày',
-      audience: { role: 'Head', unit: 'Ocean' },
+      audience: { role: 'Head', unit: { id: 'UNIT-Ocean', name: 'Ocean' } },
     });
     const pixel = cardKey(target, {
       kind: 'REPORT',
       workDate,
       period: 'Ngày',
-      audience: { role: 'Head', unit: 'Pixel' },
+      audience: { role: 'Head', unit: { id: 'UNIT-Pixel', name: 'Pixel' } },
     });
     expect(ocean).not.toBe(pixel);
   });

@@ -154,7 +154,7 @@ const EMPLOYEES: EmployeeDto[] = [
   personnelId: personnelId!,
   fullName: fullName!,
   email: `${personnelId!.toLowerCase()}@tenomad.vn`,
-  unit: unit ?? null,
+  unit: unit ? { id: unit, name: unit } : null,
   role: role as EmployeeDto['role'],
   attendanceRequired: true,
   logworkRequired: role !== 'Admin',

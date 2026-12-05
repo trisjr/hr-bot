@@ -1,5 +1,6 @@
 import type { Role } from '../../shared/model/employee.js';
 import { isOpenRequest, type HrRequest, type RequestType } from '../../shared/model/request.js';
+import { sameUnit, type Unit } from '../../shared/model/unit.js';
 import type { ReportAudience, ReportDataset } from '../../shared/ports/reports.js';
 import { localDateOf, type LocalDate } from '../../shared/time.js';
 
@@ -9,11 +10,11 @@ export const EXPLANATION_TYPES: RequestType[] = ['LATE_GRACE', 'MISSING_PUNCH', 
 export interface PendingItem {
   request: HrRequest;
   requesterName: string;
-  requesterUnit: string | null;
+  requesterUnit: Unit | null;
   /** Vai của `request.approver` theo `Employee.role`; `null` khi không tìm thấy. */
   approverRole: Role | null;
   /** Unit của người được giao duyệt. */
-  approverUnit: string | null;
+  approverUnit: Unit | null;
 }
 
 /**
@@ -57,7 +58,7 @@ export function pendingFor(audience: ReportAudience, items: PendingItem[]): Pend
     case 'Admin':
       return items.filter((i) => waitsForAdmin(i) || i.approverRole === 'Head');
     case 'Head':
-      return items.filter((i) => i.approverRole === 'Head' && i.approverUnit === audience.unit);
+      return items.filter((i) => i.approverRole === 'Head' && sameUnit(i.approverUnit, audience.unit));
     case 'CEO':
       return items;
   }

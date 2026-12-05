@@ -3,7 +3,7 @@ import { parseLocalDate as d } from '../../shared/time.js';
 import type { ShiftFact } from '../facts.js';
 import { formatDate, formatPercent } from '../format.js';
 import { LABELS } from '../labels.js';
-import { makeFact } from '../testing/fixtures.js';
+import { makeFact, unitOf } from '../testing/fixtures.js';
 import {
   alertFigure,
   attendanceGrid,
@@ -285,7 +285,7 @@ describe('xếp hạng', () => {
   });
 
   test('violatorRanking: số vi phạm giảm dần rồi theo tên, tone warning', () => {
-    const v = (fullName: string, count: number) => ({ personnelId: fullName, fullName, unit: 'Mountain', count });
+    const v = (fullName: string, count: number) => ({ personnelId: fullName, fullName, unit: unitOf('Mountain'), count });
     const section = violatorRanking('Repeat', [v('Bình', 2), v('An', 2), v('Cúc', 3)], 'None');
     expect(section.rows).toEqual([
       { label: 'Cúc', value: 3, display: '3 violations', tone: 'warning' },
@@ -298,7 +298,7 @@ describe('xếp hạng', () => {
 
   test('memberRanking: mọi thành viên, muộn + sớm giảm dần, warning khi > 0, neutral khi 0', () => {
     const m = (fullName: string, late: number, early: number) => ({
-      person: { personnelId: fullName, fullName, unit: 'Mountain' },
+      person: { personnelId: fullName, fullName, unit: unitOf('Mountain') },
       late,
       early,
     });

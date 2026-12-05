@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ctxAt, makeLogworkLine, PEOPLE } from '../testing/fixtures.js';
+import { ctxAt, makeLogworkLine, PEOPLE, unitOf } from '../testing/fixtures.js';
 import { LABELS } from '../labels.js';
 import type { ReportDocument } from '../../shared/ports/reports.js';
 import { weekDataset, weeklyInput } from '../testing/week.js';
@@ -38,7 +38,7 @@ test('adminWeekly: biến động nhân sự gồm vào làm, nghỉ việc, chu
   const data = adminWeeklyData(weeklyInput({ dataset: weekDataset({ transfer: true }) }));
   expect(data.changes.joined.map((p) => p.fullName)).toEqual(['Lê Vân Nhi']);
   expect(data.changes.left.map((p) => p.fullName)).toEqual(['Bùi Tiến Dũng']);
-  expect(data.changes.transferred.map((t) => [t.person.personnelId, t.from, t.to])).toEqual([
+  expect(data.changes.transferred.map((t) => [t.person.personnelId, t.from?.name, t.to?.name])).toEqual([
     [id('dung'), 'Mountain', 'Ocean'],
   ]);
 });
@@ -212,9 +212,9 @@ test('adminWeekly: không có người nào thì lưới và cơ cấu theo ngà
 
 test('headWeekly: chỉ chứa Unit của Head', () => {
   const data = headWeeklyData(
-    weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } }),
+    weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } }),
   );
-  expect(data.unit).toBe('Mountain');
+  expect(data.unit.name).toBe('Mountain');
   expect(data.members).toBe(4);
   expect(data.perMember.map((m) => m.person.fullName).sort()).toEqual(
     [PEOPLE.an.fullName, PEOPLE.binh.fullName, PEOPLE.chi.fullName, 'Lê Vân Nhi'].sort(),
@@ -227,7 +227,7 @@ test('headWeekly: chỉ chứa Unit của Head', () => {
 
 test('headWeekly: sections đúng thứ tự và kind, bỏ bảng Member Compliance và list Anomalies cũ', () => {
   const H = LABELS.headWeekly.headings;
-  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } })));
+  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } })));
   expect(doc.sections.map((s) => [s.kind, s.heading])).toEqual([
     ['metrics', H.members],
     ['metrics', H.attendance],
@@ -244,7 +244,7 @@ test('headWeekly: sections đúng thứ tự và kind, bỏ bảng Member Compli
 });
 
 test('headWeekly: Attendance có giá trị dạng 95.0% (38/40) và figure 3 tuần trên fact của Unit', () => {
-  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } })));
+  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } })));
   const items = metrics(doc, LABELS.headWeekly.headings.attendance);
   const M = LABELS.headWeekly.metric;
   // Mountain: Nam, Bích, Chương (30 ca) và Lê Vân Nhi (từ 09/12, 6 ca) là 36 ca, trừ 1 ca P; ca Ro của Nam vẫn ở mẫu số.
@@ -257,7 +257,7 @@ test('headWeekly: Attendance có giá trị dạng 95.0% (38/40) và figure 3 tu
 });
 
 test('headWeekly: Member Compliance là ranking mọi thành viên, muộn + sớm giảm dần rồi theo tên', () => {
-  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } })));
+  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } })));
   const s = section(doc, LABELS.headWeekly.headings.compliance);
   expect(s).toMatchObject({
     kind: 'ranking',
@@ -271,7 +271,7 @@ test('headWeekly: Member Compliance là ranking mọi thành viên, muộn + s�
 });
 
 test('headWeekly: Member Grid và Shifts by Day chỉ có người và ca của Unit', () => {
-  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } })));
+  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } })));
   const grid = section(doc, LABELS.headWeekly.headings.grid);
   if (grid.kind !== 'matrix') throw new Error('Không phải matrix');
   expect(grid.rows.map((r) => r.label)).toEqual([PEOPLE.an.fullName, PEOPLE.chi.fullName, 'Lê Vân Nhi', PEOPLE.binh.fullName]);
@@ -283,14 +283,14 @@ test('headWeekly: Member Grid và Shifts by Day chỉ có người và ca của 
 
 test('headWeekly: người đổi Unit chỉ có ô của các ngày thuộc Unit này', () => {
   const dataset = weekDataset({ transfer: true });
-  const ocean = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: 'Ocean' } }));
+  const ocean = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: unitOf('Ocean') } }));
   const row = ocean.grid.rows.find((r) => r.person.personnelId === id('dung'))!;
   // Khánh ở Mountain thứ 2, thứ 3 (4 ô null), ở Ocean thứ 4 tới thứ 6.
   expect(row.cells.map((c) => c !== null)).toEqual([false, false, false, false, true, true, true, true, true, true]);
 });
 
 test('headWeekly: Unit không có thành viên thì ranking, lưới hiện emptyText và cơ cấu theo ngày rỗng', () => {
-  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Pixel' } })));
+  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Pixel') } })));
   const noMembers = LABELS.headWeekly.emptyText.noMembers;
   expect(section(doc, LABELS.headWeekly.headings.compliance)).toMatchObject({ kind: 'ranking', rows: [], emptyText: noMembers });
   expect(section(doc, LABELS.headWeekly.headings.grid)).toMatchObject({ kind: 'matrix', rows: [], emptyText: noMembers });
@@ -298,7 +298,7 @@ test('headWeekly: Unit không có thành viên thì ranking, lưới hiện empt
 });
 
 test('headWeekly: Repeat Violations là ranking', () => {
-  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } })));
+  const doc = renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } })));
   expect(section(doc, LABELS.headWeekly.headings.repeat)).toMatchObject({
     kind: 'ranking',
     rows: [{ label: PEOPLE.chi.fullName, value: 2, display: '2 violations', tone: 'warning' }],
@@ -307,7 +307,7 @@ test('headWeekly: Repeat Violations là ranking', () => {
 
 test('headWeekly: JSON không chứa tên hay mã của Unit khác', () => {
   const json = JSON.stringify(
-    renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } }))),
+    renderHeadWeekly(headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } }))),
   );
   for (const name of [PEOPLE.dung.fullName, PEOPLE.em.fullName, 'Bùi Tiến Dũng']) {
     expect(json).not.toContain(name);
@@ -319,8 +319,8 @@ test('headWeekly: JSON không chứa tên hay mã của Unit khác', () => {
 
 test('headWeekly: người đổi Unit chỉ có các ngày thuộc Unit này trong Repeat Violator', () => {
   const dataset = weekDataset({ transfer: true });
-  const mountain = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: 'Mountain' } }));
-  const ocean = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: 'Ocean' } }));
+  const mountain = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: unitOf('Mountain') } }));
+  const ocean = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: unitOf('Ocean') } }));
   // Khánh có 1 vi phạm ở mỗi Unit (thứ 3 ở Mountain, thứ 5 ở Ocean): không là Repeat Violator ở Unit nào.
   expect(mountain.repeatViolators.map((v) => v.personnelId)).toEqual([id('chi')]);
   expect(ocean.repeatViolators).toEqual([]);
@@ -343,7 +343,7 @@ test('headWeekly: đếm số dòng logwork trong tuần ISO, cộng theo Unit, 
     // Unit khác.
     makeLogworkLine(id('dung'), '2026-12-08'),
   ];
-  const mountain = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: 'Mountain' } }));
+  const mountain = headWeeklyData(weeklyInput({ dataset, audience: { role: 'Head', unit: unitOf('Mountain') } }));
   expect(mountain.logworkLines).toBe(7);
   expect(metricsOf(renderHeadWeekly(mountain), LABELS.headWeekly.headings.logwork)).toEqual({
     [LABELS.headWeekly.metric.logworkLines]: '7',
@@ -351,12 +351,12 @@ test('headWeekly: đếm số dòng logwork trong tuần ISO, cộng theo Unit, 
 });
 
 test('headWeekly: tuần không có dòng logwork nào đếm 0', () => {
-  const data = headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Mountain' } }));
+  const data = headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Mountain') } }));
   expect(data.logworkLines).toBe(0);
 });
 
 test('headWeekly: tồn đọng gồm đơn chờ Head và người vi phạm lặp lại', () => {
-  const data = headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: 'Ocean' } }));
+  const data = headWeeklyData(weeklyInput({ audience: { role: 'Head', unit: unitOf('Ocean') } }));
   // Không đổi Unit thì Khánh có 2 vi phạm (thứ 3 và thứ 5) cùng ở Ocean.
   expect(data.actionItems).toEqual([
     LABELS.headWeekly.actionPending(PEOPLE.dung.fullName, LABELS.common.requestType.MISSING_PUNCH),

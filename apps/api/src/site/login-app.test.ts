@@ -31,6 +31,7 @@ async function setup() {
     loader: createReportDatasetLoader(repos),
     exportReader,
     hrWriter: new InMemoryEmployeeWriter(repos.employees),
+    units: repos.units,
     refreshCache: () => Promise.resolve(),
   };
   const pg = await createPgRepos({

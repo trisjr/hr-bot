@@ -10,6 +10,7 @@ import { LogworkPage, LogworkRedirect } from './pages/Logwork';
 import { NotFoundPage } from './pages/NotFound';
 import { DayReportPage, ReportRedirect, WeekReportPage } from './pages/Report';
 import { TodayPage } from './pages/Today';
+import { UnitsPage } from './pages/Units';
 import { SessionProvider } from './session';
 
 export const routes: RouteObject[] = [
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
       { path: '/admin/cham-ho', element: <AdminProxyPage /> },
       { path: '/admin/xuat-cong', element: <ExportPage /> },
       { path: '/admin/nhan-vien', element: <EmployeesPage /> },
+      { path: '/admin/don-vi', element: <UnitsPage /> },
       { path: '/admin/hang-muc-logwork', element: <LogworkCategoriesPage /> },
       { path: '/bao-cao/ngay/:date', element: <DayReportPage /> },
       { path: '/bao-cao/tuan/:date', element: <WeekReportPage /> },

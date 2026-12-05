@@ -5,7 +5,7 @@ import type { ReportInput } from '../input.js';
 import { LABELS } from '../labels.js';
 import { violationsOf } from '../metrics/violations.js';
 import { buildFacts } from '../facts.js';
-import { makeLogworkLine, PEOPLE, SHIFTS, world } from '../testing/fixtures.js';
+import { makeLogworkLine, PEOPLE, SHIFTS, unitOf, world } from '../testing/fixtures.js';
 import { MATRIX_CTX, MATRIX_DATE, matrixDataset, matrixRules } from '../testing/matrix.js';
 import { SHIFT, scriptedDay } from '../testing/scripted-rules.js';
 import { ceoDailyData, renderCeoDaily } from './ceo.js';
@@ -24,7 +24,7 @@ function input(audience: ReportAudience, over: Partial<ReportInput> = {}): Repor
   };
 }
 
-const head = (unit: string): ReportAudience => ({ role: 'Head', unit });
+const head = (unit: string): ReportAudience => ({ role: 'Head', unit: unitOf(unit) });
 
 test('headDaily: chỉ chứa người Mountain', () => {
   const data = headDailyData(input(head('Mountain')), MATRIX_DATE);

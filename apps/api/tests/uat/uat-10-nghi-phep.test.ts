@@ -11,6 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { vn } from '../../src/bot/testing/fixtures.js';
+import { unitOf } from '../../src/reports/testing/fixtures.js';
 import { runClock, type ClockEvent } from '../../src/jobs/testing/day.js';
 import { createHarness, type Harness } from '../../src/jobs/testing/harness.js';
 import { loadReport } from '../../src/site/reports.js';
@@ -65,7 +66,7 @@ describe('UAT #10: nghỉ phép không nhận thông báo, vào mục Nghỉ ph�
       dailyCode: 'P',
     });
     expect(await adminLeaves(h)).toEqual(['Nguyễn Văn A: Annual leave (P) (full day)']);
-    const ocean = await reportDoc(h, { role: 'Head', unit: 'Ocean' });
+    const ocean = await reportDoc(h, { role: 'Head', unit: unitOf('Ocean') });
     expect(listOf(ocean, 'Absent')).toEqual(['Nguyễn Văn A: Annual leave (P), full day']);
   });
 

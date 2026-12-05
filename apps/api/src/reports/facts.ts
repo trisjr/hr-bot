@@ -1,6 +1,7 @@
 import type { LogworkStatus, ShiftName, ShiftStatus, SourceAudit } from '../shared/model/attendance.js';
 import type { Employee, Role } from '../shared/model/employee.js';
 import type { HrRequest } from '../shared/model/request.js';
+import type { Unit } from '../shared/model/unit.js';
 import type {
   AttendanceRules,
   DayInput,
@@ -34,7 +35,7 @@ export interface DayFact {
   fullName: string;
   role: Role;
   /** Unit tại ngày đó: `record.unit`, nếu không có bản ghi thì `Employee.unit`. */
-  unit: string | null;
+  unit: Unit | null;
   date: LocalDate;
   /** Ngày nằm trong `StartDate`–`EndDate`. */
   eligible: boolean;
@@ -59,7 +60,7 @@ export interface FactsInput {
 export interface PersonRef {
   personnelId: string;
   fullName: string;
-  unit: string | null;
+  unit: Unit | null;
 }
 
 /** Người phải chấm công, đang trong hạn tại `date`. */

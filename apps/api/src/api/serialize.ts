@@ -90,7 +90,7 @@ function approvalDto(v: ApprovalView): ApprovalViewDto {
   const { personnelId, fullName, unit } = v.requester;
   const base = {
     request: requestDto(v.request),
-    requester: { personnelId, fullName, unit },
+    requester: { personnelId, fullName, unit: unit?.name ?? null },
     punches: v.punches === null ? null : punchesDto(v.punches),
   };
   switch (state.kind) {

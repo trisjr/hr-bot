@@ -67,7 +67,7 @@ export function renderCeoWeekly(data: CeoWeeklyData): ReportDocument {
         columns: [...L.rankingColumns],
         rows: data.ranking.map((r) => [
           String(r.rank),
-          r.unit,
+          r.unit.name,
           formatPercent(r.attendance.value),
           formatPercent(r.onTime.value),
           formatNumber(r.logworkLines),

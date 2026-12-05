@@ -58,7 +58,7 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
     .sort((a, b) => {
       if (a.unit === null && b.unit !== null) return 1;
       if (a.unit !== null && b.unit === null) return -1;
-      return (a.unit ?? '').localeCompare(b.unit ?? '') || a.personnelId.localeCompare(b.personnelId);
+      return (a.unit?.name ?? '').localeCompare(b.unit?.name ?? '') || a.personnelId.localeCompare(b.personnelId);
     });
 
   const facts = buildFacts({
@@ -105,7 +105,7 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
     summary.push({
       personnelId: e.personnelId,
       fullName: e.fullName,
-      unit: e.unit,
+      unit: e.unit?.name ?? null,
       totalWork: half(shiftsOf.X),
       x: half(shiftsOf.X),
       p: half(shiftsOf.P),
@@ -118,7 +118,7 @@ export function buildMonthRows(input: MonthRowsInput): MonthRows {
       deduction: rules.monthlyDeduction(shortfallMinutes),
       compensatedCount,
     });
-    detail.push({ personnelId: e.personnelId, fullName: e.fullName, unit: e.unit, cells });
+    detail.push({ personnelId: e.personnelId, fullName: e.fullName, unit: e.unit?.name ?? null, cells });
   }
 
   // Log lọc theo ngày của bản ghi bị sửa (từ recordId), không theo thời điểm sửa, để không sót

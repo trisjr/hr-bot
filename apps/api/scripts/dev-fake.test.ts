@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import type { ActionResultDto, MeDto } from '@hr-portal/contract';
+import type { ActionResultDto, MeDto, UnitDto } from '@hr-portal/contract';
 import { describe, expect, test } from 'vitest';
 import { makeTestDeps, vn } from '../src/bot/testing/fixtures.js';
 import { createReportBuilder, createReportDatasetLoader } from '../src/reports/index.js';
@@ -153,6 +153,13 @@ describe('/dev-login', () => {
     expect((await deps.attendance.get(recordIdOf(parseLocalDate(day), 'TNM001')))?.inMorning).toEqual(vn(day, '08:05'));
   });
 
+  test('trang Units có sẵn các Unit người giả đang thuộc', async () => {
+    const { app } = createDevFakeApp(DEV_ENV);
+    const cookie = sessionOf(await app.request('/dev-login?as=admin'));
+    const res = await app.request('/api/units', { headers: { Cookie: cookie } });
+    expect(((await res.json()) as UnitDto[]).map((u) => u.name)).toEqual(['Ocean', 'Pixel']);
+  });
+
   test('SITE_BASE_URL đặt sẵn thì dùng; DEV_CLOCK_START đặt giờ', () => {
     const { baseUrl, deps } = createDevFakeApp({ ...DEV_ENV, SITE_BASE_URL: 'http://localhost:4000/', DEV_CLOCK_START: '2026-12-07T13:40:00+07:00' });
     expect(baseUrl).toBe('http://localhost:4000');
@@ -170,6 +177,7 @@ describe('production không có /dev-login', () => {
       loader: createReportDatasetLoader(t.repos),
       exportReader: new InMemoryExportStore(),
       hrWriter: new InMemoryEmployeeWriter(t.repos.employees),
+      units: t.repos.units,
       refreshCache: () => Promise.resolve(),
     };
     const app = createServer(deps, stubLogin, { distDir: path.join(API_DIR, 'không-có-dist') });

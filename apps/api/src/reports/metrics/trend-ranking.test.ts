@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { formatPercent } from '../format.js';
-import { makeEmployee, makeFact } from '../testing/fixtures.js';
+import { makeEmployee, makeFact, unitOf } from '../testing/fixtures.js';
 import { rateFacts } from '../testing/rate-facts.js';
 import { attendanceRate } from './rates.js';
 import { rankUnits } from './ranking.js';
@@ -28,7 +28,7 @@ test('complianceTrend: chênh 0.4 điểm là Stable, 0.5 điểm là Improving,
   expect(complianceTrend(week(950), week(950))).toBe('Stable');
 });
 
-const unit = (name: string, id: string) => makeEmployee({ personnelId: id, unit: name });
+const unit = (name: string, id: string) => makeEmployee({ personnelId: id, unit: unitOf(name) });
 
 test('rankUnits: xếp theo Attendance rồi On-time, đồng hạng cùng số hạng', () => {
   const employees = [
@@ -44,7 +44,7 @@ test('rankUnits: xếp theo Attendance rồi On-time, đồng hạng cùng số 
     ...rateFacts('Moon', 20, 19, 18),
   ];
   const ranking = rankUnits(facts, employees, new Map());
-  expect(ranking.map((r) => [r.unit, r.rank])).toEqual([
+  expect(ranking.map((r) => [r.unit.name, r.rank])).toEqual([
     ['Mountain', 1],
     ['Moon', 2],
     ['Pixel', 2],
@@ -56,7 +56,7 @@ test('rankUnits: xếp theo Attendance rồi On-time, đồng hạng cùng số 
 test('rankUnits: Attendance bằng nhau thì xét On-time', () => {
   const employees = [unit('A', 'U1'), unit('B', 'U2')];
   const facts = [...rateFacts('A', 20, 18, 10), ...rateFacts('B', 20, 18, 19)];
-  expect(rankUnits(facts, employees, new Map()).map((r) => [r.unit, r.rank])).toEqual([
+  expect(rankUnits(facts, employees, new Map()).map((r) => [r.unit.name, r.rank])).toEqual([
     ['B', 1],
     ['A', 2],
   ]);
@@ -67,7 +67,7 @@ test('rankUnits: người không có Unit vào tỷ lệ toàn công ty nhưng k
   const noUnit = rateFacts(null, 10, 5, 5, 'admin');
   const facts = [...rateFacts('Mountain', 10, 10, 10), ...noUnit];
   const ranking = rankUnits(facts, employees, new Map());
-  expect(ranking.map((r) => r.unit)).toEqual(['Mountain']);
+  expect(ranking.map((r) => r.unit.name)).toEqual(['Mountain']);
   expect(ranking[0]!.attendance.denominator).toBe(10);
   expect(attendanceRate(facts).denominator).toBe(20);
 });
@@ -75,7 +75,7 @@ test('rankUnits: người không có Unit vào tỷ lệ toàn công ty nhưng k
 test('rankUnits: Unit có mẫu số 0 xuống cuối và hiện —', () => {
   const employees = [unit('Pixel', 'U1'), unit('Mountain', 'U2')];
   const ranking = rankUnits(rateFacts('Mountain', 10, 3, 3), employees, new Map());
-  expect(ranking.map((r) => r.unit)).toEqual(['Mountain', 'Pixel']);
+  expect(ranking.map((r) => r.unit.name)).toEqual(['Mountain', 'Pixel']);
   expect(ranking[1]!.attendance.value).toBeNull();
   expect(formatPercent(ranking[1]!.attendance.value)).toBe('—');
 });
@@ -84,14 +84,20 @@ test('rankUnits: số dòng logwork cộng theo Unit, chỉ hiển thị', () =>
   const employees = [unit('Mountain', 'U1'), unit('Mountain', 'U2'), unit('Ocean', 'U3'), unit('Ocean', 'U4')];
   const facts = [...rateFacts('Mountain', 10, 10, 10), ...rateFacts('Ocean', 10, 5, 5)];
   const ranking = rankUnits(facts, employees, new Map([['U1', 5], ['U2', 3], ['U3', 7]]));
-  expect(ranking.map((r) => [r.unit, r.logworkLines])).toEqual([
+  expect(ranking.map((r) => [r.unit.name, r.logworkLines])).toEqual([
     ['Mountain', 8],
     ['Ocean', 7],
   ]);
   // Chỉ hiển thị: đổi số dòng không đổi thứ hạng.
   const swapped = rankUnits(facts, employees, new Map([['U3', 99]]));
-  expect(swapped.map((r) => [r.unit, r.logworkLines])).toEqual([
+  expect(swapped.map((r) => [r.unit.name, r.logworkLines])).toEqual([
     ['Mountain', 0],
     ['Ocean', 99],
   ]);
+});
+
+test('rankUnits: Unit không còn người Active không có dòng xếp hạng', () => {
+  const employees = [unit('Mountain', 'U1'), makeEmployee({ personnelId: 'U2', unit: unitOf('Pixel'), active: false })];
+  const ranking = rankUnits(rateFacts('Mountain', 10, 10, 10), employees, new Map());
+  expect(ranking.map((r) => r.unit.name)).toEqual(['Mountain']);
 });

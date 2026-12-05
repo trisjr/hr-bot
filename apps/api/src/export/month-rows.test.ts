@@ -8,6 +8,7 @@ import {
   PEOPLE,
   punch,
   SHIFTS,
+  unitOf,
   world,
 } from '../reports/testing/fixtures.js';
 import { SHIFT, scriptedDay, scriptedRules } from '../reports/testing/scripted-rules.js';
@@ -23,9 +24,9 @@ const id = (p: keyof typeof PEOPLE) => PEOPLE[p].personnelId;
 function dataset(): ReportDataset {
   const ds = world();
   ds.employees.push(
-    makeEmployee({ personnelId: 'TNM902', fullName: 'Bùi Tiến Dũng', unit: 'Ocean', active: false, endDate: d('2026-12-15') }),
-    makeEmployee({ personnelId: 'TNM903', fullName: 'Nghỉ từ tháng trước', unit: 'Ocean', active: false, endDate: d('2026-11-30') }),
-    makeEmployee({ personnelId: 'TNM904', fullName: 'Thiếu ngày nghỉ', unit: 'Ocean', active: false, endDate: null }),
+    makeEmployee({ personnelId: 'TNM902', fullName: 'Bùi Tiến Dũng', unit: unitOf('Ocean'), active: false, endDate: d('2026-12-15') }),
+    makeEmployee({ personnelId: 'TNM903', fullName: 'Nghỉ từ tháng trước', unit: unitOf('Ocean'), active: false, endDate: d('2026-11-30') }),
+    makeEmployee({ personnelId: 'TNM904', fullName: 'Thiếu ngày nghỉ', unit: unitOf('Ocean'), active: false, endDate: null }),
   );
   return ds;
 }

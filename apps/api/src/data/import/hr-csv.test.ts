@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { parseEmployees, parseHolidayDates, parseHolidays, parseLeaves } from './hr-csv.js';
 
+/** Danh mục Unit của các ca test: Dev đang dùng, Old đã ngừng dùng. */
+const UNITS = [
+  { id: '1', name: 'Dev', active: true },
+  { id: '2', name: 'Old', active: false },
+];
+
 const EMP_HEADER =
   'PersonnelID,FullName,Email,Unit,Role,AttendanceRequired,LogworkRequired,Active,StartDate,EndDate,UnitHistory';
 
@@ -10,13 +16,13 @@ describe('parseEmployees', () => {
       EMP_HEADER,
       'TNM001,Nguyễn An,an@tenomad.com,Dev,Head,không,FALSE,có,2026-01-05,2026-12-31,"Dev, QA"',
     ].join('\n');
-    expect(parseEmployees(full)).toEqual({
+    expect(parseEmployees(full, UNITS)).toEqual({
       rows: [
         {
           personnelId: 'TNM001',
           fullName: 'Nguyễn An',
           email: 'an@tenomad.com',
-          unit: 'Dev',
+          unit: { id: '1', name: 'Dev' },
           role: 'Head',
           attendanceRequired: false,
           logworkRequired: false,
@@ -32,7 +38,7 @@ describe('parseEmployees', () => {
     const minimal = ['PersonnelID,FullName,Email,Role,StartDate', 'TNM002,Trần Bình,binh@tenomad.com,Member,2026-02-01'].join(
       '\n',
     );
-    expect(parseEmployees(minimal)).toEqual({
+    expect(parseEmployees(minimal, UNITS)).toEqual({
       rows: [
         {
           personnelId: 'TNM002',
@@ -52,12 +58,30 @@ describe('parseEmployees', () => {
     });
   });
 
+  test('Unit theo tên trong danh mục, không phân biệt hoa thường; tên lạ hoặc Unit ngừng dùng là lỗi theo dòng', () => {
+    const text = [
+      'PersonnelID,FullName,Email,Unit,Role,StartDate',
+      'TNM001,An,an@tenomad.com,dev,Member,2026-01-01',
+      'TNM002,Bình,binh@tenomad.com,Moon,Member,2026-01-01',
+      'TNM003,Chi,chi@tenomad.com,Old,Member,2026-01-01',
+    ].join('\n');
+    const r = parseEmployees(text, UNITS);
+    expect(r.rows.map((e) => e.unit)).toEqual([{ id: '1', name: 'Dev' }]);
+    expect(r.errors).toEqual(['3: Unit "Moon" không có trong danh mục', '4: Unit "Old" đã ngừng dùng']);
+  });
+
+  test('chưa có danh mục (null): không tra Unit', () => {
+    const r = parseEmployees('PersonnelID,FullName,Email,Unit,Role,StartDate\nTNM001,An,an@tenomad.com,Moon,Member,2026-01-01', null);
+    expect(r.errors).toEqual([]);
+    expect(r.rows[0]!.unit).toBeNull();
+  });
+
   test('file cũ còn cột ClickUpUserId: vẫn nhập, cột đó bị bỏ qua', () => {
     const text = [
       'PersonnelID,FullName,Email,Role,ClickUpUserId,LogworkRequired,StartDate',
       'TNM003,Lê Chi,chi@tenomad.com,Member,123,FALSE,2026-03-01',
     ].join('\n');
-    const r = parseEmployees(text);
+    const r = parseEmployees(text, UNITS);
     expect(r.errors).toEqual([]);
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]).not.toHaveProperty('clickUpUserId');
@@ -74,7 +98,7 @@ describe('parseEmployees', () => {
       'A5,A,a5@x.com,Member,2026-01-01,KHÔNG',
       'A6,A,a6@x.com,Member,2026-01-01,0',
     ].join('\n');
-    const r = parseEmployees(text);
+    const r = parseEmployees(text, UNITS);
     expect(r.errors).toEqual([]);
     expect(r.rows.map((e) => e.active)).toEqual([true, true, true, false, false, false]);
   });
@@ -90,7 +114,7 @@ describe('parseEmployees', () => {
       'B5,B,b6@x.com,Member,2026-01-01,',
       'B7,B,b7@x.com,Member,2026-01-01,maybe',
     ].join('\n');
-    const r = parseEmployees(text);
+    const r = parseEmployees(text, UNITS);
     expect(r.rows.map((e) => e.personnelId)).toEqual(['B5']);
     expect(r.errors).toHaveLength(6);
     expect(r.errors[0]).toMatch(/^2: Role /);
@@ -105,11 +129,11 @@ describe('parseEmployees', () => {
     const text = ['PersonnelID,FullName,Email,Role,StartDate', 'E1,E,e@x.com,Member,2026-01-01', 'E2,E,E@X.com,Member,2026-01-01'].join(
       '\n',
     );
-    expect(parseEmployees(text).errors).toEqual([expect.stringMatching(/^3: Email .*trùng với dòng 2/)]);
+    expect(parseEmployees(text, UNITS).errors).toEqual([expect.stringMatching(/^3: Email .*trùng với dòng 2/)]);
   });
 
   test('một hàng sai nhiều ô thì báo đủ từng ô', () => {
-    const r = parseEmployees('PersonnelID,FullName,Email,Role,StartDate\nX1,X,khong-email,Boss,07/12/2026');
+    const r = parseEmployees('PersonnelID,FullName,Email,Role,StartDate\nX1,X,khong-email,Boss,07/12/2026', UNITS);
     expect(r.rows).toEqual([]);
     expect(r.errors).toEqual([
       expect.stringMatching(/^2: Email /),
@@ -119,7 +143,7 @@ describe('parseEmployees', () => {
   });
 
   test('thiếu cột tiêu đề bắt buộc', () => {
-    const r = parseEmployees('PersonnelID,FullName,Role,StartDate\nC1,C,Member,2026-01-01');
+    const r = parseEmployees('PersonnelID,FullName,Role,StartDate\nC1,C,Member,2026-01-01', UNITS);
     expect(r.rows).toEqual([]);
     expect(r.errors).toEqual([expect.stringMatching(/^1: Email /)]);
   });
@@ -128,7 +152,7 @@ describe('parseEmployees', () => {
     const text = ['PersonnelID,FullName,Email,Role,StartDate', 'D1,"D\nE",d1@x.com,Member,2026-01-01', 'D2,D,d2@x.com,Boss,2026-01-01'].join(
       '\n',
     );
-    expect(parseEmployees(text).errors).toEqual([expect.stringMatching(/^3: Role /)]);
+    expect(parseEmployees(text, UNITS).errors).toEqual([expect.stringMatching(/^3: Role /)]);
   });
 });
 

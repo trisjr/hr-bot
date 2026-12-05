@@ -113,6 +113,7 @@ export function buildService(config: Config, ports: ServicePorts): Promise<Servi
     loader,
     exportReader: ports.exportReader,
     hrWriter: ports.hrWriter,
+    units: repos.units,
     refreshCache: () => cache.refresh(),
   };
   const login = createLoginService({

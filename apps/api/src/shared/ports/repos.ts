@@ -6,6 +6,7 @@ import type { Holiday, Leave } from '../model/leave.js';
 import type { LogworkCategory, LogworkEntry, LogworkEntryFields, LogworkEntryKey } from '../model/logwork.js';
 import type { NewNotification, NotificationEntry } from '../model/notification.js';
 import type { HrRequest, NewHrRequest } from '../model/request.js';
+import type { CatalogUnit } from '../model/unit.js';
 import type { LocalDate } from '../time.js';
 
 // Mọi khoảng ngày (`from`, `to`) lấy cả hai đầu.
@@ -66,6 +67,14 @@ export interface LogworkCategoryRepo {
   update(id: string, patch: { name?: string; active?: boolean }): Promise<LogworkCategory | 'not-found' | 'duplicate'>;
   /** Đặt thứ tự hiển thị theo `ids`. `false` và không đổi gì khi `ids` không đúng là tập mọi hạng mục. */
   reorder(ids: string[]): Promise<boolean>;
+}
+
+/** Danh mục Unit (ADR 0004). Tên không trùng nhau, không phân biệt hoa thường, kể cả Unit ngừng dùng. */
+export interface UnitRepo {
+  /** Mọi Unit, kể cả ngừng dùng, theo tên. */
+  list(): Promise<CatalogUnit[]>;
+  /** Thêm Unit đang dùng. `null` khi tên đã có. */
+  add(name: string): Promise<CatalogUnit | null>;
 }
 
 export interface RequestRepo {

@@ -1,4 +1,4 @@
-import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role } from '@hr-portal/contract';
+import type { EmployeeDto, EmployeeImportResultDto, EmployeeUpdateDto, NewEmployeeDto, Role, UnitDto } from '@hr-portal/contract';
 import { DownloadIcon, FileUpIcon, PencilIcon, SaveIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
@@ -25,6 +25,9 @@ import { Forbidden } from './Forbidden';
 export const EMPLOYEES_FORBIDDEN = 'Only owner and Admin can access this page.';
 
 const ROLES: Role[] = ['Member', 'Head', 'Admin', 'CEO'];
+
+/** Radix Select không nhận value rỗng, nên "No Unit" dùng giá trị này và đổi lại thành '' khi gửi. */
+const NO_UNIT = '__none__';
 
 /** File mẫu: cột như `import:hr`; ô true/false nhận cả có/không/1/0, ô trống là true. */
 const TEMPLATE = [
@@ -71,7 +74,7 @@ const formOf = (target: EmployeeTarget | null): NewEmployeeDto =>
         personnelId: target.employee.personnelId,
         fullName: target.employee.fullName,
         email: target.employee.email,
-        unit: target.employee.unit ?? '',
+        unitId: target.employee.unit?.id ?? '',
         role: target.employee.role,
         attendanceRequired: target.employee.attendanceRequired,
         logworkRequired: target.employee.logworkRequired,
@@ -83,7 +86,7 @@ const formOf = (target: EmployeeTarget | null): NewEmployeeDto =>
         personnelId: '',
         fullName: '',
         email: '',
-        unit: '',
+        unitId: '',
         role: 'Member',
         attendanceRequired: true,
         logworkRequired: true,
@@ -120,6 +123,9 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
     setServerError(null);
   }
   const editing = shown?.kind === 'edit';
+  // Chỉ Unit đang dùng được chọn; Unit hiện tại của người đang sửa (kể cả đã ngừng dùng) vẫn hiện để không mất giá trị.
+  const units = useApi<UnitDto[]>('/api/units').state;
+  const unitOptions = (units.status === 'ready' ? units.data : []).filter((u) => u.active || u.id === form.unitId);
 
   const set = <K extends keyof NewEmployeeDto>(key: K, value: NewEmployeeDto[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -184,7 +190,19 @@ function EmployeeDialog({ target, onClose, onSaved }: EmployeeDialogProps) {
               <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
             </FormField>
             <FormField label="Unit" hint="Leave blank for Admin or CEO not assigned to any Unit.">
-              <Input value={form.unit} onChange={(e) => set('unit', e.target.value)} />
+              <Select value={form.unitId === '' ? NO_UNIT : form.unitId} onValueChange={(v) => set('unitId', v === NO_UNIT ? '' : v)}>
+                <SelectTrigger className="w-full" aria-label="Unit">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_UNIT}>No Unit</SelectItem>
+                  {unitOptions.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.active ? u.name : `${u.name} (inactive)`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormField>
             <FormField label="Role" required>
               <Select value={form.role} onValueChange={(v) => set('role', v as Role)}>
@@ -344,7 +362,7 @@ function EmployeeTable({ people, onEdit }: { people: EmployeeDto[]; onEdit: (emp
         <span className="font-mono text-xs">{p.personnelId}</span>,
         p.fullName,
         p.email,
-        p.unit ?? '—',
+        p.unit?.name ?? '—',
         ROLE_LABELS[p.role],
         <span className="tabular-nums">{formatDate(p.startDate)}</span>,
         p.active ? <Badge variant="success">Active</Badge> : <Badge variant="outline">Inactive</Badge>,

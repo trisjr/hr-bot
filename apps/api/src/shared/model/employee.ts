@@ -1,4 +1,5 @@
 import type { LocalDate } from '../time.js';
+import type { Unit } from './unit.js';
 
 export type Role = 'Member' | 'Head' | 'Admin' | 'CEO';
 
@@ -10,7 +11,7 @@ export interface Employee {
   /** UPN, dùng để nhận ra người đăng nhập site (so không phân biệt hoa thường). */
   email: string;
   /** Admin và CEO có thể không thuộc Unit nào. */
-  unit: string | null;
+  unit: Unit | null;
   role: Role;
   attendanceRequired: boolean;
   logworkRequired: boolean;

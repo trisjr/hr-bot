@@ -8,7 +8,7 @@ import type {
 } from '../../shared/model/attendance.js';
 import type { AttendanceRepo } from '../../shared/ports/repos.js';
 import type { LocalDate } from '../../shared/time.js';
-import { decodeJson, encodeJson } from './codec.js';
+import { decodeJson, encodeJson, unitIdColumn } from './codec.js';
 import { upsertSql, type Database, type Queryable } from './db.js';
 
 interface Row {
@@ -16,7 +16,8 @@ interface Row {
   work_date: string;
   personnel_id: string;
   full_name: string;
-  unit: string | null;
+  unit_id: number | null;
+  unit_name: string | null;
   in_morning: Date | null;
   out_morning: Date | null;
   in_afternoon: Date | null;
@@ -35,7 +36,7 @@ interface Row {
 }
 
 const UPSERT = upsertSql('attendance_records', 'record_id', [
-  'record_id', 'work_date', 'personnel_id', 'full_name', 'unit',
+  'record_id', 'work_date', 'personnel_id', 'full_name', 'unit_id',
   'in_morning', 'out_morning', 'in_afternoon', 'out_afternoon', 'shift1_status', 'shift2_status', 'daily_code',
   'late_minutes', 'early_minutes', 'shortfall_minutes', 'is_compensated', 'logwork_status',
   'click_up_tasks', 'source_audit', 'flags',
@@ -47,7 +48,7 @@ function toRecord(r: Row): AttendanceRecord {
     workDate: r.work_date as LocalDate,
     personnelId: r.personnel_id,
     fullName: r.full_name,
-    unit: r.unit,
+    unit: r.unit_id === null ? null : { id: String(r.unit_id), name: r.unit_name! },
     inMorning: r.in_morning,
     outMorning: r.out_morning,
     inAfternoon: r.in_afternoon,
@@ -66,8 +67,13 @@ function toRecord(r: Row): AttendanceRecord {
   };
 }
 
-async function read(q: Queryable, recordId: string, lock = ''): Promise<AttendanceRecord | null> {
-  const { rows } = await q.query<Row>(`SELECT * FROM attendance_records WHERE record_id = $1${lock}`, [recordId]);
+/** Bản ghi kèm tên Unit; điều kiện viết trên `a`. */
+const SELECT_RECORDS = 'SELECT a.*, u.name AS unit_name FROM attendance_records a LEFT JOIN units u ON u.id = a.unit_id';
+
+async function read(q: Queryable, recordId: string, lock = false): Promise<AttendanceRecord | null> {
+  const { rows } = await q.query<Row>(`${SELECT_RECORDS} WHERE a.record_id = $1${lock ? ' FOR UPDATE OF a' : ''}`, [
+    recordId,
+  ]);
   return rows[0] ? toRecord(rows[0]) : null;
 }
 
@@ -77,7 +83,7 @@ async function write(q: Queryable, r: AttendanceRecord): Promise<void> {
     r.workDate,
     r.personnelId,
     r.fullName,
-    r.unit,
+    unitIdColumn(r.unit),
     r.inMorning,
     r.outMorning,
     r.inAfternoon,
@@ -107,7 +113,7 @@ export class PgAttendanceRepo implements AttendanceRepo {
 
   async listInRange(from: LocalDate, to: LocalDate): Promise<AttendanceRecord[]> {
     const { rows } = await this.db.query<Row>(
-      'SELECT * FROM attendance_records WHERE work_date BETWEEN $1 AND $2 ORDER BY work_date, record_id COLLATE "C"',
+      `${SELECT_RECORDS} WHERE a.work_date BETWEEN $1 AND $2 ORDER BY a.work_date, a.record_id COLLATE "C"`,
       [from, to],
     );
     return rows.map(toRecord);
@@ -119,7 +125,7 @@ export class PgAttendanceRepo implements AttendanceRepo {
   ): Promise<AttendanceRecord> {
     return this.queue.run(recordId, () =>
       this.db.transaction(async (tx) => {
-        const next = fn(await read(tx, recordId, ' FOR UPDATE'));
+        const next = fn(await read(tx, recordId, true));
         if (next.recordId !== recordId) {
           throw new Error(`mutate(${recordId}) trả về bản ghi ${next.recordId}`);
         }
