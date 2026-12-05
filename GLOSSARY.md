@@ -17,8 +17,12 @@ Role trưởng một Unit. Không duyệt đơn; nhận cảnh báo và báo cá
 _Avoid_: leader, trưởng nhóm
 
 **Unit**:
-Một trong các đơn vị của công ty (Mountain, Ocean, Pixel, Moon Nomad). Member và Head bắt buộc thuộc 1 Unit; Admin và CEO có thể không thuộc Unit nào.
+Một đơn vị của công ty (ví dụ Mountain, Ocean, Pixel, Moon Nomad), nằm trong danh mục Unit do Admin và owner quản lý. Member và Head bắt buộc thuộc 1 Unit trong danh mục; Admin và CEO có thể không thuộc Unit nào. Head của Unit là người có role Head thuộc Unit đó, không phải thuộc tính của Unit. Đổi tên Unit là sửa tên của cùng Unit đó, áp dụng cả cho các ngày đã qua.
 _Avoid_: team, phòng ban
+
+**Unit ngừng dùng** (`inactive Unit`):
+Unit không còn nhân viên đang hoạt động nào và đã được Admin hoặc owner ngừng dùng. Không gán được cho nhân viên nữa nhưng vẫn hiện trong báo cáo các ngày cũ; có thể dùng lại.
+_Avoid_: Unit đã xóa (chỉ Unit chưa từng dùng mới xóa được)
 
 ## Chấm công
 
